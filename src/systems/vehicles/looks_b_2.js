@@ -6,6 +6,7 @@
 // h = { S, info, B, glows, sf, level, z, dm, W, L }. level 0 — קרוב, 1 — ביניים, 2 — רחוק. ברמות 1–2 הכול ב-B.shell / B.lights / B.glass (לא ב-B.detail).
 import { onTrunk } from './mesh_trunk.js';
 import { read as g1read, write as g1write, split as g1split } from './mesh_doors.js';
+import { lampPlan as g3plan, headShape as g3shape } from './lamps.js';
 import { surf } from './body.js';
 import { lin, LG, lin as g4lin, LG as G4LG, LIGHT_COLORS, lin as g5lin, LG as g5LG, LIGHT_COLORS as g5LC, lin as g6lin, LG as g6LG, LIGHT_COLORS as g6LC } from './geo.js';
 import { patch, doorPlan, nowAt, markDoor, patch as g4patch, truckPlan, truckChassis, sideQuad, backQuad, TK, SIDES, edgeOf, patch as g5patch, edgeOf as g5edge, truckPlan as g5plan, truckChassis as g5chassis, TK as g5TK } from './trim.js';
@@ -801,6 +802,57 @@ function g3smile(h, one = 0) { // one — הגרסה הפשוטה: פגוש שח
   }
 }
 const g3guard = (h, p, ba, bb, a) => { for (const sx of SIDES) h.B.detail.cbox(sx * h.W * 0.33, h.dm.gc + 0.36, (ba + bb) / 2, 0.52, 0.42, bb - ba, 0.05, a); }; // בתי הסוללה שבין הגלגלים
+// ---- עזרים של tow (גרר על שלדת ואן) ----
+const G3T = { bump: g3m('#4b5056', 0, 0.62), bumpD: g3m('#2b2e32', 0, 0.68), clad: g3m('#25282c', 0, 0.7), alu: g3m('#aeb5bb', 0.6, 0.4), aluD: g3m('#7a8188', 0.6, 0.48), skirt: g3m('#343b44', 0.15, 0.5) };
+// גוף לרוחב: מצולע קמור [z, y] (בכיוון קבוע) שנמשך מ-x0 ל-x1. skip — צלעות שלא נבנות
+function g3prism(P, x0, x1, V, a, o = {}) {
+  const n = V.length, cz = V.reduce((s, q) => s + q[0], 0) / n, cy = V.reduce((s, q) => s + q[1], 0) / n;
+  const tri = (p, q, r, m, k) => { const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]], d = (u[1] * v[2] - u[2] * v[1]) * k[0] + (u[2] * v[0] - u[0] * v[2]) * k[1] + (u[0] * v[1] - u[1] * v[0]) * k[2]; if (d > 0) P.tri(p, q, r, m); else P.tri(p, r, q, m); };
+  for (const [x, s] of [[x0, -1], [x1, 1]]) for (let i = 1; i < n - 1; i++) tri([x, V[0][1], V[0][0]], [x, V[i][1], V[i][0]], [x, V[i + 1][1], V[i + 1][0]], a, [s, 0, 0]);
+  for (let i = 0; i < n; i++) {
+    if ((o.skip || []).includes(i)) continue;
+    const p = V[i], q = V[(i + 1) % n]; let k = [0, q[0] - p[0], p[1] - q[1]]; if (k[1] * ((p[1] + q[1]) / 2 - cy) + k[2] * ((p[0] + q[0]) / 2 - cz) < 0) k = k.map((e) => -e);
+    const m = k[1] < -0.5 * Math.abs(k[2]) ? o.bot || a : a; tri([x0, p[1], p[0]], [x1, p[1], p[0]], [x1, q[1], q[0]], m, k); tri([x0, p[1], p[0]], [x1, q[1], q[0]], [x0, q[1], q[0]], m, k);
+  }
+}
+// פנס ראשי של tow: שפה כהה שבולטת מהפח, מדרון פנימה אל העדשה (שמציירת את העומק לפי ה-UV), ומעליה כיסוי שקוף
+function g3lamp(h) {
+  const { S, info, sf, B, glows, level } = h, HP = g3plan(S, info, sf).head, F = g3F(h);
+  for (const sx of SIDES) {
+    const at = (e) => (u, v) => F(sx * g3l(HP.x0 - e, HP.x1 + e, u), g3shape(HP, u, v) + (v - 0.5) * 2 * e);
+    if (level) { patch(B.lights, at(0), level === 1 ? 3 : 1, 1, level === 1 ? 0.03 : 0.05, G3L.head, g3FW, (u, v) => [u, v]); continue; }
+    patch(B.lights, at(0), 10, 3, 0.007, G3L.head, g3FW, (u, v) => [u, v]); patch(B.glass, at(0.004), 5, 2, 0.021, { t: 0 }, g3FW);
+    patch(B.lights, (u, v) => at(0)(0.6 + u * 0.33, 0.07 + v * 0.1), 4, 1, 0.012, g3ind(sx), g3FW);
+    const O = [...Array.from({ length: 6 }, (_, i) => [i / 6, 0]), [1, 0], [1, 0.5], ...Array.from({ length: 6 }, (_, i) => [1 - i / 6, 1]), [0, 1], [0, 0.5]], R = [[0.024, 0.001], [0.013, 0.026], [0.002, 0.026], [-0.007, 0.007]].map(([e, o]) => O.map(([u, v]) => { const p = at(e)(u, v); return [p[0], p[1], p[2] - o]; })), n = O.length;
+    for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, q = [R[k][i], R[k][j], R[k + 1][j], R[k + 1][i]]; B.detail.quad(...(sx < 0 ? q : q.reverse()), k === 2 ? G3M.void : G3M.gloss); }
+    const p = at(0)(0.5, 0.45); glows.push({ p: [p[0], p[1], p[2] - 0.05], n: g3FW, size: 0.6, g: LG.head, col: LIGHT_COLORS[0] });
+  }
+}
+// שפת הקשת של tow: פלסטיק כהה סביב כל הקשת, רגליים ישרות עד התחתית, ודופן פנימית שמסתירה את קצה הפח
+function g3arch(h, w, out, a) {
+  const { S, sf, z, level, B } = h, T = level ? B.shell : B.detail, yb = S.gc + 0.03, st = S.r - yb, arc = Math.PI * S.ra, len = arc + 2 * st, m = level ? { c: a.c, m: 0 } : a, K = level ? [0, 1] : [-1, 0, 0.55, 1];
+  for (const s of SIDES) {
+    const at = (u, R) => { const q = u * len; const Q = R < S.ra ? R - 0.012 : R; if (q < st) return [S.dA - Q, yb + q]; if (q > len - st) return [S.dA + Q, yb + len - q]; const t = ((q - st) / arc) * Math.PI; return [S.dA - Math.cos(t) * R, S.r + Math.sin(t) * R]; };
+    const X = (u) => { const [d, y] = at(u, S.ra + w + 0.01); return Math.max(level ? h.W / 2 - 0.02 : 0, sf.sideX(d, Math.max(S.gc + 0.12, y))); };
+    for (let k = 0; k < K.length - 1; k++) patch(T, (u, v) => { const e = K[k + v], [d, y] = at(u, e < 0 ? S.ra - 0.022 : e === 0 ? S.ra - 0.012 : S.ra + w * e), x = X(u); return [s * (e < 0 ? x - 0.13 : e === 0 ? x + out - 0.008 : e < 1 ? x + out : x + (level ? 0.025 : 0.002)), y, z(d)]; }, level ? 8 : 18, 1, 0, m, [s, 0, 0]);
+  }
+}
+// פינת חלון מעוגלת: מילוי שחור בין הפינה [d, y] לרבע עיגול ברדיוס r. kd, ky — לאן החלון נמשך מהפינה
+const g3fillet = (h, sx, d, y, r, kd, ky) => patch(h.B.shell, (u, v) => { const t = u * Math.PI / 2, q = 0.03 + v * 0.97; return h.sf.S(d + kd * r * (1 - Math.sin(t)) * q, y + ky * r * (1 - Math.cos(t)) * q, sx); }, 3, 1, 0.003, g3f('#0a0b0d'), [sx, 0, 0]);
+// מכסה המנוע של tow: לוח אחד חלק משפת הפנסים והגריל עד אדן השמשה (עקומה לכל עמודה, נורמלים רציפים), מעט מעל הלופט; בצדדים תפר כהה
+function g3hood(h) {
+  const { S, sf, z, level, B } = h, X = 0.925, nu = level ? 8 : 14, nv = level ? 3 : 6, F = g3F(h), yE = (x) => 1.034 + 0.094 * Math.pow(Math.max(0, (Math.abs(x) - 0.58) / (X - 0.58)), 1.25);
+  const under = (x, zz) => { let d = zz - z(0), q = null; for (let i = 0; i < 4; i++) { q = sf.T(Math.max(0.02, d), x); d -= q[2] - zz; } return q[1]; };
+  const col = (t) => { const x0 = X * Math.sign(t) * Math.pow(Math.abs(t), 0.85), x1 = x0 * 0.985, A = F(x0, yE(x0)), b = sf.T(0.655, x1), c = sf.T(0.55, x1), k = (b[1] - c[1]) / (b[2] - c[2]), zc = A[2] + 0.055; return { A: [x0, A[1], A[2] - 0.006], C: [(x0 + x1) / 2, Math.max(A[1] + 0.03, b[1] - k * (b[2] - zc)), zc], B: [x1, b[1] + 0.004, b[2]] }; };
+  const at = (c, v) => { const a = (1 - v) * (1 - v), b = 2 * v * (1 - v), e = v * v; return [0, 1, 2].map((i) => a * c.A[i] + b * c.C[i] + e * c.B[i]); };
+  const cols = Array.from({ length: nu + 1 }, (_, i) => col((i / nu) * 2 - 1));
+  // כמה הלופט בולט מעל העקומה — ההרמה אחידה לכל עמודה ומוחלקת בין השכנות, כדי שהמשטח יישאר חלק
+  const lift = cols.map((c) => { let m = 0; for (let k = 1; k < 12; k++) { const v = k / 12, p = at(c, v); m = Math.max(m, (under(p[0], p[2]) + 0.005 - p[1]) / (2 * v * (1 - v))); } return m; });
+  const L2 = lift.map((e, i) => Math.max(e, (lift[Math.max(0, i - 1)] + e + lift[Math.min(nu, i + 1)]) / 3)); cols.forEach((c, i) => { c.C[1] += L2[i]; });
+  const f = (u, v) => { const i = Math.min(nu - 1, Math.floor(u * nu + 1e-6)), t = u * nu - i, p = at(cols[i], v), q = at(cols[i + 1], v); return p.map((e, k) => g3l(e, q[k], t)); };
+  patch(B.shell, f, nu, nv, 0, G3P, [0, 1, -0.5]);
+  if (!level) for (const u0 of [0.045, 0.955]) patch(B.shell, (u, v) => f(u0 + (v - 0.5) * 0.007, 0.06 + u * 0.94), nv, 1, 0.003, g3f('#101113'), [0, 1, -0.5]);
+}
 const X3 = {
   // ---- lighttruck: קבינה חשמלית, ארגז עם דפנות נפתחות ----
   g3elec: {
@@ -920,37 +972,116 @@ const X3 = {
       return true;
     },
   },
-  // ---- tow: קבינה מהדור הקודם — פנסי מחזיר מרובעים זקופים, פס כרום, משטח פלדה, קשת צינורות ----
+  // ---- tow: גרר קל על שלדת ואן — מכסה מנוע קצר, פגוש פלסטיק אפור עם פתחים, מראות כפולות; משטח חילוץ שמתחדד אל הזנב ----
   g3tow: {
     cab(h) {
-      const { S, B, W, z, level, info } = h, LP = info.ds.lamp, x0 = LP.hx0, x1 = W * 0.466, yt = LP.ht, yb = yt - LP.hh, D = B.detail, L = B.lights;
-      if (level < 2) for (const sx of SIDES) { // פנס מרובע: מסגרת כרום, מחזיר, ואיתות זקוף בקצה
-        const e = 0.022; if (!level) g3q(h, D, sx, [[x0 - e, yb - e], [x1 + 0.006, yb - e], [x0 - e, yt + e], [x1 + 0.006, yt + e]], 0.011, G3M.chrome, 6, 2);
-        g3q(h, L, sx, [[x0, yb], [x1 - 0.09, yb], [x0, yt], [x1 - 0.09, yt]], level ? 0.02 : 0.0145, G3L.head, level ? 1 : 4, level ? 1 : 2);
-        g3q(h, L, sx, [[x1 - 0.076, yb], [x1, yb], [x1 - 0.076, yt], [x1, yt]], level ? 0.02 : 0.0145, g3ind(sx), level ? 1 : 3, 1);
+      const { S, B, W, z, level, sf, info } = h, D = B.detail, L = B.lights, P = B.shell;
+      g3lamp(h);
+      // הפגוש: קורה עליונה שנמשכת עד הקשת, קורה תחתונה, ובאמצע שני שקעים — ללוחית ולכונס
+      const T = level ? P : D, C = (a) => (level ? { c: a.c, m: 0 } : a), fo = level ? 0.03 : 0, // מרחוק הלופט גס, והפגוש מעט יותר החוצה
+        xs = level ? [0, 0.58, 0.87] : [0, 0.21, 0.44, 0.61, 0.735, 0.84], ds = level ? [0.45] : [0.22, 0.34, 0.45], ln = (y, x0) => g4line(h, y, [x0, ...xs.filter((x) => x > x0 + 0.04)], ds);
+      if (level < 2) {
+        g4band(T, ln(0.63, 0), 0.575, 0.705, [0.05 + fo, 0.034 + fo], C(G3T.bump), { bot: C(G3M.void), ends: 1 });
+        g4band(T, ln(0.5, 0.33), 0.43, 0.575, [0.046 + fo, 0.05 + fo], C(G3T.bump), { ends: 1, lip: level ? 0 : 1 });
+        g4band(T, ln(0.36, 0.5), 0.29, 0.43, [0.03 + fo, 0.046 + fo], C(G3T.bump), { ends: 1, lip: level ? 0 : 1 });
+        g4band(T, ln(0.27, 0), 0.245, 0.3, [0.02, 0.034], C(G3T.bumpD), { ends: 1 });
+      } else g4band(P, ln(0.5, 0), 0.27, 0.7, 0.075, { c: G3T.bump.c, m: 0 }, { lip: 0 });
+      if (level) {
+        if (level === 1) { g3hood(h); g4front(h, P, -0.5, 0.5, 0.3, 0.42, 0.02, g3f('#08090a'), 2, 1); g3arch(h, 0.06, 0.06, G3T.clad); }
+        if (level === 1) for (const sx of SIDES) P.box(sx * (W / 2 + 0.17), 1.62, z(1.42), 0.2, 0.42, 0.13, g3f('#17191c'));
+        backQuad(P, z(S.L) + 0.02, -0.62, 0.62, 1.48, 1.96, g3f('#0b0c0e'));
+        g3beam(h, S.H + 0.09, z(1.72), 1.62, { h: 0.1, d: 0.26 });
+        return;
       }
-      if (!level) { // פגוש שחור נפרד ובולט, עוטף את הפינות
-        const y = S.gc + 0.18, zf = z(0) - 0.045;
-        D.cbox(0, y, zf + 0.125, W + 0.014, 0.33, 0.25, 0.05, G3M.plast); D.box(0, y + 0.02, zf - 0.002, W * 0.44, 0.1, 0.012, G3M.void);
-        for (const sx of SIDES) { D.cyl(sx * W * 0.35, y, zf - 0.006, 0.062, 0.062, 0.03, 'z', G3M.chrome, 12); L.cyl(sx * W * 0.35, y, zf - 0.02, 0.05, 0.05, 0.02, 'z', G3L.head, 12); }
-      } else B.shell.box(0, S.gc + 0.18, z(0) + 0.08, W + 0.02, 0.33, 0.25, g3f('#1d1f22'));
-      g3mirror(h, { h: 0.38, w: 0.18, arm: 0.2, y: 0.06, low: 0.15, chrome: true }); g3sill(h, { a: 0.27, lip: 0.04 });
-      g3beam(h, S.H + 0.13, z(0.72), W * 0.82, { h: 0.075, d: 0.16, dome: true, n: 4 }); if (!level) for (const sx of SIDES) D.box(sx * W * 0.32, S.H + 0.05, z(0.72), 0.05, 0.13, 0.08, G3M.satin);
+      g4front(h, D, -0.34, 0.34, 0.42, 0.585, 0.006, G3T.bumpD, 4, 1); g4front(h, D, -0.49, 0.49, 0.29, 0.435, 0.006, G3M.void, 6, 1);
+      g4band(D, ln(0.43, 0).slice(0, 3), 0.415, 0.44, 0.04, G3T.bump);
+      for (const y of [0.33, 0.365, 0.4]) g4front(h, D, -0.47, 0.47, y - 0.007, y + 0.007, 0.02, G3T.bumpD, 6, 1);
+      g4band(D, g4line(h, 0.5, [0.61, 0.735, 0.84]), [0.385, 0.365, 0.385], [0.55, 0.555, 0.53], 0.056, G3M.void, { ends: 1 }); // פאנל כהה סביב פנס הערפל
+      for (const sx of SIDES) { // פנס ערפל בשקע עגול
+        const p = sf.F(0.725, 0.46), q = sf.F(0.775, 0.46), a = Math.atan2(q[2] - p[2], q[0] - p[0]), n = [sx * Math.sin(a), 0, -Math.cos(a)], at = (o) => [sx * p[0] + n[0] * o, 0.46, p[2] + n[2] * o];
+        const ring = (r0, r1, o0, o1, T2, m, k = 14) => { for (let i = 0; i < k; i++) { const A = [i, i + 1].map((e) => (e / k) * Math.PI * 2), v = (t, r, o) => { const c = at(o); return [c[0] + Math.cos(t) * r * -n[2], c[1] + Math.sin(t) * r, c[2] + Math.cos(t) * r * n[0]]; }; const V = [v(A[0], r0, o0), v(A[0], r1, o1), v(A[1], r1, o1), v(A[1], r0, o0)]; T2.quad(V[0], V[3], V[2], V[1], m); } };
+        ring(0.06, 0.07, 0.076, 0.066, D, G3M.steelD); ring(0.05, 0.06, 0.066, 0.076, D, G3M.void); ring(0, 0.052, 0.072, 0.066, L, G3L.head);
+      }
+      for (const sx of SIDES) patch(P, (u, v) => { const d = g3l(S.k0 - 0.085, S.k1 - 0.01, u), q = S.section(d).pts[18][0]; return sf.T(d, sx * q * g3l(1, 0.92, v)); }, 7, 1, 0.004, G3P, [0, 1, -0.6]); // העמוד הקדמי בצבע הרכב
+      { // הגריל: ארבע צלעות בולטות בתוך שקע שחור, והעליונה כסופה
+        const G = info.ds.face.g, Y = (f) => S.gc + (S.nose - S.gc) * f, a = Y(G.y[0]), b = Y(G.y[1]);
+        for (let k = 0; k < 5; k++) { const y = g3l(a + 0.025, b - 0.022, k / 4), w = W * G.w * g3l(0.84, 1, (y - a) / (b - a)) - 0.012; g4band(D, g4line(h, y, [0, w * 0.4, w * 0.75, w]), y - 0.011, y + 0.011, [0.054, 0.046], k === 4 ? G3M.chrome : G3M.satin, { bot: G3M.void, ends: 1 }); }
+      }
+      g4handle(h, 2.0);
+      g3hood(h);
+      g3arch(h, 0.052, 0.036, G3T.clad);
+      for (const sx of SIDES) {
+        const S1 = (d, y) => sf.S(d, y, sx), n = [sx, 0, 0];
+        g1emb(D, S1, n, 1.45, 2.13, 0.66, 0.77, 0.02, 0.016, 2, 1, G3T.clad); g1emb(D, S1, n, 2.17, 2.25, 0.66, 0.77, 0.02, 0.012, 1, 1, G3T.clad); // מגן צד
+        g3fillet(h, sx, 2.09, 2.02, 0.07, -1, -1);
+        D.box(sx * (sf.sideX(1.78, 0.36) + 0.01), 0.36, z(1.78), 0.12, 0.035, 0.66, G3M.step); // מדרך
+        const p = S1(1.16, 1.03); L.cbox(p[0] + sx * 0.006, p[1], p[2], 0.02, 0.035, 0.09, 0.008, g3ind(sx)); // איתות צד
+      }
+      // קו הפיצול בין הפגוש לכנף, חריץ לאורכו, ומחזיר אור בצד בתוך שקע
+      g4band(D, ln(0.715, 0.6), 0.703, 0.72, 0.012, G3M.void, { lip: 0 }); g4band(D, ln(0.6, 0.6), 0.572, 0.58, 0.0525, G3M.void, { lip: 0 });
+      for (const sx of SIDES) { const q = [0.29, 0.41].map((d) => [sf.sideX(d, 0.5) + 0.056, z(d)]), f = (B2, u0, u1, y0, y1, o, a) => patch(B2, (u, v) => { const t = g3l(u0, u1, u); return [sx * (g3l(q[0][0], q[1][0], t) + o), g3l(y0, y1, v), g3l(q[0][1], q[1][1], t)]; }, 1, 1, 0, a, [sx, 0, 0]); f(D, -0.1, 1.1, 0.465, 0.535, 0.001, G3M.void); f(D, 0.05, 0.95, 0.482, 0.518, 0.005, TK.amberR); }
+      // מאחורי הדלת: פתח אוורור עם שלבים (ימין) ופתח דלק (שמאל); ותפר הדלת אל מרזב הגג
+      for (const sx of SIDES) {
+        const S1 = (d, y) => sf.S(d, y, sx), n = [sx, 0, 0]; patch(P, (u, v) => S1(g3l(1.44, 2.3, u), 2.047 + v * 0.012), 8, 1, 0.009, g3f('#0b0c0e'), n);
+        if (sx < 0) { patch(P, (u, v) => S1(g3l(2.172, 2.272, u), g3l(0.95, 1.11, v)), 4, 1, 0.004, g3f('#0b0c0e'), n); patch(P, (u, v) => S1(g3l(2.179, 2.265, u), g3l(0.957, 1.103, v)), 4, 1, 0.009, G3P, n); patch(D, (u, v) => S1(g3l(2.185, 2.197, u), g3l(1.0, 1.06, v)), 1, 1, 0.013, G3M.void, n); }
+        else { patch(D, (u, v) => S1(g3l(2.172, 2.272, u), g3l(0.94, 1.14, v)), 4, 1, 0.004, G3M.void, n); for (let k = 0; k < 4; k++) patch(D, (u, v) => { const p = S1(g3l(2.179, 2.265, u), 0.958 + k * 0.047 + v * 0.028); return [p[0] + sx * (0.016 - v * 0.01), p[1], p[2]]; }, 4, 1, 0.003, G3M.satin, n); }
+      }
+      g1mirror(h, { w: 0.21, hh: 0.4, dep: 0.15, gap: 0.09, up: 0.06, two: 1, mat: G3M.satin, arms: [0.12, 0.78] });
+      // החלון האחורי של הקבינה
+      const zb = z(S.L) + 0.006; D.cbox(0, 1.72, zb, 1.3, 0.56, 0.016, 0.006, G3M.gloss); backQuad(B.glass, zb + 0.012, -0.61, 0.61, 1.48, 1.96, { t: 2 });
+      // גשר האורות: בסיס נמוך, שתי כיפות ענבר ולוח ביניהן
+      g3beam(h, S.H + 0.1, z(1.72), 1.62, { h: 0.085, d: 0.24, dome: true, n: 4 }); for (const sx of SIDES) D.box(sx * 0.55, S.H + 0.02, z(1.72), 0.08, 0.1, 0.16, G3M.satin);
     },
     back(h) {
-      g3deck(h, { beam: G3P, deck: G3M.deck, deckC: '#6f767c', pitch: 0.24, rail: 'tube', railA: G3M.steel, marks: 5, winch: G3M.navy });
-      const { B, W, level, p, fy, zh, dm } = h, D = B.detail, P = B.shell, { z1, zr, r } = p, y1 = fy + 1.05;
-      if (level) { P.box(0, y1, zh, W * 0.86, 0.07, 0.07, g3f('#15171a')); for (const sx of SIDES) P.box(sx * W * 0.43, fy + 0.55, zh, 0.07, 1.0, 0.07, g3f('#15171a')); if (level === 1) P.box(0, fy + 0.5, zh, W * 0.84, 0.06, 0.05, g3f('#15171a')); } else {
-        // קשת צינורות אחת עם פינות עגולות, ורשת צפופה בתוכה
-        const x = W * 0.43; g3tube(D, [[-x, fy + 0.02, zh], [-x, y1 - 0.2, zh], [-x + 0.06, y1 - 0.06, zh], [-x + 0.2, y1, zh], [x - 0.2, y1, zh], [x - 0.06, y1 - 0.06, zh], [x, y1 - 0.2, zh], [x, fy + 0.02, zh]], 0.04, TK.frame, 8);
-        g3tube(D, [[-x, fy + 0.45, zh], [x, fy + 0.45, zh]], 0.026, TK.frame); g3grid(D, x * 2 - 0.06, fy + 0.45, y1 - 0.04, zh, 11, 4, G3M.mesh);
-        for (const sx of SIDES) g3tube(D, [[sx * x, fy + 0.72, zh], [sx * x, fy + 0.06, zh + 0.42]], 0.024, TK.frame);
+      const { info, B, dm, level } = h, W = h.W + 0.08, D = B.detail, P = B.shell, p = truckPlan(info), { z0, z1, zr, r } = p, fy = dm.gc + 0.95, za = z0 + 0.05, zb = z1 - 0.02, zh = z0 + 0.14, x1 = W / 2, zk = zb - 1.5, top = fy + 0.055, prof = [[za, top], [zb, top], [zb, top - 0.085], [zk, fy - 0.13], [za, fy - 0.13]];
+      p.lid = fy - 0.14;
+      g3prism(P, -x1, x1, prof, G3P, { bot: G3D, skip: level ? [0] : [] });
+      const sa = z0 + 0.08, sb = zr - r - 0.17, ya = 0.5, yb = fy - 0.15, zm = (sa + sb) / 2;
+      if (level) {
+        const K = g3f('#15171a'), al = g3f('#9aa1a7'), dull = (c, ao) => ({ ...g3f(c), ao });
+        P.quad([-x1, top + 0.012, za], [-x1, top + 0.012, zb], [x1, top + 0.012, zb], [x1, top + 0.012, za], dull('#a4aab0', 0.22)); // ao נמוך: הצבע מרחוק נושא את הלכה של הרכב, והרצפה לא אמורה להבריק
+        if (level === 1) { for (const sx of SIDES) g3flat(P, sx * 0.72 - 0.18, sx * 0.72 + 0.18, za + 0.75, zb - 0.06, top + 0.022, dull('#5d636a', 0.22)); for (let k = 0; k < 8; k++) { const zz = g3l(za + 0.3, zb - 0.2, k / 7); g3flat(P, -0.52, 0.52, zz - 0.03, zz + 0.03, top + 0.022, dull('#8b9197', 0.22)); } }
+        P.box(0, dm.gc + 0.45, (z0 + z1) / 2, W * 0.5, 0.24, z1 - z0, dull('#0d0f11', 0.15)); P.box(0, fy + 0.3, zh, W * 0.92, 0.46, 0.06, G3P);
+        for (const sx of SIDES) { P.box(sx * (x1 - 0.06), (ya + yb) / 2, zm, 0.08, yb - ya, sb - sa, g3f('#343b44')); if (level === 1) { P.box(sx * (x1 - 0.02), top + 0.04, (za + zb) / 2, 0.05, 0.07, zb - za, al); P.box(sx * (x1 - 0.02), (ya + yb) / 2, zm + 0.1, 0.03, yb - ya - 0.1, 0.7, al); P.box(sx * (x1 - 0.26), r * 2 + 0.06, zr, 0.5, 0.04, r * 1.7, K); P.box(sx * W * 0.44, fy + 0.5, zh, 0.06, 0.9, 0.06, K); P.box(sx * W * 0.27, fy, z1 + 0.16, 0.44, 0.05, 0.36, al); } }
+        if (level === 1) { P.box(0, fy + 0.93, zh, W * 0.9, 0.06, 0.06, K); P.box(0, 0.42, z1 + 0.2, W * 0.8, 0.09, 0.05, g3f('#7a8188')); backQuad(P, z1 + 0.012, -W * 0.44, W * 0.44, 0.45, 0.54, g3f('#c9423a')); }
+        g3tail(h, 'round', dm.gc + 0.62, z1); return true;
       }
-      for (const sx of SIDES) g3chest(h, sx, dm.gc + 0.62, zr + r + 0.28, z1 - 0.2, 0.42, G3P);
-      if (!level) for (const sx of SIDES) { // מטף על מדף בכל צד
-        D.cyl(sx * W * 0.39, dm.gc + 0.64, zr - r - 0.42, 0.075, 0.075, 0.44, 'y', TK.redR, 10); D.cyl(sx * W * 0.39, dm.gc + 0.88, zr - r - 0.42, 0.03, 0.03, 0.06, 'y', TK.frameD, 8); D.box(sx * W * 0.39, dm.gc + 0.62, zr - r - 0.42, 0.165, 0.03, 0.165, TK.frameD); D.box(sx * W * 0.34, dm.gc + 0.42, zr - r - 0.42, 0.3, 0.04, 0.24, TK.frame);
+      truckChassis(p, info, B, { guards: false, tanks: false });
+      // רצפה: לוח מצולע, שני נתיבי גלגלים, ופרופיל אלומיניום לאורך השפה
+      const len = zb - za, zc = (za + zb) / 2;
+      D.box(0, top + 0.004, zc, W - 0.13, 0.012, len - 0.03, G3M.deck);
+      for (let k = 0, n = 15; k < n; k++) { const zz = g3l(za + 0.12, zb - 0.1, k / (n - 1)); g3flat(D, -W * 0.46, W * 0.46, zz - 0.022, zz + 0.022, top + 0.0135, G3M.deckL); g3flat(D, -W * 0.46, W * 0.46, zz + 0.022, zz + 0.04, top + 0.0135, G3M.deckD); }
+      for (const sx of SIDES) {
+        const xo = sx * (x1 + 0.004);
+        g3flat(D, sx * 0.72 - 0.18, sx * 0.72 + 0.18, za + 0.75, zb - 0.06, top + 0.017, G3M.deckD);
+        D.cbox(sx * (x1 - 0.03), top + 0.03, zc, 0.07, 0.09, len, 0.014, G3T.alu); D.box(sx * (x1 + 0.002), top - 0.03, zc, 0.01, 0.022, len - 0.02, G3T.aluD);
+        for (let k = 0; k < 6; k++) { const zz = g3l(za + 0.3, zk + 0.1, k / 5); D.cbox(xo, fy - 0.045, zz, 0.018, 0.09, 0.1, 0.006, G3T.alu); sideQuad(D, sx * (x1 + 0.0145), zz - 0.03, zz + 0.03, fy - 0.075, fy - 0.015, G3M.void); if (k < 5) sideQuad(D, xo, zz + 0.2, zz + 0.46, fy - 0.075, fy - 0.03, k % 2 ? TK.whiteR : TK.redR); }
+        for (const u of [0.03, 0.36, 0.62, 0.9]) B.lights.box(xo, u > 0.8 ? fy + 0.005 : fy - 0.095, g3l(za, zb, u), 0.02, 0.03, 0.09, G3L.aux);
+        // חצאית צד: שלושה פרופילים על עמודים, ארגז כלים באמצע
+        const hh = (yb - ya) / 3; for (let k = 0; k < 3; k++) D.cbox(sx * (x1 - 0.05), ya + hh * (k + 0.5), zm, 0.05, hh - 0.012, sb - sa, 0.016, G3T.skirt);
+        const bz = zm + 0.12, bw = 0.84, by = (ya + yb) / 2, bh = yb - ya - 0.02;
+        D.cbox(sx * (x1 - 0.2), by, bz, 0.39, bh, bw, 0.018, G3T.aluD); D.cbox(sx * (x1 - 0.004), by, bz, 0.02, bh - 0.06, bw - 0.06, 0.007, G3T.alu); D.cbox(sx * (x1 + 0.006), by + bh * 0.18, bz, 0.016, 0.07, 0.14, 0.006, G3M.satin); D.box(sx * (x1 + 0.012), by + bh * 0.18, bz, 0.016, 0.022, 0.1, G3M.chrome);
+        for (const q of [-0.3, 0.3]) D.box(sx * (x1 + 0.006), by - bh / 2 + 0.045, bz + q, 0.016, 0.05, 0.09, G3M.steelD);
+        // בוכנות: הטיה (מאחורי הגלגל) והזזה
+        const xc = sx * 0.62; g3tube(D, [[xc, 0.66, zr + 0.6], [xc, 0.84, zr + 0.98]], 0.055, G3M.gloss, 10); g3tube(D, [[xc, 0.84, zr + 0.98], [xc, 1.03, zr + 1.38]], 0.03, G3M.hydro, 8); D.cbox(xc, 1.03, zr + 1.4, 0.13, 0.12, 0.14, 0.015, G3M.steelD); D.cbox(xc, 0.65, zr + 0.58, 0.13, 0.12, 0.12, 0.015, G3M.steelD);
       }
-      g3tail(h, 'round', dm.gc + 0.71, z1);
+      // מגן ראש: לוח נמוך, מעליו מסגרת צינורות ופנסי עבודה
+      const y1 = fy + 0.92, x = W * 0.45; P.cbox(0, top + 0.24, zh, W * 0.94, 0.46, 0.05, 0.016, G3P, { bot: G3D }); for (let k = 0; k < 8; k++) backQuad(D, zh + 0.0275, (k / 8 - 0.5) * W * 0.84, ((k + 1) / 8 - 0.5) * W * 0.84, top + 0.37, top + 0.43, k % 2 ? TK.whiteR : TK.redR);
+      g3tube(D, [[-x, top, zh], [-x, y1 - 0.12, zh], [-x + 0.035, y1 - 0.035, zh], [-x + 0.12, y1, zh], [x - 0.12, y1, zh], [x - 0.035, y1 - 0.035, zh], [x, y1 - 0.12, zh], [x, top, zh]], 0.032, TK.frame, 8);
+      g3tube(D, [[-x, top + 0.62, zh], [x, top + 0.62, zh]], 0.018, TK.frame, 6);
+      for (const sx of SIDES) { g3tube(D, [[sx * x, top + 0.5, zh], [sx * x, top + 0.03, zh + 0.36]], 0.024, TK.frame, 6); D.box(sx * 0.5, y1 - 0.09, zh + 0.02, 0.03, 0.15, 0.03, TK.frame); D.cbox(sx * 0.5, y1 - 0.11, zh + 0.06, 0.17, 0.11, 0.07, 0.014, G3M.gloss); B.lights.box(sx * 0.5, y1 - 0.11, zh + 0.0975, 0.14, 0.08, 0.008, G3L.work); }
+      // כננת: תוף עם כבל, מנוע, והוו
+      const wy = top + 0.17, wz = zh + 0.3; D.cbox(0, top + 0.03, wz, 0.72, 0.04, 0.3, 0.01, TK.frame);
+      D.cyl(0, wy, wz, 0.085, 0.085, 0.38, 'x', G3M.steel, 14); for (let k = 0; k < 3; k++) D.cyl((k - 1) * 0.1, wy, wz, 0.1, 0.1, 0.05, 'x', G3M.steelD, 10); for (const sx of SIDES) D.cyl(sx * 0.2, wy, wz, 0.14, 0.14, 0.025, 'x', TK.frame, 14);
+      D.cbox(0.34, wy, wz, 0.22, 0.19, 0.2, 0.03, TK.frame); D.cyl(-0.3, wy, wz, 0.07, 0.07, 0.16, 'x', G3M.steelD, 10);
+      D.sweep([[0, wy + 0.09, wz], [0, top + 0.05, zh + 1.0], [0, top + 0.035, zh + 1.36]], [0.011, 0.011, 0.011], G3M.steelD, { seg: 5 }); D.cbox(0, top + 0.05, zh + 1.42, 0.08, 0.05, 0.14, 0.015, TK.yellow);
+      // רמפות מקופלות בקצה: שתי קורות ושלבים
+      for (const sx of SIDES) for (const o of [0]) { const cx = sx * W * 0.29, zq = z1 + 0.2, yq = top - 0.03; for (const e of SIDES) D.cbox(cx + e * 0.21, yq, zq, 0.035, 0.07, 0.46, 0.01, G3T.alu, { rx: 0.2 }); for (let k = 0; k < 5; k++) { const t = (k / 4 - 0.5) * 0.4; D.box(cx, yq + 0.012 - t * 0.2, zq + t, 0.4, 0.022, 0.034, k % 2 ? G3T.alu : G3T.aluD, 0, 0.2); } D.cyl(cx, top - 0.01, z1 + 0.0, 0.022, 0.022, 0.5, 'x', TK.frame, 8); void o; }
+      // המייצב האחורי: שתי קורות מחוררות ומדרכים ביניהן, תלוי מהשלדה
+      for (const sx of SIDES) { D.cbox(sx * 0.4, 0.55, z1 + 0.02, 0.07, 0.34, 0.08, 0.012, TK.frame, { rx: -0.3 }); D.cbox(sx * 0.72, 0.4, z1 + 0.18, 0.09, 0.06, 0.36, 0.01, G3T.aluD); }
+      D.cbox(0, 0.4, z1 + 0.36, W * 0.84, 0.1, 0.05, 0.012, G3T.aluD); for (let k = 0; k < 11; k++) backQuad(D, z1 + 0.3865, (k - 5) * 0.16 - 0.03, (k - 5) * 0.16 + 0.03, 0.38, 0.42, G3M.void);
+      D.cbox(0, dm.gc + 0.62, z1 - 0.05, W * 0.92, 0.1, 0.06, 0.014, TK.frame);
+      g3tail(h, 'round', dm.gc + 0.62, z1, { plate: [dm.gc + 0.44, z1 + 0.02] });
       return true;
     },
   },

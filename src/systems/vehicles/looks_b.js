@@ -133,7 +133,7 @@ const G2 = {
 // ==================================================================================================================
 const g3cab = (x) => ({ cab: 2, hp: 1.3, rE: 0.05, rake: 0.02, liftF: 0.04, waist: 0, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.012, haunch: 0 }, kick: 0, arcF: 0.03, arcFt: 0.3, bow: 0.15, bowL: 0.26, ...x });
 // lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed / turbo_tow — הדור החדש
-// של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — הדור הקודם: פנסים מרובעים זקופים ופס כרום. own — מה שנבנה ב-looks_b_2.js
+// של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — גרר קל על שלדת ואן. own — מה שנבנה ב-looks_b_2.js
 const G3 = {
   lighttruck: {
     top: { tyre: 0.27 },
@@ -156,13 +156,15 @@ const G3 = {
     face: { g: { w: 0.3, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0.6 }, low: { y: [0.1, 0.24], w: [0.3, 0.33], n: 2 }, plate: 0.28 },
     lamp: { hT: [[0, 0.62], [0.5, 0.86], [1, 1.12]], hB: [[0, 0.1], [0.4, 0], [1, 0.34]], ht: 1.08, hh: 0.32, hx0: 0.76 },
   },
+  // גרר קל: שלדה של ואן מסחרי — מכסה מנוע קצר, שמשה משופעת, פגוש פלסטיק אפור וקבינה צרה מהמשטח; מאחור משטח חילוץ נמוך שמתחדד אל הזנב
   tow: {
-    top: { tyre: 0.27 },
-    d: { L: 6.8, W: 2.2, H: 2.72, cabH: 2.4, cabWin: 1.22, wb: 3.85, of: 1.12, hood: 0.18, ws: 0.24, roof: 1.18, rw: 0.02, nose: 1.5, belt: 1.64, tail: 1.06, gc: 0.25, wd: 0.88, seat: 0.98 },
-    ds: { cab: null, rim: 'g3steel', dual: true, hl: 'rect', tumble: 0.03, xb: 'g3tow', own: { mirror: 1, sign: 1, beacon: 1 }, door: { c0: 0.22, c1: 1.29, y0: 1.0 }, bands: [] },
-    nu: g3cab({ zf: 0.18, pf: 4, tuck: 0.03, bl: [[0.18, 1.62], [1.8, 1.64]], winTop: 2.12, rC: 0.07, arcF: 0.02, bow: 0.06, bowL: 0.12 }),
-    face: { g: { w: 0.31, y: [0.57, 0.655], pts: [[0, 1], [1, 1]], frame: 'chrome', fill: 'bars', bar: 'silver', n: 1, logo: 0 }, plate: 0.35 },
-    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.1, hh: 0.3, hx0: 0.72 },
+    top: { tyre: 0.24 },
+    d: { L: 7.34, W: 2.12, H: 2.54, cabH: 2.3, cabWin: 2.09, wb: 4.12, of: 0.94, hood: 0.74, ws: 0.66, roof: 0.8, rw: 0.02, nose: 1.12, belt: 1.39, tail: 1.06, gc: 0.25, wd: 0.79, seat: 1.7 },
+    ds: { cab: null, rim: 'g3tow', dual: true, sit: 0.2, noHead: 1, hl: 'rect', tumble: 0.035, xb: 'g3tow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1 }, door: { c0: 1.41, c1: 2.15, y0: 0.52 }, bands: [[0, 0.44, '#1b1d20', 0]] },
+    nu: { cab: 1, lip: 1, smooth: 1, hp: 1.5, fr: [[0, 0.05], [0.2, 0.012], [0.42, 0], [0.55, 0.02], [0.8, 0.05], [0.93, 0.085], [1, 0.15]], zf: 0.5, pf: 2.7, liftF: 0.02, tuck: 0.05, waist: 0, side: { lo: [0.36, 0.36], hi: [0.82, 0.82], a: 0.022, haunch: 0 }, kick: 0, rC: 0.1, bow: 0.13, bowL: 0.4, dome: 0, lipL: 0.5, ridge: 0.2, arcF: 0.03, arcFt: 0.4,
+      bl: [[0.74, 1.35], [1.4, 1.39], [2.3, 1.4]], winTop: 2.02 },
+    face: { g: { w: 0.29, y: [0.58, 0.87], pts: [[0, 0.84], [1, 1]], frame: 'gloss', fill: 'solid', logo: 0 }, plate: 0.235 },
+    lamp: { hT: [[0, 0.78], [0.5, 0.94], [1, 1.12]], hB: [[0, 0.1], [0.45, 0], [1, 0.22]], ht: 1.06, hh: 0.32, hx0: 0.63, hx1: 0.91 },
   },
   turbo_tow: {
     like: 'turbo_flatbed',
@@ -358,6 +360,7 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   g3ring: { ar: 0.66, lip: 0.7, tyre: 'truck', sp: { n: 10, kind: 'single', wH: 0.1, wL: 0.14, dep: 0.12, th: 0.04, st: 1, pw: 1 }, face: FIN.black, side: FIN.black, lipF: FIN.gold, cap: FIN.black, ring: FIN.gold, disc: 0.7, lugs: 6, hub: 0.4 },
   g3bus: { ar: 0.64, lip: 0.66, tyre: 'truck', cover: 'bus', lipF: FIN.steel, paint: FIN.silver, lugs: 8 },
   g3steel: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.graph, paint: FIN.gunD, lugs: 6 },
+  g3tow: { ar: 0.62, lip: 0.72, tyre: 'truck', cover: 'van', lipF: FIN.silver, paint: FIN.silver, lugs: 6 },
   g3van: { ar: 0.64, lip: 0.7, tyre: 'truck', cover: 'van', lipF: FIN.white, paint: FIN.white, lugs: 6 },
   // קבוצה 4
   g4aro: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.gun, paint: FIN.gun, lugs: 10 },
