@@ -36,6 +36,7 @@ function smooth(P) {
 }
 
 // בלי פרסומת על הדופן (city/brands/wraps.js): מה שנראה בחניה הוא מה שנוסע
+const RUN_R = 120, FOLK_R = 180, [SX, SZ] = stW(20, 24); // הרציפים: אוטובוסים יוצאים ונכנסים רק כשהשחקן עד 120 מ' (הכיכר שממערב — בחוץ); הנוסעים נראים עד 150 מ' (peds/standers.js)
 const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null; if (o) o.userData.noWrap = true; return vid; };
 
 /** הרכבים שבעולם, לתוך מערך קבוע (בלי הקצאה לכל רכב בכל צעד) */
@@ -57,7 +58,7 @@ function createGates(ctx, call) {
 
 export function createLive(ctx) {
   const V = () => ctx.api('vehicles'), C = () => ctx.api('city'), call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
-  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], far = [] /* הרכבים שבתנועה, לשכבה הרחוקה של traffic/farcars.js */, empty = {}; const buf = []; let seenT = 0, next = 6, folk = null, time = 0, last = null, off = false;
+  const rng = ctx.rng ? ctx.rng('depots') : { next: Math.random }, rnd = (a, b) => a + (b - a) * rng.next(), runs = [], far = [] /* הרכבים שבתנועה, לשכבה הרחוקה של traffic/farcars.js */, empty = {}; const buf = []; let folkN = 0, seenT = 0, next = 6, folk = null, time = 0, last = null, off = false;
   const slotsOf = (id) => { const S = SITES[id], L = C().parkedSlots ? C().parkedSlots() : []; return L.filter((s) => s.place === id && S.pick(s)); }, held = (s) => Object.values(empty).some((l) => l.includes(s)) || runs.some((r) => r.slot === s);
 
   function begin(id, slot, dir) {
@@ -117,10 +118,10 @@ export function createLive(ctx) {
       time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
       if (runs.length) { if (--seenT <= 0) { seenT = 5; cars(V(), buf); } /* מי בדרך: פעם ב-5 צעדים */ const list = buf, p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) step(r, dt, list, foot); }
       if (!site || off) return; if (site === STATION.id && !folk) people();
-      if ((next -= dt) <= 0) { const p = call('player', 'position'), S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
+      if ((next -= dt) <= 0) { const p = call('player', 'position'); if (site === STATION.id && p && Math.hypot(p.x - SX, p.z - SZ) > RUN_R) { next = 1; return; } const S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
         const dir = E.length && (E.length > 1 || rng.next() < 0.6) ? 'in' : 'out', f = SITES[site].in({ x: 0, z: 0, h: 0, L: 6 })[0].p[0]; if (dir === 'in' && p && Math.hypot(p.x - f[0], p.z - f[1]) < 45) { next = 8; return; } send(site, dir, p); }
     },
-    frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), near = last === STATION.id && cam && cam.layers.isEnabled(0); folk.group.visible = !!near; if (near) folk.frame(call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
+    frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), d = cam ? Math.hypot(cam.position.x - SX, cam.position.z - SZ) : 1e9, near = last === STATION.id && d < FOLK_R && cam.layers.isEnabled(0), was = folk.group.visible; folk.group.visible = near; if (near && (d < 70 || !was || ++folkN % 4 === 0)) folk.frame( /* רחוק: פעם ב-4 פריימים */call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
     dispose() { clear(); gates.dispose(); wash.dispose(); if (folk) { call('render', 'remove', folk.group); folk.dispose(); } },
   };
 }
