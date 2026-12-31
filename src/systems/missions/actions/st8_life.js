@@ -11,8 +11,8 @@ import { nroad } from '../../../shared/north.js';
 import { VILLAGE, GATE } from '../../../shared/north8.js';
 
 // ---------- הקו: ימין הדרך (1.6 מ'), עיגול סביב העץ, חזרה, ופנייה במזרח ----------
-const SIDE = 1.6, TREE = 6.2, TURN = 6.6, OVER = 70;
-export const LOOP = (() => {
+const WIDTH = 1.6, YIELD = 2.9, TREE = 6.2, TURN = 6.6, OVER = 70;
+const line = (SIDE) => {
   const C = []; for (const id of ['n8a', 'n8b', 'n8c', 'n8d']) for (const p of nroad(id).pts) { const q = C[C.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.5) C.push(p); }
   const L = runLengths(C), all = L[L.length - 1], go = [], back = [], O = pointAlong(C, 27);
   for (let s = 27; s < all - 15; s += 4) { const p = pointAlong(C, s), w = 0.25 + (SIDE - 0.25) * Math.max(0, Math.min(1, (Math.hypot(p.x - GATE.x, p.z - GATE.z) - 11) / 11)), c = Math.cos(p.heading) * w, z = Math.sin(p.heading) * w; // בשער: באמצע
@@ -21,7 +21,8 @@ export const LOOP = (() => {
   const P = [...go], n0 = P.length; arc(VILLAGE, TREE, 40, -268, P); const n1 = P.length; P.push(...back.reverse().slice(0, -2)); const n2 = P.length; arc(O, TURN, 170, -30, P); P.push(P[0].slice());
   const S = runLengths(P), len = S[S.length - 1], ext = P.slice(); for (let i = 1; S[i] < OVER; i++) ext.push(P[i].slice());
   return { pts: ext, len, slow: [[S[n0 - 1] - 14, S[n1] + 6], [S[n2 - 1] - 6, len + 4]] }; // slow: ברחבה ובפנייה נוסעים לאט
-})();
+};
+export const LOOP = line(WIDTH), AWAY = line(YIELD); // AWAY — אותו קו, קרוב לשוליים: כשיוסף נוהג מולם באמצע הדרך. קודם שני הרכבים עצרו זה מול זה ונשארו שם
 const CARS = [['oldpickup', '#4f7d5a', 7.4], ['citivan', '#eceae2', 7.8], ['wagon', '#2f6fa8', 8.2]];
 const BUSY = /^m(3[7-9]|4[0-2])$/;
 let gate = null; // בשער יש מקום לרכב אחד: מי שהגיע ראשון עובר, והשני מחכה לפניו
@@ -33,7 +34,11 @@ function gateTurn(V, c, v) {
 }
 let cars = [], wait = 0, acc = 0, gone = false;
 
-const slowAt = (s) => LOOP.slow.some(([a, b]) => s > a && s < b);
+function oncoming(ctx, v) { // יוסף נוהג ובא ממול, קרוב לדרך
+  const P = ctx.api('player'); if (!P.vehicle || !P.vehicle()) return false; const q = P.position(), dx = q.x - v.x, dz = q.z - v.z, f = dx * Math.sin(v.heading) - dz * Math.cos(v.heading), r = Math.abs(dx * Math.cos(v.heading) + dz * Math.sin(v.heading));
+  return Math.cos(q.heading - v.heading) < 0.5 && f > -5 && f < 60 && r < 28; // גם מעבר לעיקול
+}
+const slowAt = (s, L) => L.slow.some(([a, b]) => s > a && s < b);
 function clearAhead(ctx, V, v, me) { // כמה מטרים פנויים לפני הרכב
   const sn = Math.sin(v.heading), cs = Math.cos(v.heading); let free = 99;
   const look = (x, z, half) => { const dx = x - v.x, dz = z - v.z, f = dx * sn - dz * cs, r = Math.abs(dx * cs + dz * sn); if (f > 0 && f < 24 && r < 1.5 + half) free = Math.min(free, f - 2.4 - half); };
@@ -44,14 +49,16 @@ function clearAhead(ctx, V, v, me) { // כמה מטרים פנויים לפני 
 }
 function put(ctx, V, p) {
   const i = cars.length; let s = ((i + 0.35) * LOOP.len) / CARS.length;
-  for (let k = 0; k < 40; k++, s += 25) { const q = pointAlong(LOOP.pts, s % LOOP.len); if (Math.hypot(q.x - p.x, q.z - p.z) > 130 && !cars.some((c) => { const o = V.get(c.vid); return o && Math.hypot(o.x - q.x, o.z - q.z) < 60; })) { const [type, color, speed] = CARS[i], vid = V.spawn(type, { x: q.x, z: q.z, heading: q.heading }, { driver: 'ai', color }); if (vid) cars.push({ vid, speed, drv: createDriver(LOOP.pts, { speed, startS: s % LOOP.len }) }); return; } }
+  for (let k = 0; k < 40; k++, s += 25) { const q = pointAlong(LOOP.pts, s % LOOP.len); if (Math.hypot(q.x - p.x, q.z - p.z) > 130 && !cars.some((c) => { const o = V.get(c.vid); return o && Math.hypot(o.x - q.x, o.z - q.z) < 60; })) { const [type, color, speed] = CARS[i], vid = V.spawn(type, { x: q.x, z: q.z, heading: q.heading }, { driver: 'ai', color }); if (vid) cars.push({ vid, speed, line: LOOP, drv: createDriver(LOOP.pts, { speed, startS: s % LOOP.len }) }); return; } }
 }
+const nearS = (L, s0, v) => { let b = s0, bd = 1e9; for (let s = Math.max(0, s0 - 30); s < s0 + 30; s += 1.5) { const q = pointAlong(L.pts, s), d = Math.hypot(q.x - v.x, q.z - v.z); if (d < bd) { bd = d; b = s; } } return b; };
 function drive(ctx, V, dt, p) {
   cars = cars.filter((c) => { const v = V.get(c.vid); return v && v.driver === 'ai'; }); // השחקן לקח אותו, או שנהרס: כבר לא שלנו
   for (const c of cars) {
     const v = V.get(c.vid); let s = c.drv.progress();
-    if (s > LOOP.len + OVER * 0.4) { s -= LOOP.len; c.drv = createDriver(LOOP.pts, { speed: c.speed, startS: s }); }
-    const free = gateTurn(V, c, v) ? clearAhead(ctx, V, v, c.vid) : 0, want = Math.min(slowAt(s) ? 3.4 : c.speed, Math.max(0, (free - 2.5) * 0.8)), out = c.drv.control(v, dt, want);
+    const L = oncoming(ctx, v) ? AWAY : LOOP; if (L !== c.line) { s = nearS(L, (s / c.line.len) * L.len, v); c.line = L; c.drv = createDriver(L.pts, { speed: c.speed, startS: s }); }
+    if (s > L.len + OVER * 0.4) { s -= L.len; c.drv = createDriver(L.pts, { speed: c.speed, startS: s }); }
+    const free = gateTurn(V, c, v) ? clearAhead(ctx, V, v, c.vid) : 0, want = Math.min(slowAt(s, L) ? 3.4 : L === AWAY ? Math.min(5, c.speed) : c.speed, Math.max(0, (free - 2.5) * 0.8)), out = c.drv.control(v, dt, want);
     if (want < 0.6) { out.controls.throttle = 0; out.controls.brake = 1; }
     V.setControls(c.vid, out.controls); if (out.teleport && Math.hypot(v.x - p.x, v.z - p.z) > 70) V.teleport(c.vid, out.teleport);
   }
