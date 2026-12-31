@@ -642,6 +642,14 @@ export default function create() {
     return brake || steer ? { brake, steer } : null;
   }
 
+  // המקום של כל ניידת רודפת לפי המרחק מהשחקן (0 — הקרובה)
+  const _rk = [];
+  function rankUnits(P) {
+    _rk.length = 0;
+    for (const u of units.values()) if (u.role === 'chase' || u.role === 'intercept') { u.rankD = dist(u, P); _rk.push(u); } else u.rank = 0;
+    _rk.sort((a, b) => a.rankD - b.rankD || a.seq - b.seq);
+    for (let i = 0; i < _rk.length; i++) _rk[i].rank = i;
+  }
   function driveUnit(u, v, P, dt) {
     if (u.role === 'block') {
       V().setControls(u.vid, v.speed > 0.8 ? { brake: 1 } : { handbrake: 1 });
@@ -674,6 +682,8 @@ export default function create() {
         let close = d < 22 ? (g.pit ? C.drive.pitClose ?? 2.2 : 0.8) : lerp(C.drive.match, 14, clamp((d - 22) / C.drive.catchUp, 0, 1));
         if (t < (u.backT || 0) && d < 30) close = -2.5;
         vT = Math.min(vCap, Math.max(base, pS + close));
+        // לכל היותר levels.near ניידות צמודות למי שנוסע; השאר נשארות במרחק wave.back ומגיעות בגלים. כולן צמודות — אי אפשר לשבור קשר עין
+        if (u.rank >= lv('near') && pS > 8 && d < C.drive.wave.back) vT = Math.min(vT, Math.max(6, pS * C.drive.wave.slow));
         // חסימה מלפנים: לא נגיחה חזיתית — מאטים ונעמדים בדרך
         if (g.block) vT = Math.min(vT, clamp((d - 12) * 0.5, 0, 10));
         // השחקן עוצר — מתקרבות ועוצרות לידו (מעצר)
@@ -1305,6 +1315,7 @@ export default function create() {
       const pf2 = scenario ? performance.now() : 0;
       // השחקן עומד כבר שנייה: ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת נתקעה בפנייה ולא הגיעה אליו אף פעם). ברגע שהוא
       // נוסע — כמו בגרסה 3.2: בכוח מלא הניידות נצמדו אליו, ומ-5 כוכבים כמעט אי אפשר היה לברוח
+      if (tick % 15 === 0) rankUnits(P);
       stoodT = level > 0 && Math.abs(P.speed) < 3 ? stoodT + dt : 0;
       const keen = stoodT > 1;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
