@@ -550,7 +550,7 @@ export default function create() {
       towing: null, towedBy: null, towK: 1, towZ0: 0, towX0: 0, towBack: 0, towRoll: 0, towRX: 0, towRZ: 0, towRH: 0, towFlip: false, towP0: null, towQ0: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
-      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
+      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _fine: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
       hoist: 0, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
@@ -677,9 +677,8 @@ export default function create() {
       }
       return best;
     },
-    /** רכב תנועה רגיל: מותר לחשב אותו בקצב נמוך כשהוא רחוק (SLOW). תקף לשנייה וחצי; on=false — מיד לא */
-    easy(id, on = true) { const v = list.get(id); if (v) v.easyT = on ? simT + 1.5 : -1; },
-    isSlow: (id) => { const v = list.get(id); return !!v && v._slow === true; },
+    /** רכב תנועה רגיל: מותר לחשב אותו בקצב נמוך כשהוא רחוק (SLOW). תקף לשנייה וחצי; on=false — מיד לא; 'simple' — רק פיזיקה פשוטה, בכל צעד (ניידת: צעד גס מכניס אותה לקירות בפנייה) */
+    easy(id, on = true) { const v = list.get(id); if (v) { v.easyT = on ? simT + 1.5 : -1; v._fine = on === 'simple'; } },
     slowStats() { let n = 0, full = 0; for (const v of list.values()) { if (v._slow) n++; if (v.tier === 'full' && !v.sleep) full++; } return { slow: n, full }; },
     setControls(id, c) {
       const v = list.get(id);
@@ -1169,7 +1168,7 @@ export default function create() {
     }
     const cand = _cand;
     cand.length = 0;
-    let cx = 0, cz = 0, cl = 0; { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; if (c) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; } } // המבט, במישור הרחוב
+    let cx = 0, cz = 0, cl = 0; { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; if (c && c.matrixWorld) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; } } // המבט, במישור הרחוב
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
@@ -1420,7 +1419,7 @@ export default function create() {
       ground.setCurrent(null);
       if (v.rig) v.rig.step(v, dt, E); // r5-careers: רכב עם נהיגה משלו (setRig)
       else if (v.tier === 'full') stepFull(v, dt, E);
-      else if (v._slow && (stepNo + numOf(v)) % SLOW.N === 0) { // הצעדים מפוזרים: כל רכב בתורו
+      else if (v._slow && !v._fine && (stepNo + numOf(v)) % SLOW.N === 0) { // הצעדים מפוזרים: כל רכב בתורו
         readSlow(v, v._s0 || (v._s0 = new Float64Array(8))); stepSimple(v, dt * SLOW.N + v._skipDt, E); v._sk = v._rest ? 0 : 1;
       } else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;

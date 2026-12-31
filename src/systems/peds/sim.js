@@ -1049,7 +1049,7 @@ export function createPedSim(ctx) {
   const SL_N = 6;
   function stepAll(dt, px, pz) {
     let cx = 0, cz = 0, cl = 0; const c = api('render').camera();
-    if (c) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; }
+    if (c && c.matrixWorld) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; }
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
       if (a._k > 0) {

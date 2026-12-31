@@ -851,7 +851,7 @@ export default function create() {
     //    הפקודות האחרונות (setControls) נשארות ב-vehicles, ו-s/x/z מתקדמים בקירוב לפי המהירות (לרכבים שמאחור).
     //    דטרמיניסטי: לפי stepNo + id והמרחק מהשחקן.
     const farK = lowQ() ? TIER.farLow : TIER.far;
-    { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; VC.on = false; if (c) { const e = c.matrixWorld.elements, l = Math.sqrt(e[8] * e[8] + e[10] * e[10]); if (l > 0.3) { VC.on = true; VC.x = -e[8] / l; VC.z = -e[10] / l; } } }
+    { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; VC.on = false; if (c && c.matrixWorld) { const e = c.matrixWorld.elements, l = Math.sqrt(e[8] * e[8] + e[10] * e[10]); if (l > 0.3) { VC.on = true; VC.x = -e[8] / l; VC.z = -e[10] / l; } } }
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
       a.udt += dt;

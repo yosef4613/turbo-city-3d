@@ -1259,12 +1259,9 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      let dtU = dt;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
-        // ניידת סיור (לא מרדף): רחוק היא בקצב נמוך (vehicles: easy), וגם ההגה שלה מחושב פעם בשלושה צעדים
-        const W = V(), calm = u.role === 'patrol' && level === 0 && !!W.easy; if (W.easy) W.easy(u.vid, calm); // (בגיבוי של הרכבים אין קצב נמוך)
-        if (calm && W.isSlow(u.vid)) { u.lagT = (u.lagT || 0) + dt; if ((tick + u.seq) % 3) continue; dtU = u.lagT; } else dtU = dt;
-        u.lagT = 0; driveUnit(u, u.v, P, dtU);
+        const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
+        driveUnit(u, u.v, P, dt);
       }
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
