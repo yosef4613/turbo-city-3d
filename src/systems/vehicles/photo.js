@@ -13,7 +13,7 @@ import { mkInfo, resolveType, baseOf } from './specs.js';
 import { LOOK } from './geo.js';
 import { deser } from './geo_unpack.js';
 import { packGeo } from './geo_pack.js';
-import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, swapNightK, tuneLook, LG } from './materials.js';
+import { paintMaterial, glassMaterial, detailMaterial, lightMaterial, glowMaterial, fallbackEnv, swapNightK, tuneLook, bindDoors, LG } from './materials.js';
 import { tuneOf } from './tune.js';
 import { lightingAt } from '../render/sun.js';
 import { buildAircraft } from './air/models.js';
@@ -152,7 +152,7 @@ function create(ctx) {
       D.wheels.forEach((w, i) => { _m.makeRotationY((w.front ? 0.3 : 0) * (info.form ? 0 : 1) + (w.left ? Math.PI : 0)); _r.makeRotationX(0); _m.multiply(_r); _m.setPosition(w.x, w.y, w.z); wheels.setMatrixAt(i, _m); });
       grp.add(wheels);
     }
-    if (D.door) { const hz = D.door[0] - info.len / 2, hx = D.doorHx || 0; paint.userData.U.uDoor.value.set(hz, hx, 0, 0); glassM.userData.U.uDoor.value.set(hz, hx, 0, 0); }
+    bindDoors(D.hinge, paint, glassM, lightM);
     const U = lightM.userData.U.uL.value; U.fill(0); U[LG.aux] = 0.2; // פנסים כבויים = רכב ריק (look.js: בלי נהג)
     if (info.sc) grp.scale.set(info.sc[0], info.sc[1], info.sc[2]);
     if (boat) grp.position.y = (info.b && info.b.draft) || 0; // סירה — על המבדוק, השוקע מעל הקרקע

@@ -6,7 +6,7 @@
 //   ובודקים שהמערכת חיה, שהמשימה פעילה באותו שלב, ושאפשר לגמור אותו משם. --finish=last: רק מהשמירה האחרונה. --fresh: גם בדף חדש, שמירה אחת לשלב
 // --made — מצבים מורכבים (כל צירוף, גם כאלה שהמשחק לא מגיע אליהם). הם לא תופסים תקלה שמופיעה רק ליד היעד: m21.s2 אחרי שהכול הונח עברה שם
 // --from=תיקייה — שמירות שנרשמו כשנהגו במקשים מההתחלה עד הסוף (human/play.mjs --snap=תיקייה)
-// שימוש: node tests/missions/load_sweep.mjs --no-build [--dist=] [--ids=m21,g3] [--part=1/3] [--made [--quick]] [--finish=last] [--fresh] [--json=קובץ]
+// שימוש: node tests/missions/load_sweep.mjs --no-build [--dist=] [--ids=m21,g3] [--part=1/3] [--made [--quick]] [--finish=last] [--fresh | --fresh=mission — רק שלב אחד בכל משימה] [--json=קובץ]
 import fs from 'node:fs';
 import path from 'node:path';
 import { openB, ROOT } from './breaker/lib.mjs';
@@ -94,7 +94,7 @@ await boot();
 const reopen = async () => { for (const e of h.errors.splice(0).slice(0, 3)) console.log('   ' + e.slice(0, 700)); await h.close(); h = await openB({ dist }); await boot(); };
 const real = !argv.includes('--made'), fin = opt('finish') || 'all', fresh = argv.includes('--fresh');
 const say = (step, r) => { bad.push({ step, ...r }); console.log(`✗ ${step} · ${r.name} — ${r.why}`.slice(0, 300)); };
-const quiet = (r) => { const e = h.errors.splice(0).filter((x) => /\[missions\]|pageerror/.test(x)); if (e.length && !r.why) r.why = 'שגיאה בקונסול: ' + e[0].slice(0, 200); return r; }; // שגיאה שהמגן עצר — עדיין תקלה
+const quiet = (r) => { const e = h.errors.splice(0).filter((x) => /\[missions\]|pageerror/.test(x)); if (e.length) { console.log('   ' + e[0].slice(0, 900)); if (!r.why) r.why = 'שגיאה בקונסול: ' + e[0].slice(0, 200); } return r; }; // שגיאה שהמגן עצר — עדיין תקלה
 // --from=תיקייה: שמירות שנרשמו בנהיגה אמיתית במקשים (human/play.mjs --snap=תיקייה)
 const from = opt('from');
 for (const f of from ? fs.readdirSync(from).filter((x) => x.endsWith('.json') && (!opt('ids') || ids.includes(x.slice(0, 3)))).sort() : []) {
@@ -115,7 +115,7 @@ for (const id of real && !from ? ids : []) {
     for (let k = 0; k < S.length; k++) {
       const f = !o.why && (fin === 'all' || k === S.length - 1), r = quiet(await h.ev(([k, f]) => SW.loadReal(k, f), [k, f])); n++; if (r.why) say(step, r); if (r.dead) { await reopen(); await put(); }
     }
-    if (fresh) { // כמו מחר בבוקר: דף חדש, ואותה שמירה
+    if (fresh || (argv.includes('--fresh=mission') && i === COUNT[id] >> 1)) { // כמו מחר בבוקר: דף חדש, ואותה שמירה
       await reopen(); await put(); const k = Math.floor(S.length / 2), r = quiet(await h.ev(([k, f]) => SW.loadReal(k, f), [k, !o.why])); n++; r.name = 'דף חדש · ' + r.name; if (r.why) say(step, r); if (r.dead) await reopen();
     }
   }

@@ -134,6 +134,13 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     /** קנייה בלי סיבה חוזרת (סיפור, בדיקות) */
     buyBusiness: (id) => take(id),
     /** התואר עכשיו והבא: {owned, title, from, next: {n, title, bonus} | null} */
+    /** מה שבבעלות עכשיו — המקור היחיד לכרטיס הכסף ולטלפון: {list, extra, n, rate (לשעה), waiting (בקופות)} */
+    holdings() {
+      const own = api.businesses().filter((b) => b.owned), sum = (k) => own.reduce((a, b) => a + (b[k] || 0), 0);
+      // extra — פארק הטיילת (r8-park): נקנה ונאסף בקופה שלו. נספר עם כולם, אבל לא נאסף מהטלפון
+      const F = call('city', 'funpark'), extra = F && F.own('park') ? [{ id: 'funpark', name: F.park.name, owned: true, income: F.manage.income(), till: F.manage.till(), cap: F.manage.income() * 16, colors: { accent: '#ef5a4c' } }] : [];
+      return { list: own, extra, n: own.length + extra.length, rate: sum('income') + extra.reduce((a, b) => a + b.income, 0), waiting: sum('till') };
+    },
     standing() {
       const M = C.milestones, cur = M[reached - 1];
       return { owned: owned(), title: cur ? cur.title : null, from: cur ? cur.n : 0, next: M[reached] || null };

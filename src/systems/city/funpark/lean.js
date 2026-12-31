@@ -17,8 +17,9 @@ export function leanWalls(mesh) {
     const a = I[t], b = I[t + 1], c = I[t + 2]; A.fromArray(P, a * 3);
     (Q[a * 4] < 8.5 && B.fromArray(P, b * 3).sub(A).cross(C.fromArray(P, c * 3).sub(A)).length() > 0.24 ? big : rest).push(a, b, c);
   }
-  I.set(big, 0); I.set(rest, big.length); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, I.length);
-  mesh.onBeforeShadow = () => g.setDrawRange(0, big.length); mesh.onAfterShadow = () => g.setDrawRange(0, I.length);
-  mesh.userData.shadowTris = big.length / 3;
+  const all = I.length, cast = big.length; // מספרים ולא המערכים: אחרי ההעלאה המערך יוצא מהזיכרון, והאורך שלו 0 (render/keep.js)
+  I.set(big, 0); I.set(rest, big.length); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, all);
+  mesh.onBeforeShadow = () => g.setDrawRange(0, cast); mesh.onAfterShadow = () => g.setDrawRange(0, all);
+  mesh.userData.shadowTris = cast / 3;
   return mesh;
 }

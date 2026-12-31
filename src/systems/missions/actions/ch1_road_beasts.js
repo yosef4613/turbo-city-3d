@@ -166,7 +166,8 @@ export function melons(ctx, b) {
   let q = null, W = null; for (let m = from; m < from + 90 && !q; m += 10) { const x = ctx.ahead(m, 0), w = x && roadAt(E, x.x, x.z); if (x && w && !w.bridge) { const c = rel(x, w.lane, 0); if (!V.nearest(c.x, c.z, 9)) { q = x; W = w; } } }
   if (!q || R.lens[R.lens.length - 1] - q.s < 150) return null;
   const c = roadCar(E, 'workpickup', R.path, q.s, W.lane, { color: BT ? 0xf2f2ee : 0x3f7f4a, speed: 6 }); if (!c) return null;
-  const N = BT ? 18 : 16, LOAD = BT ? 19 : 30, /* אבטיח אמיתי: 28–34 ס"מ, ולכן יותר מהם */ r = rand(19 + Math.round(q.x)), mp = BT ? null : melonPart(), one = BT ? BTN.map(buttonPart) : null, T = [], pc = (i) => (BT ? one[i % 7] : mp); let crushed = 0, told = false; for (let i = 0; i < N; i++) T.push(pc(i)); for (let i = 0; i < N; i++) T.push(BT ? snapPart(BTN[i % 7]) : splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(pc(i)); T.push(crate());
+  const N = BT ? 18 : 16, LOAD = BT ? 19 : 30, // אבטיח אמיתי: 28–34 ס"מ, ולכן יותר מהם
+    r = rand(19 + Math.round(q.x)), mp = BT ? null : melonPart(), one = BT ? BTN.map(buttonPart) : null, T = [], pc = (i) => (BT ? one[i % 7] : mp); let crushed = 0, told = false; for (let i = 0; i < N; i++) T.push(pc(i)); for (let i = 0; i < N; i++) T.push(BT ? snapPart(BTN[i % 7]) : splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(pc(i)); T.push(crate());
   let at = { x: q.x, z: q.z }, fl = flock(E, 'road-melons', at, T, N), t = 0, ph = 'drive', drop = 0, dt0 = 0, near = 999, center = null, away = 0; const L = [], sp = V.spec('workpickup'), OUT = V.object3d(c.vid);
   function crate() { const K = part(), w = 0.82, l = 1.12, col = 0xb98a4e; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) K.add(G.box(0.05, 0.13, l * 2), col, [s * w, 0.1 + k * 0.17, 0]).add(G.box(w * 2, 0.13, 0.05), col, [0, 0.1 + k * 0.17, s * l]); return K; }
   for (let i = 0; i < N; i++) { fl.hide(i); fl.hide(N + i); }

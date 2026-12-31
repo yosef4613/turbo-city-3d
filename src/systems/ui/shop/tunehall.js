@@ -114,7 +114,7 @@ export function createTuneHall(U, ctx) {
   const changed = () => !!S.V.car && JSON.stringify(look(S.cur)) !== JSON.stringify(look(null, {}, new Set()));
   function big(wait = 0) {
     clearTimeout(S.bigT); if (!photo || !S.V.car) return; const car = S.V.car, ch = changed();
-    E.inset.classList.toggle('on', ch); E.tag.textContent = !ch ? 'הרכב שלך' : S.before ? 'לפני' : 'אחרי'; E.tag.className = 'th-tag' + (ch && !S.before ? ' new' : '');
+    E.inset.classList.toggle('on', ch); E.tag.textContent = !ch ? (car.id ? 'הרכב שלך' : 'הרכב הזה') : S.before ? 'לפני' : 'אחרי'; E.tag.className = 'th-tag' + (ch && !S.before ? ' new' : '');
     S.bigT = setTimeout(() => { if (!S.on) return; const view = S.cur ? S.cur.view : 'side', base = look(null, {}, new Set()), now = look(S.cur);
       photo.turn({ type: car.type, color: car.color, custom: S.before ? base : now, look: view }, E.big);
       if (ch) photo.shot({ type: car.type, color: car.color, custom: S.before ? now : base, view }, E.old); E.inset.lastChild.textContent = S.before ? 'אחרי' : 'לפני';

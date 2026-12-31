@@ -36,6 +36,7 @@ function run({ dur, wait = 0, never = false, sync = false }) {
   ok('בתוך שיחה — בלי הפסקה ארוכה', at.length === 5 && gap(1) < 1 && gap(2) < 1, JSON.stringify(at.map(([w, x]) => [w, +x.toFixed(1)])));
   ok('שיחה עם מישהו אחר — רק אחרי שהקודמת נסגרה', at.length === 5 && gap(3) > 2.2 && gap(4) > 2.2);
 }
+{ const c = createComms({ api: () => ({}), chars: new Map([['yoni', { short: 'יוני' }]]) }); ok('דמות של במה בלי שם לא מוצגת כמזהה פנימי', c.charName('m21_t1') === 'האיש' && c.charName('yoni') === 'יוני' && c.charName('הסוחר') === 'הסוחר', c.charName('m21_t1')); }
 // הרמז לפי המקש של השלב (m01: "R — הדלק את הרדיו", יושבים ברכב)
 {
   ok('עומדים על היעד — הרמז לא ריק', /ממש לידך: היכנס/.test(autoHelp({ step: { type: 'home_hold' }, target: { x: 1, z: 1, label: 'הדלת' }, need: '', where: '', pos: { x: 0, z: 0, heading: 0 }, objective: 'היכנס הביתה בדלת' })));

@@ -459,7 +459,7 @@ const chaseStage = (k) => {
       const out = st.drv.control(v, dt, want);
       brake += ((out.controls.brake > 0.1 || want < Math.abs(v.speed) - 1 ? 1 : 0) - brake) * Math.min(1, dt * 8);
       V.setControls(st.vid, out.controls);
-      if (out.teleport && d > 30) V.teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 30 || out.jam > 1)) V.teleport(st.vid, out.teleport);
     }
     if (lamp) lamp.set(1, brake);
     // "רחוק מדי" — רק אחרי הגשר, ורק אחרי 15 שניות רצופות

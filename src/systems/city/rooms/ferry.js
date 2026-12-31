@@ -66,7 +66,7 @@ export default (place) => {
       { id: 'mate', role: 'worker', v: 3, room: 'captain', at: [11.6, -0.65, PI], do: 'type', extra: true },
     ],
     actions: [
-      { id: 'buy', room: 'hall', at: [5.5, -7.4], r: 1.5, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `לקנות כרטיס לאי — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + say(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('cash', `ההפלגה הבאה ${say(R)}. הכרטיס אצלך, לא לאבד.`); return; } if (buyTicket(R, 'city')) R.say('cash', `כרטיס אל ${SIDES.isle.name}. הבאה ${say(R)}.`); } },
+      { id: 'buy', room: 'hall', at: [5.5, -7.4], r: 1.5, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `לקנות כרטיס לאי — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + say(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('cash', `ההפלגה הבאה ${say(R)}. עולים במזח: יוצאים בדלת, שמאלה ושוב שמאלה.`, 6); return; } if (buyTicket(R, 'city')) R.say('cash', `כרטיס אל ${SIDES.isle.name}. הבאה ${say(R)}. המזח: יוצאים בדלת, שמאלה ושוב שמאלה. סימנתי לך במפה.`, 7); } },
       { id: 'sailb', room: 'hall', at: [-7.4, -6.6], r: 1.3, text: 'לקרוא בלוח ההפלגות', run: (R) => { R.shot({ x: -5.2, y: 2.4, z: -6.6, fov: 48 }, { x: -8.9, y: 2.6, z: -6.6 }, 4); } },
       { id: 'mini', room: 'hall', at: [0.4, -3.8], r: 1.5, text: 'להפליג את הדגם', run: (R) => { boost = 7; R.sfx('boatHorn', { volume: 0.25 }); R.shot({ x: 0.6, y: 2.1, z: -3.2, fov: 50 }, { x: 0, y: 0.9, z: -5.4 }, 5); } },
       { id: 'sit', room: 'hall', at: [5.6, -2.0], r: 1.2, text: 'לשבת ולחכות', run: (R) => R.sit({ x: 5.88, z: -1.2, yaw: 0, outX: 5.88, outZ: -2.1 }) },

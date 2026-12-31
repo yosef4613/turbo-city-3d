@@ -11,7 +11,7 @@ export function createPointer(root, api) {
   svg.setAttribute('viewBox', '0 0 48 48'); path.setAttribute('d', 'M24 45 L5 20 H16 V4 H32 V20 H43 Z'); svg.append(path);
   const text = h('span', { class: 'pt-t' }), el = h('div', { class: 'missionptr hide-cine', 'aria-hidden': 'true' }, svg, text);
   root.append(el);
-  let q = null, shown = false, txt = '', cls = '', rot = null;
+  let q = null, shown = false, txt = '', cls = '', rot = null, under = false;
   const show = (on) => { if (on !== shown) { shown = on; el.classList.toggle('on', on); } };
   return {
     set(p) { q = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? p : null; if (!q) show(false); },
@@ -33,6 +33,9 @@ export function createPointer(root, api) {
       if (edge) { sx *= EDGE / r; sy *= EDGE / r; sy = Math.max(-0.52, sy); } // למטה יש הנחיה וכתוביות
       const W = root.clientWidth || innerWidth, Hh = root.clientHeight || innerHeight;
       el.style.transform = `translate(${((sx + 1) * W * 0.5).toFixed(1)}px, ${((1 - sy) * Hh * 0.5).toFixed(1)}px)`;
+      // בראש המסך עומד כרטיס המשימה: שם הכיתוב יורד אל מתחת לחץ, ולא מכסה את ההוראה
+      const low = Math.abs(sx) < 0.34 && ((1 - sy) * Hh) / 2 < Hh * 0.13 + (q.loud ? 150 : 90);
+      if (low !== under) { under = low; el.classList.toggle('under', low); }
       const a = edge ? Math.round((Math.atan2(sx, -sy) * 180) / Math.PI) : 0; // החץ מצביע למטה; 0 — אל המקום שמתחתיו
       if (a !== rot) { rot = a; svg.style.transform = `rotate(${-a}deg)`; }
       const t = (q.label ? q.label + ' · ' : '') + metres(d), c = (q.loud ? 'loud ' : '') + (edge ? 'edge' : '');

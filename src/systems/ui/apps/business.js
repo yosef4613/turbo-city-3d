@@ -117,12 +117,10 @@ export default function create(K) {
   }
 
   function summary(all) {
-    const own = all.filter((b) => b.owned);
-    const inc = own.reduce((a, b) => a + (b.income || 0), 0);
-    const waiting = own.reduce((a, b) => a + (b.till || 0), 0);
+    const { list: own, rate: inc, waiting, extra = [] } = U.api('economy', 'holdings') || { list: [], rate: 0, waiting: 0 }; // אותו מקור כמו כרטיס הכסף
     const netAll = own.reduce((a, b) => a + net(b), 0);
     const stat = (label, val, cls) => h('div', { class: 'bz-stat' + (cls ? ' ' + cls : '') }, h('small', { text: label }), h('b', {}, val));
-    const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + '/' + all.length });
+    const all10 = h('bdi', { dir: 'ltr', class: 'num', text: own.length + extra.length + '/' + (all.length + extra.length) });
     const b2 = btn(waiting > 0 ? 'אסוף הכול מרחוק' : 'הקופות ריקות', () => collectAll(), 'primary bz-collect-all' + (waiting > 0 ? '' : ' dis'), 'coin');
     if (waiting <= 0) b2.disabled = true;
     const st = U.api('economy', 'standing'), nx = st && st.next;
@@ -131,6 +129,7 @@ export default function create(K) {
       h('div', { class: 'meter' }, h('i', { style: { width: Math.round(nx ? Math.max(0, Math.min(1, (st.owned - st.from) / (nx.n - st.from))) * 100 : 100) + '%' } }))) : null;
     return h('div', { class: 'bz-sum' },
       rank, h('div', { class: 'bz-stats' }, stat('נכסים', all10), stat('הכנסה לשעה', mny(inc), 'ok'), stat('בקופות', mny(waiting), 'gold')),
+      ...extra.map((x) => h('small', { class: 'bz-sum-hint' }, x.name + ': בקופה ', mny(x.till), '. אוספים אותה בפארק')),
       own.length ? h('div', { class: 'bz-sum-act' }, b2, h('small', {}, waiting > 0 ? [h('b', {}, 'תקבל ', mny(netAll)), h('br'), 'אחרי עמלה של 10%'] : 'הקופות מתמלאות כל שעה שאתה ער (בשינה העסקים סגורים)')) :
         h('small', { class: 'bz-sum-hint', text: 'קנה נכס, והקופה שלו תתמלא כל שעה במשחק. קונים מכאן, או בכל סניף של העסק. אוספים בביקור, או מכאן בעמלה של 10%.' }));
   }

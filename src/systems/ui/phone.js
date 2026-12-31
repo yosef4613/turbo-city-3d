@@ -75,6 +75,7 @@ export function createPhone(U) {
   const tiles = new Map();
   function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 47))); return e; }
 
+
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
     if (push && P.app !== view.app) P.stack.push(P.viewArgs || { app: P.app });
@@ -359,7 +360,7 @@ export function createPhone(U) {
         r._act = () => {
           if (!next) return;
           if (U.api('economy', 'buyUpgrade', part)) { U.toast('שודרג: ' + PART_NAME[part] + ' ' + (cur + 1), { kind: 'ok', icon: 'upgrades' }); refresh(); }
-          else U.toast(U.api('economy', 'whyNot', b.id) || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
+          else U.toast(next.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn' });
         };
         r.addEventListener('click', r._act);
         r.style.cursor = 'pointer';

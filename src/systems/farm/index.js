@@ -3,7 +3,7 @@
 // מהמשחק הקודם: 074v_farm.js (farmSow / farmStart / farmStep / farmSell), ‏074v_farm_plots.js (20 החלקות, 3 נקודות המכירה).
 // F — הפעולה: לחרוש, לזרוע (בוחרים בטלפון), להשקות, לקצור, לקטוף תפוחים, לקנות ולמכור; בטרקטור — להוריד ולהרים את הכלי. P תמיד טלפון.
 // רחוק: רק השעון (tick) — בלי ציור, בלי מבנים ובלי טרקטור.
-import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
+import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, plotById, inFarm } from '../../shared/farm.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
@@ -24,7 +24,7 @@ export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
   let fx = null, fxT = 0, fxHold = 0, shop = null, herd = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
-  let tick = 0, dist = 1e9, lastAbs = null;
+  let tick = 0, away = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
@@ -79,8 +79,14 @@ export default function create() {
     return true;
   }
   function stopHand(msg) { if (!W) return; W = null; call('player', 'setAction', null); if (msg) toast(msg, 'info'); }
+  // פונים אל השדה ולא עובדים בגב אליו: הנקודה הקרובה בתוך השדה, חצי שנייה של פנייה
+  function faceField(w, dt) {
+    const p = plotById(w.id); if (!p || w.t > 0.8) return;
+    const u = Math.max(p.u0 + 1.5, Math.min(p.u1 - 1.5, P.u)), v = Math.max(p.v0 + 1.5, Math.min(p.v1 - 1.5, P.v)), q = farmW(u, v), dx = q[0] - P.x, dz = q[1] - P.z; if (dx * dx + dz * dz < 0.25) return;
+    const d = Math.atan2(Math.sin(Math.atan2(dx, -dz) - P.heading), Math.cos(Math.atan2(dx, -dz) - P.heading)); if (Math.abs(d) > 0.05) call('player', 'turn', P.heading + Math.max(-6 * dt, Math.min(6 * dt, d)));
+  }
   function stepHand(dt) {
-    const w = W, inp = ctx.input;
+    const w = W, inp = ctx.input; faceField(w, dt);
     if (!P.foot || Math.hypot(P.x - w.x, P.z - w.z) > 2 || (w.t > 0.25 && (inp.pressed('up') || inp.pressed('down') || inp.pressed('left') || inp.pressed('right')))) {
       const s = R.get(w.id); stopHand(s && s.op ? `${OP_NAME[w.kind]} הופסקה — אפשר להמשיך מאותו מקום` : null); return;
     }
@@ -396,6 +402,7 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
+      if (dist > 900 && Math.hypot(cam.position.x - FARM.x, cam.position.z - FARM.z) > 1200) { if (++away > 6) return; } else away = 0; // רחוק: אחרי שהכול כבה — כלום
       pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);

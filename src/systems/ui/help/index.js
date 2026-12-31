@@ -66,6 +66,7 @@ export function createHelp(U, env) {
     for (const k of ['rooms', 'inside', 'mall', 'terminal', 'skytower', 'synagogue']) { const R = api('city', k); try { if (R && R.inside && R.inside() === true) return true; } catch { /* */ } }
     const G = api('growth', 'interior'); return !!(G && G.inside && G.inside() === true);
   };
+  const isBoat = (t) => { const sp = api('vehicles', 'spec', t); return !!sp && sp.kind === 'boat'; };
   function barState() {
     const e = env();
     if (S.screen) return null;
@@ -75,7 +76,7 @@ export function createHelp(U, env) {
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
     const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
-    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', boat: !!veh && isBoat(veh.type), aboard: inCar ? null : (U.softE && U.softE()) || (api('player', 'canGetIn') ? 'כניסה לרכב' : null), /* E בשורה רק כשיש למה להיכנס */ kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';
@@ -97,7 +98,7 @@ export function createHelp(U, env) {
       else if (act) {
         const b = activeBrief(act);
         const st = b && b.steps ? b.steps[act.index] || {} : {};
-        s.mission = { type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys, mode: st.mode, f: /^F — /.test(act.objective || '') };
+        s.mission = { id: act.id, type: act.type, need: act.need, minSpeed: st.minSpeed, interact: st.interact, skippable: st.skippable, keys: act.keys, mode: st.mode, f: /^F — /.test(act.objective || '') };
       }
     }
     return s;
@@ -183,6 +184,7 @@ export function createHelp(U, env) {
       const act = api('missions', 'active');
       S.pending.t += dt;
       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
+      else if (act.type === 'race' && act.phase === 'run') S.pending = null; // המירוץ כבר רץ: הכרטיס היה מכסה את המפה בפנייה הראשונה
       else if (act.card === false) S.pending = null; // המשימה ביקשה בלי כרטיס
       // משחק חדש: ההדרכה בצעדים (opening/steps.js) כבר אומרת מה עושים במשימה 1 — כרטיס שני עם אותו דבר רק מכסה. J עדיין מראה אותו
       else if (S.pending.id === 'm01' && U.opening && U.opening.steps && U.opening.steps.on) S.pending = null;
@@ -190,6 +192,7 @@ export function createHelp(U, env) {
     }
     const c = S.card;
     if (!c) return;
+    if (!c.manual) { const a = api('missions', 'active'); if (a && a.id === c.id && a.type === 'race' && a.phase === 'run') return void closeCard('race'); }
     const allow = cardAllowed(e);
     if (allow !== c.visible) {
       c.visible = allow;

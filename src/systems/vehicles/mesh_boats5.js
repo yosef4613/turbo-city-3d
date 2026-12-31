@@ -256,6 +256,6 @@ const BUILD = { boat_f600: f600, boat_f740: f740, boat_j110: jet110, boat_j180: 
 export const hasShape5 = (id) => !!(BUILD[id] || BUILD6[id]);
 export function buildBoat5(info, custom = null) {
   if (BUILD6[info.id]) return BUILD6[info.id](info, custom);
-  const lv = custom && custom.stripe ? { ...info.b.lv, stripe: custom.stripe } : info.b.lv;
+  const lv = custom && (custom.stripe || custom.gel) ? { ...info.b.lv, stripe: custom.stripe || info.b.lv.stripe, gel: custom.gel } : info.b.lv;
   return BUILD[info.id](info, lv, upOf(info.id, custom));
 }

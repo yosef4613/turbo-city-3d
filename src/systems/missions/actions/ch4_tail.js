@@ -193,7 +193,7 @@ const tail = {
       if (!st.trick && st.stopped === 'done' && prog > st.total * 0.67 && !st.hold && !red) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
       if (st.trickOn) { want = Math.min(want, 3.6); if ((st.trick -= dt) <= 0) { st.trickOn = false; st.trick = 1; E.stepChanged(M); } }
       const out = st.drv.control(v, dt, want); V.setControls(st.vid, out.controls);
-      if (out.teleport && d > 25 && st.lead == null) V.teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 25 || out.jam > 1) && st.lead == null) V.teleport(st.vid, out.teleport);
       if (!st.stopped && !red && prog > st.stopAt && (!E.busy(M) || prog > st.stopAt + 60)) tail.stopStart(M, s, st, E, v);
       }
     }
