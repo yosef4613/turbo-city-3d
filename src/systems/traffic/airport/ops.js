@@ -335,8 +335,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q === p) continue;
       const d = Math.abs(q.nx - p.x), side = (p.info.span + q.info.span) / 2 + 25;
       if ((q.phase === 'pushback' || q.phase === 'start') && d < side + 40) return false;
+      // זנב ארוך מגיע בדחיפה עד קרוב למסלול — לא כשענק נוחת או ממריא שם
+      if (p.info.L > 55 && q.info.span > 60 && (['flare', 'rollout', 'lineup', 'roll'].includes(q.phase) || (q.phase === 'approach' && (RW.tdz - q.x) / Math.max(30, q.v) < 75))) return false;
       const to = q.phase === 'taxi_in' ? (q.stand ? q.stand.x : p.x) : q.phase === 'taxi_out' && q.nz < holdZ - 20 ? T.x0 : null;
-      if (to != null && d < 420 && p.x > Math.min(q.nx, to) - side && p.x < Math.max(q.nx, to) + side) return false;
+      if (to != null && d < (q.phase === 'taxi_in' ? 800 : 420) && p.x > Math.min(q.nx, to) - side && p.x < Math.max(q.nx, to) + side) return false;
     }
     return true;
   }
@@ -543,6 +545,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q.phase === 'approach' || q.phase === 'flare') { const tt = (RW.tdz - q.x) / Math.max(30, q.v); if (tt < (self.atc ? 34 : 100)) return true; }
       if (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || q.phase === 'rotate') return true;
       if (q.phase === 'climb' && q.t < 8) return true;
+      if (!self.atc && q.phase === 'taxi_in' && q.info.span + self.info.span > 125 && self.phase !== 'lineup') return true; // r9-planes: שני ענקים — לא ממריאים כשהשני מסיע במקביל, הכנפיים כמעט נוגעות
     }
     return false;
   }

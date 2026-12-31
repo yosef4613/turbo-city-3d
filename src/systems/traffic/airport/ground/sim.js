@@ -112,6 +112,8 @@ export function createGroundSim({ layout, rng, emit }) {
         if (inPlaneBox(p, v.x + fx * 6, v.z + fz * 6, 1)) { block = true; if (v.blocked > 3) backOff = true; break; }
         continue;
       }
+      // r9-planes: מטוס שנדחף לאחור — עוצרים לפני השטח שהזנב יגיע אליו בשניות הקרובות (מי שכבר עובר שם — ממשיך ויוצא)
+      if (p.phase === 'pushback' && !inPlaneBox(p, v.x, v.z, 2, TAIL) && (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 2, TAIL) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 2, TAIL))) { block = true; break; }
       if (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 5) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 5)) { block = true; break; }
     }
     if (!block && v.blocked < 8) for (const o of vehicles) {
@@ -132,10 +134,11 @@ export function createGroundSim({ layout, rng, emit }) {
       else { v.state = 'arrived'; v.v = 0; const f = v.then; v.then = null; if (f) f(v); }
     }
   }
-  function inPlaneBox(p, x, z, m) {
+  const TAIL = 14;
+  function inPlaneBox(p, x, z, m, tail = 0) {
     const S = shapeOf(p.type), ch = Math.cos(p.heading), sh = Math.sin(p.heading);
     const dx = x - p.nx, dz = z - p.nz, lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch;
-    return Math.abs(lx) < S.H + m && lz > S.nz - m && lz < S.nz + S.L + m;
+    return Math.abs(lx) < S.H + m && lz > S.nz - m && lz < S.nz + S.L + m + tail;
   }
   // r9-planes: האם המטוס, עד סוף הדחיפה, עובר ממש ליד הכלי — לפי הגוף, הכנף והזנב האמיתיים ולא לפי המלבן הרחב.
   // כלי שנסוג עד תחילת הדרך שלו ועומד בפינת המלבן, מחוץ לכל אלה: המטוס ממשיך ראשון. בלי זה שניהם מחכים זה לזה לנצח
