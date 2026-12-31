@@ -152,7 +152,7 @@ try {
   if (SET === 'rooms' || SET === 'places' || SET === 'lobbies') {
     const all = await ev(() => window.__TC3D.doorsAll().filter((d) => d.side === 'enter').map((d) => ({ id: d.id, name: d.name })));
     const L = cut(all.filter((d) => /^rooms:lobby_/.test(d.id) === (SET === 'lobbies') && /^(rooms:)/.test(d.id) === (SET !== 'places') && !/^(shop-|garage-|player_home|baylight-top)/.test(d.id)));
-    if (has('list')) console.log(L.map((d) => d.id + ' ' + d.name).join('\n')); else for (const q of L) await door(q);
+    if (has('list')) console.log(L.map((d) => d.id + ' ' + d.name).join('\n')); else for (const q of L) await (q.id === 'rooms:airship:main' ? closed(q, /כרטיס/, 'בלי כרטיס') : door(q)); // רוח טורבו: בלי כרטיס סגורה בכוונה (airship.place.js), וכתוב איפה קונים
   } else if (SET === 'shops') {
     const L = cut(await ev(() => window.__TC3D.api('city').inside().doors().map((d) => ({ id: 'shop-' + d.bid, name: d.name, x: d.x + d.nx * 1.2, z: d.z + d.nz * 1.2 }))));
     if (has('list')) console.log(L.length); else for (let i = 0; i < L.length; i++) await door(L[i], '', i);
