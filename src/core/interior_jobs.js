@@ -65,6 +65,8 @@ export const JOBS = {
   'vehicle.l1': async ({ type }) => { const s = (await import('../systems/vehicles/mesh_car.js')).buildL1(type); if (s && s.wheel) { const u = { ...s.wheel.userData }; delete u.tcAlt; s.wheel = s.wheel.clone(); s.wheel.userData = u; } return s; }, // tcAlt — מצביע לגלגל הקרוב, שמצביע חזרה: האריזה נכנסה ללולאה ובנתה בחוט הראשי
   // העוצמה של הקלטה שפוענחה (audio/voices.js)
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
+  // המכוניות האמיתיות שעל המובילים (port/drop.js): דגם אחד ~40 מ"ש, באמצע נסיעה ליד הנמל
+  'port.deck': async ({ type }) => (await import('../systems/port/trailer_mesh.js')).deckCar(type),
   // בעלייה: מפת הנורמלים של הגלים (render/water.js)
   'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
   // בעלייה: מסכת המים — חוף, עומק וזרימה (render/water_mask.js)
