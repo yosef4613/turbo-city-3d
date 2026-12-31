@@ -72,7 +72,7 @@ function chaseStage(k) {
       if (nx && kmh < 4 && nx.s - r.me < 7) { if ((stuck += dt) > (easy(k) ? 4 : 9)) { stuck = 0; T.blink(() => { const q = at(nx.s + 7); V.teleport(hv, { x: q.x, z: q.z, heading: q.h }); }); k.note('הקורה למעלה ירדה. עוברים'); } } else stuck = Math.max(0, stuck - dt);
       const far = r.me > 8 && (r.gap > 100 || r.d > 130); lostT = far ? lostT + dt : Math.max(0, lostT - dt * 2); if (far && !k.busy()) T.say('lost', null, 25); if (lostT > (easy(k) ? 26 : 12)) { meter(null); return lose(k, 'lost'); }
       if (r.me > cp + 90) { cp = Math.floor(r.me / 90) * 90; st.phase = 'run' + Math.floor(cp / 90); k.dirty(); }
-      meter({ label: far ? 'הוא מתרחק!' : nx && nx.s - r.me > 0 ? (nx.s - r.me < 9 ? 'עכשיו!' : 'גדר לפניך') : 'פחם', k: far ? clamp(1 - lostT / 12) : nx && nx.s - r.me > 0 ? clamp(1 - (nx.s - r.me) / 26) : clamp(1 - r.gap / 100), color: far ? '#e5533d' : nx ? '#f2b33a' : '#5cc87a', hint: nx && nx.s - r.me > 0 ? 'רווח — לקפוץ' : kmh < 24 ? 'Shift — לדהור' : `עוד ${Math.round(r.d)} מ׳` });
+      meter({ label: far ? 'הוא מתרחק!' : nx && nx.s - r.me > 0 ? (nx.s - r.me < 9 ? 'עכשיו!' : 'גדר לפניך') : 'פחם', k: far ? clamp(1 - lostT / 12) : nx && nx.s - r.me > 0 ? clamp(1 - (nx.s - r.me) / 26) : clamp(1 - r.gap / 100), color: far ? '#e5533d' : nx ? '#f2b33a' : '#5cc87a', hint: !far && nx && nx.s - r.me > 0 && nx.s - r.me < 15 && dist(p, nx) < 18 ? 'רווח — לקפוץ' : kmh < 24 ? 'Shift — לדהור' : `עוד ${Math.round(r.d)} מ׳` });
       if (s >= TOTAL - 4 && r.me > TOTAL - 34) { meter(null); return won(k); } return 'hold';
     },
     event(type) { if (type === 'horse:jump' && FENCES.some((g) => Math.hypot(g.x - E.pos().x, g.z - E.pos().z) < 12)) { jumped++; k.after(1.1, () => T.say('jump')); } },

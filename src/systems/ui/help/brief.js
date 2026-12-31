@@ -54,6 +54,7 @@ export function whereText(b) {
 
 export function timeText(b) {
   const st = b.steps || [];
+  if (b.time) return b.time;
   if (b.timeSec > 0) return mmss(b.timeSec) + ' דקות — הזמן רץ';
   const race = st.find((s) => s.type === 'race');
   if (race) return race.clock ? 'זהב — עד 1:45 · כסף — עד 2:10' : race.mustWin ? 'מירוץ — צריך לנצח' : 'מירוץ — כמה שיותר מהר';
