@@ -19,6 +19,7 @@ import news from './news.js';
 import goals from './goals.js';
 import weather from './weather.js';
 import gallery from './gallery.js';
+import map9 from './map9.js'; // המפה של אליקים ויוני (פרק 9)
 import fish from '../../fishing/life/app.js';
 
-export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm, safari, fish, stuff, news, air, boats, mycar, licenses, goals, weather, gallery };
+export const APP_MODULES = { garage, business, team, radio, journal, flights, growth, house, farm, safari, fish, stuff, news, air, boats, mycar, licenses, goals, weather, gallery, map9 };

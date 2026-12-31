@@ -14,6 +14,8 @@ export const ROLES = {
   port_semi: { types: ['semi', 'conttruck'], name: 'ראש התורן', color: 0x1f5fa8 },   // הובלה כבדה בנמל
   port_truck: { types: ['conttruck', 'truck'], name: 'משאית המכולות', color: 0x1f5fa8 },   // משמרות בנמל (jobs/port.js)
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
+  villa_yacht: { types: ['boat_y46'], name: 'היאכטה', boat: true, color: 0x1d1f22, custom: { stripe: '#f2c230' } }, // m44: היאכטה של הווילה (villa126) שנסחפה
+  water_tanker: { types: ['watertank', 'tanker', 'truck'], name: 'מכלית המים', color: 0x3f8fc4 }, // m45: מובילים אחריה את הפילים
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515, custom: { stripe: '#c8202a', gel: '#17191d' } },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
   old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי

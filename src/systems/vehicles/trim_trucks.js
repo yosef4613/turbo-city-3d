@@ -312,6 +312,7 @@ function flame(P, at, s, n, off = 0.001) {
   q([[0, -0.3], [0.3, -0.12], [0.3, 0.12], [0.1, 0.62], [-0.02, 0.3], [-0.2, 0.42], [-0.32, 0.05], [-0.26, -0.18]], F.white, off + 0.004); q([[-0.36, -0.46], [0.36, -0.46], [0.36, -0.38], [-0.36, -0.38]], F.white, off + 0.004);
 }
 function hazard(B, info, T0, T1, k) {
+  if (((info.ds && info.ds.feat) || []).includes('water')) return; // מכלית מים (m45)
   const P = B.shell, len = T1 - T0, turbo = info.livery === 'turbo', nu = k ? 2 : 1, nv = k ? 4 : 2, off = k ? 0.006 : 0.016;
   const sign = (name, zc, yc, w, h) => { for (const sx of SIDES) patch(B.lights, (u, v) => tankSide(yc - h / 2 + v * h, zc + (u - 0.5) * w, sx, 1.012), nu, nv, off, SIGN, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
   if (turbo) { sign('turbo', T0 + len * 0.39, 2.12, 2.1, 1.05); sign('fuel', T0 + len * 0.648, 2.12, 1.16, 0.29); } else sign('fuel', T0 + len * 0.45, 2.12, 3.0, 0.75);
@@ -338,7 +339,7 @@ function tankerLod(info, B, level) {
   }
   P.box(-0.62, 1.8, T1 + 0.1, 0.4, 1.9, 0.03, F.aluD);
   if (near) hazard(B, info, T0, T1, 0);
-  else for (const sx of SIDES) patch(B.lights, (u, v) => tankSide(1.78 + v * 0.7, T0 + len * 0.45 + (u - 0.5) * (turbo ? 1.4 : 2.8), sx, 1.03), 1, 2, 0.03, SIGN, [sx, 0, 0], (u, v) => decalUV(turbo ? 'turbo' : 'fuel', sx > 0 ? 1 - u : u, v));
+  else if (!((info.ds && info.ds.feat) || []).includes('water')) for (const sx of SIDES) patch(B.lights, (u, v) => tankSide(1.78 + v * 0.7, T0 + len * 0.45 + (u - 0.5) * (turbo ? 1.4 : 2.8), sx, 1.03), 1, 2, 0.03, SIGN, [sx, 0, 0], (u, v) => decalUV(turbo ? 'turbo' : 'fuel', sx > 0 ? 1 - u : u, v));
 }
 
 // ---------- מוביל רכבים ----------

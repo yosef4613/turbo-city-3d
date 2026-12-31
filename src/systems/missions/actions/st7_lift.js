@@ -36,7 +36,7 @@ const sea = (k, c, dt) => { c.sea = (c.sea ?? 1) + dt; if (c.sea > 0.5) { c.sea 
 export const diveOf = (k) => scoped(k.E, k.M, 'dive', () => createDive(k.E));
 
 // הסירה מחכה בתחילת הרציף, במקום הפנוי הראשון: קודם הלכו 90 מ' לאורך הרציף בלי שקורה כלום
-function berth(E) {
+export function berth(E) {
   const D = marinaDock(E), W = E.api('world'), R = E.api('traffic'); if (!D.sz || !W.deckAt) return D;
   const zd = D.z + D.sz * (D.edge + 0.8); let end = D.x; for (let x = D.x; x < D.x + 90; x += 0.5) if (W.deckAt(x, zd) != null) end = x;
   for (let x = end - 9; x > D.x + 8; x -= 3) { let ok = true; for (const a of [-5, 0, 5]) for (const b of [-1.6, 1.6]) if (!W.isWater(x + a, D.z + b) || W.heightAt(x + a, D.z + b) > -1.1 || W.deckAt(x + a, D.z + b) != null) ok = false; if (ok && W.deckAt(x, zd) != null && !(R.boatAt && R.boatAt(x, D.z, 5)) && !E.api('vehicles').list().some((v) => v.kind === 'boat' && Math.hypot(v.x - x, v.z - D.z) < 10)) return { ...D, x }; }

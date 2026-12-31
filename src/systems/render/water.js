@@ -18,6 +18,7 @@
 // בלי קובצי תמונה — הכול DataTexture/Canvas בזמן ריצה.
 import { REFL_LAYER } from '../../shared/layers.js';
 import * as THREE from 'three';
+import { GRID_U } from '../../shared/grid.js';
 import { SEA_LEVEL, RIVER_LEVEL } from '../../shared/terrain.js';
 import { MASK, WGRID, SWELL_N, swellGain, maskPixels } from './water_mask.js';
 import { atmoUniforms } from './atmo.js';
@@ -246,6 +247,7 @@ uniform float uReflOn;
 uniform float uSeaY;
 uniform vec3 uCityLight;
 uniform float uNight;
+uniform float uGrid[6]; uniform float uGridOn; // r9: הפסקת חשמל — גם הפסים על המים
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying float vCrest;
@@ -301,7 +303,7 @@ vec3 tcShoreRefl( vec3 V, vec3 R, vec3 sky, float dS, vec2 sl, float brk ) {
 			vec3 tint = h2 < 0.72 ? uCityLight : ( h2 < 0.92 ? vec3( 1.0, 0.86, 0.66 ) : ( h2 < 0.955 ? vec3( 1.0, 0.22, 0.2 ) : vec3( 0.25, 0.75, 1.0 ) ) );
 			li += tint * step( 0.34, h1 ) * ( 0.35 + 0.65 * h1 ) * exp( - x * x ) * exp( - up * up ) * mix( 0.75, 1.9, fi );
 		}
-		c += li * land * uNight * ( 0.3 + 1.0 * brk );
+		c += li * land * uNight * ( uGridOn > 0.5 ? 0.25 * ( uGrid[0] + uGrid[1] + uGrid[2] + uGrid[4] ) : 1.0 ) * ( 0.3 + 1.0 * brk );
 	}
 	return c;
 }
@@ -540,6 +542,7 @@ export function createWater({ quality = 'high', lakes = null, weak = false, refl
     uReflMat: { value: new THREE.Matrix4() },
     uReflOn: { value: 0 },
     uCityLight: col(0xffb866),
+    uGrid: GRID_U.uGrid, uGridOn: GRID_U.uGridOn,
     uNight: { value: 0 }, // לפי בהירות השמיים בזנית (renderReflection) — אורות העיר נראים כשהשמיים כהים
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     ...atmoUniforms(),

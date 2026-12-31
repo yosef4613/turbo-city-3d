@@ -14,7 +14,7 @@ import { loadSideCode } from './sidestories/lazy.js';
 import { loadStages, loadStages9 } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
 import { createNextDay } from './next_day.js';
-import { createMap9 } from './map9.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
+import { createMap9 } from './map9.js'; import { createWallMap } from './wall_map.js'; import { createSmall9 } from './small9.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
 import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
 import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
@@ -28,7 +28,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null, fishLines = null, nextDay, map9 = null, shabbat = null;
+  let eng = null, fishLines = null, nextDay, map9 = null, wall9 = null, small9 = null, shabbat = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -106,7 +106,7 @@ export default function create() {
       shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
-      map9 = createMap9(ctx, eng);
+      map9 = createMap9(ctx, eng); wall9 = createWallMap(ctx, map9.api, eng); small9 = createSmall9(ctx, map9.api, eng);
       nextDay = createNextDay(ctx, eng, await ctx.data.json('story/missions_ch8.json').catch(() => null));
       for (const type of CREW_EVS) ctx.on(type, (e) => eng.crewEvent(type, e || {}));
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') addToScene(); });
@@ -134,7 +134,7 @@ export default function create() {
       soft('שבת', () => shabbat && shabbat.tick(dt));
       soft('דיג', () => fishLines && fishLines.tick(dt));
       soft('כפר הנשר', () => nextDay && nextDay.tick(dt));
-      soft('המפה של אליקים', () => map9 && map9.tick(dt));
+      soft('המפה של אליקים', () => { if (map9) map9.tick(dt); if (wall9) wall9.tick(dt); if (small9) small9.tick(dt); });
       soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {

@@ -524,6 +524,7 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
   const Y = '#F5B700', noF = (d, ...x) => ({ ...d, feat: (d.feat || []).filter((f) => !x.includes(f)) });
   // base — דגם המקור (לבדיקות "איזה סוג זה" בתא הנהג, במושב ובפיזיקה)
   T.carrier_empty = { ...T.carrier, base: 'carrier', q: 'VH-TR-06', name: 'מוביל רכבים ריק', mass: 9500, d: { ...T.carrier.d, H: 2.95 }, ds: { ...T.carrier.ds, feat: ['carrier'] } }; // בלי המכוניות: אותה גאומטריה חוץ מהן
+  T.watertank = { ...T.tanker, base: 'tanker', q: 'TB-TR-07', name: 'מכלית מים', colors: ['#3f8fc4'], ds: { ...T.tanker.ds, feat: ['tanker', 'water'] } }; // m45: בלי שלטי דלק וחומר דליק
   const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {
     turbo_truck: mk('truck', 'TB-TR-01', 'משאית טורבו', 'heavy'),
