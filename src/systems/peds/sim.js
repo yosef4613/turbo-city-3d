@@ -337,13 +337,14 @@ export function createPedSim(ctx) {
     }
     return best;
   }
+  let pedNo = 0;
   function newAgent(look, x, y, z) {
     // סבב 4 (הקצאות): כל השדות מראש ובאותו סדר — צורה אחת לכולם ב-V8 (שדות שנוספו בדרך, בסדר שונה לכל אחד, הפילו את הקוד
     // הממוטב של stepAgent כ-18 פעמים בדקה), והשדות המספריים מתחילים כעשרוניים (0.5) ורק אז מקבלים את הערך
     const a = { id: nextId++, look, x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, st: ST.WALK, lane: null, s: 0.5, dir: 1, off: 0.5, v: 0.5, vCur: 0.5, ph: 0.5, amp: 0.5,
       pose: 0, pitch: 0.5, headYaw: 0.5, path: null, pathL: null, pi: 0, pt: 0.5, link: null, t: 0.5, tEnd: 0.5, bench: null, lookAt: null, wait: 0.5, hop: 0.5, cooldown: 0.5,
       lookYaw: NaN, offT: NaN, _d: 0.5, _sy: 0.5, _st: 0.5, _sT: NaN, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
-      d0: null, d1: null, fv: null, threat: null };
+      d0: null, d1: null, fv: null, threat: null, _k: 0, _kst: 0, _n: pedNo++ % 6, _p: new Float64Array(10) };
     a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
     a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0; a._sy = 0; a._st = 0;
     agents.push(a);
@@ -1036,10 +1037,40 @@ export function createPedSim(ctx) {
     }
     if (tick % 4 === 0) { separate(); avoidStanding(); scanZebras(dt * 4); }
     if (clearT > 0) keepOut(dt);
-    for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
+    stepAll(dt, px, pz);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
     if (ms > stat.maxMs) stat.maxMs = ms;
+  }
+
+  // ---------- קצב נמוך (r8-bikes) ----------
+  // מי שמעל 90 מ' מהשחקן, או מחוץ לתמונה ומעל 45 — מחושב 10 פעמים בשנייה: צעד של SL_N צעדים מראש, ובצעדים הבאים זז בקו ישר אל המקום שחושב.
+  // מצב שהוחלף מבחוץ (קפץ מרכב, נפל) — חוזר מיד לקצב הרגיל, מהמקום שבו רואים אותו
+  const SL_N = 6;
+  function stepAll(dt, px, pz) {
+    let cx = 0, cz = 0, cl = 0; const c = api('render').camera();
+    if (c) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; }
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a._k > 0) {
+        if (a.st === a._kst) { showPed(a, ++a._k); if (a._k >= SL_N) a._k = 0; continue; }
+        a._k = 0;
+      }
+      if ((tick + a._n) % SL_N !== 0 || FV.on || a.st === ST.DODGE || a.st === ST.FALL || a.st === ST.LOOK || a.st === ST.INSIDE) { stepAgent(a, dt); continue; }
+      const dx = a.x - px, dz = a.z - pz, d2 = dx * dx + dz * dz;
+      if (d2 < 8100 && !(d2 > 2025 && cl > 0 && dx * cx + dz * cz < 0.34 * Math.sqrt(d2))) { stepAgent(a, dt); continue; }
+      const p = a._p; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = a.yaw; p[4] = a.ph;
+      stepAgent(a, dt * SL_N);
+      const mx = a.x - p[0], mz = a.z - p[2];
+      if (a.gone || mx * mx + mz * mz > 1) continue; // עבר למקום אחר (נכנס לחנות): בלי החלקה
+      p[5] = a.x; p[6] = a.y; p[7] = a.z; p[8] = a.yaw; p[9] = a.ph; a._kst = a.st; a._k = 1; showPed(a, 1);
+    }
+  }
+  function showPed(a, n) {
+    const p = a._p, k = n >= SL_N ? 1 : n / SL_N;
+    if (k === 1) { a.x = p[5]; a.y = p[6]; a.z = p[7]; a.yaw = p[8]; a.ph = p[9]; return; }
+    a.x = p[0] + (p[5] - p[0]) * k; a.y = p[1] + (p[6] - p[1]) * k; a.z = p[2] + (p[7] - p[2]) * k;
+    let d = p[8] - p[3]; d = Math.atan2(Math.sin(d), Math.cos(d)); a.yaw = p[3] + d * k; if (p[9] > p[4]) a.ph = p[4] + (p[9] - p[4]) * k;
   }
 
   // ---------- ציור ----------

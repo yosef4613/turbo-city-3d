@@ -1259,7 +1259,13 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      let dtU = dt;
+      for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
+        // ניידת סיור (לא מרדף): רחוק היא בקצב נמוך (vehicles: easy), וגם ההגה שלה מחושב פעם בשלושה צעדים
+        const calm = u.role === 'patrol' && level === 0; V().easy(u.vid, calm);
+        if (calm && V().isSlow(u.vid)) { u.lagT = (u.lagT || 0) + dt; if ((tick + u.seq) % 3) continue; dtU = u.lagT; } else dtU = dt;
+        u.lagT = 0; driveUnit(u, u.v, P, dtU);
+      }
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
       if (scenario) {
