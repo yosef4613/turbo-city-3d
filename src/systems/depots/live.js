@@ -98,6 +98,7 @@ export function createLive(ctx) {
     V().carry(r.vid, { x: r.x, z: r.z, heading: (r.h + TAU) % TAU, speed: r.v * d }, dt); if (r.stuck > 40 || r.t > 150) { const q = call('player', 'position'); if (r.t > 600 || !q || Math.hypot(q.x - r.x, q.z - r.z) > 90) end(r, 'gone'); } // חסמו לו את הדרך: מחכה, ולא נעלם לעיני השחקן
   }
   function send(id, dir, pos = null) {
+    if (runs.some((r) => r.id === id)) return false; // אחד בכל פעם בכל מקום: שניים בתמרון חוסמים זה את זה לתמיד
     const E = empty[id] || (empty[id] = []), L = dir === 'in' ? E.filter((s) => !s.vid) : slotsOf(id).filter((s) => s.on && !s.vid && !held(s) && (!pos || Math.hypot(s.x - pos.x, s.z - pos.z) > 9)); if (!L.length) return false; return begin(id, L[Math.floor(rng.next() * L.length)], dir);
   }
   function clear() { for (const r of runs.slice()) { V().despawn(r.vid); C().parkedHold(r.slot, false); } runs.length = far.length = 0; for (const k of Object.keys(empty)) { for (const s of empty[k]) C().parkedHold(s, false); empty[k] = []; } }
