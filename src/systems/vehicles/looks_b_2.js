@@ -2528,14 +2528,14 @@ function g5face(h) {
 // מלבן עם פינות מעוגלות על מישור
 const g5round = (T, at, u0, u1, v0, v1, r, o, a) => { const Y = [v0, v0 + r * 0.3, v0 + r, v1 - r, v1 - r * 0.3, v1], I = [r, r * 0.3, 0, 0, r * 0.3, r]; for (let k = 1; k < 6; k++) T.quad(at(u0 + I[k - 1], Y[k - 1], o), at(u1 - I[k - 1], Y[k - 1], o), at(u1 - I[k], Y[k], o), at(u0 + I[k], Y[k], o), a); };
 const X5 = {
-  g5sprint: {
+  g5amb: {
     car(h) {
       const { level } = h;
       g5pod(h, level === 2 ? [[1.98, 2.44], [1.9, 2.5], [1.96, 2.67], [2.5, 2.85]] : [[1.98, 2.44], [1.9, 2.49], [1.96, 2.67], [2.5, 2.85]], 0.82, level === 2 ? 0.1 : 0.3, level === 2 ? 2 : level ? 4 : 14, g5C.white);
       g8amb(h);
     },
   },
-  g5transit: {
+  g5tamb: {
     car(h) {
       const { B, level, glows, sf, z } = h, P = B.shell, D = B.detail;
       const y0 = sf.T(3.3, 0)[1];

@@ -262,7 +262,7 @@ const G5 = {
     top: { doors: [[3.88, 4.98]] }, // הדלת 1.36–2.46 מהחרטום; המושב נגזר ממנה (2.01)
     d: { L: 6.34, W: 2.08, H: 2.92, wb: 3.7, of: 1.0, hood: 1.06, ws: 0.78, roof: 4.4, rw: 0, nose: 1.15, belt: 1.44, tail: 1.25, gc: 0.2, wd: 0.72 },
     ds: {
-      xb: 'g5sprint', rim: 'g5ten', sit: 0.27, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { lip: 1, handle: 1, plate: 1, back: 1 }, hl: 'slim', tl: 'vert', door: { y0: 0.42 },
+      xb: 'g5amb', rim: 'g5ten', sit: 0.27, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { lip: 1, handle: 1, plate: 1, back: 1 }, hl: 'slim', tl: 'vert', door: { y0: 0.42 },
       bands: [[0, 0.62, '#44474b', 0, -9, -2.72], [1.17, 1.3, '#d3202a', 0, -1.78, 99], [0.91, 1.13, '#d3202a', 1.25, -1.78, 99]],
       decals: [['md', 4.66, 1.98, 0.37], ['ambulance', 5.6, 1.85, 1.0, 0.25]],
       rearDoors: { kind: 'barn', cut: 1, x: 0, w: 0.79, y0: 0.56, y1: 2.5 },
@@ -283,7 +283,7 @@ const G5 = {
     top: { doors: [[3.6, 4.6]] }, // הדלת 1.4–2.4
     d: { L: 6.0, W: 2.1, H: 2.56, wb: 3.35, of: 1.04, hood: 0.74, ws: 0.96, roof: 4.2, rw: 0, nose: 1.11, belt: 1.42, tail: 1.2, gc: 0.2, wd: 0.72 },
     ds: {
-      xb: 'g5transit', rim: 'g5twin', sit: 0.27, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { lip: 1, handle: 1, plate: 1, back: 1 }, hl: 'slim', tl: 'vert', door: { y0: 0.42 },
+      xb: 'g5tamb', rim: 'g5twin', sit: 0.27, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { lip: 1, handle: 1, plate: 1, back: 1 }, hl: 'slim', tl: 'vert', door: { y0: 0.42 },
       bands: [[0, 0.4, '#15171b', 0, -1.55], [0.94, 1.14, '#f6d71c', 2, -1.55, 99], [1.14, 1.2, '#15171b', 0, -1.55]],
       decals: [['ambulance', 3.2, 2.13, 0.96, 0.24], ['md', 4.2, 1.83, 0.27], ['turbo', 5.12, 1.54, 1.12, 0.56]],
       rearDoors: { kind: 'barn', cut: 1, x: 0, w: 0.8, y0: 0.56, y1: 2.28 },
