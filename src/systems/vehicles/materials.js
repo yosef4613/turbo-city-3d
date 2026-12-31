@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
 import { plateAtlas, plateCell, personalPlate, brandShift, PLATE_CELL } from './plates.js';
 import { wrapBands, LAMP_LOOK } from './tune.js';
+import { SLOTS as STK_N, layout as stickerLayout, sheet as stickerSheet, noSheet } from './stickers.js';
 import { lookOf } from './geo.js';
 import { vehicleHook } from './look.js';
 
@@ -299,6 +300,41 @@ const PAINT_VS_BEGIN = `#include <begin_vertex>${DOOR_P}
     }
   }`;
 
+// ---------- מדבקות (r9-mygarage, stickers.js) ----------
+// עד STK_N משטחים: uStkA — המרכז והקוד (0 — סוף), uStkB — ימין וחצי רוחב (שלילי — הפוך), uStkC — למעלה וחצי גובה. הגרדיאנטים מחושבים לפני הלולאה,
+// כדי שהמיפמפים יהיו נכונים גם על קו השבר. הקנבס — sRGB מוכפל באלפא. kind: 0 צבע, 1 זכוכית
+const STK_PARS = `uniform sampler2D uStkT;
+uniform vec4 uStkA[${STK_N}];
+uniform vec4 uStkB[${STK_N}];
+uniform vec4 uStkC[${STK_N}];
+vec4 tcStick( vec3 p, vec3 n, float kind ) {
+	vec4 o = vec4( 0.0 );
+	vec3 px = dFdx( p ), py = dFdy( p );
+	for ( int i = 0; i < ${STK_N}; i ++ ) {
+		vec4 a = uStkA[ i ], b = uStkB[ i ], c = uStkC[ i ];
+		if ( a.w < 0.5 ) break;
+		float k = a.w - 1.0;
+		if ( abs( mod( k, 2.0 ) - kind ) > 0.5 || dot( n, cross( b.xyz, c.xyz ) ) < 0.32 ) continue;
+		vec3 d = p - a.xyz;
+		vec2 q = vec2( dot( d, b.xyz ) / b.w, dot( d, c.xyz ) / c.w );
+		if ( abs( q.x ) > 1.0 || abs( q.y ) > 1.0 ) continue;
+		float cell = floor( k * 0.5 + 0.01 );
+		vec2 s = vec2( 0.484375 / 2.0, - 0.46875 / 3.0 ), at = vec2( ( mod( cell, 2.0 ) + 0.5 ) / 2.0, ( floor( cell * 0.5 ) + 0.5 ) / 3.0 );
+		vec4 t = textureGrad( uStkT, at + q * s, vec2( dot( px, b.xyz ) / b.w, dot( px, c.xyz ) / c.w ) * s, vec2( dot( py, b.xyz ) / b.w, dot( py, c.xyz ) / c.w ) * s );
+		o = t + o * ( 1.0 - t.a );
+	}
+	vec3 e = o.a > 0.002 ? o.rgb / o.a : vec3( 0.0 );
+	return vec4( e * ( e * ( e * 0.305306011 + 0.682171111 ) + 0.012522878 ), o.a );
+}
+`;
+const newStick = () => { const L = () => Array.from({ length: STK_N }, () => new THREE.Vector4(0, 0, 0, 0)); return { uStkT: { value: noSheet() }, uStkA: { value: L() }, uStkB: { value: L() }, uStkC: { value: L() } }; };
+/** המדבקות של רכב אחד: על הצבע ועל הזכוכית שלו. st — או null */
+function setStickers(st, lk, paint, glass) {
+  const list = st && st.stk ? stickerLayout(st.stk, lk && lk.places) : [], was = paint.userData.stk || null, e = list.length ? stickerSheet(st.stk) : null; paint.userData.stk = e; if (was) was.drop();
+  if (!paint.userData.stkOff) { paint.userData.stkOff = true; paint.addEventListener('dispose', () => { if (paint.userData.stk) { paint.userData.stk.drop(); paint.userData.stk = null; } }); }
+  for (const m of [paint, glass]) { const U = m && m.userData.U; if (!U || !U.uStkA) continue; const L = list.filter((q) => (((q.a[3] - 1) % 2 === 1) === (m === glass))); U.uStkT.value = e && L.length ? e.tex : noSheet(); for (let i = 0; i < STK_N; i++) { const q = L[i]; if (q) { U.uStkA.value[i].set(...q.a); U.uStkB.value[i].set(...q.b); U.uStkC.value[i].set(...q.c); } else U.uStkA.value[i].w = 0; } }
+}
+
 const PAINT_FS_PARS = `varying vec4 vPaint;
 varying float vDent;
 varying vec3 vOP;
@@ -319,7 +355,7 @@ uniform vec4 uLivC[3];
 uniform float uFlake;
 uniform float uFlop;
 uniform mat3 normalMatrix;
-`;
+${STK_PARS}`;
 // אחרי lights_physical_pars (בכל החומרים שלנו): עטיפה של האור הישיר (RE_Direct).
 // 1. בלילה האור הכיווני הוא הירח — חזק מהאמיתי (אור מילוי במשחק), ובלכה/זכוכית/כרום חלקים הוא נותן "כוכב" לבן
 //    שה-bloom מנפח. כאן הברק (specular) של האור הכיווני נחלש בלילה; הפיזור (diffuse) נשאר. פנסי רחוב (נקודה/זרקור) — כרגיל.
@@ -428,6 +464,7 @@ const PAINT_BASE = /* glsl */`
 		}
 	}
 	vec3 tcN0 = normalize( vON );
+	if ( uStkA[ 0 ].w > 0.5 && vOcc < 0.5 ) { vec4 st = tcStick( vOP, tcN0, 0.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, st.rgb, st.a ); }
 	float tcOcc = step( 0.5, vOcc );
 	float tcViewD = length( vViewPosition );
 	float tcW = clamp( uWear, 0.0, 1.0 );
@@ -630,6 +667,7 @@ function setBands(U, bands) {
 export function tuneLook(st, type, { paint, glass, lights }) {
   const lk = lookOf(type), w = st && wrapBands(st, lk), q = st && LAMP_LOOK[st.lamps];
   setBands(paint.userData.U, w || (lk && lk.bands));
+  setStickers(st, lk, paint, glass);
   { const u = paint.userData.U.uRoof.value; if (st && st.roofC) { const c = new THREE.Color(st.roofC); u.set(c.r, c.g, c.b, ((lk && lk.H) || 1.4) * 0.87); } else u.w = 0; }
   glass.userData.U.uMono.value = (lk && lk.mono) || 0; // השמשות של דגם ניטרלי
   glass.userData.U.uTint.value = st && st.tint ? [0, 0.42, 0.72, 0.93][st.tint] : 0;
@@ -667,6 +705,7 @@ export function paintMaterial(color, env, type) {
     uGap: { value: gap }, uGapN: { value: new THREE.Vector2(ns, nt) }, uArch: { value: arch },
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
     uLivB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uLivC: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, -1)) },
+    ...newStick(),
     uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
     uMono: { value: (lk && lk.mono) || 0 }, uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
@@ -703,8 +742,8 @@ export function paintMaterial(color, env, type) {
 // מעבר (T) לפי aTint: 0 כיסוי פנס (כמעט שקוף), 1 חלון כהה כמו זכוכית רכב אמיתית מבחוץ (שמשה קדמית ~45%, חלונות צד
 // קדמיים ~30%, אחוריים ושמשה אחורית ~20% — "פרטיות"), 2 אטום (רמות בלי פנים). רואים את הפנים, אבל עמום.
 // דו־צדדית: מבעד לחלון הקרוב רואים גם את החלון הרחוק מבפנים (שתי שכבות כהות, כמו במציאות) — לא "פתח ריק" אל השמיים.
-const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n`;
-const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\nuniform float uTint;\nuniform float uMono;\n';
+const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying vec3 vOP;\n`;
+const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying vec3 vOP;\n#define vGZ vOP.z\nuniform float uTint;\nuniform float uMono;\n' + STK_PARS;
 const GLASS_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	{
@@ -727,7 +766,7 @@ const GLASS_OUT = /* glsl */`
 		if ( uTint > 0.0 && gl_FrontFacing ) Tw *= 1.0 - uTint * ( n0.z < 0.0 ? 1.0 - smoothstep( 0.3, 0.6, - n0.z ) : 1.0 );
 		float win = step( 0.5, vTint ) * step( vTint, 1.5 );
 		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : ( gl_FrontFacing ? 0.0 : 0.34 ) ); // שמשה אטומה (קופסות): מבפנים שקופה כמו השאר
-		float a = clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 );
+		float a = max( clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 ), tcSt.a * 0.97 );
 		// חלון: ההחזרה מעט חזקה מהפיזיקלי (ריאליזם מסוגנן — השמיים והעיר "יושבים" על הזכוכית הכהה)
 		outgoingLight = min( outgoingLight * ( 1.0 + 0.3 * win ) / a, vec3( 6.0e4 ) );
 		diffuseColor.a = a;
@@ -741,17 +780,17 @@ export function glassMaterial(env, type) {
   // שני הצדדים במעבר אחד (בלי זה three מצייר חומר שקוף דו־צדדי פעמיים — קריאת ציור נוספת לכל רכב)
   m.forceSinglePass = true;
   m.userData.tcRole = 'glass';
-  const U = { ...newDoor(), uTint: { value: 0 }, uMono: { value: (type && lookOf(type) && lookOf(type).mono) || 0 } };
+  const U = { ...newDoor(), ...newStick(), uTint: { value: 0 }, uMono: { value: (type && lookOf(type) && lookOf(type).mono) || 0 } };
   m.userData.U = U;
   m.onBeforeCompile = edited('glass', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
-    vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vGZ = position.z;');
+    vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vOP = position;');
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + GLASS_VS_PARS + vs;
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
     // רק הזכוכית האטומה (2) מקבלת צבע מפוזר כהה; השקופה — רק החזרה
-    fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * step( 1.5, vTint ), opacity );');
+    fs = rep(fs, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * step( 1.5, vTint ), opacity );\n\tvec4 tcSt = vec4( 0.0 );\n\tif ( uStkA[ 0 ].w > 0.5 && gl_FrontFacing ) { tcSt = tcStick( vOP, normalize( vON ), 1.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, tcSt.rgb, tcSt.a ); }');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + GLASS_ENV);
     fs = rep(fs, '#include <opaque_fragment>', GLASS_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + GLASS_FS_PARS + fs;
