@@ -6,7 +6,7 @@
 //   const mark = createPortMark(ctx, () => own('co_port'));  mark.update(dt) — בכל צעד;  mark.dispose()
 import * as THREE from 'three';
 import { signMaterial, signGeometry } from '../city/signs.js';
-import { TURBO, turboMark, turboText } from '../../shared/turbo_mark.js';
+import { TURBO, turboLong, turboEmblem, turboText } from '../../shared/turbo_mark.js';
 
 const GATE = { x: 1400, z: 2802 }, NEAR = 700, FAR = 900;
 const STACKS = [115, 114];       // ערימות המכולות שפונות לשער (בנייני 'containers' ב-world.json)
@@ -26,8 +26,7 @@ function paint(g) {
     g.fillStyle = '#c99300'; g.fillRect(0, 0, w, 11); g.fillRect(0, h - 13, w, 13); g.fillRect(0, 0, 9, h); g.fillRect(w - 9, 0, 9, h);
     g.fillStyle = TURBO.dark;
     g.beginPath(); g.moveTo(250, 13); g.lineTo(w - 200, 13); g.lineTo(w - 250, h - 14); g.lineTo(200, h - 14); g.fill();
-    turboMark(g, w - 338, 108, 66);
-    turboText(g, 'טורבו', 466, 112, 150, 400, TURBO.bright, 1.4);
+    turboLong(g, 246, 18, w - 492, h - 36);
     turboText(g, 'מסוף', w - 112, 106, 54, 130, TURBO.dark); turboText(g, 'הנמל', 118, 106, 54, 130, TURBO.dark);
     g.restore();
   }
@@ -36,8 +35,7 @@ function paint(g) {
     g.fillStyle = '#c99300'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 12, w, 12); g.fillRect(0, 0, 9, h); g.fillRect(w - 9, 0, 9, h);
     g.fillStyle = 'rgba(40,25,0,0.6)'; g.fillRect(w / 2 - 2, 10, 4, h - 22);
     for (const x of [38, 74, w - 78, w - 42]) { g.fillStyle = '#e9e4d6'; g.fillRect(x, 12, 5, h - 26); }
-    g.fillStyle = TURBO.dark; g.beginPath(); g.arc(w / 2, 72, 46, 0, 7); g.fill();
-    turboMark(g, w / 2, 72, 31);
+    turboEmblem(g, w / 2, 74, 54);
     g.restore();
   }
   { const [w, h] = cell('top'); ribs(w, h, 16); g.restore(); }
@@ -45,9 +43,8 @@ function paint(g) {
     const [w, h] = cell('board');
     g.fillStyle = TURBO.dark; g.fillRect(0, 0, w, h);
     g.fillStyle = TURBO.yellow; g.fillRect(0, 0, w, 9); g.fillRect(0, h - 9, w, 9); g.fillRect(0, 0, 9, h); g.fillRect(w - 9, 0, 9, h);
-    turboMark(g, w - 108, 104, 66);
-    turboText(g, 'טורבו', w - 330, 104, 132, 290, TURBO.bright, 1.2);
-    turboText(g, 'מסוף הנמל', 184, 106, 84, 300, TURBO.white);
+    turboLong(g, w - 536, 16, 520, h - 32);
+    turboText(g, 'מסוף הנמל', 148, 104, 74, 236, TURBO.white);
     g.restore();
   }
   g.fillStyle = '#4a4f55'; g.fillRect(...CELL.steel);
