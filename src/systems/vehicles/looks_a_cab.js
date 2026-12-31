@@ -46,10 +46,10 @@ const spot = (h) => {
   h.disc(h.B.lights, [p[0], y, z - 0.047], h.FW, 0.044, { c: [0.8, 0.82, 0.85], mr: [0.3, 0.1], g: h.LG.head }, 10);
 };
 
-// הגריל של הסופרב: למלות כרום זקופות, שנשברות עם קו הגריל
+// למלות כרום זקופות, שנשברות עם קו הגריל
 const slats = [0, 1, 2, 3, 4, 5].map((k) => { const x = k * 0.0415, rib = (y, f) => [[x * f - 0.0028, y], [x * f + 0.0028, y]]; return { lo: rib(0.482, 0.77), hi: rib(0.908, 0.97), m: 'silver', n: [1, 2], off: 0.021, one: k ? 0 : 1 }; });
 export const CAB_A = {
-  // ב.מ.וו סדרה 5 (G60): מכסה ארוך, בליטה קדמית קצרה, קבינה אחורה, גריל כפול מואר, ושני סימני אור אנכיים בכל פנס
+  // מכסה ארוך, בליטה קדמית קצרה, קבינה אחורה, גריל כפול מואר, ושני סימני אור אנכיים בכל פנס
   sedan3: {
     d: D5, ds: { tumble: 0.2, rim: 'a_sedan3', feat: ['fin'] }, nu: NU5, lamp: LAMP5, face: FACE5,
     front: [...kidneys('silver'), ...lamps5], side: side5('silver'), back: { rib: 'none', low: 0.2 }, rear: REAR5, boot: { y: 0.522 },
@@ -59,7 +59,7 @@ export const CAB_A = {
     d: DP, ds: { tumble: 0.2, rim: 'a_police', feat: ['pushguard', 'beacon'], marks: { police: [2.83 * KP, 0.67] } }, nu: NUP, lamp: LAMP5, face: { ...FACE5, g: { ...GR5, n: 10 } },
     front: [...kidneys('gloss'), ...lamps5], side: side5().map((q) => ({ ...q, lo: q.lo.map(([x, y]) => [x * KP, y * KH]), hi: q.hi.map(([x, y]) => [x * KP, y * KH]) })), back: { rib: 'gloss', low: 0.2 }, rear: REAR5, boot: { y: 0.522 }, draw: spot,
   },
-  // סקודה סופרב (2024): ליפטבק ארוכה ורגועה, שישה חלונות, גריל אנכי במסגרת כרום, פנסים בשתי קומות ופנסי C אחוריים
+  // ליפטבק ארוכה ורגועה, שישה חלונות, גריל אנכי במסגרת כרום, פנסים בשתי קומות ופנסי C אחוריים
   taxi: {
     d: { L: 4.91, W: 1.85, H: 1.48, wb: 2.841, of: 0.94, hood: 1.395, ws: 0.895, roof: 1.33, rw: 0.8, nose: 0.78, belt: 0.965, tail: 1.1, gc: 0.14, wd: 0.67 },
     ds: { tumble: 0.18, rim: 'a_taxi', feat: ['taxiSign'], marks: { taxi: [1.9, 0.5] } },
@@ -85,7 +85,7 @@ export const CAB_A = {
       { lo: [[0.372, 0.78], [0.445, 0.785]], hi: [[0.372, 0.805], [0.445, 0.81]], m: '#f0a9a4', n: [1, 1], off: 0.014 },
     ],
   },
-  // טויוטה פריוס (2023): טריז קשתי אחד מהחרטום ועד הזנב, חזית "פטיש" עם פנסי C, ופס אור אחורי לכל הרוחב
+  // טריז קשתי אחד מהחרטום ועד הזנב, חזית "פטיש" עם פנסי C, ופס אור אחורי לכל הרוחב
   turbo_taxi: {
     d: { L: 4.6, W: 1.78, H: 1.42, wb: 2.75, of: 0.93, hood: 1.0, ws: 1.265, roof: 0.835, rw: 1.2, nose: 0.7, belt: 0.94, tail: 1.06, gc: 0.14, wd: 0.68 },
     ds: { tumble: 0.21, rim: 'a_turbotaxi', feat: ['taxiSign'], marks: { turbo: [1.83, 0.35], taxi: [2.79, 0.49] } },

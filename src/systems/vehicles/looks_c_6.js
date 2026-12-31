@@ -16,7 +16,7 @@ export const NEW = {
       face: { g: { w: 0.29, y: [0.2, 0.9], pts: [[0, 0.6], [0.3, 0.84], [0.78, 1], [1, 0.93]], frame: 'none', fill: 'vert', bar: 'satin', n: 19, t: 0.007, logo: 0 }, low: { y: [0.03, 0.13], w: [0.34, 0.36] }, plate: 0.24 }, back: { bar: 'none' }, lamp: {},
     },
   },
-  // טנדר שטח עם שלושה סרנים (מרצדס G בגרסת 6×6)
+  // טנדר שטח עם שלושה סרנים
   sixsix: {
     q: 'VH-PK-66', name: 'טנדר שש־על־שש "לווייתן"', cat: 'pickup', kind: 'car', seats: 4, mass: 3000, power: 400, vmax: 44.5, drive: 'awd', mu: 1.04, gears: 7, tandem: 1.1, com: 0.92, colors: ['#E9E7E0', '#23262A', '#5C6B4A', '#C9B27A', '#8A2A22', '#4A5F78'],
     d: { L: 5.87, W: 2.1, H: 2.2, wb: 3.62, of: 0.8, hood: 1.33, ws: 0.26, roof: 1.98, rw: 0.08, trunk: 2.22, nose: 1.36, belt: 1.45, tail: 1.42, gc: 0.46, wd: 0.94, floor: 1.12 }, tyre: 0.32,
@@ -33,7 +33,7 @@ export const NEW = {
       lamp: { hc: [0.7], hr: 0.118, hy: 1.13, tt: 1.17, th: 0.24, tx0: 0.72, pr: 0.95 },
     },
   },
-  // באגי חוף: גיגית פתוחה, כנפיים מעוגלות וגלגלים חשופים (מאיירס מנקס)
+  // באגי חוף: גיגית פתוחה, כנפיים מעוגלות וגלגלים חשופים
   buggy: {
     q: 'VH-OF-61', name: 'באגי חוף "גלשן"', cat: 'suv', kind: 'car', seats: 2, mass: 650, power: 75, vmax: 39, drive: 'rwd', mu: 1.1, gears: 4, colors: ['#E0561A', '#1E7FB8', '#7A2FA0', '#2E9E57', '#D9A520', '#B3202A'],
     d: { L: 3.3, W: 1.75, H: 1.42, wb: 2.03, of: 0.62, hood: 0.98, ws: 0.17, roof: 0.93, rw: 0.08, trunk: 1.14, nose: 0.74, belt: 0.72, tail: 0.86, gc: 0.27, wd: 0.7 }, tyre: 0.29,
