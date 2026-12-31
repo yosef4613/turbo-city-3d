@@ -40,7 +40,7 @@ export const LOOKS = {
   superv8: { // Ferrari 296 GTB
     t: { doors: undefined },
     d: { hood: 1.2, ws: 0.92, roof: 0.72, rw: 0.22, nose: 0.55, belt: 0.86, tail: 0.94, gc: 0.105, H: 1.19, wd: 0.695 },
-    ds: {
+    ds: { lid: 1,
       feat: ['lip'], tumble: 0.27, rim: 'star5c', ex: [[0, 0.6, 0.062]], hl: 'slim', tl: 'line',
       nu: {
         rE: 0.07, rake: 0.1, zf: 0.66, pf: 2.2, zr: 0.4, pr: 2.7, liftF: 0.02, liftR: 0.07, tuck: 0.12, waist: 0.03, rC: 0.08, bow: 0.24, bowR: 0.06, ridge: 0.05, bumpF: 0.5, bumpR: 0.64, crown: [0.02, 0.022, 0.022],
@@ -57,7 +57,7 @@ export const LOOKS = {
   superspider: { // McLaren 750S Spider
     t: { doors: undefined },
     d: { hood: 1.12, ws: 0.94, roof: 0.52, rw: 0.22, nose: 0.46, belt: 0.8, tail: 0.9, gc: 0.1, H: 1.18, wd: 0.71 },
-    ds: {
+    ds: { lid: 1,
       feat: ['openTop', 'lip'], tumble: 0.26, noHead: 1, noTail: 1, tl: 'line', rim: 'fan7c', ex: [[-0.13, 0.63, 0.055], [0.13, 0.63, 0.055]],
       nu: {
         rE: 0.06, rake: 0.1, zf: 0.62, pf: 2.3, zr: 0.34, pr: 3, liftF: 0.02, liftR: 0.08, tuck: 0.14, waist: 0.05, rC: 0.07, bow: 0.1, ridge: 0.05, bumpF: 0.45, bumpR: 0.664, crown: [0.01, 0.01, 0.01], less: [0, 0, 1],

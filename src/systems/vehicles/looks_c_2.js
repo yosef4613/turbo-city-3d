@@ -65,7 +65,7 @@ export const LOOKS = {
   wedge: {
     t: { doors: [[1.92, 3.24, 0.16, 1.1]] },
     d: { hood: 1.4, ws: 0.78, roof: 0.64, rw: 0.26, nose: 0.46, belt: 0.81, tail: 0.9 },
-    ds: {
+    ds: { lid: 1,
       tumble: 0.27, feat: [], hl: 'slim', tl: 'line', rim: 'dial', qwin: 0, noHead: 1, noTail: 1, noPipe: 1,
       nu: {
         top: [[0, 0.4], [0.175, 0.475, 1], [1.4, 0.86], [2.155, 1.112, 1], [2.82, 1.105, 1], [3.04, 1.052, 1], [4.6, 0.915], [4.78, 0.9]],
@@ -82,7 +82,7 @@ export const LOOKS = {
   superv12: {
     t: { doors: [[2.19, 3.39, 0.16, 1.1]] },
     d: { hood: 1.3, ws: 1.0, roof: 0.44, rw: 0.5, nose: 0.5, belt: 0.82, tail: 1.0 },
-    ds: {
+    ds: { lid: 1,
       tumble: 0.3, feat: ['blackPillars'], hl: 'slim', tl: 'line', rim: 'star5', qwin: 0, noHead: 1, noTail: 1, noPipe: 1,
       nu: {
         top: [[0, 0.42], [0.21, 0.5, 1], [0.7, 0.675], [1.3, 0.85], [1.8, 1.03], [2.275, 1.13, 1], [2.74, 1.125], [3.22, 1.0, 1], [3.7, 0.97], [4.5, 0.945], [4.95, 0.97]],
@@ -98,7 +98,7 @@ export const LOOKS = {
   // ---- מנוע מרכזי: כנפיים גבוהות מהמכסה, תא מאחור, גב נופל אל סיפון ושפה ----
   midengine: {
     d: { hood: 1.36, ws: 0.84, roof: 0.46, rw: 1.12, nose: 0.55, belt: 0.88, tail: 0.95 },
-    ds: {
+    ds: { lid: 1,
       tumble: 0.24, feat: [], hl: 'slim', tl: 'line', rim: 'trident', qwin: 0, noHead: 1, noTail: 1, noPipe: 1,
       nu: {
         top: [[0, 0.45], [0.2, 0.55], [0.6, 0.675], [1.02, 0.76], [1.36, 0.848], [1.8, 1.045], [2.2, 1.165], [2.46, 1.195], [2.8, 1.17], [3.3, 1.075], [3.78, 0.985, 1], [4.2, 0.965], [4.54, 0.94]],
@@ -115,7 +115,7 @@ export const LOOKS = {
   hyperev: {
     t: { doors: [[2.05, 3.3, 0.16, 1.1]] },
     d: { hood: 1.2, ws: 1.02, roof: 0.56, rw: 1.0, nose: 0.55, belt: 0.86, tail: 0.88 },
-    ds: {
+    ds: { lid: 1,
       tumble: 0.32, feat: ['roofBlack', 'blackPillars'], hl: 'line', tl: 'line', rim: 'rotor', qwin: 0, noHead: 1, noTail: 1,
       nu: {
         top: [[0, 0.43], [0.22, 0.55], [0.6, 0.705], [1.2, 0.88], [1.7, 1.06], [2.22, 1.178], [2.5, 1.197], [2.85, 1.178], [3.4, 1.1], [3.95, 0.985], [4.4, 0.9], [4.75, 0.84]],
