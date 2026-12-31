@@ -64,7 +64,7 @@ function playStage(k) {
       if (mode === 'end' && (k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); }
       return 'hold';
     },
-    interact() { const p = E.pos(); if (p.vid) return false; if (mode === 'wire' && hold) return hold.press(); if (mode === 'ready' && Math.hypot(p.x - K.DESK.sx, p.z - K.DESK.sz) < 2.4) { begin(); return true; } return false; },
+    interact() { if (mode === 'play' || mode === 'end') return true; const p = E.pos(); if (p.vid) return false; if (mode === 'wire' && hold) return hold.press(); if (mode === 'ready' && Math.hypot(p.x - K.DESK.sx, p.z - K.DESK.sz) < 2.4) { begin(); return true; } return false; },
     target: () => (mode === 'wire' ? { ...spot(), radius: 1.6, label: 'הלוח הישן' } : mode === 'ready' ? { x: K.DESK.sx, z: K.DESK.sz, radius: 1.8, label: 'ארבעה מקשים' } : null),
     objective: () => (mode === 'wire' ? (hold && hold.objective()) || `חבר את הכבלים ללוח · ${n} מתוך 4` : mode === 'ready' ? 'F — לנגן את המים' : mode === 'play' ? 'חצים: לחץ כשהסימן מגיע לעיגול' : 'המים עומדים'),
     save: () => ({ n, bad }), exit() { T.hint([], null); k.pose(null); },

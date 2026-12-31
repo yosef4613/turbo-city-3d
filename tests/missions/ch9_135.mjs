@@ -4,9 +4,10 @@
 //   --bad — טועים בכוונה · --load — שומרים וטוענים בכל שלב פנימי
 import { openGame } from './human/human.mjs';
 import fs from 'node:fs';
+import { seq, seqParams, seqStart, seqSave } from './ch9_seq_io.mjs';
 const opt = (n, d) => { const a = process.argv.find((x) => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : d; }, has = (n) => process.argv.includes('--' + n);
 const SH = opt('shots', null), ONLY = opt('only', 'm43').split(','), BAD = has('bad'), LOAD = has('load');
-const h = await openGame({ params: '&nomenu&nosave', quiet: true, shots: SH }); let bad = 0; const broke = []; h.page.on('console', (m) => { if (/במה|חיבור משימה|חדרים —/.test(m.text())) { broke.push(m.text()); console.log('   !!', m.text().slice(0, 600)); } });
+const h = await openGame({ params: '&nomenu&nosave' + seqParams, quiet: true, shots: SH }); let bad = 0; const broke = []; h.page.on('console', (m) => { if (/במה|חיבור משימה|חדרים —/.test(m.text())) { broke.push(m.text()); console.log('   !!', m.text().slice(0, 600)); } });
 const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); return c; };
 await h.ev(() => window.__TC3D.api('missions').map9 && 1);
 const CH = JSON.parse(fs.readFileSync(new URL('../../data/story/chapters.json', import.meta.url), 'utf8')).chapters;
@@ -14,7 +15,8 @@ const st = () => h.ev(() => { const T = window.__TC3D, M = T.api('missions'), a 
 const saveLoad = () => h.ev(async () => { const T = window.__TC3D, a = T.api('missions').active(); await T.save('ch9t'); await T.load('ch9t'); T.stepOnly(90); let b = T.api('missions').active(); if (!b && a) { T.api('missions').start(a.id, { force: true }); T.stepOnly(60); b = T.api('missions').active(); } return [a && a.stepId, b && b.stepId]; });
 const key = async (k, on) => h.ev(([k, on]) => { const H = window.__H; on ? H.hold(k) : H.release(k); }, [k, on]);
 const finishAll = (ids) => h.ev((ids) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); for (const id of ids) if (!S.isDone(id)) { S.start(id, { force: true, cut: true }); window.__H.step(3); if (S.complete) S.complete(id); window.__H.step(2); } }, ids);
-await finishAll(CH.slice(0, 8).flatMap((c) => c.missions)); await h.step(120);
+if (!seq) { await finishAll(CH.slice(0, 8).flatMap((c) => c.missions)); await h.step(120); }
+if (has('prep')) { await saveLoad(); await h.step(60); await seqSave(h.ev); await h.close(); process.exit(0); } // שמירה של מי שסיים את פרק 8
 
 // הצעד הבא, לפי הבמה. מחזיר כמה צעדים לרוץ
 const PLAY = {
@@ -60,9 +62,9 @@ const PLAY = {
   },
 };
 for (const id of ONLY) {
-  const all = CH[8].missions, i = all.indexOf(id), x = {}; await finishAll(all.slice(0, i).filter((q) => q !== 'm56'));
+  const all = CH[8].missions, i = all.indexOf(id), x = {}; if (!(await seqStart(h.ev, id))) { await finishAll(all.slice(0, i).filter((q) => q !== 'm56'));
   await saveLoad(); // מרוקן את תור הדיבור של כל המשימות שהושלמו בבת אחת
-  await h.ev((id) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); S.start(id, { force: true, cut: true }); }, id); await h.step(20);
+  await h.ev((id) => { const S = window.__TC3D.api('missions'); if (S.active()) S.abort(true); S.start(id, { force: true, cut: true }); }, id); } await h.step(20);
   let last = '', still = 0, n = 0, t0 = await h.ev(() => window.__TC3D.state().tick), seen = [];
   for (; n < 2600; n++) {
     let s = await st(); if (!s.a || s.a.id !== id) break;
@@ -76,5 +78,5 @@ for (const id of ONLY) {
   ok(`${id} הושלמה`, s.done.includes(id), `${Math.round((t1 - t0) / 60)} שנ' · ${seen.length} מצבים`);
   ok('יוסף חופשי: נשלט, נראה, בלי מצלמה', await h.ev(() => { const P = window.__TC3D.api('player'); return P.controlEnabled() && !P.hidden() && !P.puppetOn(); }));
 }
-ok('אף במה לא נכבתה', !broke.length, broke.length + ''); ok('בלי שגיאות', !h.errors.length, h.errors.slice(0, 3).join(' | '));
+await seqSave(h.ev); ok('אף במה לא נכבתה', !broke.length, broke.length + ''); ok('בלי שגיאות', !h.errors.length, h.errors.slice(0, 3).join(' | '));
 await h.close(); console.log(bad ? `✗ ${bad} נכשלו` : 'הכול עבר'); process.exit(bad ? 1 : 0);

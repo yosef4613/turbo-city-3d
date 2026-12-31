@@ -611,7 +611,14 @@ void main(){
   vec3 deep = mix(vec3(0.015, 0.075, 0.105), vec3(0.006, 0.012, 0.02), uNight);
   vec3 c = mix(deep, refl * mix(0.85, 0.35, uNight), clamp(fres * 0.95 + 0.06, 0.0, 1.0));
   // אור המופע על המים
-  c += uShowCol * uShow.x * (1.0 - smoothstep(0.0, uShow.w, dS)) * mix(0.15, 0.9, uNight);
+  // המים נשארים כהים: פסי השתקפות רכים לכיוון הצופה, ונצנוץ של הזרקורים על האדוות — לא צבע אחיד
+  if (uShow.x > 0.002) {
+    float w = uShow.x * (1.0 - smoothstep(0.0, uShow.w, dS)) * mix(0.25, 1.0, uNight), far = 1.0 - smoothstep(50.0, 190.0, length(vW - cameraPosition));
+    vec2 vd = normalize(V.xz + vec2(1e-4)); float a = dot(p, vec2(-vd.y, vd.x)), b = dot(p, vd);
+    float st = 0.5 + 0.5 * sin(a * 0.9 + g.x * 16.0 + sin(b * 0.33 + t * 0.6) * 1.3); st *= 0.45 + 0.55 * sin(b * 1.9 - t * 1.7 + a * 0.6 + g.y * 20.0) * far; st = max(st, 0.0);
+    float sp = max(sin(dot(p, vec2(3.7, 1.9)) + t * 2.1) * sin(dot(p, vec2(-2.3, 4.1)) - t * 1.6) * sin(dot(p, vec2(1.3, -5.2)) + t * 2.9), 0.0); sp = pow(sp, 6.0) * far * smoothstep(0.5, 0.95, hh(floor(p * 0.9)) * (0.75 + 0.25 * sin(t * 1.7 + p.x)));
+    c += uShowCol * w * (0.035 + 0.17 * st * st + 1.7 * sp);
+  }
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { SOLVE } from './ch9d_solve.mjs';
+import { seqParams, seqStart, seqSave } from './ch9_seq_io.mjs';
 const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const DIST = path.resolve(opt('dist', 'dist')), OUT = path.resolve(opt('out', '/tmp/tc3d_shots/ch9d')); fs.mkdirSync(OUT, { recursive: true });
 const ONLY = opt('only', 'm44,m45,m47,m48').split(','), STEP0 = +opt('step', 0), res = [];
@@ -14,7 +15,7 @@ const ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} 
 const server = await serve(DIST, 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const SMALL = { width: 192, height: 108 }, BIG = { width: 1280, height: 720 }, page = await browser.newPage({ viewport: SMALL }), errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); else if (/במה|נכש|stage|שגיאה/.test(m.text())) { console.log('   ⚠', m.text().slice(0, 500)); errors.push(m.text().slice(0, 200)); } }); page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
+await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}${seqParams}`); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
 if (has('trace')) await page.evaluate(() => { const P = window.__TC3D.api('player'), tp = P.teleport; P.teleport = function (...a) { console.warn('stage-teleport', JSON.stringify(a.slice(0, 2)), new Error().stack.split('\n').slice(2, 5).join(' ')); return tp.apply(this, a); }; });
 await page.evaluate(() => { const T = window.__TC3D, I = T.input, held = {}; window.__k = { set(o) { for (const a of ['left', 'right', 'up', 'down', 'action', 'boost', 'handbrake', 'horn']) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 20) { T.simOnly(Math.min(20, n - i)); T.render(); } }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
 const ev = (f, a) => page.evaluate(f, a);
@@ -27,7 +28,7 @@ async function shot(name) {
 }
 const io = { ev, st, shot, set: (o) => ev((o) => window.__k.set(o), o), run: (n) => ev((n) => window.__k.run(n), n), tap: (a) => ev((a) => window.__k.tap(a), a), bad: false, has };
 async function mission(id) {
-  await ev(([id, i, at]) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(at[0], at[1], 0); T.stepOnly(30); T.api('missions').start(id, { force: true, from: i }); T.stepOnly(10); }, [id, STEP0, SOLVE[id].at]);
+  if (!(await seqStart(ev, id))) await ev(([id, i, at]) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) P.exit(true); P.teleport(at[0], at[1], 0); T.stepOnly(30); T.api('missions').start(id, { force: true, from: i }); T.stepOnly(10); }, [id, STEP0, SOLVE[id].at]);
   const seen = new Set(), loads = [], shots = new Set(); let tick0 = Date.now(), last = '', g = 0, badN = 0, t0 = Date.now(), same = 0, eased = false, failsN = 0;
   while (g++ < 9000) {
     const s = await st(); if (!s.a) {
@@ -51,5 +52,6 @@ async function mission(id) {
   const left = await ev(() => { let n = 0; window.__TC3D.api('render').scene().traverse((o) => { if (/^stage-m4/.test(o.name)) n++; }); const P = window.__TC3D.api('player'); return { n, ctl: P.controlEnabled ? P.controlEnabled() : null, pup: P.puppetOn() }; }); ok(`${id}: לא נשאר כלום מהבמה, והשליטה חזרה`, left.n === 0 && left.ctl !== false && !left.pup, JSON.stringify(left));
 }
 for (const id of ONLY) { console.log('—', id); await mission(id); }
+await seqSave(ev);
 ok('בלי שגיאות', !errors.length, errors.slice(0, 4).join(' | ')); await browser.close(); server.close ? server.close() : 0;
 console.log(res.every(Boolean) ? 'עבר' : 'נכשל'); process.exit(res.every(Boolean) ? 0 : 1);

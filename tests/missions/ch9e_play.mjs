@@ -2,7 +2,7 @@
 // פרק 9, מכונה 169 (m46, m49, m50, m54): שחקן שמשחק במקשים בלבד. רק הדרך אל נקודת הפתיחה מקוצרת.
 //   TC3D_DIST=<בנייה> node tests/missions/ch9e_play.mjs --only=m49 [--bad] [--resume] [--shots] [--out=dir] [--quality=low] [--step=1] [--max=שניות]
 //   --bad — טעויות בכוונה (לפחות שתיים מכל סוג) לפני הצלחה · --resume — שמירה וטעינה בכל מעבר של שלב פנימי
-import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs'; import { seqParams, seqStart, seqSave } from './ch9_seq_io.mjs';
 const argv = process.argv.slice(2), has = (k) => argv.includes('--' + k), opt = (k, d) => { const a = argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const OUT = path.resolve(opt('out', '/tmp/tc3d_shots/ch9e')); fs.mkdirSync(OUT, { recursive: true });
 const res = [], ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
@@ -11,7 +11,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const SMALL = { width: 192, height: 108 }, BIG = { width: 1280, height: 720 };
 const page = await browser.newPage({ viewport: SMALL, deviceScaleFactor: 1 }); page.setDefaultTimeout(240000);
 const errors = []; page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errors.push(t.slice(0, 500)); else if (/במה|שלב .*נכש|stage|חדרים/.test(t)) { errors.push('warn: ' + t.slice(0, 700)); } }); page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 600)));
-await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}`);
+await page.goto(server.url + `?test&rstill&nosave&flow&q=${opt('quality', 'low')}${seqParams}`);
 await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
 const ev = (f, a) => page.evaluate(f, a);
 await ev(() => { const T = window.__TC3D, I = T.input, held = {}, K = ['left', 'right', 'up', 'down', 'action', 'boost', 'horn', 'camera', 'use']; window.__k = { set(o) { for (const a of K) { const v = !!o[a]; if (!!held[a] !== v) { held[a] = v; v ? I.hold(a) : I.release(a); } } }, run(n) { for (let i = 0; i < n; i += 5) T.stepOnly(5); }, tap(a) { I.tap(a); T.stepOnly(2); } }; });
@@ -86,7 +86,7 @@ const PLAY = {
 };
 async function play(id) {
   const t0 = Date.now(); bad.n = 0;
-  await ev(async (id) => { const T = window.__TC3D; T.api('missions').start(id, { force: true }); T.stepOnly(30); }, id); await ev(() => new Promise((r) => setTimeout(r, 1500)));
+  if (!(await seqStart(ev, id))) await ev(async (id) => { const T = window.__TC3D; T.api('missions').start(id, { force: true }); T.stepOnly(30); }, id); await ev(() => new Promise((r) => setTimeout(r, 1500)));
   let last = '', stuck = 0, steps = [], n = 0, prevStep = '', loads = 0; const saved = new Set(), MAX = +opt('max', 100) * 1000;
   for (;;) {
     const s = await st(); n++;
@@ -100,5 +100,5 @@ async function play(id) {
 }
 if (has('eval')) console.log(JSON.stringify(await ev(opt('code', '1'))));
 for (const id of opt('only', 'm49').split(',')) await play(id);
-ok('בלי שגיאות', errors.length === 0, [...new Set(errors)].slice(0, 6).join(' | '));
+await seqSave(ev); ok('בלי שגיאות', errors.length === 0, [...new Set(errors)].slice(0, 6).join(' | '));
 await browser.close(); server.close && server.close(); process.exit(res.every(Boolean) ? 0 : 1);
