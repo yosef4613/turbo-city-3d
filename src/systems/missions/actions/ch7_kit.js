@@ -30,6 +30,7 @@ export const face = (E, x, z) => { const p = E.pos(); if (!p.vid) quiet(() => P(
 // המסך הנקי של קטע מצולם (פסים שחורים, בלי המונים) — רק תצוגה
 export function cine(on) {
   const r = typeof document !== 'undefined' && document.querySelector('.tcui'); if (!r) return;
+  if (on && !r.dataset.ch7) { r.dataset.ch7 = '1'; r.addEventListener('tc-scene-off', () => cine(false)); }
   // תפריט של מקום שנשאר פתוח (F ליד המוסך) נסגר: קודם הוא הוסתר בסרטון, וחזר אחריו כשהוא חוסם את ההליכה
   if (on && CUR) quiet(() => { const U = CUR.E.api('ui'); if (U.isOpen() === 'phone') U.closePhone(); });
   if (on) r.dataset.hud = 'cine'; else if (r.dataset.hud === 'cine') r.dataset.hud = '';

@@ -28,6 +28,7 @@
 // · שליטה נעולה בלי סיבה (אין שיחה, לא בבית, לא בסרט, לא בספירה/התקנה של משימה) — 6 שנ'; ואחרי שמשימה הושלמה או נכשלה
 //   — 2.5 שנ'. תקרה מוחלטת לכל נעילה — 90 שנ' (במשחק הקודם: 60 לסצנה, 074zu_cutscenes S.max).
 // · מסך שחור (ui.fade) שלא נפתח — 5 שנ'.
+// · מצב סצנה שנשאר פתוח: השליטה אצל השחקן, אף אחד לא מדבר ואין מצלמה של סצנה — 4 שנ' (m29: בלי הוראות, מפה ויעד).
 // · ידני: להחזיק R שנייה וחצי ("תקוע? החזק R") — לחיצה קצרה על R עדיין מחליפה תחנה (audio מחליף בשחרור).
 // · נקודה בטוחה אחרונה (כמו E.last במשחק הקודם, 074zu_locks_phys): נשמרת כל שנייה כשהכול תקין — גיבוי כשאין כביש קרוב.
 // אירוע: 'player:unstuck' {reason, x, z, vid}.
@@ -47,6 +48,7 @@ const UNDER_T = 1, UNDER_D = 1.5, FLOOR_Y = -30;
 const TILT_HINT = 2, TILT_AUTO = 4, STUCK_AUTO = 12, BUILD_AUTO = 3;
 const LOCK_T = 6, LOCK_AFTER_MISSION = 2.5, LOCK_MAX = 90;
 const FADE_T = 5;
+const CINE_T = 4; // מצב סצנה (פסים, בלי מפה, יעד והוראות) כשאין סצנה והשחקן חופשי
 const CLIMB_T = 0.75; // כמה זמן הולכים אל קיר הרציף מתוך המים עד שעולים
 const HOLD_SHOW = 0.35, HOLD_T = 1.5, COOLDOWN = 2;
 const SAFE_EVERY = 1;
@@ -61,6 +63,7 @@ const MSG = {
   'car-water': 'הרכב נכנס למים — הוחזר לכביש על החוף',
   control: 'השליטה חזרה אליך',
   fade: '',
+  cine: '',
   manual: 'חולצת — חזרת לכביש הקרוב',
   'manual-car': 'הרכב חזר לכביש',
 };
@@ -77,7 +80,7 @@ export function createRescue({ exitNow }) {
   let veil = null, title = null, sub = null, hintEl = null;
   const _v = {}, _t = {}, _p = {};
   // השומר הכללי
-  let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
+  let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, cineT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
   let lockSoon = 0; // אחרי שמשימה הושלמה/נכשלה — בודקים את השליטה מהר
   let lastSafe = null, unstuck = 0, lastUnstuck = null;
   let dryT = 0, climbT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
@@ -315,11 +318,11 @@ export function createRescue({ exitNow }) {
     if (!lastSafe) lastSafe = {};
     lastSafe.x = p.x; lastSafe.z = p.z; lastSafe.heading = p.heading || 0;
   }
-  function report(reason, x, z, vid) {
+  function report(reason, x, z, vid, step) {
     unstuck++;
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
-    lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
+    lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null, ...(step ? { step } : null) };
     const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
@@ -423,6 +426,22 @@ export function createRescue({ exitNow }) {
       const p = A('player').position();
       report('fade', p.x, p.z, null);
     }
+  }
+  // הקולנוע נשאר פתוח אחרי שהסצנה נגמרה: הממשק חוזר לבד. הקונסול — לבדיקות (staged --clean): המקום עצמו צריך תיקון
+  function cineCheck(step) {
+    const P = A('player'), U = A('ui');
+    if (!(U.sceneOn && U.sceneOn()) || P.cameraMode() === 'cut') { cineT = 0; return; }
+    let free = P.controlEnabled() && !(P.puppetOn && P.puppetOn());
+    if (!free) try { const RM = A('city').rooms(), R = RM && RM.inside() && RM.R(); free = !!R && !R.locked && !R._sheet; } catch { /* */ } // בתוך מבנה: ההולך של החדר חופשי
+    if (!free) { cineT = 0; return; }
+    const M = A('missions');
+    if ((M.speaking && M.speaking()) || (M.inScene && M.inScene())) { cineT = 0; return; }
+    if ((cineT += step) < CINE_T) return;
+    cineT = 0;
+    const m = M.active && M.active(), at = m ? m.stepId : 'בלי משימה', p = P.positionInto ? P.positionInto(_p) : P.position();
+    U.sceneOff();
+    if (typeof console !== 'undefined') console.warn('מצב הסצנה נשאר פתוח ונסגר לבד: ' + at);
+    report('cine', p.x, p.z, null, at);
   }
   // R ארוך — "תקוע? החזק R": ברכב → לכביש, ברגל → לכביש, שליטה נעולה בלי סיבה → משחררים
   function manual() {
@@ -627,6 +646,7 @@ export function createRescue({ exitNow }) {
         acc = 0;
         lockCheck(step);
         fadeCheck(step);
+        cineCheck(step);
         if (cool > 0) return;
         try { const H = A('home'); if (H.inside && H.inside()) return; } catch { /* */ }
         check(step);
