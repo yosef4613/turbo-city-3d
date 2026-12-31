@@ -184,7 +184,7 @@ const CAB = (x = {}) => ({ cab: 1, hp: 1.2, rE: 0.05, rake: 0.02, zf: 0.2, pf: 4
 // קבינות: d — מידות הקבינה (hood + ws + roof קבוע: המרכב מתחיל באותו מקום), nu — קו החלון, face — חזית משלה
 const CABS = {
   lighttruck: { d: { hood: 0.17, ws: 0.4, nose: 1.32, belt: 1.66, cabH: 2.44 }, nu: { winTop: 2.14, tuck: 0.05, rC: 0.12 }, front: 'eLight' },
-  turbo_light: { d: { hood: 0.17, ws: 0.36, nose: 1.34, belt: 1.67, cabH: 2.46 }, nu: { winTop: 2.16 }, front: 'cityTruck' },
+  turbo_light: { d: { hood: 0.17, ws: 0.36, nose: 1.34, belt: 1.67, cabH: 2.46 }, nu: { winTop: 2.16, gap2: 0.16 }, front: 'cityTruck' },
   tow: { d: { hood: 0.86, ws: 0.44, nose: 1.28, belt: 1.61, cabH: 2.36 }, nu: { winTop: 2.06, hp: 2.6, zf: 0.34, pf: 3.6, rE: 0.1, dome: 0.03, ridge: 0.3 }, front: 'nosed' },
   turbo_tow: { d: { hood: 0.86, ws: 0.44, nose: 1.28, belt: 1.61, cabH: 2.36 }, nu: { winTop: 2.06, hp: 2.6, zf: 0.34, pf: 3.6, rE: 0.1, dome: 0.03, ridge: 0.3 }, front: 'nosed' },
   boxamb: { d: { hood: 1.0, ws: 0.52, nose: 1.28, belt: 1.55, cabH: 2.4 }, nu: { winTop: 2.1, hp: 2.4, zf: 0.36, pf: 3.2, rE: 0.1, dome: 0.04, ridge: 0.34 }, front: 'nosed' },
