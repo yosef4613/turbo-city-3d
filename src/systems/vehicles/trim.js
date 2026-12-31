@@ -1188,6 +1188,7 @@ export function lodTrim(S, info, B, glows, level) {
   }
   const PX = partsOf(info); if (PX) PX(partKit(level, { S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {}, glows: {} }));
   drawA(S, info, B, level, { F, R, SD: sf.S, T: sf.T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP }); // r9-cars-a
+  if (level === 2 && (info.ds.feat || []).includes('taxiSign')) { const d = (S.k1 + S.k2) / 2; B.lights.box(0, S.ytop(d) + 0.1, d - L / 2, 0.44, 0.19, 0.18, { c: C.sign, mr: [0, 0.3], g: LG.aux }); } // שלט המונית גם מרחוק
   if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD, far: true });
   if (level === 1) {
     // גריל ופתח תחתון כהים, לוחיות

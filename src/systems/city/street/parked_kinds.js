@@ -135,7 +135,7 @@ export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 // פס האורות שעל הגג (ניידת, אמבולנס, גרר, כבאית): בדגם הנוסע הוא רק ברמה הקרובה ביותר (vehicles/trim.js, beacon) — אותו מקום ואותן מידות
 export function beacon(b, info, S) {
   const feat = info.ds.feat || [], amber = feat.includes('beaconAmber');
-  if (!S || (!amber && !feat.includes('beacon'))) return;
+  if (!S || (!amber && !feat.includes('beacon')) || (info.kind === 'truck' && info.ds.xb)) return; // xb — גרר או כבאית שבונים את הפנס בעצמם בכל רמה (looks_b_2.js); כאן הוא היה כפול וצף מעל הגג
   const amb = (info.base || info.id) === 'ambulance' || info.id === 'turbo_ambulance', d = info.kind === 'car' && !amb ? S.k1 + 0.22 : Math.max(S.k1 + 0.15, 0.4), y = S.ytop(d) + 0.012, z = d - S.L / 2, w = Math.min(info.w * 0.72, 1.3);
   b.box(0, y, z, w + 0.04, 0.04, 0.24, DARK, 'fblrt');
   for (const s of [-1, 1]) b.box(s * w * 0.25, y + 0.04, z, w * 0.46, 0.1, 0.2, col(amber ? '#ff9a1a' : s < 0 ? '#e0201a' : '#1f55e0'), 'fblrt');

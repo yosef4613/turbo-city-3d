@@ -250,7 +250,33 @@ function g2priv(h, d0) {
   }
   G.n = k;
 }
+// גב של אוטובוס עירוני: צבע הצד ממשיך מאחור, חלון אחורי במסגרת, שלט קו מואר, רשת מנוע, פנסי בלימה גבוהים ופגוש. y — מהקרקע
+function g2busBack(h) {
+  const { B, sf, level: lv, info, glows } = h, n = [0, 0, 1], turbo = info.livery === 'turbo', P = B.shell, k = lv ? 0.024 : 0.006, st = lv === 2 ? 0.02 : lv ? 0.008 : 0.004;
+  const flat = (c) => ({ c: g2lin(c), m: 0 }), PAINT = { c: [1, 1, 1], m: 1 }, INK = flat('#0c0e11');
+  const wide = (y) => { let x = 0.4; while (x < 1.24 && sf.R(x + 0.02, y) && sf.R(x + 0.02, y)[2] > h.L / 2 - 0.11) x += 0.02; return x; };
+  // q — [חצי רוחב (0 — עד הקצה), y0, y1, x מרכז]
+  const pan = (T, [w, y0, y1, xc = 0], a, layer, nu = 6, nv = 2, uv) => { const w0 = w || wide(y0 + 0.02) - 0.02, w1 = w || wide(y1 - 0.02) - 0.02; patch(T, (u, v) => { const ww = w0 + (w1 - w0) * v; return sf.R(xc + (u - 0.5) * 2 * ww, y0 + v * (y1 - y0)); }, lv === 2 ? 2 : lv ? 3 : nu, lv ? 1 : nv, k + layer * st, a, n, uv); };
+  pan(P, [0.97, 0.775, turbo ? 1.1 : 1.36], PAINT, 0, 8, 3); // צבע הצד ממשיך בגב, בין הפנסים ומעל הלוחית
+  if (turbo) pan(P, [0, 2.79, 2.97], PAINT, 1, 12, 1);
+  else {
+    pan(P, [0.97, 1.27, 1.33], flat('#f1f1ee'), 1, 8, 1); pan(P, [0, 1.37, 1.45], PAINT, 1, 12, 1); // שני פסים, כמו בצד
+    pan(P, [1.0, 1.6, 2.94], INK, 1, 8, 4); pan(B.glass, [0.93, 1.68, 2.6], { t: 2 }, 2, 8, 3); // חלון אחורי במסגרת שחורה
+  }
+  if (lv < 2) {
+    // שלט הקו: מואר בענבר, כמו השלט שבחזית
+    const s = turbo ? [0.42, 2.84, 2.95] : [0.52, 2.68, 2.86]; pan(P, [s[0] + 0.04, s[1] - 0.025, s[2] + 0.025], INK, 2, 4, 1); pan(B.lights, s, { c: g2lin('#ffb02e'), mr: [0, 0.3], g: g2LG.aux }, 3, 4, 1);
+  }
+  // רשת המנוע, מעל הלוחית ובין הפנסים
+  const g0 = turbo ? 0.86 : 0.88, g1 = turbo ? 1.05 : 1.2; pan(P, [0.72, g0, g1], INK, 1, 6, 2);
+  if (!lv) for (let i = 1, m = turbo ? 3 : 6; i <= m; i++) { const y = g0 + ((g1 - g0) * i) / (m + 1); pan(B.detail, [0.69, y - 0.009, y + 0.009], { c: g2lin('#6b7278'), mr: [0.5, 0.45] }, 3, 4, 1); }
+  if (!lv) for (const sx of SIDES) { // אור בלימה גבוה
+    const y = turbo ? 2.74 : 2.77, x = sx * (turbo ? 0.86 : 0.78); pan(B.lights, [0.11, y - 0.025, y + 0.025, x], { c: g2lin('#b3141c'), mr: [0.02, 0.26], g: g2LG.tail }, 4, 2, 1);
+    const p = sf.R(x, y); if (p && glows) glows.push({ p: [p[0], p[1], p[2] + 0.05], n, size: 0.26, g: g2LG.tail, col: '#ff2a1c' });
+  }
+}
 const X2 = {
+  g2busBack: { car: g2busBack },
   g2svc: { car(h) {
     const { B, S, z, level: lv } = h, d = S.k1 + 0.25, y = S.ytop(d) + 0.01;
     // גשר אור כתום
