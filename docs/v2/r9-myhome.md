@@ -104,10 +104,10 @@
 הקוד: `home/mine/yardcars.js`, ‏`vehicles/index.js` (‏soil). הבדיקה: `tests/home/yardcars.mjs`.
 
 ## בדיקות
-- **עברו:** `home/mine`, ‏`furnish`, ‏`aqua`, ‏`days`, ‏`office`, ‏`yardcars`, ‏`life`, ‏`home`, ‏`levels`, ‏`actions7`, ‏`enter`, ‏`door`, ‏`rooms7`, ‏`site7`, ‏`pantry`; ‏`missions/home_missions` (משימות הבית בסיפור, במקשים), ‏`home_hop`, ‏`missions`; ‏`save/save`; ‏`smoke`; ‏`ui/stuff`; ‏`fishing/life` ו-`flow`; ‏`check_build`.
+- **עברו:** `home/mine`, ‏`furnish`, ‏`aqua`, ‏`days`, ‏`office`, ‏`yardcars`, ‏`life`, ‏`home`, ‏`levels`, ‏`actions7`, ‏`enter`, ‏`door`, ‏`rooms7`, ‏`site7`, ‏`pantry`; ‏`goals/home`, ‏`goals`, ‏`camera`; ‏`missions/home_missions` (משימות הבית בסיפור, במקשים), ‏`home_hop`, ‏`missions`; ‏`save/save`; ‏`smoke`; ‏`ui/stuff`, ‏`ui/shop` חלקים 1 ו-2; ‏`fishing/life` ו-`flow`; ‏`check_build`.
 - `home/atlas7`: סעיף אחד נכשל ("כל שכבה זהה למקור"), ואותו סעיף נכשל גם בבנייה שלפני העבודה.
-- `ui/shop --part=3`: סעיף אחד נכשל ("התמונה לפי המוצר") על מאות מוצרים ותיקים כמו עגבניות ועוגיות. הכלל שהוא בודק לא השתנה כאן. ההרצה על הבנייה הקודמת נקטעה, ולכן ההשוואה לא הושלמה.
-- `home/walkdoors`: נעצרה אחרי 15 דקות באמצע. 30 הסעיפים שהספיקו לרוץ עברו.
+- `ui/shop --part=3`: סעיף אחד נכשל ("התמונה לפי המוצר"), והוא נכשל גם בבנייה שלפני העבודה (כ-260 מוצרים ותיקים). הסעיף בודק תמונה לפי שם. 19 מהרהיטים החדשים נספרים בו, אבל לכל אחד מהם יש דגם משלו בתמונה.
+- `home/walkdoors`: נעצרה אחרי 15 דקות באמצע. 30 הסעיפים שהספיקו לרוץ עברו. דלתות הבית והמוסך עברו גם ב-`city/all_doors_run --sets=home,garage`.
 
 ## מהירות (לפני ← אחרי, איכות low)
 - **בפנים:** בממוצע 38.8 ← 39.1 קריאות ציור, 225 ← 224 אלף משולשים. אקווריום עם 8 דגים מוסיף 5 קריאות לעומת מכל ריק.
