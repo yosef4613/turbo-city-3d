@@ -180,7 +180,8 @@ export function doorPlan(S, info) {
   const c0 = info.doors ? Math.max(fd[0], arch) : Math.max(S.k0 + 0.03, arch);
   let c1 = fd[1];
   if (c1 - c0 > 1.35) c1 = Math.min(c1, Math.max(hip + 0.34, c0 + 1)); // ואן: דלת רגילה, ומאחוריה פח — לא דלת של 1.8 מ'
-  const list = [{ code: 1, c0, c1, y0, arc: null }];
+  const dv = info.ds.door || {}; if (dv.c1) c1 = dv.c1; // looks_b.js: קצה הדלת לפי הדגם
+  const list = [{ code: 1, c0: dv.c0 ? Math.max(arch, dv.c0) : c0, c1, y0: dv.y0 || y0, arc: null }];
   const rd = rearDoor(S, info, fd);
   if (rd) {
     // קשת הגלגל האחורי: מצולע משיקים סביב השפה
@@ -202,10 +203,10 @@ function cabDoors(S, info) {
   const dm = info.d;
   if (info.kind === 'bus') { const q = { code: 1, c0: 0.2, c1: 1.3, y0: dm.gc + 0.2, arc: null, only: -1 }; return { list: [q], front: q, rear: null, y0: q.y0, open: false }; }
   if (!info.cabOnly) return null;
-  const y0 = dm.wd + 0.13, c0 = info.ds.cab ? 0.2 : S.k0 + 0.03, end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
-  const full = end + 0.03, c1 = crew ? m : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
+  const dv = info.ds.door || {}, y0 = dv.y0 || dm.wd + 0.13, c0 = dv.c0 || (info.ds.cab ? 0.2 : S.k0 + 0.03), end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
+  const full = end + 0.03, c1 = crew ? dv.c1 || m : dv.c1 ? dv.c1 : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
   const list = [{ code: 1, c0, c1, y0, arc: null }];
-  if (crew) list.push({ code: 1 + DOOR_REAR, c0: m, c1: end + 0.03, y0, arc: null });
+  if (crew) list.push({ code: 1 + DOOR_REAR, c0: dv.c2 || c1, c1: dv.c3 || end + 0.03, y0, arc: null });
   return { list, front: list[0], rear: list[1] || null, y0, open: false };
 }
 /** המראה הצדדית — על הדלת (ולא על הכנף שלפניה) */
@@ -928,6 +929,7 @@ function magenDavid(B, at, r, off, n) {
 export function liveryBands(S, info) {
   const dm = info.d, b = dm.belt, h = S.L / 2, lv = info.livery, gc = dm.gc, A0 = -99, Z = 99;
   const at = (y0, y1, c, mode = 0, z0 = A0, z1 = Z) => ({ y0, y1, z0, z1, c, mode });
+  if (info.ds.bands) return info.ds.bands.map((q) => at(...q)); // looks_b.js: פסים לפי הדגם
   if (S.nu && !lv) { const y = gc + (S.nu.sill != null ? S.nu.sill : (info.ds.feat || []).includes('cladding') ? 0.15 : 0.075); return [at(gc - 0.2, y, '#1a1c1f')]; } // הגוף החדש: חלק תחתון כהה ונקי מסביב
   if (lv === 'police') return [at(b - 0.33, b - 0.14, '#1f4fa8'), at(b - 0.385, b - 0.355, '#1f4fa8'), at(gc - 0.1, gc + 0.09, '#1f4fa8')];
   if (lv === 'ambulance') return [at(b - 0.3, b - 0.1, '#d02a2a'), at(b - 0.36, b - 0.33, '#d02a2a')];
@@ -948,6 +950,15 @@ function decals(S, info, B, sf, coarse) {
     for (const sx of [-1, 1]) patch(B.lights, (u, v) => sf.S(dc + (u - 0.5) * w, y0 + v * h, sx), coarse ? 2 : 8, coarse ? 1 : 2, coarse ? 0.012 : 0.005, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v));
   };
   const mid = fd ? (fd[0] + fd[1]) / 2 : 1;
+  if (info.ds.decals) { // looks_b.js: [שם באטלס, d, y תחתון, רוחב, גובה] · ['md', d, y, רדיוס] · ['rear', שם, y תחתון, רוחב, גובה, x]
+    const e = coarse ? 0.012 : 0.005;
+    for (const q of info.ds.decals) {
+      if (q[0] === 'md') for (const sx of [-1, 1]) magenDavid(B.shell, (x, y) => sf.S(q[1] + x, q[2] + y, sx), q[3], e, [sx, 0, 0]);
+      else if (q[0] === 'rear') patch(B.lights, (u, v) => sf.R((q[5] || 0) + (u - 0.5) * q[3], q[2] + v * q[4]), coarse ? 2 : 6, coarse ? 1 : 3, coarse ? 0.012 : 0.007, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [0, 0, 1], (u, v) => decalUV(q[1], u, v));
+      else put(...q);
+    }
+    return;
+  }
   if (lv === 'police') put('police', mid + 0.35, b - 0.33, 0.78, 0.19);
   if ((lv === 'ambulance' || info.id === 'turbo_ambulance') && info.kind === 'car') {
     const e = coarse ? 0.012 : 0.005;
@@ -1169,7 +1180,7 @@ export function backQuad(B, z, xa, xb, y0, y1, a, sk = 0) { B.quad([xa, y0, z], 
 export const axlesOf = (info) => (info.tandem ? [info.zR - info.tandem / 2, info.zR + info.tandem / 2] : [info.zR]);
 export function truckChassis(p, info, B, o = {}) {
   const D = B.detail, { z0, z1, W, r, frameY: fy } = p, zr = axlesOf(info)[0], gc = info.d.gc, tw = info.tw;
-  const len = z1 - z0, zm = (z0 + z1) / 2, axles = axlesOf(info), dual = info.ds.rim === 'truck'; // dual — שני גלגלים בכל צד של סרן אחורי
+  const len = z1 - z0, zm = (z0 + z1) / 2, axles = axlesOf(info), dual = info.ds.rim === 'truck' || !!info.ds.dual; // dual — שני גלגלים בכל צד של סרן אחורי
   if (dual) innerTyres(D, info, r);
   const sp = dual ? 0.225 : 0.27, fw = dual ? tw * 2 + 0.1 : tw + 0.08; // קפיצי העלים, ורוחב כנף הבוץ
   // קורות אורך וקורות רוחב

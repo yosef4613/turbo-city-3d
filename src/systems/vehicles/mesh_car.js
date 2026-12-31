@@ -16,6 +16,7 @@ import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doo
 import { buildMoto } from './mesh_moto.js';
 import { buildTractor } from './mesh_tractor.js';
 import { heavyCab, cabGaps } from './trim_trucks.js';
+import { extraB, backB } from './looks_b_2.js';
 import { tuneParts } from './mesh_tune.js';
 import { finishDoors, hingesOf } from './mesh_doors.js';
 import { LAMP_LOOK } from './tune.js';
@@ -283,14 +284,15 @@ function buildLevel(info, level) {
     const lay = level ? null : doorPlan(Sc, cab);
     skin(Sc, cab, sub, level, [...(dm.cabWin ? [dm.cabWin] : []), ...(lay ? lay.list.flatMap((q) => [q.c0, q.c1]) : [])]);
     if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
-    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else lodTrim(Sc, cab, sub, glows, level);
+    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); extraB('cab', Sc, cab, sub, glows, 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else { lodTrim(Sc, cab, sub, glows, level); extraB('cab', Sc, cab, sub, glows, level); }
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
     for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
     hinge = hingesOf(Sc, cab, dm.L / 2);
-    if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    if (backB(S, info, B, glows, level)) void 0; else if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
+    extraB('body', S, info, B, glows, level);
     const n0 = B.lights.n;
     truckSigns(info, B, level);
     if (lay) for (let i = n0; i < B.lights.n; i += 3) { // הסמל שעל דלת הקבינה נפתח איתה
@@ -303,11 +305,12 @@ function buildLevel(info, level) {
     skin(S, info, B, level, lay.stations);
     if (level === 0) {
       carTrim(S, info, B, glows, surf(S), 0);
+      extraB('car', S, info, B, glows, 0);
       const nTrim = nowAt(B);
       const K = buildCabin(S, info, B);
       tuneParts(S, info, B, glows, surf(S), TRIM);
       finishDoors(S, info, B, nTrim, K);
-    } else lodTrim(S, info, B, glows, level);
+    } else { lodTrim(S, info, B, glows, level); extraB('car', S, info, B, glows, level); }
   }
   const r = dm.wd / 2;
   const wx = dm.W / 2 - info.tw / 2 - 0.02 + (ds.pt || 0.3) * 0.02;

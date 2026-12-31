@@ -42,7 +42,7 @@ export function makeShape(dm, ds, kind) {
   const dA = dm.of, dB = dm.of + dm.wb;
   const k0 = dm.hood, k1 = k0 + dm.ws, k2 = k1 + dm.roof, k3 = k2 + dm.rw;
   const boxy = dm.rw < 0.06;
-  const isCar = kind === 'car', nu = isCar && ds.nu || null;
+  const isCar = kind === 'car', nu = ds.nu || null; // קבינות של משאיות (looks_b.js) מקבלות nu כמו מכוניות
   const nv = (k, d) => (nu && nu[k] != null ? nu[k] : d);
   const big = !isCar || H > 2.2;
   const gc = dm.gc, belt = dm.belt, nose = dm.nose, tail = dm.tail;
@@ -95,7 +95,7 @@ export function makeShape(dm, ds, kind) {
     if (y >= yBumpR) {
       let r = 0.006 * Math.pow(clamp01((y - yBumpR) / Math.max(0.02, yStepR - yBumpR)), 2);
       if (y > yStepR) r += stepR * smooth(yStepR, yStepR + 0.022, y) + Math.max(0, recTopR - stepR - 0.006) * Math.pow(clamp01((y - yStepR) / Math.max(0.05, topR - yStepR)), 1.6);
-      return r + Math.max(0, y - topR) * (boxy || flatR ? 0.04 : 0.3);
+      return r + Math.max(0, y - topR) * (boxy || flatR ? nv('backK', 0.04) : 0.3);
     }
     const u = clamp01((yBumpR - y) / Math.max(0.05, yBumpR - gc)); return recBotR * u * u;
   }
@@ -112,7 +112,7 @@ export function makeShape(dm, ds, kind) {
   function spanR(dd) {
     const q = L - dd;
     let hi, lo;
-    const k = boxy || flatR ? 0.04 : 0.3;
+    const k = boxy || flatR ? nv('backK', 0.04) : 0.3;
     const rTop = recR(topR);
     if (q >= rTop) hi = topR + (q - rTop) / k;
     else { let a = yBumpR, b = topR; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (recR(m) <= q) a = m; else b = m; } hi = a; }
@@ -136,7 +136,7 @@ export function makeShape(dm, ds, kind) {
     return f;
   };
   // ---- קו הכתף (כנף ← קו חלונות ← תא מטען) ----
-  const beltAt = (d) => belt + kick * smooth(k0, boxy ? L : k3, d);
+  const beltAt = (d) => (nu && nu.bl ? curve(nu.bl, d) : belt + kick * smooth(k0, boxy ? L : k3, d)); // bl — קו חלונות חופשי [[d, y], …] (looks_b.js)
   function ySh(d) {
     let y;
     if (d < k0) {
@@ -169,9 +169,10 @@ export function makeShape(dm, ds, kind) {
   // קו הגג: עולה מהשמשה, שטוח, ויורד לאחור
   const roofY = (t) => Hr - (t < arcFt ? arcF * Math.pow(1 - t / arcFt, 2) : 0) - (t > arcRt ? arcR * Math.pow((t - arcRt) / (1 - arcRt), 2) : 0);
   function yC(d) {
+    if (nu && nu.top && d >= k1) return curve(nu.top, d); // top — קו גג חופשי [[d, y], …], מ-k1 ועד הסוף
     if (d <= k0) return cowl(d) + dome * smooth(recTopF, recTopF + 0.35, d) * (1 - smooth(k0 - 0.3, k0, d));
     if (nu) {
-      const yT = Hr - arcF, end = boxy ? L : k2;
+      const yT = nu.top ? curve(nu.top, k1) : Hr - arcF, end = boxy ? L : k2;
       if (d < k1) { const t = (d - k0) / dm.ws, y0 = cowl(k0); return y0 + (yT - y0) * (t + 0.05 * Math.sin(Math.PI * t) + 0.02 * Math.sin(Math.PI * t) * t); }
       if (d <= end) { const t = clamp01((d - k1) / Math.max(0.1, end - k1)); return roofY(t) + crownRoof * Math.sin(Math.PI * t) * 0.7; }
       const yR = Hr - arcR;
@@ -238,7 +239,7 @@ export function makeShape(dm, ds, kind) {
     const rr = Math.max(0.008, Math.min(rr0, (yS - yB) * 0.22));
     // רצועת החלונות: מקו החלונות עד שפת הגג (מתחת למרכז העליון בגובה הקשת + הפינה)
     const crown = d > k1 && (d < k2 || boxy) ? crownRoof : d < k0 ? crownHood : crownDeck;
-    const yEr = Math.max(yS, yc - crown - rC * 0.75), yE = nu && nu.winTop ? Math.min(yEr, Math.max(yS, nu.winTop)) : yEr;
+    const yEr = Math.max(yS, yc - crown - rC * 0.75), yE = nu && nu.winTop ? Math.min(yEr, Math.max(yS, nu.wt ? curve(nu.wt, d) : nu.winTop)) : yEr;
     const bh = yE - yS;
     const g = smooth(0.0, 0.05, bh);
     const ledge = ledgeW * g;
@@ -370,6 +371,7 @@ export function stations(S, lod, extra = []) {
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
+  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e) => lod < 2 || S.nu.st2)]; // תחנות לקו גג / חלונות חופשי
   for (const e of extra) list.push(e);
   const out = [];
   const minGap = lod === 2 ? (S.nu ? 0.13 : 0.06) : lod === 1 ? 0.045 : 0.014;
