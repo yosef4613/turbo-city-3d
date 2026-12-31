@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mat, box, cyl } from '../jobs/fx.js';
 import { tools, lerp, smooth, seen } from './st7_kit.js';
+import { pic } from './st9_kit.js';
 import { clamp, headingOf, easy, lose, won, keepFails, readFails, meter, createGusts } from './st9_dkit.js';
 
 const LOW = 15, TOP = 0.15, OUT_T = 3.55, LOOKS9 = {
@@ -38,7 +39,7 @@ function bridgeStage(k) {
     const o = A.W(0, 1.05); winch.position.set(o.x, o.y, o.z); winch.rotation.y = -Math.atan2(A.uz, A.ux); k.add(winch); const arm = box(0.12, 0.12, 3.2, m.yel), q = A.W(0, 2.35, 2.35); arm.position.set(q.x, q.y, q.z); arm.rotation.y = winch.rotation.y; k.add(arm); const leg = box(0.1, 2.3, 0.1, m.yel), l = A.W(0, 0.95, 1.15); leg.position.set(l.x, l.y, l.z); leg.rotation.y = winch.rotation.y; k.add(leg);
     for (const id of ['gedalia', 'leizer']) { const v = cr(id === 'gedalia' ? -0.8 : 0.95, 0.1, 0.06); k.npc(id, { x: v.x, z: v.z, y: v.y, h: A.S + Math.PI }, { look: LOOKS9[id] }); follow(id); }
     { const a = A.W(-2.7, 1.15), b = A.W(-7.2, 0.4); k.npc('elyakim', { x: a.x, z: a.z, y: a.y, h: A.S }, { keep: true }); k.npc('yoni', { x: b.x, z: b.z, y: b.y, h: A.S + 1.6 }, { keep: true }); }
-    p = d && d.p ? d.p : 0; caught = p > 0 || !!(d && d.c); low = caught ? 1 : 0; mode = caught ? 'pull' : 'look'; st.phase = caught ? 'p' + Math.round(p * 10) : 'look'; if (mode === 'pull') { stand(); T.mark('look'); } else T.say('arrive'); k.dirty();
+    p = d && d.p ? d.p : 0; caught = p > 0 || !!(d && d.c); low = caught ? 1 : 0; mode = caught ? 'pull' : 'look'; st.phase = caught ? 'p' + Math.round(p * 10) : 'look'; if (mode === 'pull') { stand(); T.mark('glass'); } k.dirty();
   }
   const follow = (id) => k.N && k.N.follow(id, () => { const i = id === 'gedalia' ? 0 : 1, u = inn[i], a = cr(i ? 0.95 : -0.8, 0.1, 0.06); if (!u) return { ...a, heading: A.S + Math.PI + (i ? 0.25 : -0.2), state: 'stand' }; const b = A.W(i ? 1.7 : -1.5, 0.2), e = smooth(u); return { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e) + Math.sin(e * Math.PI) * 0.75, z: lerp(a.z, b.z, e), heading: A.S + Math.PI, state: u > 0 && u < 1 ? 'walk' : 'stand', speed: u < 1 ? 1.4 : 0 }; });
   const depth = () => lerp(LOW, TOP, p), cr = (x, y, z) => { const r = OUT_T + Math.sin(swing) * 0.5, q = A.W(x + Math.sin(swing) * (0.35 + depth() * 0.1), r + z, y - depth()); return q; }; // נקודה בעגלה
@@ -60,7 +61,7 @@ function bridgeStage(k) {
   function haul() { // נכנסים אחד אחד דרך החלון הפתוח, והדלי אחרון
     mode = 'in'; st.phase = 'in'; meter(null); T.hint([], null); k.pose(null); k.lock(true); k.cinema(true); const q = A.W(-4.4, -1.2, 2.1), l = A.W(0.4, 1.4, 1.0); T.hold({ x: q.x, y: q.y, z: q.z, lx: l.x, ly: l.y, lz: l.z, fov: 58 }); T.say('up'); const a = A.W(1.0, -0.9); P.teleport(a.x, a.z, A.S);
     [0, 1].forEach((i) => k.after(1.4 + i * 1.9, () => { k.sound('step'); k.onTick((dt) => { if (inn[i] < 1) inn[i] = Math.min(1, inn[i] + dt / 1.5 + (inn[i] ? 0 : 0.001)); }); }));
-    k.after(5.6, () => { for (const [i, id] of ['gedalia', 'leizer'].entries()) { const w = A.W(i ? 1.7 : -1.5, 0.2); if (k.N) k.N.follow(id, null); k.npc(id, { x: w.x, y: w.y, z: w.z, h: A.S + Math.PI }, { look: LOOKS9[id] }); } const b = A.W(-2.7, 1.1), c = A.W(-2.9, -0.9); k.npc('elyakim', { ...b, h: A.S - 1.6 }, { keep: true }); k.npc('yoni', { ...c, h: A.S - 1.4 }, { keep: true }); const w = A.W(-5.6, 0.1, 2.15), v = A.W(0.2, 0, 1.05); mode = 'talk'; k.dialogue(s.lines || [], { wide: { x: w.x, y: w.y, z: w.z, lx: v.x, ly: v.y, lz: v.z, fov: 56 }, holdCam: true, then: () => { T.fade(true, 600); k.after(0.8, () => { end = true; }); } }); });
+    k.after(5.6, () => { for (const [i, id] of ['gedalia', 'leizer'].entries()) { const w = A.W(i ? 1.7 : -1.5, 0.2); if (k.N) k.N.follow(id, null); k.npc(id, { x: w.x, y: w.y, z: w.z, h: A.S + Math.PI }, { look: LOOKS9[id] }); } const b = A.W(-2.7, 1.1), c = A.W(-2.9, -0.9); k.npc('elyakim', { ...b, h: A.S - 1.6 }, { keep: true }); k.npc('yoni', { ...c, h: A.S - 1.4 }, { keep: true }); const w = A.W(-5.6, 0.1, 2.15), v = A.W(0.2, 0, 1.05); mode = 'talk'; const pg = pic(k, 'm47'); k.dialogue(s.lines || [], { wide: { x: w.x, y: w.y, z: w.z, lx: v.x, ly: v.y, lz: v.z, fov: 56 }, alias: { client: 'leizer' }, onLine: (id) => { if (id === s.color) pg.color(); }, holdCam: true, then: () => { T.fade(true, 600); k.after(0.8, () => { end = true; }); } }); });
   }
   return {
     reopen: true,
@@ -70,21 +71,21 @@ function bridgeStage(k) {
       if (mode !== 'in' && mode !== 'talk' && D().active() !== 'twins_bridge') { booted = 0; mode = 'open'; for (const o of [C, winch]) if (o) o.visible = false; st.stgData = keepFails(k, { p, c: caught ? 1 : 0 }); return 'hold'; } // יצאו מהגשר — חוזרים אליו
       const was = G.warn; const hit = G.tick(dt); if (G.warn && !was && mode !== 'look') { k.sound('ding'); } if (hit) { k.sound('whoosh'); try { E.api('audio').play('wind', { volume: 0.6 }); } catch { /* */ } } draw(dt); slipT = Math.max(0, slipT - dt);
       const ez = easy(k), dn = E.actionDown() && atWinch();
-      if (mode === 'lower') { k.lock(dn || low > 0.02); if (dn) { low = clamp(low + dt / 3.4); k.pose('work'); } else k.pose(null); meter({ label: 'החבל יורד', k: low, color: '#5cc87a', hint: dn ? '' : 'F — להחזיק' }); if (low >= 1) { mode = 'catch'; st.phase = 'catch'; k.pose(null); T.say('catch'); k.dirty(); } shots(); return 'hold'; }
+      if (mode === 'lower') { k.lock(dn || low > 0.02); if (dn) { low = clamp(low + dt / 3.4); k.pose('work'); } else k.pose(null); meter({ label: 'החבל יורד', k: low, color: '#5cc87a', hint: dn ? '' : 'F — להחזיק' }); if (low >= 1) { mode = 'catch'; st.phase = 'catch'; k.pose(null); k.dirty(); } shots(); return 'hold'; }
       if (mode === 'catch') { const near = 1 - clamp(Math.abs(rs * 1.9) / 1.5), good = Math.abs(rs * 1.9) < (missN > 2 || ez ? 0.8 : 0.45); k.good = good; meter({ label: good ? 'עכשיו!' : 'החבל מתנדנד', k: near, color: good ? '#5cc87a' : '#f2b33a', hint: 'F — כשהוא מעל הידיים של גדליה' }); shots(); return 'hold'; }
       if (mode === 'pull') {
         pull = dn && slipT <= 0 && !k.await; k.lock(true); if (!E.actionDown()) k.await = false;
         if (pull) { p = clamp(p + dt / (ez ? 13 : 17) * (1 - 0.7 * G.f)); strain = clamp(strain + (G.f > 0.12 ? G.f * (ez ? 0.55 : 1.05) : -0.35) * dt, 0, 1); k.pose('work'); if ((slack += dt) > 0.62) { slack = 0; k.sound('click'); } } else { strain = Math.max(0, strain - 0.6 * dt); k.pose(null); }
-        if (strain >= 1) { slips++; strain = 0; p = Math.max(0, p - 0.16); slipT = 1.5; k.await = true; sv += 0.5; k.sound('clank'); k.sound('brake'); T.say(slips === 1 ? 'slip' : 'slip2', null, 3); if (slips >= (ez ? 6 : 3)) { k.lock(false); return lose(k, 'slip'); } k.dirty(); }
-        const c = Math.floor(p * 3); if (c > (k.c3 || 0)) { k.c3 = c; st.phase = 'p' + c; T.say(c === 1 ? 'third' : 'half'); }
+        if (strain >= 1) { slips++; strain = 0; p = Math.max(0, p - 0.16); slipT = 1.5; k.await = true; sv += 0.5; k.sound('clank'); k.sound('brake'); T.say('swing', null, 9); if (slips >= (ez ? 6 : 3)) { k.lock(false); return lose(k, 'slip'); } k.dirty(); }
+        const c = Math.floor(p * 3); if (c > (k.c3 || 0)) { k.c3 = c; st.phase = 'p' + c; if (c === 1) T.say('half'); }
         meter({ label: slipT > 0 ? 'הכבל החליק!' : G.on ? 'משב! לא למשוך' : G.warn ? 'רוח מתקרבת…' : `עוד ${Math.max(1, Math.round(depth()))} מ׳`, k: strain > 0.05 ? strain : p, color: strain > 0.05 || G.on ? '#e5533d' : G.warn ? '#f2b33a' : '#5cc87a', hint: G.on ? (pull ? 'לעזוב את F!' : 'ככה. המעצור מחזיק') : pull ? '' : 'F — להחזיק: למשוך' }); if (G.on && !k.on0) k.dirty(); k.on0 = G.on;
-        if (G.on) T.say('gust', null, 40); if (p >= 1) haul(); shots(); return 'hold';
+        if (G.on) T.say('gust', null, 40); else if (T.said('gust') && !G.warn && G.t > 2) T.say('lull'); if (p >= 1) haul(); shots(); return 'hold';
       }
       return 'hold';
     },
     interact() {
-      const e = E.pos(); if (mode === 'look') { const g = A.W(-1.5, 0); if (Math.hypot(e.x - g.x, e.z - g.z) > 1.6) return false; mode = 'down'; k.lock(true); k.cinema(true); const a = A.W(-2.6, -0.5, 1.9), b = cr(0, 0.6, 0); T.hold({ x: a.x, y: a.y, z: a.z, lx: lerp(a.x, b.x, 0.8), ly: A.y - 9, lz: lerp(a.z, b.z, 0.8), fov: 58 }); k.after(1.2, () => { const q = A.W(5.2, OUT_T + 5, -LOW + 4), c = cr(0, 1.1, 0); T.hold({ x: q.x, y: q.y, z: q.z, lx: c.x, ly: c.y, lz: c.z, fov: 50 }); T.say('look', () => { k.cinema(false); k.cam(null); k.lock(false); mode = 'lower'; st.phase = 'lower'; T.say('yoni'); k.dirty(); }); }); return true; }
-      if (mode === 'lower') return atWinch(); if (mode === 'catch') { if (k.good) { caught = true; mode = 'pull'; st.phase = 'p0'; p = 0; k.await = true; k.sound('clank'); T.say('caught'); stand(); k.dirty(); } else { missN++; k.sound('whoosh'); T.say('miss', null, 5); } return true; } return mode === 'pull';
+      const e = E.pos(); if (mode === 'look') { const g = A.W(-1.5, 0); if (Math.hypot(e.x - g.x, e.z - g.z) > 1.6) return false; mode = 'down'; k.lock(true); k.cinema(true); const a = A.W(-2.6, -0.5, 1.9), b = cr(0, 0.6, 0); T.hold({ x: a.x, y: a.y, z: a.z, lx: lerp(a.x, b.x, 0.8), ly: A.y - 9, lz: lerp(a.z, b.z, 0.8), fov: 58 }); k.after(1.2, () => { const q = A.W(5.2, OUT_T + 5, -LOW + 4), c = cr(0, 1.1, 0); T.hold({ x: q.x, y: q.y, z: q.z, lx: c.x, ly: c.y, lz: c.z, fov: 50 }); T.say('glass', () => { k.cinema(false); k.cam(null); k.lock(false); mode = 'lower'; st.phase = 'lower'; k.dirty(); }); }); return true; }
+      if (mode === 'lower') return atWinch(); if (mode === 'catch') { if (k.good) { caught = true; mode = 'pull'; st.phase = 'p0'; p = 0; k.await = true; k.sound('clank'); T.say('rope'); stand(); k.dirty(); } else { missN++; k.sound('whoosh'); } return true; } return mode === 'pull';
     },
     target() { if (booted < 2) return null; const q = mode === 'look' ? A.W(-1.5, 0) : mode === 'lower' && !atWinch() ? A.W(0, 0.3) : null; return q ? { x: q.x, z: q.z, y: q.y, radius: 1.2, label: mode === 'look' ? 'רצפת הזכוכית' : 'הכננת' } : null; },
     objective: () => (mode === 'look' ? 'F — הסתכל למטה, דרך הזכוכית' : mode === 'lower' ? (atWinch() ? 'F — החזק: שלשל את החבל' : 'לך אל הכננת') : mode === 'catch' ? 'F — כשהחבל מעל הידיים של גדליה' : mode === 'pull' ? (G && G.on ? 'משב רוח! לא מושכים' : 'F — החזק: משוך בכננת, רק בין המשבים') : 'הם בפנים'),

@@ -35,7 +35,7 @@ const m44 = { at: [955, 1192], async play(s, io) {
 // ---------- m45 ----------
 let hornN = 0, shN = {};
 const once = async (io, n) => { if (!shN[n]) { shN[n] = 1; await io.shot(n); } };
-const m45 = { at: [3870, 2470], async play(s, io) {
+const m45 = { at: [3868, 2528], async play(s, io) {
   const d = s.d; if (!d) return false;
   if (d.mode === 'go') { if (s.vid && s.vid !== d.truck) return false; await board(io, d.truck); return true; }
   if (d.mode === 'dark') { await io.run(60); await once(io, 'm45_dark' + Math.floor((hornN = (hornN + 1) % 40) / 4)); return d.dk < 2; }
