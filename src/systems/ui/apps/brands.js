@@ -128,7 +128,7 @@ export function logoEl(id, w, h, colors, name, cls = 'bz-logo', uid = '') {
         const g = c.getContext('2d');
         g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0);
         how(g, id, w, h, colors || {});
-        c.classList.remove('plate');
+        c.classList.remove('plate'); rich(c, id, w, h, colors);
       });
     }
     return c;
@@ -140,6 +140,16 @@ export function logoEl(id, w, h, colors, name, cls = 'bz-logo', uid = '') {
     PLATES.set(key, c);
   }
   return c;
+}
+
+// לוגו עשיר (city/brands/art.js): נטען רק לכרטיס שרואים, ולא בזמן נהיגה; עד אז — הסימן הפשוט, והקנבס מצויר שוב במקום
+let moving = () => false, eye = null; const EYE = new Map();
+export const setMoving = (f) => { moving = f; };
+function rich(c, id, w, h, colors) {
+  if (!CITY || !CITY.hasArtFile(id) || CITY.hasPart(id, 'logo') || (DATA && DATA.LOGOS[id]) || typeof IntersectionObserver === 'undefined') return;
+  if (!eye) eye = new IntersectionObserver((L) => { for (const e of L) if (e.isIntersecting && !moving()) { const go = EYE.get(e.target); eye.unobserve(e.target); EYE.delete(e.target); if (go) go(); } });
+  EYE.set(c, () => CITY.loadArt(id).then((ok) => { if (ok) later(() => { const how = painter(id), g = c.getContext('2d'); g.setTransform(c._dpr, 0, 0, c._dpr, 0, 0); how(g, id, w, h, colors || {}); }); }).catch(() => {}));
+  eye.observe(c);
 }
 
 function plate(c, w, h, colors, name) {

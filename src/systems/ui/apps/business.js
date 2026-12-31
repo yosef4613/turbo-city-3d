@@ -5,7 +5,7 @@
 // עסק עם כמה סניפים: במסך שלו שתי בחירות — הסניף הקרוב, או כל הרשת — ורשימת הסניפים במסך 'bizbranches' (לפי המרחק: קנייה, ניווט ומכירה).
 // ה-DOM נבנה רק באירוע (business:* / money:changed / clock:hour → refresh), לא בכל פריים.
 import './apps.css';
-import { loadLogos, logoEl } from './brands.js';
+import { setMoving, loadLogos, logoEl } from './brands.js';
 import { nearestRoad } from '../mapdata.js';
 import { SHOP_GROUPS, groupOf } from '../../city/shop_groups.js';
 
@@ -23,6 +23,7 @@ export default function create(K) {
   const many = (b) => b.total > 1;
   const brandVars = (b) => { const c = b.colors || {}; return { '--bd': c.deep || tok['tc-bg'], '--ba': c.accent || tok['tc-gold'], '--bl': c.light || tok['tc-ink'] }; };
   const logo = (b, w, hh, cls) => logoEl(b.brand || b.id, w, hh, b.colors, b.name, cls, ':' + b.id);
+  setMoving(() => U.api('player', 'mode') !== 'foot' && Math.abs((U.api('player', 'position') || {}).speed || 0) > 0.6);
   const ensureLogos = () => loadLogos(() => { if (onView()) K.rerender(); });
   // "דירת גג — שדרת המערב 12": השם לחוד והכתובת לחוד
   const short = (b) => b.name.split(' — ')[0];

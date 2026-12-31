@@ -27,8 +27,16 @@ function mortar(cx, cy, s, C) {
 const GREEN = { dark: '#0b5a32', mid: '#1c7d47', light: '#5fb37e', leaf: '#6f8f1e', leaf2: '#8fac33', leaf3: '#dfe8a6' };
 const blob = (cx, cy, rx, ry) => circle(cx, cy, rx, ry, 16);
 // ---------- מה מחליפים, ביחידות של הלוגו ----------
+/** הסרט של "הגפן": במקום "בית מרקחת" פעם שנייה — ענף גפן לאורכו */
+function vineRibbon() {
+  const yAt = (x) => 487 - ((x - 401) / 160) ** 2 * 12, top = [], bot = [], L = [[], [], []], stem = [], back = [];
+  for (let x = 232; x <= 570; x += 26) { top.push([x, yAt(x) - 33]); bot.unshift([x, yAt(x) + 28]); }
+  const wave = (x) => yAt(x) - 3 + sin((x - 401) / 21) * 5; for (let x = 262; x <= 540; x += 10) { stem.push([x, wave(x) - 1.6]); back.unshift([x, wave(x) + 1.6]); }
+  for (let i = 0; i < 11; i++) { const x = 274 + i * 25.4, up = i % 2 ? 1 : -1, a = up * -1.05, y = wave(x), l = 24, w = 9.5, dir = x < 401 ? -1 : 1, P = (u, v) => { const ca = cos(a), sa = sin(a); return [x + dir * (u * ca - v * sa), y + u * sa + v * ca]; }; L[i % 2].push([P(0, 0), P(0, 0), P(l * 0.35, -w), P(l * 0.72, -w * 0.7), P(l, 0), P(l, 0), P(l * 0.72, w * 0.7), P(l * 0.35, w)]); L[2].push([P(2, -0.7), P(l * 0.85, 0), P(l * 0.85, 0), P(2, 0.7)]); }
+  return [['#0b5a30', [top.concat(bot)]], ['#dfe8a6', [stem.concat(back)]], ['#8fac33', L[0]], ['#b4c95a', L[1]], ['#eef3c8', L[2]]];
+}
 const TCB = {
-  'vine/logo': () => [['#f6f1e8', [blob(382, 116, 172, 106)]], ['#f1ebe1', [blob(262, 176, 62, 50)]], ['#f6f1e8', [blob(382, 116, 168, 104)]], ...mortar(384, 124, 96, GREEN)],
+  'vine/logo': () => [['#f6f1e8', [blob(382, 116, 172, 106)]], ['#f1ebe1', [blob(262, 176, 62, 50)]], ['#f6f1e8', [blob(382, 116, 168, 104)]], ...mortar(384, 124, 96, GREEN), ...vineRibbon()],
   'vine/poster': () => [['#d9d8cb', [blob(200, 156, 34, 30)]], ['#e6e4d9', [blob(286, 150, 34, 32)]], ['#e6e4d9', [blob(246, 100, 82, 84)]], ...mortar(246, 104, 68, GREEN)],
   'vine/rear': () => [['#ebe6e0', [blob(206, 104, 64, 68)]], ...mortar(206, 104, 56, GREEN)],
   'vine/side': () => [['#e9e6da', [blob(558, 92, 84, 84)]], ...mortar(560, 90, 68, GREEN)],
