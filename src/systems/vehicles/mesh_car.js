@@ -268,7 +268,7 @@ const TRIM = { patch, edgeOf };
 function cabOf(info) {
   const dm = info.d, cabL = dm.hood + dm.ws + dm.roof + 0.1, cH = dm.cabH || dm.H; // קבינה נמוכה מהרכב: מעליה גג גבוה / מסיט רוח (trim_trucks.js)
   const pad = dm.pad || 0; // pad — פגוש ארוך לפני הקבינה (looks_b.js)
-  const cd = { ...dm, of: dm.of - pad, seat: dm.seat && dm.seat - pad, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
+  const cd = { ...dm, W: dm.cabW || dm.W, of: dm.of - pad, seat: dm.seat && dm.seat - pad, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
   return { Sc: makeShape(cd, cds, info.kind), cab: { ...info, d: cd, ds: cds, doors: null, cabOnly: true }, cabL, pad };
 }
 function buildLevel(info, level) {
