@@ -937,7 +937,7 @@ export default function create() {
       }
       drv.control(a, Vv);
       // רכב תנועה שנוסע רגיל — מותר לחשב בקצב נמוך כשהוא רחוק (vehicles: easy). עוקף, נסוג, נדחף או מפנה דרך — לא
-      if (cadence(a, 30)) Vv.easy(a.vid, (a.owner === 'traffic' || a.owner === 'port' || a.owner === 'bus') && !SIREN_TYPES.has(a.type) && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && !(a.pushT2 > 0) && a.lostT === 0);
+      if (Vv.easy && cadence(a, 30)) Vv.easy(a.vid, (a.owner === 'traffic' || a.owner === 'port' || a.owner === 'bus') && !SIREN_TYPES.has(a.type) && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && !(a.pushT2 > 0) && a.lostT === 0);
       // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
       // וגם כשהוא עומד מיד אחרי צומת, ואנחנו לפניו: "אין מקום ביציאה" (space) — המתנה בלי סוף (pc2: 45 שנ' בסמטאות ליד המוסך)

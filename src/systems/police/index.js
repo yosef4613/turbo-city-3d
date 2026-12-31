@@ -1262,8 +1262,8 @@ export default function create() {
       let dtU = dt;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
         // ניידת סיור (לא מרדף): רחוק היא בקצב נמוך (vehicles: easy), וגם ההגה שלה מחושב פעם בשלושה צעדים
-        const calm = u.role === 'patrol' && level === 0; V().easy(u.vid, calm);
-        if (calm && V().isSlow(u.vid)) { u.lagT = (u.lagT || 0) + dt; if ((tick + u.seq) % 3) continue; dtU = u.lagT; } else dtU = dt;
+        const W = V(), calm = u.role === 'patrol' && level === 0 && !!W.easy; if (W.easy) W.easy(u.vid, calm); // (בגיבוי של הרכבים אין קצב נמוך)
+        if (calm && W.isSlow(u.vid)) { u.lagT = (u.lagT || 0) + dt; if ((tick + u.seq) % 3) continue; dtU = u.lagT; } else dtU = dt;
         u.lagT = 0; driveUnit(u, u.v, P, dtU);
       }
       const pf3 = scenario ? performance.now() : 0;
