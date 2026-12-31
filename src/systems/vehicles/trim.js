@@ -208,7 +208,7 @@ export function doorPlan(S, info) {
 // קבינה של משאית: הדלת מעל קשת הגלגל (כמו cabGaps ב-trim_trucks.js); קבינה כפולה — גם דלת צוות. אוטובוס — דלת נהג, רק בשמאל
 function cabDoors(S, info) {
   const dm = info.d;
-  if (info.kind === 'bus') { const q = { code: 1, c0: 0.2, c1: 1.3, y0: dm.gc + 0.2, arc: null, only: -1 }; return { list: [q], front: q, rear: null, y0: q.y0, open: false }; }
+  if (info.kind === 'bus') { const dv = info.ds.door || {}, q = { code: 1, c0: dv.c0 || 0.2, c1: dv.c1 || 1.3, y0: dm.gc + 0.2, arc: null, only: -1 }; return { list: [q], front: q, rear: null, y0: q.y0, open: false }; }
   if (!info.cabOnly) return null;
   const dv = info.ds.door || {}, y0 = dv.y0 || dm.wd + 0.13, c0 = dv.c0 || (info.ds.cab && S.k0 < 0.5 ? 0.2 : S.k0 + 0.03), end = S.L - 0.16, crew = (info.ds.doors || 2) >= 4, m = (S.k0 + 0.06 + end) / 2;
   const full = end + 0.03, c1 = crew ? dv.c1 || m : dv.c1 ? dv.c1 : dm.cabWin ? dm.cabWin + 0.03 : full - c0 > 1.35 ? Math.min(full, Math.max(cabSeatD(info) + 0.46, c0 + 1.05)) : full;
@@ -234,8 +234,9 @@ export function glassZones(S, info, lod = 0) {
   if (kind === 'bus') {
     Z.busDoors = [[10.55, 11.75], [5.6, 6.8], [1.6, 2.8]].map(([x0, x1]) => [L - x1, L - x0]);
     let p0 = start;
+    if (ds.win) { const gap = (w) => w.slice(1).map((q, i) => [w[i][1], q[0]]); Z.side = ds.win.l.map((q) => [q[0], q[1]]); bands.push(...gap(ds.win.l)); Z.bandsR = gap(ds.win.r).filter(([a, b]) => b - a < 0.3); } else // looks_b.js: החלונות לפי הדגם, כל צד לחוד
     for (let d = 1.3; d < L - 0.4; d += 1.32) { if (d - 0.05 > p0 + 0.2) Z.side.push([p0, d - 0.05]); bands.push([d - 0.05, d + 0.05]); p0 = d + 0.05; }
-    if (L - 0.3 > p0 + 0.2) Z.side.push([p0, L - 0.3]);
+    if (!ds.win && L - 0.3 > p0 + 0.2) Z.side.push([p0, L - 0.3]);
   } else if (info.cabOnly) {
     const end = L - 0.16;
     if (ds.glass) ds.glass.forEach(([a, b], i) => { Z.side.push([a, b]); if (i) (a - ds.glass[i - 1][1] < 0.3 ? bands : (Z.wall = Z.wall || [])).push([ds.glass[i - 1][1], a]); }); // looks_b.js: חלונות הקבינה לפי הדגם
@@ -304,6 +305,7 @@ export function doorLayout(S, info, lod = 0) {
   const gapsSide = [], gapsTop = [], ds2 = info.ds; // lid — מכסה תא המטען מסומן בקו ציר (r9-cars-c)
   if (!fd && P) for (const q of P.list) st.push(q.c0, q.c1);
   if (!fd && P && info.kind === 'bus') gapsSide.push(...boxGaps(P, z, dm.belt));
+  if (ds2.seams) for (const [a, y0, b, y1] of ds2.seams) gapsSide.push([z(a), y0, z(b), y1]); // תפרי לוחות בצד (looks_b.js)
   if (fd && info.kind === 'car') {
     const yTop = dm.belt - 0.012, f = P.front, q = P.rear;
     st.push(f.c0, f.c1); if (q) st.push(q.c0, q.c1);
