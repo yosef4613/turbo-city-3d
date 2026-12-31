@@ -23,10 +23,10 @@ export function ambulanceBay({ face, D, lights, q, dW, inn, fl, top, z, edgeX })
   };
   const xw = q.xb - 0.004, b0 = Math.max(dW + 0.04, q.L - 2.45), b1 = q.L - 0.72, ys = fl + BENCH.h, n = 3;
   // ---------- הספסל: ארגז, שלוש כריות, ומשענת על הדופן ----------
-  block(-xw, BENCH.x - 0.05, fl, ys - 0.09, b0, b1, 1, BASE);
+  block(-xw, BENCH.x - 0.24, fl, ys - 0.09, b0, b1, 1, BASE); // נסוג מתחת למושב: מקום לשוקיים
   for (let i = 0; i < n; i++) {
     const a = b0 + ((b1 - b0) * i) / n + 0.008, b = b0 + ((b1 - b0) * (i + 1)) / n - 0.008, y0 = ys + 0.14, y1 = ys + 0.52, xa = edgeX(q, y0) - 0.004, xc = edgeX(q, y1) - 0.004, t = 0.07;
-    block(-xw, BENCH.x, ys - 0.09, ys, a, b, 1, SEAT, true);
+    block(-xw, BENCH.x, ys - 0.09, ys, a, b, 1, SEAT, true, true);
     face(D, [-xa + t, y0, z(a)], [-xa + t, y0, z(b)], [-xc + t, y1, z(b)], [-xc + t, y1, z(a)], SEAT, [1, 0, 0]);
     face(D, [-xa, y0, z(b)], [-xa + t, y0, z(b)], [-xc + t, y1, z(b)], [-xc, y1, z(b)], SEAT, [0, 0, 1], 0, 0.85);
     face(D, [-xc, y1, z(a)], [-xc + t, y1, z(a)], [-xc + t, y1, z(b)], [-xc, y1, z(b)], SEAT, [0, 1, 0]);
