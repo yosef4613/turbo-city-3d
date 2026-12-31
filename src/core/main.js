@@ -22,6 +22,7 @@ import { createSaveManager } from './save.js';
 import { REGISTRY } from './registry.js';
 import { exposeTestApi } from './testapi.js';
 import { createLoading } from '../ui/loading.js';
+import { latestSave } from '../ui/opening/slots.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
@@ -119,7 +120,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, film: false, still: false, save: null, ready: false, startAt: null, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { goOn: false, paused: false, film: false, still: false, save: null, ready: false, startAt: null, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -197,6 +198,9 @@ async function boot() {
   // r8-light: עד שהשמירה נטענת השחקן "עומד" במקום ההתחלתי, ליד הטרמינל. מי ששואל בטעינה מה קרוב אליו (לוגואי שדה התעופה, ‏~12 מ"ב) — מהשמירה
   const willLoad = PERSIST && !params.has('nosave') && saves.has('auto');
   engine.startAt = willLoad ? saves.where('auto') : null;
+  // "המשך" במסך הטעינה (ui/loading.js); הבחירה מתבצעת כשהתפריט נפתח (ui/opening/index.js). לא כשהדף נטען מחדש בשביל משחק חדש
+  const last = willLoad && !params.has('nomenu') && !storage.get('opening.boot', null) ? latestSave(storage, (s) => saves.has(s)) : null;
+  if (last) loading.offer({ place: last.place, onPick: (v) => { engine.goOn = v; } });
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d, to, ms) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…', d ? P1 + to * (P2 - P1) : 0, ms), prof.sys);
