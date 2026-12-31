@@ -867,7 +867,7 @@ function myCar(k) {
 // חפץ ביד → תא המטען (או פשוט נכנסים לרכב איתו)
 function toTrunk(k, group, name, pose, done) {
   const H = { on: false, start() { H.on = true; k.pose(pose, { prop: group }); k.dirty(); }, pt() { const v = myCar(k); return v ? trunkPointOf(k.E, v) : null; },
-    near() { const v = k.vehicle(myCar(k)), sp = v && k.V.spec(v.type), p = k.pos(); if (!v) return false; const dx = p.x - v.x, dz = p.z - v.z, f = dx * fwdX(v.heading) + dz * fwdZ(v.heading), r = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); return Math.abs(f) < sp.len / 2 + 1.5 && Math.abs(r) < sp.w / 2 + 1.3 && f < 0.5; },
+    near() { const v = k.vehicle(myCar(k)), sp = v && k.V.spec(v.type), p = k.pos(); if (!v) return false; const dx = p.x - v.x, dz = p.z - v.z, f = dx * fwdX(v.heading) + dz * fwdZ(v.heading), r = dx * Math.cos(v.heading) + dz * Math.sin(v.heading); return Math.abs(f) < sp.len / 2 + 1.5 && Math.abs(r) < sp.w / 2 + 1.3 && (sp.frunk ? f > -0.5 : f < 0.5); }, // frunk — התא מקדימה
     finish() { if (!H.on) return; H.on = false; k.pose(null, { prop: null }); if (!(k.pos().vid)) shutTrunk(k.E, myCar(k)); else k.sound('doorClose'); done(); k.dirty(); },
     press() { if (!H.on || !H.near()) return false; H.finish(); return true; },
     tick() { if (H.on && k.pos().vid) H.finish(); },
