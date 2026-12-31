@@ -40,7 +40,7 @@ try {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error' || STUCK.test(m.text())) errors.push(m.text()); }); // קולנוע שנשכח פתוח (player/rescue.js)
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low' + (s.start.feast ? '&feast=' + s.start.feast : '') + '&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
+    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
     await page.evaluate(slowPlayer);
