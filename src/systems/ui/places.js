@@ -97,6 +97,8 @@ export function createPlaces(U, env) {
     // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
     if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
+    // חפץ של המשימה בידיים ("סחוב אל…", התרופות של m23): F מיותר על המזח פתח דיג, והשחקן נעמד עם חכה באמצע ההצלה
+    if (/^(load|place|carry)$/.test(a.phase || '') || /^סחוב /.test(a.objective || '')) return true;
     const o = typeof a.objective === 'string' ? a.objective : '';
     if (/^F — /.test(o)) return true;
     // גם "גש לכל עמוד ובדוק אותו (F)" כשהמקום כאן, ובאמצע מיני־משחק (mini_*): בלי זה F ליד עמוד על המזח ב-m12 פתח דיג. שלב דיג — ה-F של המקום
@@ -138,8 +140,8 @@ export function createPlaces(U, env) {
   }
 
   function setHint(pl) {
-    const key = pl ? pl.id + '|' + pl.name : '';
-    const old = S.cur ? S.cur.id + '|' + S.cur.name : '', hush = !!pl && missionHere();
+    const key = pl ? pl.id + '|' + pl.name + '|' + (pl.sub || '') : '';
+    const old = S.cur ? S.cur.id + '|' + S.cur.name + '|' + (S.cur.sub || '') : '', hush = !!pl && missionHere();
     S.cur = pl;
     if (key === old && hush === S.hush) return;
     S.hush = hush;

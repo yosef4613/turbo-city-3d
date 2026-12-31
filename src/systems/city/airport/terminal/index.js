@@ -292,9 +292,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   }
 
   // ================= הדלתות: נכנסים ויוצאים בהליכה (core/walkdoor.js) =================
-  const canIn = () => ((call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
   for (const d of DOORS) {
-    d.enter = walkDoor(ctx, { id: d.id, name: 'נמל התעופה טורבו סיטי', at: [P.OX + d.x, SILL], out: N, halfW: 1.8, side: 'enter', open: canIn, go: () => { enter(d); } });
+    d.enter = walkDoor(ctx, { id: d.id, name: 'נמל התעופה טורבו סיטי', at: [P.OX + d.x, SILL], out: N, vis: 4, spots: DOORS.map((q) => ({ x: P.OX + q.x, z: SILL })), side: 'enter', go: () => { enter(d); } });
     d.exit = walkDoor(ctx, { id: d.id + '-exit', at: d.in, out: N, halfW: d.w, y: d.lv ? LOWER_Y : 0, side: 'exit', go: () => { exit(d.to, { smooth: true, door: d }); } });
   }
   // הדלתות מבחוץ: משקוף, כנפי זכוכית שנפתחות ואור מבפנים (החזית עצמה — קיר מסך אטום)

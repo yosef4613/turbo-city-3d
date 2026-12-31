@@ -53,7 +53,7 @@ try {
   });
   await run((D6) => { const o = {}; window.at(D6); o.ringWait = window.until(() => /על הקו/.test(window.line()), 2400); o.ringLine = window.line(); o.ring = window.see(); o.ringG = window.G(); return o; });
   await run((D6) => { // לא נענתה, ו-G שוב
-    const T = window.__TC3D, o = {}; window.at(D6); window.until(() => /שלא נענתה/.test(window.line()), 3600); o.missLine = window.line(); T.step(30); o.miss = window.see(); o.missG = window.G(); T.step(50); o.missG2 = window.G(); return o;
+    const T = window.__TC3D, o = {}; window.at(D6); window.until(() => /שלא נענתה/.test(window.line()), 3600); o.missLine = window.line(); T.step(30); o.miss = window.see(); o.missG = window.G(); T.step(50); o.missG2 = window.G(); T.step(200); window.G(); T.step(20); window.G(); o.cancelled = window.see().on; T.step(200); o.backG = window.G(); return o;
   });
   await run((D6) => { const T = window.__TC3D, M = T.api('missions'), o = {}; window.at(D6); T.step(60 * 30); o.lateG = window.G(); T.step(300); window.G(); o.late = M.active() && M.active().id; return o; });
   ok('עוד רגע ממשיכים: G ראשון רק מודיע', !r.soonG1 && r.soonTxt === 'הסיפור ממשיך עוד רגע · G שוב — גרירה', JSON.stringify([r.soon0, r.soonG1, r.soonTxt]));
@@ -65,6 +65,9 @@ try {
   ok('שיחה שלא נענתה: ההנחיה אומרת סיפור, ו-G מתחיל אותו', r.missG === 'm07' && /שלא נענתה/.test(r.missLine) && /ממשיכים את הסיפור/.test(JSON.stringify(r.miss.obj)), JSON.stringify(r.miss));
   ok('… ו-G שוב תוך 4 שנ׳ עובר לעבודה', r.missG2 === 'job:tow', String(r.missG2));
   ok('G מאוחר יותר לא עוצר את הסיפור', r.lateG === 'm07' && r.late === 'm07', `${r.lateG} → ${r.late}`);
+  ok('… ביטלו את העבודה, ו-G באותו סמן חוזר לסיפור', r.cancelled !== 'job:tow' && r.backG === 'm07', JSON.stringify([r.cancelled, r.backG]));
+  await run((D6) => { const T = window.__TC3D, o = {}; window.at(D6); window.until(() => /שלא נענתה/.test(window.line()), 3600); T.step(30); for (let i = 0; i < 9; i++) { window.G(); T.step(8); } o.mash = window.see().on; return o; });
+  ok('G הרבה פעמים מהר: נשארים בסיפור', r.mash === 'm07', String(r.mash));
   const page = await open('?test=missions&nosave&nomenu&quality=low');
   const q = await page.evaluate(() => { window.at(['m01', 'm02', 'm03', 'm04', 'm05', 'h1']); window.__TC3D.step(60 * 8); const s = window.see(); return { s, g: window.G() }; });
   ok('סמן של הסיפור באותו מקום: G מתחיל את הסיפור', q.g === 'm06', JSON.stringify(q));

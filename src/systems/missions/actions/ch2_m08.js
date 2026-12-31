@@ -674,8 +674,13 @@ const garage_build = {
     const I = E.input, mv = I && I.axis ? Math.abs(I.axis('x')) + Math.abs(I.axis('y')) : 0;
     st.away = mv && !st.hold ? st.away + dt : 0;
     if (st.away > 0.3 || d > 3) { release(M, st, E); st.left = true; st.near = d < 2.2; return null; }
+    // F כבר לחוץ (החזיק בזמן שהרכיבו את המנוף) — מתחילים, ולא מחכים שישחרר וילחץ שוב. בברגים צריך לחיצה חדשה לכל בורג
+    if (!E.actionDown()) st.used = false;
+    else if (!st.hold && !st.used && (st.sub === 'engine' || (st.sub === 'brakes' && st.brk < 1))) garage_build.interact(M, s, st, E);
+    const sub0 = st.sub;
     RUN[st.sub](M, s, st, E, dt);
     lock(st, E, st.hold);
+    if (st.sub !== sub0) st.used = true;
     const h = HINT[st.sub];
     if (h && st.on) hint(st, E, h[0], h[1]);
     return null;

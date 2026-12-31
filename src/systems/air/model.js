@@ -17,7 +17,7 @@ export function createModel(cfg) {
     /** למה אי אפשר לקנות (null — אפשר) */
     buyBlock(id, money, chapter) {
       const m = craft(id); if (!m) return 'הדגם לא קיים';
-      if (chapter != null && chapter < m.chapter) return `נפתח בפרק ${m.chapter}`;
+      if (chapter != null && chapter < m.chapter) return `נפתח בפרק ${m.chapter} של הסיפור`;
       if (freeBay() < 0) return 'ההאנגר מלא. אפשר למכור כלי בלוח ההאנגר';
       if (money < m.price) return 'אין מספיק כסף';
       return null;
@@ -43,7 +43,7 @@ export function createModel(cfg) {
     jobsN: () => Object.values(work).reduce((a, b) => a + b, 0), jobTimes: (id) => work[id] || 0, jobDone(id) { work[id] = (work[id] || 0) + 1; },
     best: (k) => best[k] || null, setBest(k, t, stars) { const b = best[k]; if (!b || stars > b.stars || (stars === b.stars && t < b.t)) best[k] = { t: Math.round(t), stars }; },
     /** מה חסר לפני המבחן המעשי: null — אפשר */
-    examBlock(l) { const L = cfg.licenses[l]; if (!L) return 'אין רישיון כזה'; if (lic[l]) return 'הרישיון כבר שלך'; for (const n of L.needs) if (!lic[n]) return `קודם צריך רישיון ${cfg.licenses[n].name}`; if (!quiz[l]) return 'קודם עוברים את המבחן העיוני, במחשב'; return null; },
+    examBlock(l) { const L = cfg.licenses[l]; if (!L) return 'אין רישיון כזה'; if (lic[l]) return 'הרישיון כבר שלך'; for (const n of L.needs) if (!lic[n]) return `קודם צריך רישיון ${cfg.licenses[n].name}`; if (!quiz[l]) return 'קודם עוברים את המבחן העיוני, במחשב שבכיתה'; return null; },
     /** מותר להטיס את הכלי הזה עכשיו: true או סיבה קצרה */
     canFly(o) { const m = craft(o.m); return lic[m.lic] ? true : `צריך רישיון ${cfg.licenses[m.lic].name}. בית הספר נמצא באולם של טורבו אוויר`; },
     save: () => ({ v: 1, seq, own: own.map((o) => ({ ...o, at: typeof o.at === 'object' ? { ...o.at } : o.at })), lic: { ...lic }, quiz: { ...quiz }, paid: { ...paid }, best: { ...best }, lesson: { ...lesson }, told, work: { ...work } }),

@@ -16,7 +16,7 @@ import { createKit } from './kit.js';
 import { createInteriorView } from '../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../shared/interior_surf.js';
 import { seeThrough } from '../../../shared/see_through.js';
-import { walkDoor, arrive } from '../../../core/walkdoor.js';
+import { walkDoor, arrive, policeShut } from '../../../core/walkdoor.js';
 import { showOverlay } from '../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, enterSay } from '../../../core/interior_loader.js';
 
@@ -312,7 +312,7 @@ export function createInteriors(ctx, places) {
   let outDoors = [], outFor = null;
   const pose = { x: 0, z: 0, foot: true };
   let hold = '', holdT = 0; // הדלת סגורה לרגע: משימה שעובדים בה ליד הדלת, שלא ייכנסו בטעות (כמו holdDoor של הבית)
-  const wantedMsg = () => (hold ? hold : (call('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true);
+  const wantedMsg = () => hold || policeShut(ctx, places().map((q) => q.door)) || true;
   // r5: שלב שנעשה ביד מחוץ לדלת — פותחים את התריס, מתדלקים, מרימים וסוחבים מטען ליד המוסך, או הולכים אל סצנה שלידו (g2: מתחילים צמוד לדלת): הפתח לא מגיב, ולא בולע את מי שעומד עליו
   const handsBusy = () => {
     const a = call('missions', 'active');
@@ -322,7 +322,7 @@ export function createInteriors(ctx, places) {
     if (list === outFor) return outDoors;
     for (const q of outDoors) for (const x of q.doors) x.d.dispose();
     outFor = list;
-    outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, side: 'enter', open: wantedMsg, go: () => { enter(pl, g); } }) })) }));
+    outDoors = list.map((pl) => ({ pl, on: false, doors: (pl.gates || []).map((g, i) => ({ g, d: walkDoor(ctx, { id: 'garage-' + pl.id + '-' + i, name: pl.name, at: [g.sill.x, g.sill.z], out: g.out, halfW: g.halfW, spots: [pl.door, ...pl.gates.map((q) => q.sill)], side: 'enter', clearCar: false, open: () => hold || true, go: () => { enter(pl, g); } }) })) }));
     for (const pl of list) if (pl.id === 'old') (pl.gates || []).forEach((g, i) => SEE.door('garage-old-' + i, { key: seeKey(pl, i), x: g.sill.x - g.out[0] * 0.56, y: pl.origin.y - 0.03, z: g.sill.z - g.out[1] * 0.56, nx: g.out[0], nz: g.out[1], w: 4.78, h: 3.97 }));
     return outDoors;
   }

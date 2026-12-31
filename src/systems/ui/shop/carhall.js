@@ -164,6 +164,7 @@ export function createCarHall(U, ctx) {
       st && !same ? h('p', { class: 'cmp' }, h('u'), 'הקו והחצים: מול ', h('b', { text: me.name }), ' שלך') : null,
       h('div', { class: 'grow' }),
       v.owned ? h('p', { class: 'own' }, iconEl('check', 20, '#8fd8ac', 'ico', 2.8), 'הרכב הזה שלך') : h('div', { class: 'ch-cost' + (left < 0 ? ' short' : '') }, num(fmtMoney(v.price), 'p'), h('span', null, ...(left < 0 ? ['חסרים לך ', num(fmtMoney(-left))] : ['יישאר לך ', num(fmtMoney(left))]))),
+      v.need && !lock ? h('p', { class: 'lk' }, iconEl('lock', 18, '#f0c26a', 'ico', 2.4), h('span', { text: v.need })) : null, // לא חוסם קנייה: מה עוד צריך כדי להשתמש (רישיון)
       lock ? h('p', { class: 'lk' }, iconEl('lock', 18, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason })) : null,
     ].filter(Boolean));
     const T = v.owned && !S.o.take ? eco('takeInfo', v.id) || {} : {}, off = v.owned ? !!(T.reason && !T.garage) : lock || left < 0;

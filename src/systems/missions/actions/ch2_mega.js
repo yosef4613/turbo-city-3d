@@ -3,7 +3,7 @@
 // "אה, ועוד דבר קטן" — והאור נדלק בדגם של המגדלור. הפנים — city/rooms/mega.js (R.anchor). בלי פנים (או ?test=missions) — ch2_m09.js, מבחוץ.
 // וגם m08.s1: ערכת המנוע נאספת במחסן של תחנה 3 (fuel_3).
 // המידות: מטרים בתוך המבנה (docs/v2/rooms_kit.md), y מהרצפה של הקומה שיוסף בה. המשרד בקומה 1.
-import { gate, inside, roomsOf, doorAt, doorTarget, wanted, dolly, hold, letGo, go, far, talkSync, ring } from './ch1_rooms.js';
+import { gate, inside, roomsOf, doorAt, doorTarget, dolly, hold, letGo, go, far, talkSync, ring } from './ch1_rooms.js';
 import { npcOf, player, clamp } from './ch1_kit.js';
 import { box, cyl, mat } from '../jobs/fx.js';
 import { registerProps, makeProp, canvasTex, plane, text } from './props.js';
@@ -139,7 +139,6 @@ function toSeat(M, st, E, dt) {
   watch(E, R, G.x, 1.7, G.z);
   return false;
 }
-const outSay = (E) => (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : null);
 const SAY = { hall: 'עבור באולם, אל המדרגות של ההנהלה', rail: 'גדעון קורא לך מלמעלה', climb: 'עלה למשרד של גדעון', up: 'גש לכיסא שמול גדעון', sit: 'שב מול גדעון' };
 
 // ---------- m09.s2: ההצעה ----------
@@ -178,7 +177,7 @@ const s2 = {
   },
   event(M, s, st, E, type, e) { if (type === 'audio:voice-start' && Number(e.duration) > 0) { const id = lineId({ id: e.lineId }); if (id) (st.durs = st.durs || {})[id] = Number(e.duration); } },
   interact: (M, s, st) => !!st.rooms && !st.talk, // בחוץ F לא פותח שיחה
-  objective: (M, s, st, E) => (!st.rooms ? null : st.talk ? 'שמע את ההצעה של גדעון' : st.w ? SAY[st.w.ph] || 'שב מול גדעון' : outSay(E) || 'היכנס למגה־מוטורס, אל גדעון'),
+  objective: (M, s, st, E) => (!st.rooms ? null : st.talk ? 'שמע את ההצעה של גדעון' : st.w ? SAY[st.w.ph] || 'שב מול גדעון' : 'היכנס למגה־מוטורס, אל גדעון'),
   target: (M, s, st, E) => (!st.rooms ? null : st.w ? false : doorTarget(E, ID, 'main', DOOR)),
   exit(M, s, st, E) { if (st.rooms && !st.ended) release(E, st); },
 };
@@ -235,7 +234,7 @@ const s3 = {
     return 'wait';
   },
   event: s2.event,
-  objective: (M, s, st, E) => (!st.rooms ? null : st.call ? 'גדעון קורא אחריך' : st.w ? (st.w.ph === 'leave' ? 'לך אל הדלת' : st.w.ph === 'up' ? 'לך לטבעת, ליד דלת המשרד' : SAY[st.w.ph]) : outSay(E) || 'גדעון קורא לך — היכנס אליו'),
+  objective: (M, s, st, E) => (!st.rooms ? null : st.call ? 'גדעון קורא אחריך' : st.w ? (st.w.ph === 'leave' ? 'לך אל הדלת' : st.w.ph === 'up' ? 'לך לטבעת, ליד דלת המשרד' : SAY[st.w.ph]) : 'גדעון קורא לך — היכנס אליו'),
   target: (M, s, st, E) => (!st.rooms ? null : st.w ? false : doorTarget(E, ID, 'main', DOOR)),
   exit(M, s, st, E) { if (st.rooms) release(E, st); }, // האור בדגם נשאר דולק
 };
@@ -322,7 +321,7 @@ const m08s1 = {
     return null;
   },
   interact: (M, s, st) => inStore(st) && !st.fuel.pick, // בחוץ אין מה להרים
-  objective: (M, s, st, E) => (st.fout ? 'צא עם הארגז אל הרכב' : !inStore(st) ? null : st.fuel.R ? 'לך למחסן שמאחורי החנות והרם את הערכה (F)' : outSay(E) || 'היכנס לחנות של התחנה, אל המחסן'),
+  objective: (M, s, st, E) => (st.fout ? 'צא עם הארגז אל הרכב' : !inStore(st) ? null : st.fuel.R ? 'לך למחסן שמאחורי החנות והרם את הערכה (F)' : 'היכנס לחנות של התחנה, אל המחסן'),
   target: (M, s, st, E) => (st.fout ? false : !inStore(st) ? null : st.fuel.R ? false : doorTarget(E, FUEL, 'main', SHOP)),
   exit(M, s, st, E) { const R = inside(E, FUEL); if (R) clear8(R); },
 };

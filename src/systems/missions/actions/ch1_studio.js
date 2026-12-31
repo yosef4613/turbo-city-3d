@@ -1,7 +1,7 @@
 // האולפן של מרדכי מבפנים (m05.s2–s3): נכנסים לתחנה בהליכה, "בשידור" נדלק מעבר לזכוכית, מרדכי מסמן לשבת מולו, יוסף מתיישב
 // בכיסא האורח — ומרדכי משדר עליו. ב"תתקשרו לצוות טורבו" קווי המאזינים מתחילים להבהב, ומשם ריבי (s4) כבר בדרך החוצה.
 // הפנים — city/rooms/radio.js (R.anchor, R.command). בלי פנים (או ?test=missions) — העמדה שמחוץ לתחנה (ch1_m05.js), כמו קודם.
-import { gate, inside, doorTarget, wanted, dolly, hold, letGo, far, talkSync, ring } from './ch1_rooms.js';
+import { gate, inside, doorTarget, dolly, hold, letGo, far, talkSync, ring } from './ch1_rooms.js';
 import { HOOKS as M05, bringPickup } from './ch1_m05.js';
 
 const ID = 'radio';
@@ -52,7 +52,7 @@ function toSeat(M, st, E, dt) {
 }
 const say = (st, E) => {
   const w = st.v && st.v.w;
-  if (!w) return st.gate && !st.gate.off ? (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס לתחנה, אל האולפן') : null;
+  if (!w) return st.gate && !st.gate.off ? 'היכנס לתחנה, אל האולפן' : null;
   return { lobby: 'לך אל הזכוכית של האולפן', wave: 'מרדכי מסמן לך להיכנס', walk: 'היכנס לאולפן ושב מול מרדכי' }[w.ph] || 'שב מול מרדכי';
 };
 const where = (st, E) => (st.v && st.v.w ? false : st.gate && !st.gate.off ? doorTarget(E, ID, 'main', 'הכניסה לתחנה') : null);

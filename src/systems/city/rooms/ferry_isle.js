@@ -82,7 +82,7 @@ export default (place) => {
       { id: 'hand', role: 'worker', v: 2, room: 'store', at: [11.2, -17.9, 0], do: 'talk', extra: true },
     ],
     actions: [
-      { id: 'back', room: 'arrive', at: [-3.9, -5.4], r: 1.4, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `כרטיס חזרה לטיילת — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + next(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('clerk', `יוצאים ${next(R)}. יש זמן לראות את המחסן.`); return; } if (buyTicket(R, 'isle')) R.say('clerk', `כרטיס אל ${SIDES.city.name}. יוצאים ${next(R)}, מהרציף.`); } },
+      { id: 'back', room: 'arrive', at: [-3.9, -5.4], r: 1.4, text: (R) => (ticketOf(R.ctx) ? 'לשאול מתי יוצאים' : `כרטיס חזרה לטיילת — ₪${FARE}`), sub: (R) => 'ההפלגה הבאה: ' + next(R), run: (R) => { if (ticketOf(R.ctx)) { R.say('clerk', `יוצאים ${next(R)}. יש זמן לראות את המחסן.`); return; } if (buyTicket(R, 'isle')) R.say('clerk', `כרטיס אל ${SIDES.city.name}. יוצאים ${next(R)}, מהמזח שליד. סימנתי לך במפה.`, 6); } },
       { id: 'sailb', room: 'arrive', at: [-5.2, -7.4], r: 1.2, text: 'לקרוא בלוח ההפלגות', run: (R) => { R.shot({ x: -5.4, y: 2.2, z: -4.9, fov: 48 }, { x: -5.4, y: 2.4, z: -8.4 }, 4); } },
       { id: 'sit', room: 'arrive', at: [3.6, -2.0], r: 1.2, text: 'לשבת רגע', run: (R) => R.sit({ x: 3.88, z: -1.2, yaw: 0, outX: 3.88, outZ: -2.1 }) },
       { id: 'radio', room: 'office', at: [12.0, -7.3], r: 1.2, text: 'להקשיב בקשר', run: (R) => { R.sfx('click'); const L = ['"דג הזהב לנמל: שלושה ארגזים ושחף אחד על הסיפון."', '"נמל, כאן המעבורת. רוח קלה, נוסעים רעבים."', '"הדקל לנמל: מישהו ראה את הכובע שלי?"']; return L[(R.mem.rad = (R.mem.rad || 0) + 1) % L.length]; } },

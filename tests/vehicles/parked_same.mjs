@@ -17,7 +17,7 @@ const cellOf = (s) => { const c = plateCell(s); return Math.round(c.x * PLATE_CO
 ok('לוחיות: כל מספר חונה נותן בדיוק את התא שמצויר', Array.from({ length: PARK_PLATES }, (_, i) => cellOf(parkPlate(i)) === i).every(Boolean));
 // כמה קודקודים יש באופניים שרוכבים עליהם, בלי הרוכב
 const bi = mkInfo('bicycle'), G = buildMoto(bi, 0), cnt = (g) => (g.index ? g.index.count : g.attributes.position.count);
-let rider = 0; { const d = G.shell.attributes.aDoor, I = G.shell.index; for (let k = 0; k < cnt(G.shell); k++) if (d.getX(I ? I.getX(k) : k) > 2.5) rider++; }
+let rider = 0; { const d = G.shell.attributes.aDoor, I = G.shell.index; for (let k = 0; k < cnt(G.shell); k++) if (d.getX(I ? I.getX(k) : k) === 3) rider++; }
 const bikeVerts = cnt(G.shell) - rider + cnt(G.detail) + cnt(G.lights) + 2 * cnt(buildWheel(bi.r, bi.tw, bi.ds.rim, 0, bi));
 
 const server = await serve(path.resolve(ROOT, process.env.TC3D_DIST || 'dist'), 0);
