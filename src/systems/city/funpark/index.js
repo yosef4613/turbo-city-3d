@@ -16,7 +16,7 @@ import { createFx } from './fx.js';
 import { leanWalls } from './lean.js';
 import { makeSong } from '../../audio/lib/songs.js';
 import { belongings } from '../../../shared/belongings.js';
-import { createRegion } from '../../../core/far_region.js';
+import { createRegion, inScene } from '../../../core/far_region.js';
 import { warmSteps } from '../../../core/interior_loader.js';
 import { isShabbat } from '../../../shared/shabbat.js';
 
@@ -193,7 +193,7 @@ export function withFunpark(lm, { world, env, ctx }) {
     const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
     if (walls.visible !== wallsOn) walls.visible = wallsOn;
     if (vis !== shown) { shown = vis; far.visible = vis; }
-    if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd); } return; } S.away = false;
+    if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd); } inScene(ctx, near, false); return; } S.away = false; inScene(ctx, near, true);
     // מחוץ לתמונה (כדור סביב כל הפארק והגלגל): החלקים הנעים והאנשים לא מחושבים ולא נשלחים לכרטיס
     const inView = S.mode !== 'idle' || d < 25 || sees(call('render', 'camera'));
     const mesh = M.mesh(), on = !!mesh && mv && d < 520 && inView; if (mesh) mesh.visible = on; if (wheel && !(on && d < 500)) { wheel.near = false; wheel.lights = false; }
