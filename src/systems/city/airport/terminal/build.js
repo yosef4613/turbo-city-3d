@@ -722,6 +722,14 @@ function buildTerminal(P, L, holes = []) {
     }
   }
 
+  // פינות ישיבה בין הדיוטי פרי לחנויות: ספות, שולחן, מכונות ועציץ (התמונות על הקירות — arrivals/build.js)
+  for (const s of [-1, 1]) {
+    const x = s * 28; F.sofa(x, 26.0, 0, 3.2, s < 0 ? '#3f6472' : '#8a4a34'); F.sofa(x - 2.9, 28.6, Math.PI / 2, 2.2, s < 0 ? '#3f6472' : '#8a4a34'); F.roundTable(x, 28.2, 0.6, '#7d5734', S.wood, 0.45); B.cyl(x + 0.1, 0.45, 28.1, 0.045, 0.09, '#efe7d6', S.tile, 8); bx(x - 0.2, 0.45, 28.3, 0.24, 0.02, 0.3, '#2a5f8f', S.paint);
+    F.vending(s * 32.2, 25.7, 0, { body: '#a5303a' }); F.vending(s * 33.3, 25.7, 0, { pal: ['#e0a23a', '#7a4f9e', '#c2672a', '#3f8a4a'], pw: 0.13 }); planter(s * 24, 26.4, 0.9); lamp(x, 28, 0.6, 5, { w: 4 });
+    block(x - 1.7, 25.4, x + 1.7, 26.6); block(x - 3.5, 27.4, x - 2.3, 29.8); block(x - 0.6, 27.6, x + 0.6, 28.8); block(Math.min(s * 31.6, s * 33.9), 25.2, Math.max(s * 31.6, s * 33.9), 26.3); tall(Math.min(s * 31.6, s * 33.9), 25.2, Math.max(s * 31.6, s * 33.9), 26.2, 2);
+    for (const e of [-0.8, 0.8]) spots.push({ kind: 'sit', x: x + e, z: 26.08, yaw: Math.PI, tag: 'corner' });
+  }
+
   // ================= השערים =================
   for (const g of P.gates) {
     const rx = g.rot ? g.rot.x : g.x - 12, col = isOurs(g.airline) ? AIR.body : AIRLINES[g.airline] ? AIRLINES[g.airline].color : '#335', dx = rx + 3.6, dz = 49.6;

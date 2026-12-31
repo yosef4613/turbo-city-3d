@@ -207,7 +207,7 @@ export function buildArrivals(P, A, up) {
     isl(R0 - 0.09, 0.34, 0.62, '#3b4147', S.metal); isl(R0 - 0.16, 0.62, 0.66, '#ffe2ae', S.glow); isl(R0 - 0.12, 0.66, 0.74, '#7d6c57', S.stone);
     // אדנית לאורך האי: שפת אבן, אדמה, שרכים וצמחי עלים; באמצע — עמוד מואר עם מספר הסרט לכל הכיוונים
     box(x - 0.72, 0.74, z0 + 0.4, x + 0.72, 1.0, z1 - 0.4, '#8f8371', S.stone, { ao: 0 }); box(x - 0.62, 1.0, z0 + 0.5, x + 0.62, 1.012, z1 - 0.5, '#3a2c20', S.fabric, { ao: 0 });
-    for (let i = 0; i < 17; i++) { const zz = z0 + 1.0 + i * (z1 - z0 - 2.0) / 16; if (Math.abs(zz - (z0 + z1) / 2) < 1) continue; F.fern(x + (i % 2 ? 0.22 : -0.22), 1.0, zz, i % 3 === 1 ? 1.1 : 0.95, i * 3 + c.n, i % 3 === 1 ? 1 : 0); }
+    for (let i = 0; i < 13; i++) { const zz = z0 + 1.0 + i * (z1 - z0 - 2.0) / 12; if (Math.abs(zz - (z0 + z1) / 2) < 1) continue; F.fern(x + (i % 2 ? 0.22 : -0.22), 1.0, zz, i % 3 === 1 ? 1.1 : 0.95, i * 3 + c.n, i % 3 === 1 ? 1 : 0); }
     { const zm = (z0 + z1) / 2; box(x - 0.42, 0.74, zm - 0.42, x + 0.42, 3.0, zm + 0.42, '#15304a', S.carpaint, { bot: true, ao: 0 }); box(x - 0.46, 3.0, zm - 0.46, x + 0.46, 3.08, zm + 0.46, C.brass, S.gold, { bot: true, ao: 0 }); box(x - 0.45, 1.88, zm - 0.45, x + 0.45, 1.93, zm + 0.45, '#ffe2ae', S.glow, { bot: true, ao: 0 });
       for (const [f, ox, oz] of [['n', 0, -0.435], ['s', 0, 0.435], ['e', 0.435, 0], ['w', -0.435, 0]]) sign('arr-num-' + c.n, x + ox, 2.46, zm + oz, 0.8, 0.95, f, 1.2); }
     // טבעת אור תלויה מעל הסרט, בצורת הסרט
@@ -589,6 +589,9 @@ export function buildArrivals(P, A, up) {
     ['S15J-WAY-24', 186, 4.8, 39.6, 4.4, 1.0],
   ];
   for (const [id, x, y, z, w, h, faces, axis] of OPS_UP) hangE('ops:' + id, x, y, z, w, h, faces || ['n', 's'], axis || 'x');
+  // תמונות של העיר גם באולם ההמראות: קירות הצד של החנויות ושל הדיוטי פרי, ומעל דלפקי הצד
+  const picUp = (kind, x, y, z, w, face) => { const h = w / 2.55, e = face === 'e' ? 1 : -1; up.box(Math.min(x, x + e * 0.05), y - h / 2 - 0.1, z - w / 2 - 0.1, Math.max(x, x + e * 0.05), y + h / 2 + 0.1, z + w / 2 + 0.1, C.brass, S.gold, { bot: true, ao: 0 }); sgnE('pic-' + kind, x + e * 0.07, y, z, w, h, face, 1); up.box(Math.min(x + e * 0.1, x + e * 0.22), y + h / 2 + 0.2, z - w * 0.3, Math.max(x + e * 0.1, x + e * 0.22), y + h / 2 + 0.27, z + w * 0.3, '#ffe9c6', S.glow, { bot: true, ao: 0 }); };
+  picUp('marina', 33.86, 3.4, 29.8, 7.2, 'w'); picUp('night', -33.86, 3.4, 29.8, 7.2, 'e'); picUp('bridge', 22.14, 3.6, 29.4, 7.2, 'e'); picUp('old', -22.14, 3.6, 29.4, 7.2, 'w'); picUp('cable', 98.14, 3.2, 29.6, 6.6, 'e'); picUp('sunset', -98.14, 3.2, 29.6, 6.6, 'w');
   // מעל הלוח הגדול ומעל לוח היציאות בצד המטוסים — כותרות FIDS מהקטלוג
   back(P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z, 6.4, 0.95, 0.2);
   sgnE('ops:S15J-FIDS-01', P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z - 0.115, 6.0, 0.8, 'n', 1.4);

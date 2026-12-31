@@ -79,7 +79,7 @@ function lookFor(role, i) {
 }
 
 // כמה מכל סוג (low — פחות)
-const POOL = { high: { staff: 12, guard: 6, pax: 22, kid: 6, crew: 3, clean: 1 }, low: { staff: 7, guard: 4, pax: 14, kid: 3, crew: 2, clean: 1 } };
+const POOL = { high: { staff: 12, guard: 6, pax: 22, kid: 6, crew: 3, clean: 1 }, low: { staff: 7, guard: 4, pax: 13, kid: 3, crew: 2, clean: 1 } };
 const ROLE_OF = { worker: 'staff', queue: 'pax', sit: 'pax', stand: 'pax', walk: 'pax', kid: 'kid', bagwait: 'pax', route: 'pax', greet: 'pax', kidgreet: 'kid', crewsit: 'staff', staffsit: 'staff' };
 const GUARD_TAGS = { sec: 1, bc: 1, cus: 1 };
 const LV_FAR = 400; // מרחק "וירטואלי" לנקודה במפלס אחר
@@ -102,7 +102,7 @@ export function primePeople(S, { quality = 'high', pool = POOL, eager = 6 } = {}
   list.sort((a, b) => a.i - b.i);
   for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!GEOS.has(k)) { const p = S.job('npc.all', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); GEOS.set(k, p); } }
 }
-export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, onArch = null, eager = 6 } = {}) {
+export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, onArch = null, batch = null, eager = 6 } = {}) {
   if (!LIB) {
     const [b, a] = yield Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpcSteps: b.buildNpcSteps || null, geoJob: typeof b.buildNpcGeometry === 'function', buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
@@ -179,10 +179,11 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     const key = kind + (kind === 'sign' ? signIdx : '');
     let m = p.props[key];
     if (!m) { m = makeProp(kind, color, signIdx); if (!m) return; m.traverse((o) => o.layers.set(layer)); p.holder.add(m); p.props[key] = m; }
-    if (color && (kind === 'suitcase' || kind === 'trolley' || kind === 'bagstand')) m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
+    if (m.userData.inst) { if (color && m.userData.tint) m.userData.color.set(color); } else if (color && (kind === 'suitcase' || kind === 'trolley' || kind === 'bagstand')) m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
     m.visible = true;
   }
-  let tAssign = 0, tG = 0;
+  let tAssign = 0, tG = 0, fx = 0, fz = 1;
+  const shown = (p) => p.holder.visible || p.culled;
   // תנועות קטנות: מביט בשעון, חושב, מהנהן; שומר הבידוק מנופף "הבא בתור"; עובד מגיש ורושם
   const IDLE = { pax: ['watch', 'think', 'nod', 'shrug', 'count'], staff: ['give', 'nod', 'work', 'open'], guard: ['nod', 'think'], kid: ['nod', 'open', 'shrug'] };
   function acts(p, dt) {
@@ -256,7 +257,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     // px, pz — מיקום השחקן (מקומי); fwd — כיוון המבט
     update(dt, px, pz, fwdX, fwdZ, lv = 0) {
       if (lv !== plv) { plv = lv; tAssign = 0; }
-      tAssign -= dt; tG += dt;
+      tAssign -= dt; tG += dt; fx = fwdX; fz = fwdZ;
       if (tAssign <= 0) { assign(px, pz, fwdX, fwdZ, false); tAssign = 0.7; }
       for (const p of people) {
         if (!p.spot && !p.route) continue;
@@ -287,15 +288,16 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
         }
         const d = Math.hypot(p.x - px, p.z - pz);
         p.d = d;
-        // אנימציה: קרוב — כל צעד; רחוק (מעל 22 מ') — כל צעד שני (עם dt כפול); מעבר ל-60 מ' — בלי
+        // אנימציה: קרוב — כל צעד; רחוק (מעל 13 מ') — כל צעד שני (עם dt כפול); מעבר ל-60 מ' — בלי
         p.acc = (p.acc || 0) + dt;
         p.fresh = false;
-        if (d < 14) acts(p, dt);
-        if (d < 60 && (d < 22 || (++p.tick & 1) === 0)) { p.anim.update(p.acc); p.acc = 0; p.fresh = true; }
+        if (d < 11) acts(p, dt);
+        if (d < 60 && (d < 13 || (++p.tick & 1) === 0)) { p.anim.update(p.acc); p.acc = 0; p.fresh = true; }
       }
     },
     // cam — המצלמה (מקומי), hero — השחקן: מי שעומד צמוד לעדשה, או בדיוק בינה לבין יוסף, לא מצויר
     frame(cam = null, hero = null) {
+      if (batch) batch.begin();
       for (const p of people) {
         const h = p.holder;
         if ((!p.spot && !p.route) || p.hidden) { h.visible = false; continue; }
@@ -305,14 +307,21 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
           p.nearCam = dx * dx + dz * dz < (0.95 + m) ** 2 || (u > 0 && u < 0.8 && Math.abs(dx * hz - dz * hx) / Math.sqrt(L2) < 0.42 + m);
           if (p.nearCam) vis = false;
         } else p.nearCam = false;
-        h.visible = vis;
-        if (!vis) continue;
+        // מחוץ לזווית הראייה (או מאחורי המצלמה) — לא מצויר: כל דמות היא קריאת ציור
+        const ox = p.x - (cam || hero || p).x, oz = p.z - (cam || hero || p).z, od = Math.hypot(ox, oz);
+        p.culled = vis && p.drawn > 1 && !!hero && od > 2.2 && ox * fx + oz * fz < od * 0.34 - 1.4;
+        h.visible = vis && !p.culled;
+        if (!h.visible) continue;
+        p.drawn = (p.drawn || 0) + 1; // פעם אחת תמיד: הרשת עולה לכרטיס עכשיו, ולא כשהדמות נכנסת לתמונה
         const lod = p.d < 9 ? 0 : 1;
         if (lod !== p.lodShown) { p.b.setLod(lod); p.lodShown = lod; }
+        const near = p.d < 20;   // מרחוק החפץ שביד לא נראה — ולא מצויר
         h.position.set(p.x, p.y, p.z);
         h.rotation.y = -p.yaw;
+        if (batch && near) for (const k in p.props) { const m = p.props[k]; if (m.visible && m.userData.inst) { h.updateMatrix(); batch.add(m, h.matrix); } }
         if (p.d < 60 && (p.fresh || p.lodShown === 0)) p.anim.apply();
       }
+      if (batch) batch.end();
     },
     place: (px, pz, lv = 0) => { plv = lv; assign(px, pz, 0, 1, true); },
     // מי שמחכה ליד הסרט ומוכן לקחת מזוודה (מחכה לפחות 6 שנ'): { p, x, z (נקודת ההושטה — 1.2 מ' לכיוון הסרט), belt }
@@ -321,7 +330,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
       if (people.filter((p) => p.route && !p.spot).length >= maxCarry) return out;   // לא כולם יוצאים בבת אחת
       for (const p of people) {
         const s = p.spot;
-        if (!s || s.kind !== 'bagwait' || p.wait < 10 + (p.i % 5) * 3 || !p.holder.visible) continue;
+        if (!s || s.kind !== 'bagwait' || p.wait < 10 + (p.i % 5) * 3 || !shown(p)) continue;
         out.push({ p, x: s.x + Math.sin(s.yaw) * 1.2, z: s.z - Math.cos(s.yaw) * 1.2, belt: s.belt, ready: true });
       }
       return out;
@@ -336,8 +345,8 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
       p.taken = (p.taken || 0) + 1;
       return true;
     },
-    count: () => ({ total: people.length, shown: people.filter((p) => (p.spot || p.route) && p.holder.visible).length, sitting: people.filter((p) => p.spot && p.state === 'sit').length, queue: people.filter((p) => p.spot && p.spot.kind === 'queue').length, workers: people.filter((p) => p.spot && p.spot.kind === 'worker').length,
-      bagwait: people.filter((p) => p.spot && p.spot.kind === 'bagwait' && p.holder.visible).length, greeters: people.filter((p) => p.spot && /greet/.test(p.spot.kind) && p.holder.visible).length, walking: people.filter((p) => p.route && p.holder.visible).length, carrying: people.filter((p) => p.route && !p.spot && p.holder.visible).length, tookBags: people.reduce((a, p) => a + (p.taken || 0), 0) }),
+    count: () => ({ total: people.length, shown: people.filter((p) => (p.spot || p.route) && shown(p)).length, sitting: people.filter((p) => p.spot && p.state === 'sit').length, queue: people.filter((p) => p.spot && p.spot.kind === 'queue').length, workers: people.filter((p) => p.spot && p.spot.kind === 'worker').length,
+      bagwait: people.filter((p) => p.spot && p.spot.kind === 'bagwait' && shown(p)).length, greeters: people.filter((p) => p.spot && /greet/.test(p.spot.kind) && shown(p)).length, walking: people.filter((p) => p.route && shown(p)).length, carrying: people.filter((p) => p.route && !p.spot && shown(p)).length, tookBags: people.reduce((a, p) => a + (p.taken || 0), 0) }),
     detach() { attached = false; for (const p of people) { group.remove(p.holder); if (p.spot) p.spot.taken = null; p.spot = null; p.route = null; p.hidden = false; } },
   };
 }

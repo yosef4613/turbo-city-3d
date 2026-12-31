@@ -34,7 +34,7 @@ async function loadInterior() {
     CHUNK: m.CHUNK, createTermMats: m.createTermMats, bakeMap: m.bakeMap, bindTerm: m.bindTerm, lightTerm: m.lightTerm, nightFactor: m.nightFactor, // interior_surf
     labelSteps: l.labelSteps, createBoard: l.createBoard, signGeometry: l.signGeometry, peopleSteps: pe.peopleSteps,
     createSky: o.createSky, createBridges: o.createBridges, skyColors: o.skyColors, arrivalsLabelSteps: al.arrivalsLabelSteps,
-    opsPlaced: al.opsPlaced, createArrivalsDynamic: ad.createArrivalsDynamic, makePropRaw: ad.makeProp, propFactory: ad.propFactory, heldProp: pr.heldProp, createSecurity: pr.createSecurity, createTrip: tr.createTrip, createTripFx: tr.createTripFx,
+    opsPlaced: al.opsPlaced, createArrivalsDynamic: ad.createArrivalsDynamic, makePropRaw: ad.makeProp, propFactory: ad.propFactory, createHeld: pr.createHeld, soloBag: pr.soloBag, createSecurity: pr.createSecurity, createTrip: tr.createTrip, createTripFx: tr.createTripFx,
   };
   return LIBT;
 }
@@ -184,7 +184,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const lib = loadInterior(); lib.catch(() => {});
     yield S.CLOSE; // מכאן — עבודה בחוט הראשי: ברקע רק כשהשחקן באמת ליד הטרמינל
     const { labelSteps, createBoard, signGeometry, peopleSteps, createTermMats, bakeMap, bindTerm,
-      createSky, createBridges, arrivalsLabelSteps, createArrivalsDynamic, makePropRaw, propFactory, heldProp, createSecurity, createTripFx } = yield lib;
+      createSky, createBridges, arrivalsLabelSteps, createArrivalsDynamic, makePropRaw, propFactory, createHeld, soloBag, createSecurity, createTripFx } = yield lib;
     const group = new THREE.Group();
     group.name = 'airport-terminal-interior';
     group.position.set(P.OX, P.G, P.OZ);
@@ -241,30 +241,30 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     ms.labels = Math.round(performance.now() - tA) - ms.geo;
     yield;
     const colliders = { segs: G.colliders.segs.concat(AR.colliders.segs), boxes: G.colliders.boxes.concat(AR.colliders.boxes), cams: G.colliders.cams.concat(AR.colliders.cams) };
-    const trays = createSecurity(group, P.lanes);
+    const trays = createSecurity(group, P.lanes), held = createHeld(group);
     const walker = createWalker(colliders, P.walkways, (x, z, lv) => (lv === 0 ? !loungePaid && Math.abs(x - P.rooms.lounge.door) < 1.5 && Math.abs(z - P.rooms.lounge.z1) < 0.45 : arrDyn.flapBlocks(x, z)),
       { bounds: [HALL, LOW], ramps: A.ramps });
     const routeSpots = A.routes.map((r, k) => ({ kind: 'route', x: r.path[0][0], z: r.path[0][1], yaw: 0, tag: 'route', path: r.path, carry: r.carry || null, y: LOWER_Y, lv: 1, id: 9000 + k }));
     yield 0.55;
     S.label('דמויות');
     const q = call('render', 'quality');
-    const makeProp = (kind, color, idx) => (kind === 'none' ? null : heldProp(kind) || makePropRaw(kind, color, kind === 'sign' ? arrLabels.uvOf('greet-' + (idx % 8)) : null));
-    const people = yield* peopleSteps(S, group, G.spots.concat(AR.spots, routeSpots), { quality: q === 'low' ? 'low' : 'high', layer: TERMINAL_LAYER, makeProp, onArch: (i) => archPass(i),
+    const makeProp = (kind, color, idx) => (kind === 'none' ? null : held.make(kind, color) || makePropRaw(kind, color, kind === 'sign' ? arrLabels.uvOf('greet-' + (idx % 8)) : null));
+    const people = yield* peopleSteps(S, group, G.spots.concat(AR.spots, routeSpots), { quality: q === 'low' ? 'low' : 'high', layer: TERMINAL_LAYER, makeProp, batch: held, onArch: (i) => archPass(i),
       spotActive: (sp) => sp.kind !== 'bagwait' || arrDyn.activeBelt(sp.belt) });
     ms.people = Math.round(performance.now() - tA) - ms.geo - ms.labels;
     yield 0.75;
     // החפצים שביד (מזוודה, עגלה, שלט): אחד מכל סוג, מוסתר — כדי שהמאגרים והתוכניות שלהם יהיו מוכנים לפני שדמות מופיעה איתם
     const propWarm = new THREE.Group(); propWarm.name = 'terminal-prop-warm'; propWarm.visible = false;
-    for (const k of ['suitcase', 'trolley', 'sign', 'bagstand', 'paper', 'book', 'phone', 'phonesit', 'mop']) propWarm.add(makeProp(k, '#c2333a', 0));
+    for (const k of ['sign']) propWarm.add(makeProp(k, '#c2333a', 0));
     group.add(propWarm);
-    getTrip(); const tripBag = heldProp('bagstand').children[0]; tripBag.material.color.set('#ff5a24'); tripBag.position.set(0, 0, 0); tripBag.rotation.set(0, 0, 0); const tripFx = createTripFx(group, tripBag);
+    getTrip(); const tripBag = soloBag('#ff5a24'); const tripFx = createTripFx(group, tripBag);
     const actions = makeActions(); for (const a of actions) { a.y = a.lv ? LOWER_Y : 0; a.mark = a.menu !== 'exit' && a.menu !== 'taxi'; } // interior_surf
     const marks = createActionMarks(actions, { layer: TERMINAL_LAYER, y: 0.03 }); group.add(marks.mesh); // interior_surf
     group.traverse((obj) => { obj.layers.set(TERMINAL_LAYER); if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     group.updateMatrixWorld(true);
     yield;
     const V = { group, G, AR, U, mat, glassMat, main, glass, labels, board, signs, boards, signMat, boardMat, sky, bridges, hemi, sun, walker, people, ms, tris: G.tris + AR.tris,
-      lower, lowerGlass, esc, escGlass, arrLabels, arrSigns, arrDyn, lowerGroup, beltBoards, doorsUp, doorsTaxi, jobs: [], actions, parts, marks, bake, trays, tripFx }; // interior_surf
+      lower, lowerGlass, esc, escGlass, arrLabels, arrSigns, arrDyn, lowerGroup, beltBoards, doorsUp, doorsTaxi, jobs: [], actions, parts, marks, bake, trays, held, tripFx }; // interior_surf
     yield* boardSteps(V);
     applyLight(V, tod());
     // הכרטיס: מאגרים, אטלסים ברצועות, תוכניות (גם של המטוסים בחוץ)
@@ -276,15 +276,15 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   }
   function* boardSteps(V) { const it = V.board.updateSteps(nowMin()); if (it) yield* it; }
   // המטוסים בחוץ: הצי של התנועה (InstancedMesh) — גם בשכבה שלנו
-  let fleet = null, apron = null;
+  let fleet = null, apron = null, apronOn = false, fleetOn = false;
   function findFleet() {
     if (!fleet || !fleet.parent) { const sc = call('render', 'scene'); fleet = (sc && sc.getObjectByName('airport-fleet')) || null; }
     return fleet;
   }
   function showFleet() {
-    if (findFleet()) fleet.traverse((o) => o.layers.enable(TERMINAL_LAYER));
+    const sky = !T || T.sky.mesh.visible; if (findFleet() && (sky || fleetOn)) { fleetOn = sky; fleet.traverse((o) => { if (sky) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // במפלס הנחיתות אין חלונות — המטוסים לא מצוירים
     if (!apron || !apron.parent) { const sc = call('render', 'scene'); apron = (sc && sc.getObjectByName('airport-ground')) || null; } // רכבי השירות: עגלות המזוודות, המסוע, הגורר
-    if (apron) apron.traverse((o) => o.layers.enable(TERMINAL_LAYER));
+    const on = !!T && T.walker.st.lv === 0 && T.walker.st.z > 38; if (apron && (on || apronOn)) { apronOn = on; apron.traverse((o) => { if (on) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // נראים רק מצד החלונות
   }
 
   // שחרור מהזיכרון (המקום הישן ביותר, או איכות אחרת). החומרים עצמם נשמרים (MATS)
@@ -292,7 +292,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     try { V.people.detach(); } catch { /* */ }
     for (const m of [V.main, V.glass, V.signs, V.boards, V.lower, V.lowerGlass, V.esc, V.escGlass, V.arrSigns, V.beltBoards]) if (m && m.geometry) m.geometry.dispose();
     for (const m of V.parts) m.geometry.dispose(); V.marks.dispose(); V.bake.dispose(); // interior_surf
-    for (const x of [V.arrLabels, V.arrDyn, V.labels, V.board, V.sky, V.bridges, V.doorsUp, V.doorsTaxi, V.trays, V.tripFx]) x.dispose();
+    for (const x of [V.arrLabels, V.arrDyn, V.labels, V.board, V.sky, V.bridges, V.doorsUp, V.doorsTaxi, V.trays, V.held, V.tripFx]) x.dispose();
   }
   const LOAD = createInteriorLoader(ctx, { id: 'terminal', build, drop: dropAll, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') });
   // היציאה: יורד מהסצנה, ונשאר בזיכרון לכניסה הבאה
@@ -645,9 +645,12 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const onRamp = !!st.ramp;
     const lowOn = st.lv === 1 || onRamp || nearWell(st, 16);
     const upOn = st.lv === 0 || onRamp || nearWell(st, 9);
-    T.main.visible = T.glass.visible = T.signs.visible = T.sky.mesh.visible = T.bridges.group.visible = T.doorsUp.group.visible = T.trays.mesh.visible = T.trays.lights.visible = upOn;
+    T.main.visible = T.glass.visible = T.signs.visible = T.sky.mesh.visible = T.bridges.group.visible = T.doorsUp.group.visible = upOn;
+    T.trays.mesh.visible = upOn && Math.abs(st.x) < 36 && (st.z < 25 ? st.z > 8 && Math.cos(st.yaw) < 0.4 : st.z < 38 && Math.cos(st.yaw) > -0.4);
     for (const m of T.parts) { const a = LIBT.CHUNK.x0 + m.userData.i * LIBT.CHUNK.w; m.visible = upOn && Math.max(a - st.x, st.x - a - LIBT.CHUNK.w, 0) < LIBT.CHUNK.far; } // interior_surf
+    if (fleet && upOn !== fleetOn) showFleet();
     T.lower.visible = T.lowerGlass.visible = T.lowerGroup.visible = lowOn;
+    T.arrDyn.show(st.lv === 1 && st.x > 55 && st.z > 17); // המזוודות — רק מאולם הכבודה
     if (lowOn && !T.prefilled) { T.prefilled = true; T.arrDyn.prefill(nowMin()); }
     // האור: במפלס הנחיתות (בלי חלונות) — בלי "שמש"
     const target = st.y < LOWER_Y * 0.5 ? 1 : 0;
