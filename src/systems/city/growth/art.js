@@ -1,6 +1,6 @@
 // מוסך טורבו גדל — הציורים של השלטים, שלטי החוצות והסימונים (קנבס לתוך אטלס השלטים). הכול (g, w, h) על תא ריק.
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
-import { LOGO, turboLogo, turboLong, turboEmblem, turboWord, turboPlate } from '../../../shared/turbo_logo.js';
+import { LOGO, longAspect, turboLogo, turboLong, turboEmblem, turboWord, turboPlate } from '../../../shared/turbo_logo.js';
 
 export const INK = '#14161a', GOLD = '#FFC21A', NAVY = '#16283a', RED = '#e8402a', SKY = '#62C8F4';
 
@@ -25,7 +25,7 @@ export const brand = memo((text, sub = '', o = {}) => (g, w, h) => {
   const word = (t, px, c) => { g.font = `900 ${px}px ${FONT}`; g.direction = 'rtl'; const tw = g.measureText(t).width; parts.push([tw, (x, k) => txt(g, t, x + (tw * k) / 2, y + H * 0.53, px * k, tw * k * 1.02, c, { sk: 0.14 })]); };
   if (hit) {
     if (hit[1]) word(hit[1], H * 0.56, '#ffffff');
-    const lw = H * (full ? 1.56 : 3.05); parts.push([lw, (x, k) => (full ? turboLogo : turboLong)(g, x, y + (H * (1 - k)) / 2, lw * k, H * k)]);
+    const lw = H * (full ? 1.56 : longAspect(H * 0.8)); parts.push([lw, (x, k) => (full ? turboLogo : turboLong)(g, x, y + (H * (1 - k)) / 2, lw * k, H * k)]);
     if (hit[2]) word(hit[2], H * 0.4, '#ffffff');
   } else { if (o.mark !== false) parts.push([H, (x, k) => turboEmblem(g, x + (H * k) / 2, y + H / 2, (H * k) / 2)]); word(text, H * 0.62, GOLD); }
   const sum = parts.reduce((q, r) => q + r[0], 0) + gap * (parts.length - 1), k = Math.min(1, room / sum);
@@ -67,7 +67,7 @@ export const billboard = memo((n = 0) => (g, w, h) => {
   truck(g, w * 0.03, h * 0.9, w * 0.45);
   const x = w * 0.735, mw = w * 0.47;
   if (n === 0) { turboPlate(g, x - mw / 2, h * 0.04, mw, h * 0.32); turboLong(g, x - mw / 2, h * 0.06, mw, h * 0.28); g.fillStyle = GOLD; g.fillRect(x - mw / 2, h * 0.38, mw, h * 0.2); txt(g, 'המוסך הגדול בעיר', x, h * 0.485, h * 0.15, mw * 0.94, INK); txt(g, 'תיקון · גרירה · משלוחים', x, h * 0.69, h * 0.11, mw, '#10293d', { b: 800 }); }
-  else { txt(g, 'נתקעתם?', x, h * 0.2, h * 0.24, mw, INK, { sk: 0.14 }); turboWord(g, x + mw * 0.02, h * 0.32, mw * 0.46, h * 0.23, '#c41f12'); txt(g, 'בדרך!', x - mw * 0.24, h * 0.44, h * 0.21, mw * 0.46, '#c41f12', { sk: 0.14 }); g.fillStyle = INK; g.fillRect(x - mw / 2, h * 0.58, mw, h * 0.17); txt(g, 'גרירה 24 שעות', x, h * 0.67, h * 0.12, mw * 0.9, GOLD); }
+  else { txt(g, 'נתקעתם?', x, h * 0.2, h * 0.24, mw, INK, { sk: 0.14 }); turboWord(g, x + mw * 0.02, h * 0.32, mw * 0.46, h * 0.23, '#c41f12'); txt(g, 'בדרך!', x - mw * 0.24, h * 0.44, h * 0.21, mw * 0.46, '#c41f12', { sk: 0.14 }); g.fillStyle = INK; g.fillRect(x - mw / 2, h * 0.58, mw, h * 0.17); txt(g, 'גרירה 24/6', x, h * 0.67, h * 0.12, mw * 0.9, GOLD); }
   g.restore();
 });
 // ציור הקיר הגדול של אולם השירות המהיר (הקיר לרחוב): משאית, הלוגו, השירותים
