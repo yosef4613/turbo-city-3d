@@ -6,24 +6,26 @@ import { S, ROUTE, CAB, NAME, helm, canHelm, docked, progress, depart } from '..
 
 const P = Math.PI, E = P / 2, X = CAB.x, H = CAB.h, WD = { ...WALLS.wood, wall: m('veneer', '#d7b98e', { gloss: 0.25 }), ceil: m('plaster', '#fbf5e8'), dado: m('veneer', '#8a5a36', { gloss: 0.35 }), dadoH: 0.55, rail: m('metal', '#d6b25a', { gloss: 0.8 }) }, NAVY = m('carpet', '#1d3a5f'), GOLD = m('metal', '#e2b84a', { gloss: 0.8 });
 const win = (side, a, b) => ({ side, a, b, y0: 0.62, y1: 2.72 }), T = { helm: false, wheel: 0, said: '', k: {}, seats: [], ask: 0 };
-const CAP = 'רב־החובל אביגדור', pa = (R, x, ms) => R.call('ui', 'subtitle', CAP, x, ms || 1900 + x.length * 55), prompt = (R, h) => { if (h) R.after(0.08, () => { if (T.helm) R.call('ui', 'prompt', h); }); else R.call('ui', 'prompt', null); };
+import { speak } from '../../sky/voice.js';
+import { CAPT } from '../../sky/ship/lines.js';
+const CAP = 'רב־החובל אביגדור', pa = (R, k) => speak((a, b, ...c) => R.call(a, b, ...c), CAP, CAPT[k], 'cap.' + k), prompt = (R, h) => { if (h) R.after(0.08, () => { if (T.helm) R.call('ui', 'prompt', h); }); else R.call('ui', 'prompt', null); };
 
 // ---------- ההגה ----------
 function take(R) {
-  if (!canHelm()) { pa(R, S.mode === 'dock' ? 'אנחנו קשורים למגדל. עוד רגע ממריאים, ואז ההגה שלך' : S.i < 4 ? 'רק נצבור גובה, וההגה שלך' : 'כאן מתחילה הגישה למגדל. את זה אני עושה לבד'); return; }
-  helm(true); T.helm = true; R.locked = true; R.move({ x: 0, z: -12.7, yaw: 0 }); pa(R, 'ההגה שלך! לאט ובעדינות, היא ארוכה כמו מגרש'); R.emit('sky:helm', { on: true });
+  if (!canHelm()) { pa(R, S.mode === 'dock' ? 'docked' : S.i < 4 ? 'climb' : 'approach'); return; }
+  helm(true); T.helm = true; R.locked = true; R.move({ x: 0, z: -12.7, yaw: 0 }); pa(R, 'take'); R.emit('sky:helm', { on: true });
   prompt(R, { keys: ['A', 'D'], text: 'ההגה בידיים שלך', sub: 'W S — גובה · Shift — מהר · F — להחזיר' });
 }
 function give(R, say) { if (!T.helm) return; T.helm = false; R.locked = false; if (S.mode === 'helm') helm(false); prompt(R, null); if (say) pa(R, say); R.emit('sky:helm', { on: false }); }
 function steer(R, dt) {
   const I = R.ctx.input; let r = 0;
-  if (T.helm) { if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); give(R, 'יפה מאוד! מכאן אני לוקח אותנו הביתה'); return; } r = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0); S.rud = r; S.elev = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0); S.thr = I.down('boost') ? 1.5 : 0.85; if (S.warn !== T.w) { T.w = S.warn; if (S.warn === 'up') pa(R, 'בניין לפנינו! אני מעלה אותה'); else if (S.warn === 'edge') pa(R, 'זה קצה המפה שלי. מסתובבים חזרה'); } }
+  if (T.helm) { if (I.pressed('action') || I.pressed('use')) { I.consume('action'); I.consume('use'); give(R, 'give'); return; } r = (I.down('right') ? 1 : 0) - (I.down('left') ? 1 : 0); S.rud = r; S.elev = (I.down('up') ? 1 : 0) - (I.down('down') ? 1 : 0); S.thr = I.down('boost') ? 1.5 : 0.85; if (S.warn !== T.w) { T.w = S.warn; if (S.warn === 'up') pa(R, 'up'); else if (S.warn === 'edge') pa(R, 'edge'); } }
   else r = Math.max(-1, Math.min(1, S.w * 9)); T.wheel += (r * 1.7 - T.wheel) * Math.min(1, dt * 1.8); const w = R.props.air_wheel; if (w) w.rotation.z = -T.wheel;
 }
 // ---------- מה שרב־החובל אומר ----------
-const LINES = [[0.05, 'משתחררים מהמגדל. כל מי שמחזיק תה, שיחזיק חזק'], [0.16, 'מימין הים והאי. משמאל, כל העיר'], [0.36, 'מתחתינו מרכז העסקים. מי שאמיץ, שיעמוד על רצפת הזכוכית'], [0.47, 'והנה מגדל הרקיע. הוא עדיין גבוה מאיתנו, אבל אנחנו זזים'], [0.62, 'הנהר והפארק. מי רוצה לנסות את ההגה?'], [0.86, 'מתחילים לרדת לאורך החוף. תודה שטסתם איתנו']];
+const LINES = [[0.05, 't1'], [0.16, 't2'], [0.36, 't3'], [0.47, 't4'], [0.62, 't5'], [0.86, 't6']];
 function voyage(R) {
-  if (S.mode !== T.said) { const was = T.said; T.said = S.mode; if (S.mode === 'tour' && was === 'dock') { T.k = {}; R.sfx('shipHorn', { volume: 0.4 }); } if (S.mode === 'dock' && was && was !== 'dock') { give(R); pa(R, 'קשורים למגדל. הדלת פתוחה, ואפשר גם להישאר לעוד סיבוב'); R.mem.trips = (R.mem.trips || 0) + 1; R.emit('sky:tour', { trips: R.mem.trips }); } return; }
+  if (S.mode !== T.said) { const was = T.said; T.said = S.mode; if (S.mode === 'tour' && was === 'dock') { T.k = {}; R.sfx('shipHorn', { volume: 0.4 }); } if (S.mode === 'dock' && was && was !== 'dock') { give(R); pa(R, 'home'); R.mem.trips = (R.mem.trips || 0) + 1; R.emit('sky:tour', { trips: R.mem.trips }); } return; }
   if (S.mode === 'tour') { const k = progress(); for (const [a, x] of LINES) if (k > a && k < a + 0.07 && !T.k[a]) { T.k[a] = 1; pa(R, x); } }
 }
 // ---------- מסכים ----------
@@ -77,7 +79,7 @@ export default {
   ],
   actions: [
     { id: 'wheel', room: 'helm', at: [0, -12.7], r: 1.1, first: true, text: 'לאחוז בהגה', sub: () => (canHelm() ? 'לנווט את הספינה לבד' : 'רב־החובל מוסר אותו באוויר'), run: (R) => take(R) },
-    { id: 'go', room: 'helm', at: [1.7, -12], r: 1.5, text: 'לבקש להמריא עכשיו', when: () => S.mode === 'dock' && S.t > 9, run: (R) => { depart(8); pa(R, 'בשמחה. סוגרים דלת, ומשתחררים'); } },
+    { id: 'go', room: 'helm', at: [1.7, -12], r: 1.5, text: 'לבקש להמריא עכשיו', when: () => S.mode === 'dock' && S.t > 9, run: (R) => { depart(8); pa(R, 'go'); } },
     { id: 'bar', room: 'bar', at: [-2.6, 7.4], r: 1.6, text: 'לקנות במזנון', sub: 'שתייה חמה, עוגיות וכריכים', run: (R) => R.menu('מזנון השמיים', FOOD.map(([n, p, note]) => ({ label: `${n} · ₪${p}`, item: { name: n, price: p, note }, run: () => { if (!R.pay(p, 'airship')) return; R.sfx('ding', { volume: 0.4 }); R.work(1.6, 'מכינים…', () => R.toast(`${n}. לברך וליהנות מהנוף!`)); } }))) },
     { id: 'jump', room: 'jump', at: [0, CAB.z1 - 1.1], r: 1.7, first: true, text: () => (docked() || S.y < 60 ? 'דלת הקפיצה' : 'לקפוץ במצנח'), sub: () => (docked() || S.y < 60 ? 'נפתחת רק בגובה' : `${Math.round(S.y)} מטר מעל הים`), run: (R) => { if (docked() || S.y < 60) return 'הדלת הזאת נפתחת רק בגובה. עוד רגע'; R.emit('sky:shipjump', {}); return undefined; } },
     { id: 'look', room: 'glass', at: [0, 0], r: 1.6, text: 'לעמוד על הזכוכית ולהסתכל למטה', when: (R) => !R.mem.brave, run: (R) => { R.mem.brave = true; R.emit('sky:glass', {}); R.shot({ x: 0, y: 1.75, z: 0.3, fov: 70 }, { x: 0, y: -40, z: -14 }, 4.5); return 'לנשום עמוק. הזכוכית עבה כמו קיר'; } },

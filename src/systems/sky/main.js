@@ -1,4 +1,5 @@
 // השמיים — הקוד שנטען ליד המקומות: הקפיצה, בית הספר לצניחה, מרפסות הקפיצה, הכדורים, הספינה והאתגרים.
+import { speak } from './voice.js';
 import { AIR } from '../../shared/air_plan.js';
 import { SKYPAD } from '../city/skytower/layout.js';
 import { fortW, FORT } from '../../shared/fortress.js';
@@ -6,13 +7,14 @@ import { createHud } from './hud.js';
 import { createChute, MIN_JUMP } from './chute.js';
 import { createBalloons } from './balloon/index.js';
 import { createAirship } from './ship/index.js';
-import { buildPlaces } from './places.js';
+import { createChallenges } from './challenges.js';
+import { buildPlaces, target } from './places.js';
 import { fx, fz, ils, cloth } from './kit.js';
 
 export function createMain({ ctx, store, call, holy }) {
   const P = () => ctx.api('player'), A = () => (ctx.api('vehicles') || {}).air, sfx = (id, volume = 0.6) => call('audio', 'play', id, { volume });
-  let cfg = null, hud = null, chute = null, places = null, menu = null, menuN = 0, balloons = null, airship = null, course = null, plane = null, slow = 0, t = 0; const mods = [];
-  const toast = (x, icon = 'info', ms = 4200) => call('ui', 'toast', x, { icon, ms }), say = (k) => { const x = cfg.lines[k]; if (x) call('ui', 'subtitle', cfg.instructor, x, 1900 + x.length * 55); };
+  let cfg = null, hud = null, chute = null, places = null, menu = null, menuN = 0, balloons = null, airship = null, trials = null, course = null, plane = null, slow = 0, t = 0; const mods = [];
+  let lens = 0; const toast = (x, icon = 'info', ms = 4200) => call('ui', 'toast', x, { icon, ms }), say = (k) => { const x = cfg.lines[k]; speak(call, cfg.instructor, x, 'n.' + k); };
   const ask = (title, opts) => { const id = 'sky:' + ++menuN; menu = { id, opts }; call('ui', 'choice', id, title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); };
   const pay = (n, why) => (n <= 0 ? true : call('economy', 'spend', n, 'sky:' + why) !== false);
   /** למה אי אפשר עכשיו, או null */
@@ -50,7 +52,7 @@ export function createMain({ ctx, store, call, holy }) {
   function schoolMenu() {
     const b = blocked(); if (b) { toast(b); return false; }
     if (!store.chute) { ask('בית הספר לצניחה', [{ label: 'קורס קצר וקפיצה ראשונה · חינם', run: startCourse }]); return false; }
-    const m = chute.specOf(store.chute.model); ask(`בית הספר לצניחה · המצנח שלך: "${m.name}"`, [{ label: `המסוק מעלה אותך וקופצים · ${ils(SC().lift)}`, run: () => { if (pay(SC().lift, 'lift')) lift({}); else toast('אין מספיק כסף', 'coin'); } }, { label: 'מצנחים למכירה', run: shop }, { label: 'צבע אחר למצנח · ' + ils(150), run: colors }, { label: 'שוב את הקורס של נחשון', run: startCourse }]); return false;
+    const m = chute.specOf(store.chute.model); ask(`בית הספר לצניחה · המצנח שלך: "${m.name}"`, [{ label: `המסוק מעלה אותך וקופצים · ${ils(SC().lift)}`, run: () => { if (pay(SC().lift, 'lift')) lift({}); else toast('אין מספיק כסף', 'coin'); } }, { label: 'אתגרים ומדליות', run: () => trials.menu('school') }, { label: 'מצנחים למכירה', run: shop }, { label: 'צבע אחר למצנח · ' + ils(150), run: colors }, { label: 'שוב את הקורס של נחשון', run: startCourse }]); return false;
   }
   function shop() { ask('איזה מצנח?', cfg.chutes.map((c) => ({ label: `"${c.name}" · ${c.desc} · ${store.chute.model === c.id ? 'אצלך' : ils(c.price)}`, run: () => { if (store.chute.model === c.id) return; if (!pay(c.price, 'chute')) { toast('אין מספיק כסף', 'coin'); return; } store.chute = { ...store.chute, model: c.id }; chute.prepare(); toast(`"${c.name}" ארוז על הגב. בהצלחה!`, 'trophy'); ctx.emit('sky:bought', { what: 'chute', id: c.id }); } }))); }
   function colors() { ask('הצבע של המצנח', cfg.colors.map((c) => ({ label: c.name, run: () => { if (store.chute.color === c.id) return; if (!pay(150, 'color')) { toast('אין מספיק כסף', 'coin'); return; } store.chute = { ...store.chute, color: c.id }; chute.prepare(); toast('נתפר ונארז מחדש', 'info'); } }))); }
@@ -68,22 +70,26 @@ export function createMain({ ctx, store, call, holy }) {
 
   return {
     async init() {
-      cfg = await ctx.data.json('sky/sky.json'); hud = createHud(ctx.el.hud); chute = createChute({ ctx, call, store, cfg, hud, sfx }); cloth(); balloons = createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, ask, pay, blocked, chute: () => chute, say: (who, x) => call('ui', 'subtitle', who, x, 1900 + x.length * 55) }); airship = createAirship({ ctx, call, store, holy, toast, ask, pay, blocked, chute: () => chute }); mods.push(balloons, airship); setup(); await chute.prepare();
+      cfg = await ctx.data.json('sky/sky.json'); hud = createHud(ctx.el.hud); chute = createChute({ ctx, call, store, cfg, hud, sfx }); cloth(); balloons = createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, ask, pay, blocked, chute: () => chute, say: (who, x, id) => speak(call, who, x, id) }); airship = createAirship({ ctx, call, store, holy, toast, ask, pay, blocked, chute: () => chute }); mods.push(balloons, airship); trials = createChallenges({ ctx, call, store, cfg, hud, sfx, chute: () => chute, balloons: () => balloons, lift, toast, blocked, ask, target }); setup(); await chute.prepare();
       ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu; menu = null; const o = q.opts[e.choice]; if (o && o.run) o.run(); });
       ctx.on('sky:done', (e) => { if (e.course && course) { course = null; if (!store.chute) { store.chute = { model: 'anan', color: 'gold' }; say('c6'); toast('המצנח שלך! E קופץ ממסוק, ממטוס ומספינת האוויר, ו-F ממרפסת קפיצה', 'trophy', 7000); ctx.emit('sky:course', {}); } } });
       ctx.on('sky:cut', () => abort('cut')); // קפצו למקום אחר (מפה, משימה) באמצע האוויר
       ctx.on('police:busted', () => { if (busy()) abort('police'); });
     },
     update(dt) {
-      t += dt; if (call('ui', 'isOpen') && !chute.on()) { /* תפריט פתוח על הקרקע */ } chute.step(dt); courseStep(dt); for (const m of mods) m.update(dt); if (plane && (plane.t += dt) > 14) { if (plane.vid) call('vehicles', 'despawn', plane.vid); plane = null; }
+      t += dt; // מצלמת הטלפון ביד: E ו-F ו-C שלה, לא קפיצה מהסל ולא שחרור (גם רגע אחרי שהיא נסגרת)
+      const cam = !!(ctx.engine && ctx.engine.phoneCam); hud.veil(cam); if (cam) lens = 0.25; else if (lens > 0) lens -= dt; if (lens > 0) for (const k of ['use', 'action', 'camera']) if (ctx.input.pressed(k)) ctx.input.consume(k);
+      chute.step(dt); courseStep(dt); for (const m of mods) m.update(dt); trials.step(dt); if (plane && (plane.t += dt) > 14) { if (plane.vid) call('vehicles', 'despawn', plane.vid); plane = null; }
       if ((slow -= dt) <= 0) { slow = 0.5; const p = P().position(); if (p) { places.near(p); balloons.near(p); } }
     },
     frame(alpha, real) { chute.frame(alpha); places.frame(t); for (const m of mods) m.frame(alpha, real); },
-    busy, tryJump, abort, balloons: () => balloons, airship: () => airship, blocked, startCourse, chute: () => chute, jumps: () => jumps.map((j) => ({ ...j })), jumpFrom: (id) => { const j = jumps.find((q) => q.id === id); return j ? (jumpFrom(j), chute.on()) : false; }, schoolMenu,
+    busy, tryJump, abort, balloons: () => balloons, airship: () => airship, trials: () => trials, photoList, blocked, startCourse, chute: () => chute, jumps: () => jumps.map((j) => ({ ...j })), jumpFrom: (id) => { const j = jumps.find((q) => q.id === id); return j ? (jumpFrom(j), chute.on()) : false; }, schoolMenu,
     keys: () => { for (const m of mods) { const k = m.keys(); if (k) return k; } return chute ? chute.keys() : null; },
     state: () => { for (const m of mods) { const s = m.state(); if (s) return s; } return chute ? chute.state() : null; },
     loaded() { course = null; menu = null; chute.prepare(); },
-    dispose() { chute.dispose(); hud.dispose(); places.dispose(); for (const m of mods) m.dispose(); },
+    dispose() { chute.dispose(); hud.dispose(); places.dispose(); for (const m of mods) m.dispose(); trials.dispose(); },
   };
-  function abort(why) { course = null; let r = false; for (const m of mods) if (m.busy()) r = m.abort(why) || r; return chute.abort(why) || r; }
+  /** מה שרואים בשמיים, למצלמת הטלפון (goals/album) */
+  function photoList() { const L = balloons ? balloons.flock().filter((b) => b.y > 25).map((b) => ({ kind: 'balloon', x: b.x, y: b.y, z: b.z, h: 25, w: 17 })) : [], s = airship && airship.plan(); if (s && !s.aboard && s.mode !== 'dock') L.push({ kind: 'airship', x: s.x, y: s.y, z: s.z, h: 26, w: 80 }); return L; }
+  function abort(why) { if (trials) trials.clean(); course = null; let r = false; for (const m of mods) if (m.busy()) r = m.abort(why) || r; return chute.abort(why) || r; }
 }

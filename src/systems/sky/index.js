@@ -3,8 +3,8 @@
 // השמירה: chute {have, model, color} · balloon {have, model, color} · n — מונים · medals — מדליות · photos — אלבום האוויר · story — שלב סיפור הצד.
 import { isShabbat } from '../../shared/shabbat.js';
 
-export const SKY_API = ['busy', 'abort', 'tryJump', 'keys', 'state', 'info'];
-const fresh = () => ({ chute: null, balloon: null, n: { jumps: 0, soft: 0, water: 0, roof: 0, flights: 0, ship: 0, high: 0 }, medals: {}, photos: [], story: 0, told: 0 });
+export const SKY_API = ['busy', 'abort', 'tryJump', 'keys', 'state', 'info', 'photoList'];
+const fresh = () => ({ chute: null, balloon: null, n: { jumps: 0, soft: 0, water: 0, roof: 0, flights: 0, ship: 0, high: 0, helm: 0, tours: 0 }, medals: {}, photos: [], story: 0, told: 0 });
 const int = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0), isO = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
 export default function create() {
@@ -24,6 +24,11 @@ export default function create() {
     keys: () => (main ? main.keys() : null),
     state: () => (main ? main.state() : null),
     info: () => ({ ...store, n: { ...store.n }, medals: { ...store.medals }, ready: !!main }),
+    /** כדורים וספינת האוויר שבשמיים עכשיו, לאלבום של מצלמת הטלפון */
+    photoList: () => (main ? main.photoList() : []),
+    /** "טיסות בכדור פורח" בבעלות השחקן (economy/assets.js): השיט חינם */
+    owned: () => !!call('economy', 'own', 'balloons'),
+    spots: () => spots.map((s) => ({ ...s })),
     load, main: () => main,
   };
   const spots = [];
@@ -34,6 +39,7 @@ export default function create() {
       const D = await ctx.data.json('sky/sky.json'); for (const s of D.spots) spots.push(s);
       ctx.on('air:enter', () => load());
       ctx.on('decks:open', () => load());
+      ctx.on('sky:helm', (e) => { if (e && e.on) store.n.helm++; }); ctx.on('sky:tour', () => { store.n.tours++; });
       ctx.on('core:loaded', () => { if (main) main.loaded(); });
     },
     update(dt) {
@@ -58,5 +64,5 @@ export default function create() {
 }
 /** הגיבוי: אין טיסות, והכול מחזיר "לא" */
 export function fallback() {
-  return { id: 'sky', needs: ['player'], init() {}, update() {}, save: () => ({}), load() {}, snapshot: () => ({ fallback: true }), api: { busy: () => false, abort: () => false, tryJump: () => false, keys: () => null, state: () => null, info: () => ({ fallback: true, n: {}, medals: {}, photos: [] }), load: async () => null, main: () => null } };
+  return { id: 'sky', needs: ['player'], init() {}, update() {}, save: () => ({}), load() {}, snapshot: () => ({ fallback: true }), api: { busy: () => false, abort: () => false, tryJump: () => false, keys: () => null, state: () => null, info: () => ({ fallback: true, n: {}, medals: {}, photos: [] }), photoList: () => [], owned: () => false, spots: () => [], load: async () => null, main: () => null } };
 }

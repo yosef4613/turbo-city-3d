@@ -94,6 +94,11 @@ const SPECIAL = [
   (A) => { const d = A('city', 'island')?.light()?.door?.(); return at(d) && { id: 'baylight', name: d.name, cat: ['fun'], icon: 'lighthouse', tone: 'orange', x: d.x, z: d.z, nx: d.nx, nz: d.nz }; },
   (A) => { const d = A('city', 'clocktower')?.info().door; return at(d) && { id: 'clocktower', name: 'מגדל השעון', cat: ['fun'], icon: 'clocktower', tone: 'sand', x: d.x, z: d.z }; },
   (A) => { const K = A('city', 'funpark'); return K && { id: 'funpark', name: K.park.name, note: 'רכבת הרים, גלגל ענק ודוכנים', cat: ['fun', 'food'], icon: 'ferris', tone: 'red', outdoor: 'נכנסים בשער', x: K.park.gate.x, z: K.park.gate.z, nx: 1, nz: 0 }; }, // r8-park
+  // השמיים (r9-sky)
+  (A) => (A('sky', 'spots') || []).length ? [
+    { id: 'sky_mast', name: 'ספינת האוויר "רוח טורבו"', note: 'סיבוב מעל העיר, רצפת זכוכית', cat: ['fun', 'transport'], icon: 'plane', tone: 'gold', outdoor: 'עולים במעלית שבמגדל', x: 917, z: 1860 },
+    { id: 'sky_field', name: 'שדה הכדורים הפורחים', note: 'שיט מודרך, מירוץ, כדור משלך', cat: ['fun'], icon: 'plane', tone: 'orange', outdoor: 'ניגשים לביתן', x: 1662, z: 268 },
+    { id: 'sky_school', name: 'בית הספר לצניחה', note: 'קורס קצר חינם', cat: ['fun', 'transport'], icon: 'plane', tone: 'blue', outdoor: 'ניגשים לדוכן', x: 2334, z: 3452 }] : null,
   // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
   (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
   // הרכבל: פתח אולם התחנה (31.3 מ' לאורך הציר), ולא הנקודה שלפניו — שם עובר בתחנה העליונה מעקה של מרפסת התצפית
@@ -104,6 +109,7 @@ const SPECIAL = [
 const TAGS = [
   [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
   [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
+  [/^sky_mast$/, 'צפלין ספינת אוויר טיסה נוף מצנח'], [/^sky_field$/, 'כדור פורח בלון כדורים טיסה'], [/^sky_school$/, 'צניחה מצנח צנחן קפיצה'],
   [/^room_aquarium$/, 'דגים ים כרישים צבים מנהרה'], [/^room_library$/, 'ספרים לקרוא'], [/^room_choco$/, 'שוקולד ממתקים מפעל'], [/^room_icefactory$/, 'גלידה מפעל'], [/^room_printhouse$/, 'דפוס עיתון הדפסה'], [/^room_pitstop$/, 'צמיגים מוסך מירוץ'],
   [/^room_busstation$/, 'אוטובוס אוטובוסים תחנה'], [/^room_carpentry$/, 'נגר עץ רהיטים'], [/^room_power$/, 'חשמל טורבינה'], [/^room_squaretower$/, 'חלונות מגדל'], [/^room_community$/, 'חוגים מתנס'], [/^room_bakery$/, 'לחם חלות מאפים'], [/^farm$/, 'סוסים פרות חיות טרקטור'],
 ];

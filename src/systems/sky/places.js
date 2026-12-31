@@ -23,7 +23,7 @@ function board() { // משטח קפיצה: קרש בולט עם פסים, שני
   const G = new Geo(); for (let i = 0; i < 6; i++) G.box(0, 0.09, 1.2 - i * 0.62, 1.7, 0.1, 0.62, i % 2 ? W : OR); G.box(0, 0.15, -1.86, 1.7, 0.04, 0.16, GD); for (const s of [-1, 1]) { G.rod([s * 0.95, 0, 1.3], [s * 0.95, 1.15, 1.3], 0.045, OR, 6); G.rod([s * 0.95, 1.1, 1.3], [s * 0.95, 1.1, -0.4], 0.03, W, 5); G.rod([s * 0.95, 0, -0.4], [s * 0.95, 1.12, -0.4], 0.04, OR, 6); } G.rod([1.15, 0, 1.4], [1.15, 3.2, 1.4], 0.035, GR, 6); return G.build();
 }
 function sock() { const G = new Geo(); for (let i = 0; i < 5; i++) G.add(new THREE.CylinderGeometry(0.2 - i * 0.026, 0.2 - (i + 1) * 0.026, 0.3, 10, 1, true), { p: [0, 0, 0.15 + i * 0.3], r: [-Math.PI / 2, 0, 0] }, i % 2 ? W : OR); return G.build(); }
-function target(r) { const G = new Geo(), ring = (a, b, c) => { const g = new THREE.RingGeometry(a, b, 48); g.rotateX(-Math.PI / 2); G.add(g, {}, c); }; ring(0, 1.1, GD); ring(1.9, 3, W); ring(4.2, 5.4, OR); ring(r - 1.1, r, W); return G.build(); }
+export function target(r) { const G = new Geo(), ring = (a, b, c) => { const g = new THREE.RingGeometry(a, b, 48); g.rotateX(-Math.PI / 2); G.add(g, {}, c); }; ring(0, 1.1, GD); ring(1.9, 3, W); ring(4.2, 5.4, OR); ring(r - 1.1, r, W); return G.build(); }
 
 export function buildPlaces({ ctx, call, cfg, jumps }) {
   const root = new THREE.Group(), items = []; root.name = 'sky-places'; let man = false, man2 = false; call('render', 'add', root);

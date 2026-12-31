@@ -6,6 +6,7 @@ export function createHud(host) {
   u.textContent = 'מטר מעל הקרקע'; wind.append(arrow, wt); bar.append(fill); box.append(alt, u, bar, rows, wind); root.append(box, tip); host.appendChild(root);
   const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } }; let tipT = 0;
   return {
+    veil(on) { set('veil', !!on, (v) => { root.style.visibility = v ? 'hidden' : ''; }); }, // מצלמת הטלפון ביד: המסך שלה נקי
     show(on) { set('on', !!on, (v) => root.classList.toggle('on', v)); if (!on) { tip.classList.remove('on'); tipT = 0; } },
     /** o: { alt, rows: [[שם, ערך]…], wind: {rel (רדיאנים ביחס למבט), v, text}, bar (0..1 או null), warn } */
     paint(o) {
