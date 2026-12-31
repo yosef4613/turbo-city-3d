@@ -8,6 +8,8 @@ export const TRAWL = { L: 24, B: 7.2, near: 150, load: 420 };
 export const GANG = { lz: 0.5, hw: 0.75, xDeck: 3.0, xPier: 4.75 };
 /** שוק הדגים של הנמל: בכניסה למזח. a — הצד של הקונה */
 export const NETMARKET = { x: 457.8, z: 1773.4, heading: -Math.PI / 2, r: 3.6 };
+/** הסירה הקטנה מהמרינה לרציף: איפה עולים בכל צד (h — לאן מסתכלים אחרי ההגעה) */
+export const TRAWL_FERRY = { marina: { x: 939, z: 1100, h: Math.PI / 2 }, pier: { x: 453.2, z: 1762, h: 0 } };
 export function netpierDecks() {
   const P = NETPIER, d = (az, bz, ya, yb) => ({ ei: -1, ax: P.x, az, bx: P.x, bz, ya, yb, w: P.hw, ext: false, park: true });
   return [d(P.z0, P.z0 - P.ramp, P.yFoot, P.y), d(P.z0 - P.ramp, P.z1, P.y, P.y)];

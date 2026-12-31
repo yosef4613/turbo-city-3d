@@ -8,7 +8,7 @@ import { DECK, DRUM, GANTRY, WIRE, POUND, TABLE, RAMP, crateGeo } from './ship.j
 
 const cl = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, k) => a + (b - a) * k, sm = (k) => { k = cl(k); return k * k * (3 - 2 * k); };
 const rnd = (i, k = 0) => { const q = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return q - Math.floor(q); };
-const NF = 26, NS = 18, NB = 54, NP = 104;
+const NF = 26, NS = 18, NB = 54, NP = 150, ND = 90;
 export const CRATES = [[-2.5, 6.35], [-2.5, 7.0], [-2.5, 7.65], [-2.5, 8.3]];
 
 // ---------- יצורים שחוזרים למים ----------
@@ -23,12 +23,16 @@ const CREATURE = {
 };
 export const CREATURE_NAME = { turtle: 'צב ים', star: 'כוכב ים', crab: 'סרטן', octo: 'תמנון' };
 
+// דג שקופץ: בערך כל שלישי, קפיצה או שתיים גבוהות אחרי הנחיתה, ונרגע
+function leap(u, i) { if (rnd(i, 9) > 0.5 || u < 0 || u > 7) return 0; const T = 0.62 + 0.2 * rnd(i, 10), c = (u + rnd(i, 11) * 0.5) / (T * 1.35), n = Math.floor(c), f = (c - n) * 1.35; return f < 1 ? 4 * f * (1 - f) * (0.28 + 0.62 * rnd(i, 12 + n)) * Math.max(0, 1 - u / 7) : 0; }
+function foam() { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const q = cv.getContext('2d'); for (let i = 0; i < 520; i++) { const a = rnd(i, 1) * 6.283, r = 122 * Math.pow(rnd(i, 2), 0.42), s = 1.5 + rnd(i, 3) * 6 * (1.1 - r / 128); q.fillStyle = `rgba(255,255,255,${0.10 + 0.32 * rnd(i, 4)})`; q.beginPath(); q.arc(128 + Math.cos(a) * r * 0.96, 128 + Math.sin(a) * r * 0.96, s, 0, 7); q.fill(); } const g = q.createRadialGradient(128, 128, 0, 128, 128, 120); g.addColorStop(0, 'rgba(214,236,246,.5)'); g.addColorStop(0.75, 'rgba(214,236,246,.28)'); g.addColorStop(1, 'rgba(214,236,246,0)'); q.fillStyle = g; q.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
 function bagGeo() { const g = new Geo(), u = uvOf('net'), pr = [[0, 0.62], [0.12, 0.95], [0.32, 1.12], [0.55, 0.9], [0.75, 0.5], [0.9, 0.2], [1, 0.07]]; g.lathe([0, -1.7, 0], [0, 1.1, 0], pr, '#57b98a', S.net, 14, { caps: false, uv: [u[0], u[1], (u[0] + u[2]) / 2, (u[1] + u[3]) / 2], each: true }); g.lathe([0, 1.05, 0], [0, 1.25, 0], [[0, 0.12], [1, 0.05]], '#d8c79a', S.rope, 8); for (const t of [0.12, 0.32, 0.55, 0.75]) g.ring(0, -1.7 + 2.8 * t, 0, 'y', pr.find((q) => q[0] === t)[1] + 0.015, 0.02, t === 0.32 ? '#ee7a1c' : '#1f5c40', S.rope, 16); g.rod([0, 1.2, 0], [0, 2.2, 0], 0.02, '#3a4046', S.galv, 4); return g.build('codend'); }
 function coreGeo() { const g = new Geo(); g.lathe([0, -1.66, 0], [0, 0.75, 0], [[0, 0.5, '#7f949e'], [0.14, 0.86, '#93a8b2'], [0.37, 1.02, '#a5b8c0'], [0.64, 0.8, '#8fa3ad'], [0.86, 0.42, '#7b9099'], [1, 0.1, '#6d828b']], '#8fa3ad', [0.3, 0.35, 0], 14); return g.build('codend-core'); }
 
 export function createNet(F, ship, root) {
   const group = ship.group, M4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), V = new THREE.Vector3(), all = [];
-  const own = (o) => { all.push(o); return o; }, inst = (geo, n, name, mat) => { const m = new THREE.InstancedMesh(geo, mat || shipMat(), n); m.name = name; m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.userData.tcShadowSet = true; m.visible = false; return own(m); };
+  const mats = [], own2 = (o) => { mats.push(o); return o; }, own = (o) => { all.push(o); return o; }, inst = (geo, n, name, mat) => { const m = new THREE.InstancedMesh(geo, mat || shipMat(), n); m.name = name; m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.userData.tcShadowSet = true; m.visible = false; return own(m); };
   const put = (m, i, x, y, z, rx, ry, rz, s) => { M4.compose(v3.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz, 'YXZ')), s3.setScalar(s)); m.setMatrixAt(i, M4); };
   // המצופים, הרשת שעל המים, הכבלים
   const fl = new Geo(); fl.ball(0, 0, 0, 0.24, '#ee7a1c', S.plastic, 8); fl.lathe([-0.02, 0, 0], [0.02, 0, 0], [[0, 0.25], [1, 0.25]], '#f6efe0', S.plastic, 8, { caps: false }); const floats = inst(fl.build('net-float'), NF, 'trawl-floats'); root.add(floats);
@@ -37,6 +41,9 @@ export function createNet(F, ship, root) {
   const wg = new Geo(); wg.rod([0, 0, 0], [0, 1, 0], 0.028, '#59636a', S.galv, 5); const wires = inst(wg.build('warp'), 2, 'trawl-warps'); root.add(wires);
   // השק
   const bag = own(mesh(bagGeo(), 'trawl-bag', netMat())), core = own(mesh(coreGeo(), 'trawl-core')), hang = new THREE.Group(); hang.add(bag, core); hang.visible = false; group.add(hang);
+  // המים: טיפות מוארכות שנופלות מהשק, ושלולית קצף שמתפשטת על הסיפון. קריאה אחת לכל אחד
+  const wMat = own2(new THREE.MeshBasicMaterial({ color: '#e4f4fb', transparent: true, opacity: 0.66, depthWrite: false })), drops = inst(new THREE.SphereGeometry(1, 6, 5), ND, 'trawl-drops', wMat); drops.renderOrder = 5; group.add(drops);
+  const pool = own(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), own2(new THREE.MeshBasicMaterial({ map: own2(foam()), transparent: true, opacity: 0, depthWrite: false })))); pool.name = 'trawl-pool'; pool.rotation.x = -Math.PI / 2; pool.renderOrder = 3; pool.visible = false; pool.userData.tcShadowSet = true; group.add(pool);
   let kinds = [], bagFish = [], pile = [];
   const crate = [], cg = [crateGeo('#2f7fd1').build('crate-b'), crateGeo('#e2b32c').build('crate-y')]; const ice = (() => { const g = new Geo(); for (let i = 0; i < 46; i++) g.box((rnd(i, 1) - 0.5) * 0.7, 0.13 + rnd(i, 2) * 0.06, (rnd(i, 3) - 0.5) * 0.38, 0.05 + rnd(i, 4) * 0.05, 0.04, 0.05 + rnd(i, 5) * 0.04, i % 3 ? '#f3fafd' : '#c4e0ec', S.ice, { ry: rnd(i, 6) * 3, ao: 0.9 }); return g.build('ice'); })();
   CRATES.forEach(([x, z], i) => { const c = own(mesh(cg[i % 2], 'trawl-crate')), k = own(mesh(ice, 'trawl-ice')); c.position.set(x, DECK, z); c.rotation.y = 0.03 * (i % 3 - 1); k.position.copy(c.position); c.visible = k.visible = false; group.add(c, k); crate.push({ c, k }); });
@@ -80,8 +87,14 @@ export function createNet(F, ship, root) {
     pour(t, share = 1, left = 1, time = 0) {
       let idx = 0; for (const [k, m] of pile.entries()) { m.visible = t >= 0; if (t < 0) continue; for (let i = 0; i < m.count; i++, idx++) {
         const n = idx / NP, on = n < share * left, dl = rnd(idx, 1) * 0.9, u = t - dl, a = rnd(idx, 2) * 6.283, r = Math.sqrt(rnd(idx, 3)), X = Math.cos(a) * r * (POUND.x - 0.28) * (0.62 + 0.38 * share), Z = (POUND.z0 + POUND.z1) / 2 + Math.sin(a) * r * 0.82 * (0.62 + 0.38 * share), h = (1 - r) * 0.55 * share * (0.35 + 0.65 * left), Y0 = DECK + 0.07 + h * rnd(idx, 4), drop = 1.9, T = Math.sqrt((2 * drop) / 9.8);
-        if (!on || u < 0) { put(m, i, 0, -50, 0, 0, 0, 0, 0.001); continue; } const f = cl(u / T), y = f < 1 ? DECK + 0.1 + drop * (1 - f * f) : Y0, sc = Math.max(0.3, kinds[k].len) * 1.18; const calm = Math.max(0, 1 - (u - T) / 14), hop = f >= 1 ? Math.max(0, Math.sin(time * (7 + 3 * rnd(idx, 6)) + idx)) * 0.05 * calm * (rnd(idx, 7) > 0.55 ? 1 : 0.2) : 0;
-        put(m, i, X * sm(f + 0.15), y + hop, lerp(WIRE.z, Z, sm(f + 0.15)), f < 1 ? f * 4 : 0, rnd(idx, 5) * 6.28, 1.45 + (rnd(idx, 8) - 0.5) * 0.5, sc); setAnim(m, i, time * 9 + idx, 0.12 + 0.4 * calm * hop * 10, hop * 14 * (idx % 2 ? 1 : -1)); } m.instanceMatrix.needsUpdate = true; }
+        if (!on || u < 0) { put(m, i, 0, -50, 0, 0, 0, 0, 0.001); continue; } const f = cl(u / T), y = f < 1 ? DECK + 0.1 + drop * (1 - f * f) : Y0, sc = Math.max(0.3, kinds[k].len) * 1.18; const calm = Math.max(0, 1 - (u - T) / 14), hop = f >= 1 ? Math.max(0, Math.sin(time * (7 + 3 * rnd(idx, 6)) + idx)) * 0.05 * calm * (rnd(idx, 7) > 0.55 ? 1 : 0.2) + leap(u - T, idx) : 0;
+        put(m, i, X * sm(f + 0.15), y + hop, lerp(WIRE.z, Z, sm(f + 0.15)), f < 1 ? f * 4 : 0, rnd(idx, 5) * 6.28, 1.45 + (rnd(idx, 8) - 0.5) * 0.5, sc); setAnim(m, i, time * 9 + idx, 0.12 + 0.4 * calm * Math.min(1, hop * 10), Math.min(1.2, hop * 14) * (idx % 2 ? 1 : -1)); } m.instanceMatrix.needsUpdate = true; }
+    },
+    // t — שניות מאז שהשק נפתח; ‎-1 — עוד סגור ומטפטף; null — אין. lum — בהירות (לילה)
+    water(t, time, lum = 1) {
+      const on = t != null && t < 5.6; drops.visible = on && t < 3.4; pool.visible = on && t >= 0; if (!on) return; wMat.color.setRGB(0.9 * lum, 0.96 * lum, lum);
+      if (drops.visible) { const b = hang.position, open = t >= 0, flow = open ? cl(1.15 - t / 2.9) : 0.3; for (let i = 0; i < ND; i++) { const T = 0.55 + 0.25 * rnd(i, 1), c = open ? t - rnd(i, 2) * 0.6 : time + rnd(i, 2) * 5, n = Math.floor(c / T), f = c / T - n; if (c < 0 || rnd(i, n % 37 + 3) > flow) { put(drops, i, 0, -60, 0, 0, 0, 0, 0.001); continue; } const a = rnd(i, 4) * 6.283, r = Math.sqrt(rnd(i, 5)) * (open ? 0.34 + 0.9 * f * rnd(i, 6) : 0.75), y0 = b.y - 1.25 - 0.4 * rnd(i, 7), y = lerp(y0, DECK + 0.05, f * f), w = (open ? 0.026 : 0.012) * (0.7 + rnd(i, 8)); M4.makeScale(w, w * (3 + 9 * f), w).setPosition(b.x + Math.cos(a) * r, y, b.z + Math.sin(a) * r); drops.setMatrixAt(i, M4); } drops.instanceMatrix.needsUpdate = true; }
+      if (pool.visible) { const k = sm(t / 2.2); pool.position.set(0, DECK + 0.022, (POUND.z0 + POUND.z1) / 2); pool.scale.set(1.6 + 4.2 * k, 1.4 + 3.6 * k, 1); pool.material.opacity = 0.95 * sm(t / 0.5) * cl((5.6 - t) / 2.6); pool.material.color.setScalar(lum); }
     },
     // הפריט שעל השולחן. it = { fish: id, len } | { sea: 'turtle' } ; u ‏0–1 נכנס, 1–2 יוצא; to ‎-1 לארגז, 1 לים, slot — הארגז
     show(it) { if (item) { if (item.fish && item.keep) kept.push(item.o); else if (item.fish) item.o.dispose(); else item.o.visible = false; item = null; } if (!it) return; if (it.fish) { const o = F.fishMesh(it.fish, Math.max(it.len, 46), { lod: 0 }); o.mesh.userData.tcShadowSet = true; group.add(o.group); item = { fish: 1, o, g: o.group, L: o.len }; } else { const o = cr[it.sea]; o.visible = true; item = { o, g: o, L: 0.6 }; } },
@@ -94,7 +107,7 @@ export function createNet(F, ship, root) {
     crates3(n) { crate.forEach(({ c, k }, i) => { c.visible = k.visible = i < n; }); },
     clearKept() { for (const k of kept) k.dispose(); kept = []; },
     count: () => ({ pile: pile.length, kept: kept.length }),
-    dispose() { N.drop(); for (const o of all) { if (o.geometry) o.geometry.dispose(); o.removeFromParent(); if (o.isInstancedMesh) o.dispose(); } },
+    dispose() { N.drop(); for (const o of all) { if (o.geometry) o.geometry.dispose(); o.removeFromParent(); if (o.isInstancedMesh) o.dispose(); } for (const m of mats) m.dispose(); },
   };
   const P = { t: -1 }; void RAMP;
   return N;

@@ -7,6 +7,7 @@ import { createFishEngine, kgText, kgExact, kgAbout } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
 import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
 import { createTrawlGate } from './trawl/gate.js';
+import { NETPIER, TRAWL_BERTH } from '../../shared/trawl.js';
 import { PORT } from '../../shared/portstate.js';
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
@@ -72,6 +73,7 @@ export default function create() {
   // עמדה שאפשר להתחיל בה עכשיו: מסומנת, ואם אין — כל מקום על מזח
   function here(p) {
     if (sea && sea.owns(p.x, p.z)) return null;
+    if (Math.hypot(p.x - NETPIER.x, p.z - TRAWL_BERTH.z - 0.5) < 6.5) return null; // ליד הכבש של ספינת הדיג: F עולה לספינה, לא מטיל
     if (api.placeBusy && api.placeBusy(p.x, p.z)) return null; // לוח התחרות: F פותח אותו, לא מטיל (life/rewards.js)
     const c = closest(p.x, p.z);
     if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;

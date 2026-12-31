@@ -29,7 +29,7 @@ function hull(g) {
         const T = 0.11, A = side(s, u0, topY(z0)), B = side(s, u1, topY(z1)), a = [A[0] - s * T, A[1], A[2]], b = [B[0] - s * T, B[1], B[2]], a0 = [side(s, u0, deckY(z0))[0] - s * T, deckY(z0), A[2]], b0 = [side(s, u1, deckY(z1))[0] - s * T, deckY(z1), B[2]];
         g.quad([a0, b0, b, a], [-s, 0, 0], '#e9e7dc', S.paint, { ao: [0.5, 0.5, 0.95, 0.95], uv: uvOf('wall', (i % 4) / 4, 0.3, (i % 4 + 1) / 4, 0.85) });
         const w = 0.09, up = 0.07, C = '#8a5a34', o = (p, k, h) => [p[0] + s * k, p[1] + h, p[2]]; g.quad([o(A, w, up), o(B, w, up), o(B, -T - w, up), o(A, -T - w, up)], [0, 1, 0], C, S.wood); g.quad([o(A, w, 0), o(B, w, 0), o(B, w, up), o(A, w, up)], [s, 0, 0], C, S.wood, { ao: [0.6, 0.6, 1, 1] }); g.quad([o(A, -T - w, 0), o(B, -T - w, 0), o(B, -T - w, up), o(A, -T - w, up)], [-s, 0, 0], C, S.wood, { ao: [0.6, 0.6, 1, 1] });
-        if (i % 2 === 0) { const X = a0[0] - s * 0.1, y = deckY(z0); g.quad([[a0[0], y, A[2]], [X - s * 0.16, y, A[2]], [a[0] - s * 0.02, A[1] - 0.05, A[2]], [a[0], A[1] - 0.05, A[2]]], [0, 0, 1], '#d9d6c9', S.paint, { ao: [0.6, 0.6, 1, 1] }); g.quad([[a0[0], y, A[2] - 0.03], [X - s * 0.16, y, A[2] - 0.03], [a[0] - s * 0.02, A[1] - 0.05, A[2] - 0.03], [a[0], A[1] - 0.05, A[2] - 0.03]], [0, 0, -1], '#d9d6c9', S.paint, { ao: [0.6, 0.6, 1, 1] }); }
+        if (i % 3 === 0 && z0 > -11) { const y = deckY(z0), m = side(s, u0, (y + A[1]) / 2)[0] - s * T; g.tube([[a0[0] - s * 0.012, y, A[2]], [m - s * 0.012, (y + A[1]) / 2, A[2]], [a[0] - s * 0.012, A[1] - 0.01, A[2]]], 0.042, '#e9e7dc', S.paint, 8); } // צלע מעוגלת, בצבע הדופן
         if (z0 > -2 && i % 3 === 1) g.box(a0[0] - s * 0.01, deckY(z0) + 0.04, (A[2] + B[2]) / 2, 0.03, 0.12, 0.42, '#1b2126', S.rubber, { ao: 1 }); // פתח ניקוז
       }
     }

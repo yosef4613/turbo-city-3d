@@ -8,6 +8,7 @@ export function createUi(ctx) {
   const map = el('div', 'trw-map p', root), cv = el('canvas', '', map), kv = el('div', 'kv', map), K = ['קשר', 'עומק במ׳', 'ק״ג במחסן'].map((t) => { const d = el('div', '', kv), b = el('b', '', d); el('small', '', d).textContent = t; return b; }); cv.width = 424; cv.height = 300;
   const box = el('div', 'trw-box p', root), t = el('div', 't', box), kb = el('kbd', '', t), tx = el('span', '', t), sub = el('div', 's', box), bar = el('div', 'trw-bar', box), zone = el('u', '', bar), pin = el('i', '', bar), bar2 = el('div', 'trw-bar trw-bar2 fill', box), pin2 = el('i', '', bar2), lbl = el('div', 'trw-lbl', box), la = el('span', '', lbl), lb = el('span', '', lbl), sort = el('div', 'trw-sort', box), sA = el('div', '', sort), sB = el('div', '', sort);
   sA.innerHTML = '<kbd>←</kbd>לארגז עם הקרח'; sB.innerHTML = 'בחזרה לים<kbd>→</kbd>';
+  const tag = el('div', 'trw-tag p', root), tagB = el('b', '', tag), tagS = el('small', '', tag); tag.style.display = 'none';
   const card = el('div', 'trw-card p', root), last = {}, put = (k, v, f) => { if (last[k] === v) return; last[k] = v; f(v); }, vis = (e, v) => { e.style.display = v ? '' : 'none'; }; let cardT = 0;
   const g = cv.getContext('2d');
   return {
@@ -18,6 +19,8 @@ export function createUi(ctx) {
     /** מד עם אזור ירוק [a, b] ומחוון v; fill — עוד פס דק של מילוי. הכול 0–1 */
     gauge(v, a = 0, b = 0, fill = null, l = '', r = '') { put('g', v != null, (q) => vis(bar, q)); put('f', fill != null, (q) => vis(bar2, q)); put('lb', !!(l || r), (q) => vis(lbl, q)); if (v != null) { put('gz', a.toFixed(3) + b.toFixed(3), () => { zone.style.left = a * 100 + '%'; zone.style.width = (b - a) * 100 + '%'; }); put('gv', Math.round(Math.min(1, Math.max(0, v)) * 250) / 250, (q) => { pin.style.left = q * 100 + '%'; }); } if (fill != null) put('fv', Math.round(Math.min(1, Math.max(0, fill)) * 200) / 200, (q) => { pin2.style.width = q * 100 + '%'; }); put('la', l, (q) => { la.textContent = q; }); put('lb2', r, (q) => { lb.textContent = q; }); },
     sort(v, hit = 0) { put('so', !!v, (q) => vis(sort, q)); put('sh', hit, (q) => { sA.className = q === -1 ? 'hit' : q === -2 ? 'miss' : ''; sB.className = q === 1 ? 'hit' : q === 2 ? 'miss' : ''; }); },
+    /** שם הדג לידו, על השולחן. x, y — אחוזים מהמסך */
+    tag(name, sub, x, y) { put('tg', name || '', (q) => { vis(tag, q); tagB.textContent = q; }); if (!name) return; put('ts', sub || '', (q) => { tagS.textContent = q; vis(tagS, q); }); tag.style.left = x.toFixed(1) + '%'; tag.style.top = y.toFixed(1) + '%'; },
     nums(kn, d, kg) { put('n0', kn.toFixed(1), (v) => { K[0].textContent = v; }); put('n1', String(Math.round(d)), (v) => { K[1].textContent = v; }); put('n2', num(kg), (v) => { K[2].textContent = v; }); },
     // o: { x, z, h, schools: [{x, z, r, k}], rocks: [{x, z}], net: [[x, z]…], home: {x, z}, range, t }
     radar(o) {

@@ -11,6 +11,6 @@
   ],
   "haul": {"base": 80, "kg": 440, "fillSec": 58, "max": 3},
   "sort": {"n": 9, "fast": 2.4, "back": ["FS-SE-12", "FS-SE-08"], "sea": ["turtle", "crab", "octo", "star"]},
-  "pay": {"kg": 3.1, "over": 750, "owner": 1.35, "xp": 90},
+  "pay": {"kg": 3.1, "over": 750, "owner": 1.35, "xp": [110, 70]},
   "ownAfter": 3
 }
