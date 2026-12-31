@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// בדיקת אפליקציית המוסך (ui/apps/garage.js): פותח ב-?test=ui, עובר על ארבע הלשוניות בטלפון ובמסך המוסך
-// (כשעוצרים ליד garage_turbo), ב-1920×1080 וב-1280×720, ומריץ זרימות קנייה מלאות עם תצוגה לפני קנייה:
-// רכב (לחיצה → previewVehicle → "קנה" → הכסף ירד, owned), צבע (Enter), שדרוג (פסי לפני/אחרי), וביטול בלי חיוב.
+// בדיקת אפליקציית המוסך (ui/apps/garage.js): פותח ב-?test=ui, עובר על שלוש הלשוניות בטלפון ובמסך המוסך
+// (כשעוצרים ליד garage_turbo), ב-1920×1080 וב-1280×720. הדלתות של "שדרוג וצבע" פותחות את המסך הגדול בלשונית הנכונה (ui/shop/tunehall.js,
+// הקנייה עצמה — tests/ui/tune.mjs); רחוק מהמוסך — מסמנים אותו במפה וההזמנה מחכה. רכב שלא שלי — צבע עם תצוגה לפני קנייה, וביטול בלי חיוב.
 // נכשל על שגיאה בקונסול, על גלישה אופקית או על פאנל שחורג מהמסך.
 // הבנייה — לתיקייה משלך: npx vite build --outDir <dir>; הבדיקה מגישה את TC3D_DIST (ברירת מחדל ROOT/dist).
 // הצילומים — TC3D_SHOTS (מחוץ למאגר), או <tmp>/tc3d_shots/garage. שימוש: node tests/ui/garage.mjs [--build]
@@ -98,8 +98,11 @@ async function setup(page) {
     E.add(30000, 'test');
     E.unlock('garage');
     E.unlock('garage_upgrades');
-    T.step(2);
-    return { vid: T.api('player').vehicle(), money: E.money() };
+    if (!E.ownedVehicles().some((v) => v.id === 'sedan')) E.buyVehicle('sedan');
+    T.step(2); mineIn();
+    return { vid: T.api('player').vehicle(), mine: E.tuneView().car?.id, money: E.money() };
+    // לוקחים את הרכב מול המוסך, ונוסעים משם (הבדיקה מתחילה רחוק ממנו)
+    function mineIn() { const P = T.api('player'), g = T.api('world').poi('garage_turbo'), p0 = P.position(), at = { x: p0.x, z: p0.z }; if (P.vehicle()) { P.exit(true); T.step(90); } P.teleport(g.x, g.z, g.heading || 0); T.step(60); E.takeVehicle('sedan', { enter: true }); T.step(200); P.teleport(at.x, at.z, 0); T.step(60); }
   });
 }
 // לנסוע (טלפורט) למוסך ולעצור — שום דבר לא נפתח לבד (בקשת הבעלים 13.12), רק הנחיה "F — המוסך של טורבו"; F פותח את מסך המוסך
@@ -118,11 +121,23 @@ async function toGarage(page) {
   });
 }
 
+// הדלתות למסך הגדול: לחיצה → הלשונית הנכונה, E → חזרה למשחק
+async function doors(page, label, ids) {
+  for (const id of ids) {
+    await ev(page, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); await click(page, 'tab_upgrades');
+    if (id === ids[0]) { await page.waitForFunction(() => document.querySelectorAll('.phone-wrap .gr-door canvas.ready').length === 5, null, { timeout: 60000, polling: 200 }).catch(() => {}); const n = await ev(page, () => [document.querySelectorAll('.phone-wrap .gr-door').length, document.querySelectorAll('.phone-wrap .gr-door canvas.ready').length]); ok(`${label}: חמש דלתות, וכל אחת עם צילום של הרכב`, n[0] === 5 && n[1] === 5, JSON.stringify(n)); await shot(page, label.replace(/ /g, '_') + '_doors', 2); }
+    await click(page, 'g_' + id); const T = await ev(page, () => { const u = window.__TC3D.state().ui; return { tab: u.tune && u.tune.tab, phone: u.phoneApp }; });
+    ok(`${label}: ${id} → המסך הגדול`, T.tab === id && !T.phone, JSON.stringify(T)); await page.waitForTimeout(350); await page.keyboard.press('KeyE'); await step(page, 3); ok(`${label}: E — חזרה`, !(await ev(page, () => window.__TC3D.state().ui.tune)));
+  }
+}
+// רכב שלא שלי, במקום הרכב שלי
+const notMine = (page) => ev(page, () => { const T = window.__TC3D, P = T.api('player'), p = P.position(); T.api('ui').closePhone(); P.exit(true); T.step(60); const id = T.api('vehicles').spawn('hatch', { x: p.x + 3, z: p.z + 3, heading: 0 }, { driver: 'none' }); P.enter(id); T.step(120); return P.vehicle() === id; });
+
 async function tabsPass(page, prefix, label) {
-  for (const t of ['upgrades', 'paint', 'cars', 'repair']) {
+  for (const t of ['upgrades', 'cars', 'repair']) {
     await click(page, 'tab_' + t);
     const s = await st(page);
-    ok(`${label}: לשונית ${t}`, s.app === 'garage' && s.tabs === 4 && s.hscroll <= 0 && s.spill === 0 && fits(s), JSON.stringify({ mode: s.mode, h: s.hscroll, spill: s.spill, rect: s.rect }));
+    ok(`${label}: לשונית ${t}`, s.app === 'garage' && s.tabs === 3 && s.hscroll <= 0 && s.spill === 0 && fits(s), JSON.stringify({ mode: s.mode, h: s.hscroll, spill: s.spill, rect: s.rect }));
     await shot(page, `${prefix}_${t}`, 4);
   }
 }
@@ -131,7 +146,7 @@ try {
   // ===== 1920×1080 =====
   const { page, errors } = await open('?test=ui&seed=5&tod=14.5', { width: 1920, height: 1080 });
   const s0 = await setup(page);
-  ok('השחקן ברכב, יש כסף', !!s0.vid && s0.money >= 30000, JSON.stringify(s0));
+  ok('השחקן ברכב שלו, יש כסף', !!s0.vid && s0.mine === 'sedan' && s0.money >= 25000, JSON.stringify(s0));
 
   // הטלפון (רחוק מהמוסך)
   await ev(page, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); });
@@ -139,21 +154,19 @@ try {
   ok('אפליקציית המוסך בטלפון (מצב רגיל)', s.app === 'garage' && s.mode === '' && s.on, JSON.stringify({ app: s.app, mode: s.mode }));
   await tabsPass(page, '1080_phone', 'טלפון 1080');
 
-  // ביטול: תצוגת שדרוג מהטלפון → "ביטול" → אין חיוב
-  await click(page, 'tab_upgrades');
-  const m0 = (await st(page)).money;
-  await click(page, 'u_brakes');
-  s = await st(page);
-  ok('תצוגת שדרוג מהטלפון — כרטיס תצוגה', s.mode === 'preview' && s.preview && s.preview.kind === 'upgrade' && fits(s), JSON.stringify({ mode: s.mode, pv: s.preview, rect: s.rect }));
-  await shot(page, '1080_phone_preview_upgrade', 30);
-  await click(page, 'pv_cancel');
-  s = await st(page);
-  ok('ביטול — preview() null, בלי חיוב', s.preview === null && s.money === m0 && s.up.brakes === 0 && s.mode === '', JSON.stringify({ pv: s.preview, money: s.money, m0, mode: s.mode }));
+  await doors(page, 'טלפון 1080', ['paint', 'rim', 'stk', 'perf', 'kits']);
+  // רחוק מהמוסך: בוחרים, הכפתור מסמן את המוסך במפה, וההזמנה מחכה
+  await ev(page, () => { const T = window.__TC3D, P = T.api('player'), g = T.api('world').poi('garage_turbo'); P.teleport(g.x + 400, g.z + 400, 0); T.step(120); T.api('ui').tuneHall({ tab: 'spoiler' }); T.step(3); });
+  await page.waitForTimeout(400); await page.keyboard.press('ArrowLeft'); await step(page, 2); await page.keyboard.press('KeyF'); await step(page, 2); const ma = (await st(page)).money, far = await ev(page, () => ({ o: window.__TC3D.state().ui.tune?.order, t: document.querySelector('.tune .ch-buy').textContent }));
+  await page.keyboard.press('Space'); await step(page, 3); const gone = await ev(page, () => { const T = window.__TC3D, g = T.api('ui').gps(), p = T.api('world').poi('garage_turbo'); return { gps: !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5, on: !!T.state().ui.tune, money: T.api('economy').money() }; });
+  ok('רחוק מהמוסך: "לסמן את המוסך" — GPS, בלי חיוב', /לסמן/.test(far.t) && gone.gps && !gone.on && gone.money === ma, JSON.stringify([far, gone]));
+  await ev(page, () => { window.__TC3D.api('ui').tuneHall({}); window.__TC3D.step(3); }); const kept = await ev(page, () => window.__TC3D.state().ui.tune?.order); ok('ההזמנה חיכתה', !!kept && !!kept.spoiler && JSON.stringify(kept) === JSON.stringify(far.o), JSON.stringify(kept)); await page.waitForTimeout(350); await page.keyboard.press('KeyE'); await step(page, 3);
 
   // מסך המוסך
   const g = await toGarage(page);
   ok('עצירה במוסך לא פותחת כלום — רק הנחיה "F — המוסך של טורבו"', g.auto === null && g.place === 'garage', JSON.stringify(g));
   ok('F ליד המוסך פותח את מסך המוסך', g.open && g.app === 'garage', JSON.stringify(g));
+  await page.waitForFunction(() => { const r = document.querySelector('.phone-wrap .phone').getBoundingClientRect(); return r.bottom <= innerHeight + 1; }, null, { timeout: 15000, polling: 200 }).catch(() => {}); // הפאנל עולה במעבר CSS
   s = await st(page);
   ok('מסך המוסך — data-mode=garage, פאנל רחב לכל הגובה', s.mode === 'garage' && fits(s) && s.rect.right - s.rect.left >= 420 && s.rect.bottom - s.rect.top > 900, JSON.stringify({ mode: s.mode, rect: s.rect }));
   await tabsPass(page, '1080_garage', 'מסך המוסך 1080');
@@ -169,8 +182,10 @@ try {
   const deal = await ev(page, () => ({ all: window.__TC3D.state().ui.hall?.all || 0, poi: !!window.__TC3D.api('world').poi('car_dealer'), gps: !!window.__TC3D.api('ui').gps() }));
   ok('"לקנות רכב": הסוכנות מסומנת במפה, או (כשעוד אין סוכנות) מסך הרכבים נפתח', deal.poi ? deal.gps && !deal.all : deal.all > 50, JSON.stringify(deal));
   if (deal.all) { await page.keyboard.press('KeyE'); await step(page, 2); await ev(page, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); }
-  // התצוגה לפני קנייה: חצים לפריט הבא, Backspace חוזר לרשימה
-  await click(page, 'tab_paint');
+  // רכב שלא שלי: אין חלקים, אבל אפשר לצבוע. חצים לצבע הבא, Backspace חוזר לרשימה
+  ok('נכנסנו לרכב שלא שלי', await notMine(page));
+  const paintList = async () => { await ev(page, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); await click(page, 'tab_upgrades'); await click(page, 'g_paint'); };
+  await paintList(); ok('רכב שלא שלי: אין דלתות למסך הגדול', !(await page.$('.phone-wrap .gr-door')));
   await click(page, 'p_blue');
   const p0 = (await st(page)).preview;
   await page.keyboard.press('ArrowLeft');
@@ -183,7 +198,6 @@ try {
   ok('Backspace בתצוגה — ביטול וחזרה לרשימה', s.preview === null && s.app === 'garage' && s.mode === 'garage', JSON.stringify({ pv: s.preview, app: s.app, mode: s.mode }));
 
   // --- זרימה: צבע (במקלדת: Enter על "קנה") ---
-  await click(page, 'tab_paint');
   const mp = (await st(page)).money;
   await click(page, 'p_red');
   s = await st(page);
@@ -202,21 +216,6 @@ try {
   await shot(page, '1080_preview_paint_locked', 30);
   await click(page, 'pv_cancel');
 
-  // --- זרימה: שדרוג ---
-  await click(page, 'tab_upgrades');
-  const mu = (await st(page)).money;
-  await click(page, 'u_engine');
-  s = await st(page);
-  const bars = await page.$$('.phone-wrap .gr-stat .d');
-  ok('לחיצה על שדרוג → previewUpgrade, פסי לפני/אחרי', s.preview && s.preview.kind === 'upgrade' && bars.length >= 1, JSON.stringify({ pv: s.preview, bars: bars.length }));
-  await shot(page, '1080_preview_upgrade', 30);
-  await click(page, 'pv_buy');
-  s = await st(page);
-  ok('"קנה" — מנוע רמה 1, ₪500 ירדו', s.up.engine === 1 && s.money === mu - 500 && s.preview === null, JSON.stringify({ up: s.up, money: s.money, mu }));
-  const inst = await page.textContent('.phone-wrap [data-id="u_engine"]');
-  ok('"מותקן" על הרמה שנקנתה', /מותקן/.test(inst));
-  await shot(page, '1080_garage_upgrades_after', 4);
-
   // תיקון: נזק → מחיר → תיקון
   await ev(page, () => { const T = window.__TC3D; const vid = T.api('player').vehicle(); const V = T.api('vehicles'); if (V.damage) V.damage(vid, 45); else if (V.setDamage) V.setDamage(vid, 0.45); T.step(2); });
   await click(page, 'tab_repair');
@@ -230,7 +229,7 @@ try {
   } else ok('תיקון — (אין דרך לגרום נזק בבדיקה; מחיר 0)', true, JSON.stringify(rc));
 
   // ביטול דרך Escape (סגירת הטלפון) — התצוגה נסגרת בלי חיוב
-  await click(page, 'tab_paint');
+  await paintList();
   const me = (await st(page)).money;
   await click(page, 'p_blue');
   await page.keyboard.press('Escape');
@@ -239,7 +238,7 @@ try {
   ok('Escape בתצוגה — הטלפון נסגר, preview() null, בלי חיוב', !s.on && s.preview === null && s.money === me && s.mode === '', JSON.stringify({ on: s.on, pv: s.preview, money: s.money, me, mode: s.mode }));
   // מעבר לאפליקציה אחרת מחזיר את הטלפון לצורתו
   await ev(page, () => { const U = window.__TC3D.api('ui'); U.openPhone('garage'); window.__TC3D.step(2); });
-  await click(page, 'p_blue');
+  await paintList(); await click(page, 'p_blue');
   await ev(page, () => { const U = window.__TC3D.api('ui'); U.openPhone('radio'); window.__TC3D.step(3); });
   s = await st(page);
   ok('מעבר לאפליקציה אחרת — התצוגה נסגרת, data-mode ריק', s.preview === null && s.mode === '' && s.app === 'radio', JSON.stringify({ pv: s.preview, mode: s.mode, app: s.app }));
@@ -254,17 +253,9 @@ try {
   const g2 = await toGarage(p2);
   ok('720: מסך המוסך', g2.open && g2.app === 'garage', JSON.stringify(g2));
   await tabsPass(p2, '720_garage', 'מסך המוסך 720');
-  await click(p2, 'tab_paint');
-  const m2 = (await st(p2)).money;
-  await click(p2, 'p_blue');
-  s = await st(p2);
-  ok('720: תצוגת צבע — כרטיס בתוך המסך', s.preview && s.mode === 'preview' && fits(s) && s.spill === 0, JSON.stringify({ pv: s.preview, rect: s.rect, spill: s.spill }));
-  await shot(p2, '720_preview_paint', 40);
-  await click(p2, 'pv_buy');
-  s = await st(p2);
-  ok('720: קנייה — הכסף ירד', s.money === m2 - 150 && s.preview === null, JSON.stringify({ money: s.money, m2 }));
+  await doors(p2, 'מוסך 720', ['paint', 'perf']); s = await st(p2);
   const m3 = s.money; await ev(p2, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); }); await click(p2, 'tab_cars');
-  ok('720: אין רכבים למכירה במוסך', !(await p2.$('.phone-wrap [data-id="pv_buy"]')) && !(await p2.$('.phone-wrap [data-id="v_sedan"]')));
+  ok('720: אין רכבים למכירה במוסך', !(await p2.$('.phone-wrap [data-id="pv_buy"]')) && !(await p2.$('.phone-wrap [data-id="v_hatch"]')));
   // (r7-dealer) הקטלוג לצפייה: הכפתור מסמן את הסוכנות, בלי חיוב
   await click(p2, 'g_catalog'); await step(p2, 3);
   const hall2 = await ev(p2, () => window.__TC3D.state().ui.hall?.all || 0);
@@ -272,13 +263,6 @@ try {
   const gps2 = await ev(p2, () => { const T = window.__TC3D, g = T.api('ui').gps(), p = T.api('world').poi('car_dealer'); return { gps: !!g && Math.hypot(g.x - p.x, g.z - p.z) < 5, open: !!T.state().ui.hall }; });
   s = await st(p2);
   ok('720: הקטלוג נפתח, מסמן את הסוכנות ולא גובה כסף', hall2 > 50 && gps2.gps && !gps2.open && s.money === m3, JSON.stringify({ hall2, gps2, money: s.money, m3 }));
-  await ev(p2, () => { window.__TC3D.api('ui').openPhone('garage'); window.__TC3D.step(2); });
-  await click(p2, 'tab_upgrades');
-  await click(p2, 'u_grip');
-  await shot(p2, '720_preview_upgrade', 30);
-  s = await st(p2);
-  ok('720: כרטיס שדרוג בתוך המסך', fits(s) && s.spill === 0, JSON.stringify(s.rect));
-  await click(p2, 'pv_cancel');
   ok('אין שגיאות בקונסול (720)', e2.length === 0, e2.slice(0, 3).join(' | '));
   await p2.close();
 } catch (err) {

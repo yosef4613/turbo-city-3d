@@ -21,6 +21,7 @@ const J = JSON.stringify, low = (s) => String(s || '').toLowerCase();
 
 export function createTuneHall(U, ctx) {
   const root = h('div', { class: 'carhall tune' }), nav = createNav();
+  let kept = null; // ההזמנה שמחכה למוסך
   const S = { on: false, tab: 'rim', V: null, order: {}, perf: new Set(), cur: null, pick: {}, before: false, text: '', t: 0, cash: null, bigT: 0, cat: 'bolt', draft: null, edit: -1 }, E = {}, cards = new Map();
   let photo = null, seen = null, SK = null, sizer = null;
   const eco = (fn, ...a) => U.api('economy', fn, ...a);
@@ -72,7 +73,7 @@ export function createTuneHall(U, ctx) {
   // ---------- המסך ----------
   function open(o = {}) {
     sure.off(); if (S.on) close(true); SK = SK || U.api('vehicles', 'stickers') || null;
-    Object.assign(S, { on: true, tab: o.tab || 'rim', order: {}, perf: new Set(), pick: {}, cur: null, before: false, text: '', t: performance.now(), cash: null, o, draft: null, edit: -1, from: null, view: null }); read();
+    Object.assign(S, { on: true, tab: o.tab || 'rim', order: {}, perf: new Set(), pick: {}, cur: null, before: false, text: '', t: performance.now(), cash: null, o, draft: null, edit: -1, from: null, view: null }); read(); if (kept && S.V.car && kept.id === S.V.car.id) { S.order = kept.order; S.perf = new Set(kept.perf); } kept = null;
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     const key = (t) => h('span', { class: 'keycap', text: t }), btn = (cls, f, ...k) => h('div', { class: cls + ' tc-interactive', role: 'button', on: { click: f } }, ...k);
     E.groups = h('div', { class: 'tn-groups' }); E.chips = h('div', { class: 'tn-tabs' }); E.opts = h('div', { class: 'tn-opts' }); E.grid = h('div', { class: 'tn-strip' }); E.cash = h('div', { class: 'ch-cash' }); E.worth = h('div', { class: 'tn-worth' });
@@ -231,7 +232,7 @@ export function createTuneHall(U, ctx) {
       any && q.reason && q.reason !== 'אין מספיק כסף' && !(o && q.reason === o.reason) && q.reason !== V.reason ? h('p', { class: 'lk' }, iconEl('lock', 17, '#f0c26a', 'ico', 2.4), h('span', { text: q.reason })) : null, h('div', { class: 'th-acts' }, E.add, E.buy)].filter(Boolean));
     const add = o && ordered(o), can = o && !V.reason && !o.reason && !o.max && !(same(o) && !(o.part in S.order));
     E.add.className = 'th-add tc-interactive' + (can ? '' : ' off'); E.add.replaceChildren(h('span', { class: 'keycap', text: 'F' }), !o ? 'להוסיף' : o.save ? 'לשמור' : S.tab === 'stk' ? (S.edit >= 0 ? 'סיימתי לערוך' : 'להדביק') : o.id === '__own' && !S.text ? 'לכתוב' : add ? 'להוריד מההזמנה' : o.id === '__none' && st()[o.part] ? 'להוריד את החלק' : 'להוסיף');
-    E.buy.className = 'ch-buy tc-interactive' + (q.ok ? '' : ' off'); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'רווח' }), !any ? 'בחר חלק' : q.ok && sure.key === bill(q) ? `בטוח? לשלם ${fmtMoney(q.price)}` : q.ok ? 'להתקין' : left < 0 ? 'אין מספיק כסף' : 'להתקין');
+    E.buy.className = 'ch-buy tc-interactive' + (q.ok || q.reason === AWAY ? '' : ' off'); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'רווח' }), !any ? 'בחר חלק' : q.reason === AWAY ? 'לסמן את המוסך' : q.ok && sure.key === bill(q) ? `בטוח? לשלם ${fmtMoney(q.price)}` : q.ok ? 'להתקין' : left < 0 ? 'אין מספיק כסף' : 'להתקין');
     if (V.car && V.car.id) { const up = Math.round((Math.max(0, q.lines.filter((l) => !['engine', 'brakes', 'grip', 'nitro'].includes(l.part)).reduce((s, l) => s + l.price, 0)) * 0.8 + q.lines.filter((l) => ['engine', 'brakes', 'grip', 'nitro'].includes(l.part)).reduce((s, l) => s + l.price, 0) * 0.4) / 10) * 10; E.worth.replaceChildren(h('small', { text: 'ערך הרכב' }), num(fmtMoney(V.car.value)), up > 0 ? h('span', { class: 'up' }, '▲ ', num(fmtMoney(up))) : ''); }
   }
   const say = (t, bad) => { E.msg.textContent = t; E.msg.className = 'ch-msg'; void E.msg.offsetWidth; E.msg.className = 'ch-msg on' + (bad ? ' bad' : ''); };
@@ -245,9 +246,13 @@ export function createTuneHall(U, ctx) {
     const k = cKey(o.part), off = [o.part, k, o.part === 'rim' ? 'rimS' : null].filter(Boolean); if (ordered(o) || same(o)) for (const q of off) delete S.order[q]; else { for (const q of off) delete S.order[q]; Object.assign(S.order, sel(o)); } delete S.order.kit;
     refresh(); big();
   }
+  // רחוק מהמוסך: בוחרים בכל מקום, והכפתור מסמן את המוסך במפה. ההזמנה מחכה עד שמגיעים
+  const AWAY = 'מתקינים במוסך של טורבו';
+  function toGarage() { const p = U.poi && U.poi('garage_turbo'), B = basket(); if (!p) return; kept = { id: S.V.car.id, order: B.order, perf: [...B.perf] }; U.setGps({ x: p.x, z: p.z }, { user: true, label: 'המוסך של טורבו' }); close(); U.toast('המוסך מסומן במפה, וההזמנה מחכה שם', { kind: 'ok', icon: 'nav' }); }
   const sure = createSure(), bill = (q) => q.lines.map((l) => l.name).join('|'); // מעל ₪5,000: שאלת אישור אחת
   function pay() {
     if (performance.now() - S.t < 300) return; const B = basket(), q = quote(B.order, B.perf);
+    if (q.reason === AWAY) { toGarage(); return; }
     if (!q.ok) { say(q.reason === 'אין מספיק כסף' ? 'חסרים לך ' + fmtMoney(q.price - U.money()) : S.V.reason || q.reason, true); return; }
     if (!sure.ask(bill(q), q.price)) { info(); say('קנייה גדולה: רווח כדי לאשר', false); return; }
     const names = [...new Set(q.lines.filter((l) => l.part !== 'kit').map((l) => l.name.replace(/^.*: /, '')))].slice(0, 5).join(', '), ok = eco('buyTune', B.order, { perf: [...B.perf], show: true, done: () => U.toast('הותקן: ' + names, { kind: 'ok', icon: 'check', ms: 5000 }) });

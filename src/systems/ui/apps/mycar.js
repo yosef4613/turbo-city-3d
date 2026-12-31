@@ -47,7 +47,7 @@ export default function create(K) {
       const go = () => { if (me) { U.toast('אתה כבר נוהג ברכב הזה', { kind: 'info', icon: 'car' }); return; } if (T.broken && !T.garage) { takeCar(U, v.id, { done: () => K.close() }); return; } callCar(U, v.id, { done: () => K.close() }); };
       return h('div', { class: 'mc-card' + (me ? ' me' : '') + (v.id === t ? ' key' : '') },
         h('button', { class: 'mc-pick tc-interactive', data: { nav: '1', id: 'mc_' + v.id, ...(v.id === t ? { first: '1' } : {}) }, on: { click: go } }, shot(v),
-          h('b', { text: v.name }),
+          h('b', { text: v.name }), eco('carValue', v.id) > 0 ? h('small', { class: 'mc-val' }, 'שווה ', money(eco('carValue', v.id))) : null,
           h('span', { class: 'mc-go' }, me ? 'אתה נוהג בו עכשיו' : fee ? ['לתקן ולהביא · ', money(fee)] : 'להביא אותו אליי')),
         v.id === t ? h('span', { class: 'mc-key' }, h('span', { class: 'keycap', text: 'T' })) : null, bad ? h('span', { class: 'mc-bad', text: 'פגוע' }) : null,
         h('button', { class: 'mc-star tc-interactive' + (st === v.id ? ' on' : ''), title: 'הרכב של מקש T', 'aria-label': 'הרכב של מקש T', data: { nav: '1', id: 'mc_star_' + v.id }, on: { click: () => star(v.id) } }, iconEl('star', 20, st === v.id ? '#1b1503' : tok['tc-ink'], 'ico', 2)));
