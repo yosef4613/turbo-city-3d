@@ -243,6 +243,7 @@ export function* buildAreasSteps(world, env) {
       }
       continue;
     }
+    if (a.bare) continue; // חצר שעומד עליה מגרש היבוא (shared/importheavy.js): הסימונים והתאורה שלו
     // תרני תאורה גבוהים בחצרות, ברחבה ובחניונים (אור לבן בלילה)
     if (a.kind === 'yard' || a.kind === 'apron' || a.kind === 'parking') {
       const wg = env.geo(ax.cx, ax.cz, 'walls');
