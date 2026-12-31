@@ -89,4 +89,4 @@
 - השורות החדשות בתור ההקלטות, בלי הקלטה.
 
 ## צילומים
-`docs/v2/r9-planes/`: field_in_game (מתוך המשחק), field_front, field_rear, player_planes, silhouettes, sea_*, canard_air, cabs, helis_*, heli_police_chase, boats_*.
+`docs/v2/r9-planes/`: sea_*, cabs, helis_*, heli_police_chase, boats_*. תמונות המטוסים הוחלפו ב-`r10_*`.
