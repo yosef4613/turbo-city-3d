@@ -208,7 +208,7 @@ function g2tint(h, pick) {
   const B = h.B.shell, P = B._pos, half = h.L / 2;
   for (let i = 0; i + 2 < h.n0; i += 3) {
     if (!B._msk[i]) continue;
-    const c = pick((P[i * 3 + 2] + P[i * 3 + 5] + P[i * 3 + 8]) / 3 + half, (P[i * 3 + 1] + P[i * 3 + 4] + P[i * 3 + 7]) / 3, Math.abs(P[i * 3] + P[i * 3 + 3] + P[i * 3 + 6]) / 3, Math.min(P[i * 3 + 1], P[i * 3 + 4], P[i * 3 + 7]), Math.abs(B._nor[i * 3]));
+    const c = pick((P[i * 3 + 2] + P[i * 3 + 5] + P[i * 3 + 8]) / 3 + half, (P[i * 3 + 1] + P[i * 3 + 4] + P[i * 3 + 7]) / 3, Math.abs(P[i * 3] + P[i * 3 + 3] + P[i * 3 + 6]) / 3, Math.min(P[i * 3 + 1], P[i * 3 + 4], P[i * 3 + 7]), Math.abs(B._nor[i * 3]), Math.min(P[i * 3 + 2], P[i * 3 + 5], P[i * 3 + 8]) + half);
     if (c) for (let j = i; j < i + 3; j++) { B._msk[j] = 0; B._col.set(c, j * 3); }
   }
 }
@@ -235,13 +235,25 @@ function g2far(h, win) {
   }
   if (lo) g2p(B.shell, (u, v) => sf.F((u - 0.5) * 2 * W * (lo.w[0] + (lo.w[1] - lo.w[0]) * v), Y(lo.y[0]) + (Y(lo.y[1]) - Y(lo.y[0])) * v), h.level === 1 ? 4 : 2, 1, h.level === 1 ? 0.014 : 0.03, bl, [0, 0, -1]);
 }
-// זכוכית כהה (פרטיות) מאחור: אותם משולשים, אטומים
-const g2priv = (h, d0) => { const B = h.B.glass; for (let i = 0; i + 2 < B.n; i += 3) if (B._tint[i] === 1 && (B._pos[i * 3 + 2] + B._pos[i * 3 + 5] + B._pos[i * 3 + 8]) / 3 + h.L / 2 > d0) B._tint[i] = B._tint[i + 1] = B._tint[i + 2] = 2; };
+// זכוכית כהה ואחידה מאחור (d > d0; שלילי — כל חלונות הצד, והשמשה נשארת זכוכית): משולשי החלון עוברים לרשת הגוף. חומר הזכוכית לא כותב עומק, ולכן דרך חלון אטום ראו את החלון
+// שבצד השני, חתוך לפי המושבים — ריבועים ופסים. חלון שעל דלת נשאר גם זכוכית (הדלת נפתחת), ומאחוריו לוח אטום
+function g2priv(h, d0) {
+  const G = h.B.glass, P = G._pos, N = G._nor, K = [['pos', 3], ['nor', 3], ['uv', 2], ['col', 3], ['msk', 1], ['mr', 2], ['grp', 1], ['ao', 1], ['tint', 1]], c = g2lin('#0c1118'); let k = 0;
+  for (let i = 0; i + 2 < G.n; i += 3) {
+    const priv = G._tint[i] > 0.5 && (P[i * 3 + 2] + P[i * 3 + 5] + P[i * 3 + 8]) / 3 + h.L / 2 > d0 && !(d0 < 0 && Math.abs(N[i * 3]) < 0.6), door = priv && G._grp[i] > 0;
+    if (priv) for (let j = i; j < i + 3; j++) { const o = j * 3, e = door ? -0.004 : 0; h.B.shell.vert(P[o] + N[o] * e, P[o + 1], P[o + 2] + N[o + 2] * e, N[o] * 0.92, Math.max(0.4, N[o + 1]), N[o + 2] * 0.92, { c, m: 0, g: G._grp[j] }); } // הנורמל נוטה למעלה: השתקפות של שמיים חלקים
+    if (priv && !door) continue;
+    if (door) G._tint[i] = G._tint[i + 1] = G._tint[i + 2] = 2;
+    if (k !== i) for (const [n, w] of K) G['_' + n].copyWithin(k * w, i * w, (i + 3) * w);
+    k += 3;
+  }
+  G.n = k;
+}
 const X2 = {
   g2svc: { car(h) {
     const { B, S, z, level: lv } = h, d = S.k1 + 0.25, y = S.ytop(d) + 0.01;
     // גשר אור כתום
-    if (lv) { g2far(h, [[-0.62, 0.62, 1.33, 1.68]]); B.lights.box(0, y + 0.07, z(d), 1.28, 0.13, 0.2, { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux }); return; }
+    if (lv) { g2priv(h, -1); g2far(h, [[-0.62, 0.62, 1.33, 1.68]]); B.lights.box(0, y + 0.07, z(d), 1.28, 0.13, 0.2, { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux }); return; }
     B.detail.box(0, y + 0.02, z(d), 1.34, 0.05, 0.24, G2A.black);
     for (const s of [-1, 1]) {
       const a = { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux };
@@ -250,18 +262,24 @@ const X2 = {
     g2barn(h, 0.78); g2slide(h, 2.47, 3.6, 0.42, 1.8, 1.13);
   } },
   g2custom: { car(h) {
-    if (h.level) { g2far(h, [[-0.64, 0.64, 1.4, 1.81]]); return; }
+    if (h.level) { g2priv(h, -1); g2far(h, [[-0.64, 0.64, 1.4, 1.81]]); return; }
     g2barn(h, 0.8); g2slide(h, 2.5, 3.62, 0.44, 1.92, 1.2);
   } },
   g2atak: { car(h) {
     const { B, S, sf, level: lv, z, W } = h, FW = [0, 0, -1], bl = lv ? g2f('#0b0c0e') : null, far = lv ? 0.014 : 0;
-    h.n0 = B.shell.n; g2tint(h, (d, y) => (d < (lv === 2 ? 0.9 : 0.72) && y > (d < 0.3 ? 1.07 : S.ySh(d) - 0.004) ? g2lin('#0a0b0d') : null)); // מסכה שחורה סביב השמשה
-    g2priv(h, 1.24);
+    h.n0 = B.shell.n; g2tint(h, (d, y, x, y0, nx, d0) => ((lv === 2 ? d0 < 0.7 : d < 0.72) && y > (d < 0.3 ? 1.07 : S.ySh(d) - 0.004) ? g2lin('#0a0b0d') : null)); // מסכה שחורה סביב השמשה
+    g2priv(h, lv ? -1 : 1.24);
     if (!lv) for (const sx of [-1, 1]) g2p(B.lights, (u, v) => sf.F(sx * (0.66 + 0.22 * u), 0.72 + 0.14 * v), 5, 2, 0.02, { c: g2lin('#dfe5ea'), mr: [0, 0.2], g: g2LG.head }, FW, (u, v) => [u, v]); // העדשה מעל הבית
     // בית שחור לפנסי הבומרנג, מתחת לפנס
-    for (const sx of [-1, 1]) g2p(lv ? B.shell : B.detail, (u, v) => { const y = 0.6 + 0.5 * v; return sf.F(sx * W * ((0.265 + 0.05 * v) * (1 - u) + (0.452 + 0.028 * v) * u), y); }, lv ? 2 : 5, lv ? 1 : 3, lv ? 0.006 : 0.0035, lv ? bl : G2A.gloss, FW);
+    for (const sx of [-1, 1]) g2p(lv ? B.shell : B.detail, (u, v) => { const y = 0.6 + 0.43 * v; return sf.F(sx * W * ((0.265 + 0.043 * v) * (1 - u) + (0.452 + 0.024 * v) * u), y); }, lv ? 2 : 5, lv ? 1 : 3, lv ? 0.006 : 0.0035, lv ? bl : G2A.gloss, FW);
     if (lv) g2far(h, [[-0.88, 0.88, 1.32, 2.48]]);
     else for (const sx of [-1, 1]) for (const d of [2.44, 3.72, 5.0]) g2p(B.detail, (u, v) => sf.S(d + (u - 0.5) * 0.07, 1.26 + 1.02 * v, sx), 1, 2, 0.004, G2A.gloss, [sx, 0, 0]); // עמודים שחורים דקים
+    // בסיס השמשה: לוח אחד חלק מהמסכה אל הזכוכית, מעל הקפלים
+    {
+      const b = 1.34, X = 1.0, A = () => 1.0, rule = (x, v) => { const p = sf.F(x, A(x)), q = sf.F(x, b); return p && q ? p[2] + (q[2] - p[2]) * v : 0; };
+      let bulge = 0; for (let x = 0; x <= X; x += X / 6) for (const v of [0.25, 0.5, 0.75]) { const m = sf.F(x, A(x) + (b - A(x)) * v); if (m) bulge = Math.max(bulge, Math.min(0.06, (rule(x, v) - m[2]) / Math.sin(Math.PI * v))); }
+      g2p(lv ? B.shell : B.detail, (u, v) => { const x = (u - 0.5) * 2 * X; return [x, A(x) + (b - A(x)) * v, rule(x, v) - bulge * Math.sin(Math.PI * v)]; }, lv ? 4 : 14, lv ? 1 : 3, 0.01 + far, lv ? bl : G2A.gloss, FW);
+    }
     // לוח היעד מעל השמשה
     const yd = 2.3;
     g2p(lv ? B.shell : B.detail, (u, v) => sf.F((u - 0.5) * W * 0.66, yd + v * 0.2), lv ? 2 : 6, 1, 0.006 + far, lv ? bl : G2A.gloss, FW);
@@ -284,18 +302,17 @@ const X2 = {
   } },
   g2camper: { car(h) {
     const { B, S, sf, level: lv, z, info } = h, tone = g2f(info.ds.tone), far = lv ? 0.012 : 0, FW = [0, 0, -1];
-    h.n0 = B.shell.n; g2tint(h, (d, y, x, y0, nx) => (d < S.k0 + 0.3 && (y0 > 0.95 || (nx < 0.45 && y > 0.93) || (d < 0.3 && y > 0.8 && x < 0.5)) ? tone.c : null)); // החזית מעל הפנסים בגוון העליון
+    h.n0 = B.shell.n; g2tint(h, (d, y, x, y0, nx) => (d < S.k0 + 0.3 && (y0 > 0.95 || (y0 > 0.885 && (d < 0.24 || nx < 0.45)) || (d < 0.3 && y > 0.8 && x < 0.5)) ? tone.c : null)); // החזית מעל הפנסים בגוון העליון
     for (let i = 0, P = B.shell._pos; i + 2 < h.n0; i += 3) { // הדלת האחורית מתחת לחלון — בצבע הרכב
       const y = [1, 4, 7].map((k) => P[i * 3 + k]), z0 = Math.min(P[i * 3 + 2], P[i * 3 + 5], P[i * 3 + 8]);
       if (!B.shell._msk[i] && z0 > h.L / 2 - 0.3 && Math.min(...y) < 0.95 && Math.min(...y) > 0.4) for (let j = i; j < i + 3; j++) { B.shell._msk[j] = 1; B.shell._col.set([1, 1, 1], j * 3); }
     }
-    g2priv(h, 2.33);
+    g2priv(h, lv ? -1 : 2.33);
     // קו V: הגוון העליון יורד מהפנסים אל הסמל והפגוש
     const V = [[0.47, 0.07], [0.79, 0.545], [0.97, 0.545]], n = lv ? 1 : 3;
     for (const [[y0, w0], [y1, w1]] of [[V[0], V[1]], [V[1], V[2]]]) g2p(B.shell, (u, v) => sf.F((u - 0.5) * 2 * (w0 + (w1 - w0) * v), y0 + (y1 - y0) * v), lv ? 2 : 5, y0 < 0.5 ? n : 1, 0.003 + far * 0.6, tone, FW);
-    if (!lv) for (const sx of [-1, 1]) g2p(B.shell, (u, v) => sf.F(sx * (0.53 + 0.38 * u), 0.912 + 0.085 * v) || sf.S(0.2, 0.912 + 0.085 * v, sx), lv ? 2 : 4, 1, 0.004 + far * 0.6, tone, FW); // מעל הפנסים
     if (lv < 2) g2p(B.lights, (u, v) => sf.F((u - 0.5) * 1.12, 0.878 + 0.013 * v), lv ? 2 : 8, 1, 0.016 + far, { c: [1, 1, 1], mr: [0, 0.3], g: g2LG.head }, FW); // פס האור
- if (!lv) { const p = sf.F(0.02, 0.865); B.detail.cyl(0, 0.925, p[2] - 0.006, 0.095, 0.088, 0.05, 'z', G2A.metal, 14); } // עיגול במרכז — סמל בדיוני
+    if (!lv) { const p = sf.F(0.02, 0.955), q = (a, k) => [Math.cos(a) * k, 0.955 + Math.sin(a) * k, p[2] - 0.026]; for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, b = ((k + 1) / 14) * Math.PI * 2; B.detail.quad(q(b, 0.028), q(b, 0.042), q(a, 0.042), q(a, 0.028), G2A.metal); } } // טבעת דקה
     // העמוד האחורי: לבן, עם שפה מעוגלת לחלון ושלושה חריצים
     for (const sx of [-1, 1]) {
       const q = [sx, 0, 0], y0 = S.belt + 0.012, y1 = 1.74, c = (v) => Math.pow(Math.abs(v * 2 - 1), 3) * 0.11;
