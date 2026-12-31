@@ -7,7 +7,7 @@ import * as D from '../life/dishes.js';
 import { piece } from '../../../shared/furnish.js';
 import { LETTERS, letter, letterArt } from './letters.js';
 
-const EVERY = 38, FIRST = 14, SEE = 75, MAN = 'home-neighbor', WORK = /^(job|fishing|farm|rental|road|safari|dive|sky|air|fire|business:(?!sell))/; // שעות משחק בין אירוע לאירוע
+const EVERY = 38, FIRST = 14, SEE = 55, BIRDS = 30, MAN = 'home-neighbor', WORK = /^(job|fishing|farm|rental|road|safari|dive|sky|air|fire|business:(?!sell))/; // שעות משחק בין אירוע לאירוע
 const LOOK = { name: 'פנחס השכן', outfit: { top: 'vest', shirt: '#e9efe6', main: '#4a6b4a', trousers: '#3a3630', trim: '#d8c89a', shoes: '#2a2420' }, accessories: ['kippah', 'glasses'], beard: { style: 'full', color: '#b8b2a8' }, hair: { style: 'short', color: '#b8b2a8' }, height: 1.7 };
 const ORDER = ['bird', 'neighbor', 'pipe', 'bird', 'fuse', 'neighbor'], ASK = [
   { k: 'egg', n: 2, what: 'שתי ביצים', L: 'שלום, שכן! אני באמצע עוגה, ובמקרר יש רק אור. יש לך שתי ביצים?', ok: 'מציל! העוגה תגיע גם אליך.' },
@@ -97,7 +97,7 @@ export function createDays({ ctx, call, say, hint, sfx, nowH, mine, levels, open
 
   // ---------- בתוך הבית: צינור ונתיך ----------
   function setUp() { // מה שמחכה בבית
-    drop(); const e = S0.ev; if (!I || !e) return;
+    drop(); const e = S0.ev; if (!I || !e || call('missions', 'active')) return; // באמצע משימה הבית רגיל
     if (e.k === 'pipe') { let q = null, f = 0; I.plan.forEach((G, k) => { if (!q) { q = G.items.find((it) => it.k === 'basin') || null; f = k; } }); if (!q) { done(); return; }
       const n = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] }[q.face], cx = I.site.x0 + (q.x0 + q.x1) / 2, cz = I.site.z0 + (q.y0 + q.y1) / 2, y = I.hb + f * I.fh + 0.012, g = new THREE.Group(); g.name = 'home-leak'; const px = cx + n[0] * 0.34, pz = cz + n[1] * 0.34, a = W.nearestFree(f, cx + n[0] * 0.75, cz + n[1] * 0.75) || [px, pz];
       const pud = new THREE.BufferGeometry(), p = [], c = [], R = (i) => 0.34 + 0.13 * Math.sin(i * 1.7) + 0.07 * Math.sin(i * 3.1), N = 20; for (let i = 0; i < N; i++) { const u = (i / N) * 6.2832, v = ((i + 1) / N) * 6.2832; for (const [r, t, al] of [[0, 0, 0.6], [R(i), u, 0.42], [R((i + 1) % N), v, 0.42]]) { p.push(Math.cos(t) * r, 0, Math.sin(t) * r); c.push(0.62, 0.95, 1.25, al); } } pud.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); pud.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); pud.computeBoundingSphere();
@@ -140,8 +140,8 @@ export function createDays({ ctx, call, say, hint, sfx, nowH, mine, levels, open
     enter(i, w, e, again) { I = i; W = w; env = e; busy = null; setUp(); if (!again && prop) { told1 = true; if (prop.k === 'pipe') { sfx('plop', 0.4); say('משהו מטפטף' + (prop.f ? ' למעלה' : '') + ', בחדר הרחצה', 'home', 4200); } else say('חשוך כאן. נתיך קפץ, ארון החשמל על הקיר', 'home', 4200); } },
     leave() { if (busy) { call('player', 'setAction', null); call('player', 'cameraCut', null); busy = null; } drop(); I = W = env = null; },
     tick(dt, inside) {
-      if (!L) return; T += dt; if (man && man.go) walkOff(dt); if (near) birds(dt); if ((chk -= dt) > 0) return; chk = 0.7; act = !!call('missions', 'active'); const P = call('player', 'position'); if (!P) return; if (!act) { postman(); next(); }
-      const d = Math.hypot(P.x - L.door.x, P.z - L.door.z), n = !inside && d < SEE; if (n !== near) { near = n; redraw(); } else if (near && bird.length && !light()) redraw(); const e = S0.ev;
+      if (!L) return; T += dt; if (man && man.go) walkOff(dt); if (near) birds(dt); if ((chk -= dt) > 0) return; chk = 0.7; act = !!call('missions', 'active'); if (inside && I && !busy) { if (act && prop) drop(); else if (!act && !prop && S0.ev && /pipe|fuse/.test(S0.ev.k)) setUp(); } const P = call('player', 'position'); if (!P) return; if (!act) { postman(); next(); }
+      const d = Math.hypot(P.x - L.door.x, P.z - L.door.z), n = !inside && d < SEE; if (n !== near) { near = n; redraw(); } else if (near && bird.length && !light()) redraw(); for (const b of bird) b.m.visible = d < BIRDS; const e = S0.ev;
       if (e && e.k === 'neighbor') { if (!act && !told1 && inHours() && !inside && d > SEE) { told1 = true; say('פנחס השכן מחכה לך ליד הבית. הוא מבקש עזרה קטנה', 'home', 4600); } if (near && inHours() && !man && !act) comeOver(); if (man && !man.go && (!near || !inHours() || act)) bye(); } else if (man && !man.go) bye(); else if (man && !near) bye();
     },
     /** בחוץ, ברגל. true — ההנחיה שלנו על המסך */
