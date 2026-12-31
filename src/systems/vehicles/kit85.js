@@ -30,7 +30,7 @@ export function kit(h) {
     if (LAMP[m]) return [B.lights, LAMP[m]]; if (m[0] === '#') return [B.shell, fixed(m)];
     return near ? [B.detail, A[m]] : [B.shell, fixed(m === 'chrome' || m === 'silver' ? '#c9ced3' : '#101214')];
   };
-  const SEAM = { ...paint, c: [0.42, 0.43, 0.44] };
+  const SEAM = { ...paint, c: [0.3, 0.31, 0.32] };
   const snap = (p, sx, again = 0) => { const zz = z(p[2]), c = [SD(p[2], p[1], sx), (p[2] < 2 ? F : R)(sx * p[0], p[1])]; let b = null, m = 1e9; for (const q of c) if (q) { const e = Math.hypot(q[0] - sx * p[0], q[2] - zz); if (e < m) { m = e; b = q; } } if (!b && !again) for (let i = 1; i < 7 && !b; i++) { const q = snap([p[0], p[1] + i * 0.02, p[2]], sx, 1); if (q) b = [q[0], p[1] * kh, q[2]]; } return b || (again ? null : [sx * p[0], p[1] * kh, zz]); };
   const wantOf = (d, sx) => (d > 2 ? [sx * 0.6, 0.1, 0.8] : [sx * 0.6, 0.1, -0.8]), num = (n) => (near ? n : Math.max(1, Math.round(n / (lod === 1 ? 2.5 : 4))));
   // משטח בין שני קווים תלת־ממדיים, צמוד לפח
@@ -41,21 +41,32 @@ export function kit(h) {
   const slats = (where, m, ys, xs, w, off) => { if (near) for (const y of ys) { const [x0, x1] = xs(y); (where === 'front' ? front : rear)(m, [[x0, y - w / 2], [x1, y - w / 2]], [[x0, y + w / 2], [x1, y + w / 2]], x0 < 0 ? 8 : 4, 1, off, { one: x0 < 0 }); } };
   const side = (m, lo, hi, nu, nv, off, o = {}) => { if (lod > (o.lod || 0)) return; for (const sx of o.only ? [o.only] : SX) { const a = (o.idx ? runI : run)(lo), b = (o.idx ? runI : run)(hi), [t, at] = mat(m, sx); patch(t, (u, v) => { const p = a(u), q = b(u), r = SD(lerp(p[0], q[0], v), lerp(p[1], q[1], v), sx); if (o.push) r[0] += sx * (Array.isArray(o.push) ? lerp(o.push[0], o.push[1], v) : o.push); return r; }, num(nu), near ? nv : 1, off + up, at, [sx, 0, 0]); } };
   const dot = (c, r, m, off, seg, w) => { for (const sx of SX) { const p = snap(c, sx), [t, a] = mat(m, sx), n = w ? w(sx) : wantOf(c[2], sx), q = [n[0], 0.05, n[2]], l = Math.hypot(...q); disc(t, p.map((x, i) => x + (q[i] / l) * off), q, r, a, near ? seg : 6); } };
+  // מלבן שטוח בין ארבע נקודות על הפח (lo, hi — שתי נקודות כל אחד): קצה ישר ונקי גם על פינה
+  const quad = (m, lo, hi, nu, nv, off) => { for (const sx of SX) { const P = [lo[0], lo[1], hi[0], hi[1]].map((p) => snap(p, sx)), n = wantOf(lo[0][2], sx), l = Math.hypot(...n), [t, at] = mat(m, sx); patch(t, (u, v) => [0, 1, 2].map((k) => lerp(lerp(P[0][k], P[1][k], u), lerp(P[2][k], P[3][k], u), v) + (n[k] / l) * off), near ? nu : 1, near ? nv : 1, 0, at, n); } };
   const lamp = (K, g) => {
     if (!near) { ruled(K.far || (g === LG.head ? { c: lin('#4d5257'), mr: [0.3, 0.1], g } : 'tail'), K.lo, K.hi, lod === 1 ? 12 : 8, 1, 0.004, K); if (lod === 1) for (const q of K.farLayers || []) ruled(...q); return; }
-    if (K.ink !== 0) line('gloss', K.lo.map(([x, y, d]) => [x, y - 0.002, d]), 0.009, K.nu || 10, 0.006);
-    ruled(K.base || '#74787a', K.lo, K.hi, K.nu || 12, K.nv || 2, 0.008, K);
-    for (const [m, lo, hi, nu, nv, off, o] of K.layers || []) ruled(m, lo, hi, nu, nv, off, o || {});
+    if (K.ink !== 0) { const n = K.nu || 12; line('#0a0b0c', K.lo.map(([x, y, d]) => [x, y - 0.004, d]), 0.013, n, 0.005); line('#0a0b0c', K.hi.map(([x, y, d]) => [x, y + 0.004, d]), 0.013, n, 0.005); } // השקע שסביב הפנס
+    ruled(K.base || '#74787a', K.lo, K.hi, K.nu || 12, K.nv || 2, K.off || 0.012, K);
+    for (const [m, lo, hi, nu, nv, off, o] of K.layers || []) (o && o.quad ? quad : ruled)(m, lo, hi, nu, nv, off + 0.006, o || {}); // הבית עצמו מורם 12 מ"מ
     if (K.rim) for (const [P, dy] of [[K.hi, -0.008], [K.lo, 0.007]]) line(CHROME, P.map(([x, y, d]) => [x, y + dy, d]), 0.005, 8, 0.015);
-    for (const q of K.dots || []) dot(...q);
+    for (const [c, rr, m, off, seg] of K.dots || []) dot(c, rr, m, off + 0.006, seg);
     if (K.glow) for (const sx of SX) { const p = snap(K.glow, sx), n = wantOf(K.glow[2], sx); h.glows.push({ p: [p[0] + n[0] * 0.03, p[1], p[2] + n[2] * 0.03], n: [0, 0, g === LG.head ? -1 : 1], size: g === LG.head ? 0.4 : 0.32, g, col: g === LG.head ? '#fff3dc' : '#ff2a20' }); }
   };
-  // קפל: שתי פאות שנפגשות בקו חד. נקודות [x, y, d]; top: 1 — על מכסה המנוע, x מוביל
-  const fold = (P, { lo = 0.05, hi = 0.028, o = 0.016, nu = 11, dn = 0.86, u2 = 1, top = 0, k0 = 0.05, taper = 4 } = {}) => { if (!near) return; const a = run(P); for (const [e, c] of [[-lo, dn], [hi, u2]]) for (const sx of SX) patch(B.shell, (u, v) => { const p = a(u), f = Math.max(k0, Math.min(1, u * taper, (1 - u) * taper)), s = e * (1 - v) * f, w = v * o * f, q = top ? T(p[2], sx * (p[0] + s)) : SD(p[2], p[1] + s, sx); return top ? [q[0], q[1] + w, q[2]] : [q[0] + sx * w, q[1], q[2]]; }, nu, 1, 0.0015, shade(c), top ? [0, 1, 0] : [sx, 0, 0]); };
+  // קפל עדין ורציף: רכס מעוגל אחד בצבע הרכב, בלי פאות. נקודות [x, y, d]; lo/hi — כמה הוא יורד ועולה מהקו, o — הבליטה, taper — אורך הדעיכה בקצוות (חלק מהאורך). top: 1 — על מכסה המנוע
+  const fold = (P, { lo = 0.07, hi = 0.04, o = 0.008, nu = 10, taper = 0.3, top = 0 } = {}) => { if (!near) return; const a = run(P), S3 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, v0 = lo / (lo + hi);
+    for (const sx of SX) patch(B.shell, (u, v) => { const p = a(u), f = S3(Math.min(u, 1 - u) / taper), w = o * f * (v < v0 ? S3(v / v0) : 1 - S3((v - v0) / (1 - v0))), s = lerp(-lo, hi, v), q = top ? T(p[2], sx * (p[0] + s)) : SD(p[2], p[1] + s, sx); return top ? [q[0], q[1] + w, q[2]] : [q[0] + sx * w, q[1], q[2]]; }, nu, 4, 0.0012, paint, top ? [0, 1, 0] : [sx, 0, 0]); };
+  // נורמלים חלקים על מכסה המנוע: בלי גלים וכתמים. d0..d1 האזור, x1 חצי הרוחב, k — קימור לרוחב
+  const smoothTop = ({ d0, d1, x1, k = 0.5 }) => { if (!near) return; const M = B.shell, P = M._pos, N = M._nor, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, sl = (d) => (S.ytop((d + 0.12) * kl) - S.ytop((d - 0.12) * kl)) / (0.24 * kl); for (let i = 0; i < M.n; i++) { if (!M._msk[i] || N[i * 3 + 1] < 0.5) continue; const x = P[i * 3], d = (P[i * 3 + 2] + hL) / kl, a = Math.abs(x); if (d < d0 || d > d1 || a > x1 + 0.12) continue; const w = (1 - ss(x1, x1 + 0.12, a)) * ss(d0, d0 + 0.12, d), n = [x * k, 1, -sl(Math.max(0.2, Math.min(d, d1 - 0.12)))], l = Math.hypot(...n), q = n.map((v, c) => lerp(N[i * 3 + c], v / l, w)), m = Math.hypot(...q) || 1; for (let c = 0; c < 3; c++) N[i * 3 + c] = q[c] / m; } };
+  // שקע לוחית: שפה מעל, דפנות ותחתית שיורדות מהפח אל הלוחית. y — תחתית הלוחית, w — חצי רוחב השקע, up — הגובה מעליה
+  const plateRecess = (y, { w = 0.36, up = 0.05, dn = 0.03, lip = 0.018 } = {}) => { if (!near) return; const md = shade(0.72), dk = shade(0.5), c = R(0, y + 0.055)[2], z0 = c - 0.002, out = (x, yy) => { const r = R(x, yy); return [r[0], r[1], r[2] + 0.003]; }, flat = (a, b, e, d, m, n) => patch(B.shell, (u, v) => [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], u), lerp(e[q], d[q], u), v)), 1, 1, 0.002, m, n), yb = (y - 0.012) * kh, yt = (y + 0.122) * kh;
+    patch(B.shell, (u, v) => { const x = lerp(-1, 1, u) * lerp(0.3, w, v), q = R(x, lerp(y + 0.122, y + 0.122 + up * 0.35, v)); return [q[0], q[1], q[2] + lerp(0.002, lip, v)]; }, 6, 1, 0.002, dk, [0, -0.5, 1]);
+    patch(B.shell, (u, v) => { const x = lerp(-1, 1, u) * lerp(w, w + 0.03, v), q = R(x, lerp(y + 0.122 + up * 0.35, y + 0.122 + up, v)); return [q[0], q[1], q[2] + lerp(lip, 0, v)]; }, 6, 1, 0.002, paint, [0, 0.3, 1]);
+    for (const sx of SX) flat([sx * 0.276, yb, z0], out(sx * w, y - 0.03), [sx * 0.276, yt, z0], out(sx * w, y + 0.13), md, [0, 0, 1]);
+    flat(out(-w, y - 0.012 - dn), out(w, y - 0.012 - dn), [-0.276, yb, z0], [0.276, yb, z0], md, [0, 0, 1]); };
   const pillar = (b0, b1, t0, t1, y0, y1, m = MATTE) => { if (lod > 1) return; side(m, [[b0, y0], [b1, y0]], [[t0, y1], [t1, y1]], 1, 3, 0.011); };
   const handle = (d, y, code, { m = 'paint', w = 0.18, cup = 0.74, flush = 0 } = {}) => { if (!near) return; for (const sx of SX) {
     const from = nowAt(B), f = (ww, t, o) => (u, v) => SD(d + (u - 0.5) * ww, y + o + (v - 0.5) * t, sx);
-    if (flush) { patch(B.shell, f(w + 0.02, 0.044, 0), 3, 1, 0.003, fixed('#0a0b0c'), [sx, 0, 0]); patch(...[mat(m, sx)[0], f(w, 0.028, 0), 3, 1, 0.006, mat(m, sx)[1], [sx, 0, 0]]); markDoor(B, from, code + (sx > 0 ? 1 : 0)); continue; }
+    if (flush) { patch(B.shell, f(w + 0.02, 0.044, 0), 3, 1, 0.012, fixed('#0a0b0c'), [sx, 0, 0]); patch(...[mat(m, sx)[0], f(w, 0.028, 0), 3, 1, 0.016, mat(m, sx)[1], [sx, 0, 0]]); markDoor(B, from, code + (sx > 0 ? 1 : 0)); continue; }
     patch(B.shell, f(0.1, 0.06, -0.008), 3, 2, 0.003, shade(cup), [sx, 0, 0]);
     const a = SD(d - w / 2, y, sx), b = SD(d + w / 2 - 0.005, y + 0.004, sx), [t, at] = mat(m, sx); t.sweep([[a[0] + sx * 0.012, a[1], a[2]], [(a[0] + b[0]) / 2 + sx * 0.03, (a[1] + b[1]) / 2 + 0.002, (a[2] + b[2]) / 2], [b[0] + sx * 0.014, b[1], b[2]]], [[0.011, 0.011, 3], [0.015, 0.012, 3], [0.013, 0.012, 3]], at, { seg: 6, cap0: true, cap1: true });
     markDoor(B, from, code + (sx > 0 ? 1 : 0)); } };
@@ -85,7 +96,7 @@ export function kit(h) {
   const bumper = (top, { o = 0.026, m = PLASTIC, nu = 11, nv = 3, yb = null, pow = 3, maxX = S.W / 2 - 0.07 } = {}) => { const s1 = top[0][2] > 2 ? 1 : -1, T0 = top, bot = T0.map(([x, , d]) => [Math.min(x, maxX), yb != null ? yb : Math.max(S.yb(Math.max(0.05, Math.min(d, S.L / kl - 0.05)) * kl) / kh + 0.004, 0.16), d]);
     if (!near) { ruled(m, bot, T0, 8, 1, lod === 1 ? 0.02 : 0.03); return; }
     const lo = run(bot), hi = run(T0), [t, a] = mat(m); for (const sx of SX) { const at = (u, v) => { const p = lo(u), q = hi(u); return snap([0, 1, 2].map((k) => lerp(p[k], q[k], v)), sx); }; patch(t, (u, v) => { const s = at(u, v), a0 = at(Math.max(0, u - 0.05), 1), b0 = at(Math.min(1, u + 0.05), 1), tx = sx * (b0[0] - a0[0]), td = s1 * (b0[2] - a0[2]), l = Math.hypot(tx, td) || 1, q = o * (1 - v ** pow); return [s[0] - (sx * td * q) / l, s[1], s[2] + (s1 * tx * q) / l]; }, nu, nv, 0.004, a, wantOf(top[0][2], sx)); } };
-  return { F, R, SD, T, z, near, lod, mat, snap, ruled, line, front, rear, slats, side, dot, head: (K) => lamp(K, LG.head), tail: (K) => lamp(K, LG.tail), fold, pillar, handle, mirror, oval, rod, fin, shade, SEAM, smoothRear, rearGlass, roofLip, bumper, plateFrame, lid: h.onLid || ((f) => f()), SX, lerp, kh, kl };
+  return { F, R, SD, T, z, near, lod, mat, snap, ruled, quad, line, front, rear, slats, side, dot, head: (K) => lamp(K, LG.head), tail: (K) => lamp(K, LG.tail), fold, pillar, handle, mirror, oval, rod, fin, shade, SEAM, smoothRear, smoothTop, plateRecess, rearGlass, roofLip, bumper, plateFrame, lid: h.onLid || ((f) => f()), SX, lerp, kh, kl };
 }
 /** חישוק / צלחת מצוירת: n עלים, חריצים כהים ביניהם. o: { n, w0, w1, r0, rm, r1, twist, face: {c, mr}, hub, bolts } — לשדה draw של חישוק */
 export const coverRim = (o) => ({ ar: o.ar || 0.69, lip: o.lip || 0.8, dark: o.dark || 0.5, tyre: o.tyre || 'road', cover: 'plate8', lugs: 5, lipF: o.lipF || { c: o.face.c.map((x) => x * 0.72), mr: o.face.mr }, draw(k) {

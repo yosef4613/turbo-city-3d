@@ -247,8 +247,8 @@ function run2(P) { const n = P.length - 1; return (u) => { const q = Math.min(n 
 
 // צלחת גלגל כסופה: שמונה עלי כותרת רחבים, חריצים צרים וכהים ביניהם, מרכז קטן וכהה וחורים קטנים בשפה
 const SILVER = { c: [0.62, 0.6, 0.565], mr: [0.3, 0.36] }, sh8 = (m) => ({ c: m.c.map((x) => x * 0.72), mr: m.mr }); // כסוף ניטרלי, מעט חם
-export const OWN_RIMS = () => ({
-  ...RIMS85,
+export const OWN_RIMS = (FIN) => ({
+  ...RIMS85(FIN),
   a_wagon: { dark: 0.42, ar: 0.69, lip: 0.8, tyre: 'road', cover: 'plate8', lipF: sh8(SILVER), lugs: 5, draw(k) {
     const { B, rIn, xl, seg, lv, lathe, quadF, P3, sh, ao, MET, TAU } = k, X = (r) => xl - 0.004 + 0.018 * (1 - (r / rIn) ** 2), s = sh(SILVER, 0.8);
     lathe(B, [[rIn, X(rIn) - 0.004], [rIn * 0.95, X(rIn * 0.95)], [rIn * 0.6, X(rIn * 0.6)], [rIn * 0.15, X(rIn * 0.15)], [rIn * 0.12, X(0) - 0.003], [0, X(0) - 0.002]], lv ? 12 : seg, [ao(s, 0.75, 1.05), s, sh(s, 1.05), MET.hole, sh(MET.hole, 2)]);
