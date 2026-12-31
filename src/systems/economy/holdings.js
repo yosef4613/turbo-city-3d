@@ -134,6 +134,11 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     /** קנייה בלי סיבה חוזרת (סיפור, בדיקות) */
     buyBusiness: (id) => take(id),
     /** התואר עכשיו והבא: {owned, title, from, next: {n, title, bonus} | null} */
+    /** מה שבבעלות עכשיו — המקור היחיד לכרטיס הכסף ולטלפון: {list, n, rate (לשעה), waiting (בקופות)} */
+    holdings() {
+      const own = api.businesses().filter((b) => b.owned), sum = (k) => own.reduce((a, b) => a + (b[k] || 0), 0);
+      return { list: own, n: own.length, rate: sum('income'), waiting: sum('till') };
+    },
     standing() {
       const M = C.milestones, cur = M[reached - 1];
       return { owned: owned(), title: cur ? cur.title : null, from: cur ? cur.n : 0, next: M[reached] || null };

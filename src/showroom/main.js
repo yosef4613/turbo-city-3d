@@ -280,6 +280,7 @@ window.__showroom = {
   },
   state: () => ({ ...S, tris: car ? car.tris() : 0, views: VIEWS.length }),
   tris: () => (car ? car.tris() : 0),
+  dim: () => (car ? { len: car.info.len, h: car.info.h } : null),
   stop() { cancelAnimationFrame(raf); },
 };
 window.__showroomReady = true;

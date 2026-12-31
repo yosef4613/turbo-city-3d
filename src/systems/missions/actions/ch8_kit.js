@@ -1,6 +1,7 @@
 // ערכת הבימוי של הבית (h1–h3): המקומות בבית לפי הרמה הנוכחית (מהפריסה של house8 — בלי מספרים קבועים), במה אחת למשימה
 // (דמויות, חפצים, רכבים — נמחקת לבד כשהמשימה נגמרת, נכשלת או נטענת), מצלמה שלא נכנסת לקירות, והובלה: דלת → מדרגות → המקום.
 // הכול בזמן משחק (dt). דמויות: מערכת npc, עם follow — כך הן עומדות והולכות גם בתוך הבית ובמרפסת (y מדויק).
+import { isShabbat, SUNSET } from '../../../shared/shabbat.js';
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
 import { REAL } from './real.js';
@@ -400,6 +401,8 @@ export function overlay(kind, k = 1) {
 
 // ---------- עזרים לעולם ----------
 export function setTod(E, h, next = false) { const C = E.api('core'), t = C.time(); C.setTime(h, next || h < t.tod - 0.01 ? t.day + 1 : t.day); }
+// מאותו רגע אל הערב של אותו יום: רק קדימה, ובלי להיכנס לשבת (ביום שישי הערב נעצר לפני השקיעה)
+export function eveSpan(t, [a, b]) { const lim = isShabbat(t.day, 23) ? SUNSET - 1.5 : 23.5, b1 = Math.max(t.tod, Math.min(b, lim)); return [Math.max(t.tod, Math.min(a, b1 - (b - a))), b1]; }
 // שעון איטי בזמן נסיעה ארוכה (שהערב לא יהפוך לחצות) — חוזר בסוף
 export function slowClock(s, k) { const C = s.E.api('core'); try { C.setTimeScale(k); s.on('clock', () => C.setTimeScale(1)); } catch { /* */ } }
 // חלונות הבית חשוכים / נדלקים: עוטף את המדים של חומר הבית (home כותב בהם בכל פריים)

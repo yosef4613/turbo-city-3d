@@ -3,7 +3,7 @@
 // מהמשחק הקודם: 074v_farm.js (farmSow / farmStart / farmStep / farmSell), ‏074v_farm_plots.js (20 החלקות, 3 נקודות המכירה).
 // F — הפעולה: לחרוש, לזרוע (בוחרים בטלפון), להשקות, לקצור, לקטוף תפוחים, לקנות ולמכור; בטרקטור — להוריד ולהרים את הכלי. P תמיד טלפון.
 // רחוק: רק השעון (tick) — בלי ציור, בלי מבנים ובלי טרקטור.
-import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
+import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, plotById, inFarm } from '../../shared/farm.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
@@ -79,8 +79,14 @@ export default function create() {
     return true;
   }
   function stopHand(msg) { if (!W) return; W = null; call('player', 'setAction', null); if (msg) toast(msg, 'info'); }
+  // פונים אל השדה ולא עובדים בגב אליו: הנקודה הקרובה בתוך השדה, חצי שנייה של פנייה
+  function faceField(w, dt) {
+    const p = plotById(w.id); if (!p || w.t > 0.8) return;
+    const u = Math.max(p.u0 + 1.5, Math.min(p.u1 - 1.5, P.u)), v = Math.max(p.v0 + 1.5, Math.min(p.v1 - 1.5, P.v)), q = farmW(u, v), dx = q[0] - P.x, dz = q[1] - P.z; if (dx * dx + dz * dz < 0.25) return;
+    const d = Math.atan2(Math.sin(Math.atan2(dx, -dz) - P.heading), Math.cos(Math.atan2(dx, -dz) - P.heading)); if (Math.abs(d) > 0.05) call('player', 'turn', P.heading + Math.max(-6 * dt, Math.min(6 * dt, d)));
+  }
   function stepHand(dt) {
-    const w = W, inp = ctx.input;
+    const w = W, inp = ctx.input; faceField(w, dt);
     if (!P.foot || Math.hypot(P.x - w.x, P.z - w.z) > 2 || (w.t > 0.25 && (inp.pressed('up') || inp.pressed('down') || inp.pressed('left') || inp.pressed('right')))) {
       const s = R.get(w.id); stopHand(s && s.op ? `${OP_NAME[w.kind]} הופסקה — אפשר להמשיך מאותו מקום` : null); return;
     }

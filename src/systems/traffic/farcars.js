@@ -367,7 +367,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const P = lg.attributes.position, G = lg.attributes.aGrp;
     for (let i = 0; i < P.count; i++) {
       if ((i & 255) === 255) yield;
-      const g = Math.round(G.getX(i)), z = P.getZ(i);
+      const g = Math.round(G.getX(i) % 100), z = P.getZ(i);
       if (!(g === 0 && z < 0) && !(g === 1 && z > 0)) continue;
       const x = Math.abs(P.getX(i)), y = P.getY(i), e = lb[g];
       if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y;
