@@ -62,7 +62,7 @@ export function createHelp(U, env) {
 
   // ===== השורה הקבועה =====
   // בתוך מבנה (כל סוג): אין רכב להיכנס אליו ואין צופר — רק הליכה, פעולה והדלת
-  const aloft = () => { try { const R = ctx.api('city').rooms(); return !!R && /^up_/.test(R.building() || ''); } catch { return false; } }; // קומה שעלו אליה במעלית: אין בה דלת לרחוב
+  const aloft = () => { try { const R = api('city', 'rooms'); return !!R && /^up_/.test(R.building() || ''); } catch { return false; } }; // קומה שעלו אליה במעלית: אין בה דלת לרחוב
   const inRoom = () => {
     for (const k of ['rooms', 'inside', 'mall', 'terminal', 'skytower', 'synagogue']) { const R = api('city', k); try { if (R && R.inside && R.inside() === true) return true; } catch { /* */ } }
     const G = api('growth', 'interior'); return !!(G && G.inside && G.inside() === true);
