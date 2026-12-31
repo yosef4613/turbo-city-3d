@@ -5,6 +5,7 @@
 // למסך נעלמת בבת אחת.
 // הגודל — לפי העולם, עם רצפה (פנס רחוק נשאר נקודה יציבה, חלשה יותר) ותקרה בפיקסלים (מילוי). בדיקת עומק רגילה.
 import * as THREE from 'three';
+import { GRID_U, GRID_GLSL } from '../../shared/grid.js';
 
 const VERT = /* glsl */`
 #include <common>
@@ -14,7 +15,7 @@ attribute vec3 iCol;
 attribute vec2 iDir;   // הכיוון שממנו רואים את האור (רמזור); 0 — לכל הכיוונים
 uniform vec4 uView;    // חצי גובה המסך (פיקסלים), camera.far, צפיפות הערפל, אובך (0..1)
 uniform float uGain;
-varying vec2 vQ; varying vec3 vC; varying float vHaze;
+${GRID_GLSL}varying vec2 vQ; varying vec3 vC; varying float vHaze;
 void main() {
 	vQ = position.xy; vC = vec3( 0.0 ); vHaze = uView.w;
 	gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
@@ -24,7 +25,8 @@ void main() {
 		vec4 mv = viewMatrix * vec4( iPos.xyz, 1.0 );
 		float R = iPos.w * ( 1.0 + 0.8 * uView.w );
 		float a = smoothstep( 2.0, 9.0, d ) * ( 1.0 - smoothstep( uView.y * 0.6, uView.y * 0.96, d ) );
-		if ( dot( iDir, iDir ) > 0.0 ) a *= smoothstep( 0.05, 0.6, dot( normalize( toCam.xz ), iDir ) );
+		if ( dot( iDir, iDir ) > 0.0 ) a *= smoothstep( 0.05, 0.6, dot( normalize( toCam.xz ), iDir ) ); // רמזורים: סוללה, גם בהפסקת חשמל
+		else a *= gridPw( iPos.xz );
 		// האובך בולע חלק מהאור, אבל מקור אור נראה דרכו הרבה יותר רחוק מקיר
 		float fd = d * uView.z;
 		a *= exp( - fd * fd * 0.35 );
@@ -92,7 +94,7 @@ export function buildHalos(lamps, signals) {
   g.setAttribute('iDir', aDir);
   g.instanceCount = 0;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-  const uniforms = { uView: { value: new THREE.Vector4(270, 1000, 0, 0) }, uGain: { value: 0 } };
+  const uniforms = { uView: { value: new THREE.Vector4(270, 1000, 0, 0) }, uGain: { value: 0 }, uGrid: GRID_U.uGrid, uGridOn: GRID_U.uGridOn };
   const mat = new THREE.ShaderMaterial({
     // ערבוב "screen" (ולא חיבור): שורת פנסים ארוכה בערפל לא נערמת לכתם לבן (הקנבס, low)
     name: 'city-halos', uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false, toneMapped: false,

@@ -1230,6 +1230,20 @@
      "max": 0.3,
      "label": "בלי תקלה"
     }
+   },
+   "loco": {
+    "name": "נהג קטר",
+    "rate": 260,
+    "unlock": "jobs:loco",
+    "time": {
+     "base": 60,
+     "perMeter": 0.1
+    },
+    "bonus": {
+     "kind": "gentle",
+     "max": 0.3,
+     "label": "בלי טלטלות"
+    }
    }
   },
   "alias": {

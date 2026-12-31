@@ -6,19 +6,20 @@
 // סיבוב y, זוהר) → ידית (להסתרה); finish() → הרשת; redraw(תא) — ציור מחדש (טעינת מותגים).
 import * as THREE from 'three';
 import { U } from './materials.js';
+import { GRID_U, GRID_GLSL } from '../../shared/grid.js';
 
 // חומר שלטים: map = emissiveMap = האטלס, הזוהר לקודקוד (aEm.x + aEm.y × לילה; הלילה — U.uNight של העיר).
 // alphaTest — שלט עם פינות שקופות (המוסך) בלי מעבר שקוף. משותף לכל רשתות השלטים של העיר (אותה תוכנית).
 export function signMaterial(map, opts = {}) {
   const m = new THREE.MeshStandardMaterial(Object.assign({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1, roughness: 0.55, metalness: 0.05, alphaTest: 0.5 }, opts));
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uSignNight = U.uNight;
-    sh.vertexShader = 'attribute vec2 aEm;\nvarying float vEm;\nuniform float uSignNight;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEm = aEm.x + aEm.y * uSignNight;');
+    sh.uniforms.uSignNight = U.uNight; sh.uniforms.uGrid = GRID_U.uGrid; sh.uniforms.uGridOn = GRID_U.uGridOn;
+    sh.vertexShader = 'attribute vec2 aEm;\nvarying float vEm;\nuniform float uSignNight;\n' + GRID_GLSL + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEm = aEm.x + aEm.y * uSignNight;\nif (uGridOn > 0.5) vEm *= mix(1.0, 0.03 + 0.97 * gridPw((modelMatrix * vec4(position, 1.0)).xz), uSignNight);');
     sh.fragmentShader = 'varying float vEm;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vEm;');
   };
-  m.customProgramCacheKey = () => 'tc3d-sign-em';
+  m.customProgramCacheKey = () => 'tc3d-sign-em-2';
   return m;
 }
 

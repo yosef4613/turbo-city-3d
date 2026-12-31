@@ -39,6 +39,7 @@ import { createRockslide } from './rockslide.js';
 import { sliced, breathe } from '../../shared/slice.js';
 import { textureSteps, uploadGeometry } from '../../core/interior_loader.js';
 import { createOcclusion, cellSet } from './occlusion.js';
+import { GRID } from '../../shared/grid.js';
 import { createStaticCull } from './static_cull.js';
 
 const TILE = 500;
@@ -628,6 +629,7 @@ export default function create() {
       const vi = bvhIndex[hit.faceIndex * 3];
       return { point: { x: hit.point.x, y: hit.point.y, z: hit.point.z }, normal: { x: n.x, y: n.y, z: n.z }, id: bvhIds[vi], distance: hit.distance };
     },
+    grid: () => GRID, // רשת החשמל לפי רובע (grid.js): set(i, 0..1, sec) · all · reset — m54
     lampUniforms: () => (fb ? null : U), // שדה האור של פנסי הרחוב (lamps.js) — לטיפות הגשם של render
     roadHeightFn: () => api.heightOnRoad, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js)
     heightOnRoad(x, z) {
@@ -1670,7 +1672,7 @@ export default function create() {
     update(dt) {
       if (fb) return;
       tick++;
-      props.step(dt);
+      props.step(dt); GRID.step(dt);
       if (surface && tick % 6 === 0) {
         const P = ctx.api('player'), q = P && P.position && P.position();
         if (q && Number.isFinite(q.x)) surface.follow(q.x, q.z);

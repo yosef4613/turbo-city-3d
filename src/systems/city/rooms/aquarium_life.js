@@ -111,7 +111,7 @@ export async function createLife(R, places, bases) {
   { const RM = R.api('city').rooms(), rd = R.api('render'); for (const o of pend) { try { if (rd.prepare) await rd.prepare(o, { layer: RM.layer }); } catch { /* יתקמפל בציור הראשון */ } if (R.dead) break; o.visible = true; } }
   const dens = U.uDens.value, torch = U.uTorch.value; let time = 0; plaques(); L.ready = true;
   L.step = (dt) => {
-    time += dt; const S = new Set(R.see()), on = S.has('lobby') || S.has('tunnel') || S.has('bend'); U.uT.value = time; U.uDay.value = 1; U.uTorch.value = 0; U.uDens.value = 0.026; mat.userData.time.value = time % 1000; mat.userData.glow.value = 0.05;
+    time += dt; const S = new Set(R.see()), on = S.has('lobby') || S.has('tunnel') || S.has('bend'); U.uT.value = time; U.uDay.value += ((R.hasPower() ? 1 : 0.16) - U.uDay.value) * Math.min(1, dt * 1.4); /* r9: בלי חשמל גם המים חשוכים */ U.uTorch.value = 0; U.uDens.value = 0.026; mat.userData.time.value = time % 1000; mat.userData.glow.value = 0.05;
     if (L.feed > 0) L.feed = Math.max(0, L.feed - dt * 0.14); if (L.pfeed > 0) L.pfeed -= dt; if (L.puff > 0) L.puff -= dt; sea.visible = on; if (on) swimSea(dt, time);
     for (const t of tanks) if (S.has(t.f.hall === 'lake' ? 'lake' : 'sea')) { if (t.f.hall === 'column') swimColumn(t, dt, time); else swimTank(t, dt, time); } if (S.has('penguin')) penguins(dt, time);
   };
