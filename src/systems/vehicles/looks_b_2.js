@@ -118,7 +118,7 @@ function g1q4(T, P, N, mat) {
   const c = g1x3(g1sub(P[2], P[0]), g1sub(P[3], P[1])), n0 = N.length === 4 ? N : [N, N, N, N], f = c[0] * n0[0][0] + c[1] * n0[0][1] + c[2] * n0[0][2] >= 0;
   for (const i of f ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) T.vert(P[i][0], P[i][1], P[i][2], n0[i][0], n0[i][1], n0[i][2], mat);
 }
-function g1wrap(h, end) {
+function g1wrap(h, end, e = 0.02) { // e — המרחק שבו נמדד הנורמל: גדול יותר — הצללה חלקה על פגוש צבוע
   const { S, L } = h, fr = end < 0, ref = S.section(fr ? S.dA - S.ra - 0.03 : L - Math.min(0.5, L - S.dB - S.ra - 0.03)).pts, rec = fr ? S.recF : S.recR, K = fr ? S.dA : L - S.dB, C = new Map(), D = (k) => (fr ? k : L - k);
   const X0 = (y) => { for (let i = 4; i < 18; i++) if (y <= ref[i + 1][1]) return y <= ref[i][1] ? ref[i][0] : g1lerp(ref[i][0], ref[i + 1][0], (y - ref[i][1]) / (ref[i + 1][1] - ref[i][1])); return ref[18][0]; };
   const line = (y) => {
@@ -130,7 +130,7 @@ function g1wrap(h, end) {
   const find = (P, c, v) => { let i = 1; while (i < P.length - 1 && P[i][c] < v) i++; const a = P[i - 1], b = P[i], t = Math.max(0, Math.min(1.5, (v - a[c]) / (b[c] - a[c] || 1e-9))); return [0, 1, 2].map((k) => g1lerp(a[k], b[k], t)); };
   const pt = (s, y) => { const q = find(line(y), 2, Math.abs(s)); return [s < 0 ? -q[0] : q[0], y, end * (L / 2 - q[1])]; };
   const M = (s, y, off = 0) => {
-    const p = pt(s, y), n = g1n3(g1x3(g1sub(pt(s + 0.02, y), pt(s - 0.02, y)), g1sub(pt(s, y + 0.012), pt(s, y - 0.012)))), f = n[2] * end + n[0] * Math.sign(s) * 0.5 < 0 ? -1 : 1;
+    const p = pt(s, y), n = g1n3(g1x3(g1sub(pt(s + e, y), pt(s - e, y)), g1sub(pt(s, y + e * 0.6), pt(s, y - e * 0.6)))), f = n[2] * end + n[0] * Math.sign(s) * 0.5 < 0 ? -1 : 1;
     return [p[0] + n[0] * f * off, p[1] + n[1] * f * off, p[2] + n[2] * f * off, n[0] * f, n[1] * f, n[2] * f];
   };
   M.sD = (d, y) => find(line(y), 1, fr ? d : L - d)[2]; M.sX = (x, y) => find(line(y), 0, x)[2]; M.dS = (s, y) => D(find(line(y), 2, s)[1]);
@@ -1060,18 +1060,15 @@ const X2 = {
   g2svc: { car(h) {
     const { B, S, z, level: lv } = h, d = S.k1 + 0.25, y = S.ytop(d) + 0.01;
     // גשר אור כתום
-    if (lv) { g2priv(h, -1); g2far(h, [[-0.62, 0.62, 1.33, 1.68]]); B.lights.box(0, y + 0.07, z(d), 1.28, 0.13, 0.2, { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux }); return; }
+    if (lv) { g8svc(h); B.lights.box(0, y + 0.07, z(d), 1.28, 0.13, 0.2, { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux }); return; }
     B.detail.box(0, y + 0.02, z(d), 1.34, 0.05, 0.24, G2A.black);
     for (const s of [-1, 1]) {
       const a = { c: g2lin('#ff9a10'), mr: [0, 0.1], g: g2LG.aux };
       B.lights.cbox(s * 0.33, y + 0.09, z(d), 0.6, 0.1, 0.2, 0.03, a); h.glows.push({ p: [s * 0.33, y + 0.1, z(d)], n: [0, 1, 0], size: 0.55, g: g2LG.aux, col: '#ffa020', omni: true });
     }
-    g2barn(h, 0.78); g2slide(h, 2.47, 3.6, 0.42, 1.8, 1.13);
+    g8svc(h);
   } },
-  g2custom: { car(h) {
-    if (h.level) { g2priv(h, -1); g2far(h, [[-0.64, 0.64, 1.4, 1.81]]); return; }
-    g2barn(h, 0.8); g2slide(h, 2.5, 3.62, 0.44, 1.92, 1.2);
-  } },
+  g2custom: { car(h) { g8tvan(h); } },
   g2atak: { car(h) {
     const { B, S, sf, level: lv, z, W } = h, FW = [0, 0, -1], bl = lv ? g2f('#0b0c0e') : null, far = lv ? 0.014 : 0;
     h.n0 = B.shell.n; g2tint(h, (d, y, x, y0, nx, d0) => ((lv === 2 ? d0 < 0.7 : d < 0.72) && y > (d < 0.3 ? 1.07 : S.ySh(d) - 0.004) ? g2lin('#0a0b0d') : null)); // מסכה שחורה סביב השמשה
@@ -2243,7 +2240,7 @@ function g8nose(h, F, o) {
       if (i === NU) { const y = g1lerp(o.bot + 0.03, o.ya || 0.7, j / M); return [sx * F.arch(y, 0.016), y, 0.012]; }
       const s = Us[i], t = yT(s), y = j === M ? t : i > (o.k || 5) ? g1lerp(o.bot + 0.03 * (i - (o.k || 5)) / 4, t, (Yv[j] - o.bot) / (Math.max(...Yv) - o.bot + 0.12)) : Yv[j];
       return [sx * s, y, o.out ? o.out(i, j) : i > 6 ? 0.012 : j ? 0.012 : 0.004];
-    }, o.mat || G1PL, { th: 0.06, wall: G1PD, open: 'l', hole: o.hole });
+    }, o.mat || G1PL, { th: 0.06, wall: o.wall || G1PD, open: 'l', hole: o.hole });
     // הפנס
     const sE = F.sD(o.sd[0], o.sd[1]), S1 = [...o.lamp, sE - 0.09, sE], lo = (s) => lY(D(s)) + 0.004, hi = (s) => Math.max(lo(s) + 0.006, top(s) - 0.006), L1 = g1lampBox(h, F, sx, S1, lo, hi, 0.055), E = S1.slice(0, -1), n = E.length - 1;
     g1sheet(DT, L1, n, 1, (i, j) => [E[i], g1lerp(lo(E[i]), hi(E[i]), j ? 0.22 : 0.02), j ? -0.032 : -0.004], G1S);
@@ -2329,21 +2326,23 @@ function g8amb(h) {
 }
 // רמה 2: פנס אחורי משני מרובעים — אחור וצד
 function g8farTail(h, x0, y0, y1) {
-  const { sf, L } = h, c = L / 2 - 0.17;
-  for (const s of [-1, 1]) { const a = sf.R(s * x0, y0)[2] + 0.04, b = sf.R(s * x0, y1)[2] + 0.04, q = Math.abs(sf.S(L - 0.17, y0, s)[0]) + 0.02, r = Math.abs(sf.S(L - 0.17, y1, s)[0]) + 0.02; g1q4(h.B.lights, [[s * x0, y0, a], [s * q, y0, a], [s * r, y1, b], [s * x0, y1, b]], RW1, G1T); g1q4(h.B.lights, [[s * q, y0, c], [s * q, y0, a], [s * r, y1, b], [s * r, y1, c]], [s, 0, 0], G1T); }
+  const { sf, L } = h, c = L / 2 - 0.17, X = (d, y, s) => Math.abs(sf.S(d, y, s)[0]);
+  for (const s of [-1, 1]) { const a = sf.R(s * x0, y0)[2] + 0.045, b = sf.R(s * x0, y1)[2] + 0.045, q = X(L - 0.17, y0, s) - 0.012, r = X(L - 0.17, y1, s) - 0.012, Q = X(L - 0.17, y0, s) + 0.032, W = X(L - 0.17, y1, s) + 0.032; g1q4(h.B.lights, [[s * x0, y0, a], [s * q, y0, a - 0.02], [s * r, y1, b - 0.02], [s * x0, y1, b]], RW1, G1T); g1q4(h.B.lights, [[s * Q, y0, c], [s * q, y0, a - 0.02], [s * r, y1, b - 0.02], [s * W, y1, c]], [s, 0, 0], G1T); }
+}
+// סבכה, פסים ופתחים מרחוק: לוח רציף אחד לרוחב כל החזית (בלי תפר באמצע). Q: [חומר, [חצי רוחב, y] למטה, [חצי רוחב, y] למעלה, 1 / 2 — רק ברמה הזאת]
+function g8farFace(h, Q) {
+  const H = h.level === 1, FQ = (x, y, o) => { const p = h.sf.F(x, y); return [p[0], p[1], p[2] - o]; };
+  Q.forEach(([m, [a, y0], [b, y1], only], k) => { if (H ? only !== 2 : only !== 1) patch(m.g != null ? h.B.lights : h.B.shell, (u, v) => FQ((u * 2 - 1) * g1lerp(a, b, v), g1lerp(y0, y1, v), (H ? 0.034 : 0.058) + k * 0.006), H ? 6 : 4, y1 - y0 > 0.2 ? (H ? 4 : 2) : 1, 0, { m: 0, ...m }, FW1); });
 }
 function g8ambFar(h) {
-  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, mid, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, top = (x, y, d) => 1.085 + 0.16 * d - y, F5 = (x, y, d) => 0.7 - d, lc = (x, y, d) => y - 0.66 - 0.75 * d;
+  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, top = (x, y, d) => 1.085 + 0.16 * d - y, F5 = (x, y, d) => 0.7 - d, lc = (x, y, d) => y - 0.66 - 0.75 * d;
   cut(0.3, [0.45, 0.835], [L - 0.14, 0.53]); paint([
     ...(H ? [[G1W, [F5, (x) => x - 0.56, top, (x, y, d) => y - 1.05 - 0.16 * d, lc]]] : []),
     [G1FL, [F5, (x) => x - 0.56, top, (x, y) => y - 0.835, lc]],
-    ...(H ? [[G1FS, [F5, (x, y) => y - 0.93, (x, y) => 0.965 - y, (x) => 0.48 - x]]] : []),
-    [G1FK, [F5, (x, y) => y - 0.68, top, (x, y) => 0.4 + 0.36 * (y - 0.68) - x]],
     ...(H ? [[G1T, [(x, y, d) => d - L + 0.3, (x) => x - 0.87, (x, y) => y - 1.0, (x, y) => 1.56 - y]]] : []),
   ]);
   if (!H) g8farTail(h, 0.87, 1.0, 1.56);
-  if (H) { mid(0.69, 0.925); mid(0.97, 1.07); } else mid(0.69, 1.07);
-  arch();
+  g8farFace(h, [[G1FK, [0.4, 0.68], [0.53, 1.06]], [G1FS, [0.44, 0.77], [0.445, 0.8], 1], [G1FS, [0.49, 0.93], [0.5, 0.96], 1]]); arch();
   for (const s of [-1, 1]) {
     const p = sf.S(1.56, 1.55, s); g1farMir(h, s, p[0] + s * 0.18, 1.67, p[2] + 0.02, 0.19, 0.33, 0.14, P);
     if (H) quad(B.shell, side(s), [[2.12, 1.47], [2.42, 1.47], [2.42, 2.1], [2.27, 2.1]], 0.012, G1P, 1, [s, 0, 0]);
@@ -2352,6 +2351,157 @@ function g8ambFar(h) {
     if (H) { const q = sf.R(s * 0.66, 2.68); B.lights.box(q[0], 2.68, q[2] + 0.02, 0.24, 0.08, 0.05, g5sir(s)); }
   }
   if (H) { plate(); for (const x of [0, -0.79, 0.79]) quad(B.shell, RR, [[x - 0.006, 0.56], [x + 0.006, 0.56], [x + 0.006, 2.5], [x - 0.006, 2.5]], 0.024, K, 1, RW1); g1plateR(h, -0.4, 0.01); }
+}
+// דלתות אחוריות של ואן: חלונות מעוגלים (win: [x0, x1, y0, y1, r]), צירים, לוחית בשקע (pc) וידית. מחזירה at של מישור הדלת
+function g8back(h, o) {
+  const P = h.B.shell, pl = (y) => h.L / 2 - h.sf.R(0.3, y)[2], at = g1doors(h, { x: 0, x1: o.x1, y0: o.y0, y1: o.y1, pl: o.pl.map((y) => [y, pl(y) - 0.005]), sn: 12, hinges: [] }), M = (a, b, q) => [...at(q)(a, b), 0, 0.03, 1], [x0, x1, y0, y1, r] = o.win;
+  const G = (s, e, q, T, m) => { const k = r + e, a = y0 - e, b = y1 + e, Y = [a, a + k * 0.3, a + k, b - k, b - k * 0.3, b], I = [k, k * 0.3, 0, 0, k * 0.3, k]; g1sheet(T, M, 1, 5, (i, j) => [s * (i ? x1 + e - I[j] : x0 - e + I[j]), Y[j], q], m); };
+  for (const s of [-1, 1]) { G(s, 0.022, 0.0045, P, G1K); G(s, 0, 0.0095, o.glass ? h.B.glass : P, o.glass || G8FR); }
+  g1hinges(h, at, o.x1, o.hy, G1D); g1plateBox(h, at, o.pc, h.info.ds.lamp.pr);
+  const p = at(0)(0.14, o.hd); h.B.detail.cbox(0.14, o.hd, p[2] + 0.018, 0.19, 0.045, 0.034, 0.012, G1D);
+  return at;
+}
+// רמות 1–2 לכל המשפחה. o { tY, lc, lmin, x0, ld, cut: [y, קדמי, אחורי], front: אזורים נוספים, tail: [x, y0, y1], mir: [d, y, w, hh], win: [d0, d1, y0, y1], rw: [x0, x1, y0, y1, חומר], x1, y0, y1, pc }
+function g8far(h, o) {
+  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 };
+  const F5 = (x, y, d) => (o.ld || 0.7) - d, top = (x, y, d) => o.tY(d) + 0.012 - y, lc = (x, y, d) => y - o.lc(d), out = (x) => x - o.x0;
+  cut(...o.cut); paint([...(o.drl && H ? [[G1W, [F5, out, ...o.drl, top, lc]]] : []), [G1FL, [F5, out, top, (x, y) => y - o.lmin, lc]], ...(o.front || []).filter((q) => H || !q[2]).map((q) => [q[0], [F5, ...q[1]]]), ...(H ? [[G1T, [(x, y, d) => d - L + 0.3, (x) => x - o.tail[0], (x, y) => y - o.tail[1], (x, y) => o.tail[2] - y]]] : [])]);
+  if (!H) g8farTail(h, ...o.tail);
+  g8farFace(h, o.quads); arch();
+  for (const s of [-1, 1]) {
+    const [d, y, w, hh] = o.mir, p = sf.S(d, y, s); g1farMir(h, s, p[0] + s * (w / 2 + 0.08), y + hh / 2, p[2] + 0.02, w, hh, 0.14, P);
+    if (H) quad(B.shell, side(s), o.dw, 0.012, G1P, 1, [s, 0, 0]);
+    if (o.win) { const [a, b, c, e] = o.win; quad(B.shell, side(s), [[a, c], [b, c], [b, e], [a, e]], 0.016, G8FD, 1, [s, 0, 0]); }
+    const [a, b, c, e, m] = o.rw; quad(B.shell, RR, [[s * a, c], [s * b, c], [s * b, e], [s * a, e]], H ? 0.03 : 0.06, m || K, 1, RW1);
+  }
+  if (H) { plate(); for (const x of [0, -o.x1, o.x1]) quad(B.shell, RR, [[x - 0.006, o.y0], [x + 0.006, o.y0], [x + 0.006, o.y1], [x - 0.006, o.y1]], 0.024, K, 1, RW1); g1plateR(h, o.pc, 0.01); }
+}
+const G8PW = { c: G1PD.c, m: 0 };
+// ---- ואן השירות: אף סגור, פס אור מפנס לפנס, פתח אוויר נמוך ורחב, פגוש בצבע הרכב ----
+const G8S = { tY: (d) => 0.985 + 0.14 * d, lc: (d) => 0.70 + 0.6 * d, lmin: 0.845 };
+function g8svc(h) {
+  const { B, S, level } = h, P = B.shell, DT = B.detail, sides = [-1, 1];
+  if (level) {
+    g8far(h, { ...G8S, x0: 0.5, ld: 0.62, cut: [0.3, [0.2, 0.3], [h.L - 0.16, 0.5]], drl: [(x, y) => 0.885 - y], quads: [[G1FK, [0.52, 0.845], [0.52, 0.92]], [G1W, [0.54, 0.855], [0.54, 0.885]], [G1FK, [0.69, 0.33], [0.69, 0.5]], [G1P, [0.07, 0.5], [0.07, 0.845], 2]],
+      tail: [0.84, 0.92, 1.6], mir: [1.5, 1.22, 0.19, 0.2], dw: [[2.08, 1.18], [2.4, 1.18], [2.4, 1.7], [2.2, 1.7]], rw: [0.05, 0.66, 1.22, 1.7], x1: 0.75, y0: 0.52, y1: 1.86, pc: -0.36 });
+    return;
+  }
+  const F = g1wrap(h, -1, 0.09), R = g1wrap(h, 1), arc = g1arcX(S);
+  const { top } = g8nose(h, F, { ...G8S, ld: 0.62, bY: (d) => 0.88 - 0.55 * (d - 0.4), bot: 0.27, sill: 0.36, sd: [0.61, 1.07], ya: 0.66, T: P, mat: G1P, wall: G8PW, k: 5,
+    Us: [0, 0.25, 0.5, 0.7, 0.8, 0.94, 1.04, 1.13, 1.22, 1.32], Yv: [0.27, 0.33, 0.5, 0.545], yT: () => 0.845, hole: (i, j) => j === 1 && (i < 3 || i === 4), out: (i, j) => (j ? 0.008 : 0.002),
+    lamp: [0.51, 0.62, 0.76, 0.88, 0.98, 1.07], lens: [0.55, 0.83, 0.22, 0.86],
+    drl: (M, sx, lo, hi, S1, sE) => { g1ribbon(B.lights, M, [0.51, 0.7, 0.9, 1.05, sE - 0.1].map((s) => [s, lo(s) + 0.02]), 0.022, -0.006, G1W, { th: 0.02 }); g1ribbon(B.lights, M, [0.9, 1.02, sE - 0.12].map((s) => [s, hi(s) - 0.02]), 0.02, -0.012, g1amb(sx)); } });
+  // פס שחור ובתוכו פס אור בין הפנסים, ומעליו שפת מכסה המנוע
+  g1sheet(P, F, 6, 1, (i, j) => [g1lerp(-0.51, 0.51, i / 6), j ? 0.915 : 0.838, -0.012], G1K); g1ribbon(B.lights, F, [-0.51, -0.26, 0, 0.26, 0.51].map((s) => [s, 0.869]), 0.022, -0.006, G1W, { th: 0.01 });
+  { const X = [-0.505, -0.3, 0, 0.3, 0.505]; g1sheet(P, F, 4, 1, (i, j) => [X[i], j ? top(Math.abs(X[i])) - 0.003 : 0.905, 0.003], G1P, { th: 0.05 }); }
+  for (const y of [0.372, 0.415, 0.458]) g1sheet(DT, F, 6, 1, (i, j) => [g1lerp(-0.69, 0.69, i / 6), y - 0.01 + j * 0.02, j ? -0.012 : -0.03], G1R, { th: 0.02, open: 'lr' });
+  { const X = [-1.13, -1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0, 1.13]; g1sheet(DT, F, 8, 1, (i, j) => [X[i], 0.258 + j * 0.055, 0.018], G1PL, { th: 0.04 }); } // שפה תחתונה
+  for (const sx of sides) { const f = F(sx * 0.87, 0.415, -0.03), n = f.slice(3); g1disc(DT, f, n, 0.045, G1PL, 10, 0.03); g1disc(B.lights, f.map((v, k) => (k < 3 ? v - n[k] * 0.004 : v)), n, 0.031, { c: lin('#c8d0d6'), mr: [0.4, 0.06], g: LG.head }, 10); }
+  // ---------- הצד ----------
+  for (const sx of sides) {
+    const M = g1flank(h, sx), y0 = 0.44, y1 = 0.55, st = (a, b, n) => g1strip(h, sx, [[y0, ...[a, b].map((f) => (typeof f === 'number' ? f : f[0]))], [y1, ...[a, b].map((f) => (typeof f === 'number' ? f : f[1]))]], n, { off: 0.014, mat: G1D }), A = (k) => [arc(y0, k), arc(y1, k)];
+    st(A(2), 2.44, 1); st(2.455, 3.6, 1); st(3.615, A(-1), 1); st(A(1), 4.82, 1);
+    g1dent(P, M, g1round([[3.585, 1.78], [2.55, 1.78, 0.08], [2.55, 1.22, 0.08], [3.585, 1.22]], 3, 0.36, 1), 0.04, { off: 0.0055 });
+    g1dent(P, M, g1round([[3.625, 1.22], [4.78, 1.22, 0.1], [4.7, 1.76, 0.12], [3.625, 1.78]], 3, 0.36, 1), 0.04, { off: 0.0055 });
+    g1slide(h, sx, { d0: 2.447, d1: 3.605, y0: 0.42, yb: 1.16, y1: 1.84, ys: [0.55, 0.75, 0.95, 1.12, 1.3, 1.5, 1.7], sill: 1, ...(sx > 0 && { rail: [3.63, 4.72, 1.14] }), handle: [2.68, 0.98] });
+    g1seam(h, sx, [[2.447, 1.84], [3.0, 1.845], [3.605, 1.845]], 0.008); g1handleS(h, sx, 2.24, 0.98, 0.22);
+    g1window(h, sx, [[1.175, 1.9], [1.19, 2.03], [1.22, 2.12], [1.285, 2.17], [1.4, 2.185], [1.55, 2.18], [1.635, 2.165], [1.685, 2.12], [1.702, 2.04]], 2.39);
+    g1sheet(P, M, 1, 1, (i, j) => [4.86 + i * 0.08, 0.86 + j * 0.03, 0.006], { c: lin('#8a1015'), m: 0 });
+  }
+  g1mirrorV(h, { d: 1.52, y: 1.21, w: 0.2, hh: 0.2, dep: 0.13, gap: 0.06, one: 1, sail: [[1.172, 1.39, 1.62], [1.27, 1.42, 1.58], [1.37, 1.47, 1.52]] });
+  // ---------- האחור ----------
+  const at = g8back(h, { x1: 0.75, y0: 0.52, y1: 1.86, pl: [0.52, 0.66, 0.8, 1.1, 1.16, 1.25, 1.6, 1.9], win: [0.05, 0.66, 1.22, 1.7, 0.05], glass: { t: 2 }, hy: [0.72, 1.1, 1.72], pc: -0.36, hd: 1.0 });
+  g5decal(B.lights, 'svc', (u, v, o) => at(o)(u, v), 0.13, 0.69, 0.68, 0.815, 0.009);
+  g8tail(h, R, [0.84, 0.965], 0.92, 1.6, [[1.2, 1.58, G1T], [1.07, 1.185, 'amb'], [0.94, 1.055, G1REV]], [[0.5, 1.22], [0.5, 1.4], [0.5, 1.56]]);
+  g1rearBumper(h, R, [0, 0.4, 0.76, 0.83, 0.94, 1.04, 1.16, 1.28], (s) => (s < 0.78 ? 0.5 : 0.72), (s) => (s < 1.1 ? 0.27 : 0.4), (s) => (s < 0.78 ? 0.07 : s < 0.87 ? 0.05 : 0.042), [0.42, 0.7]);
+  for (const s of sides) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.72 : 0.54), 0.355 + j * 0.033, 0.075], G1REF);
+}
+// ---- ואן טורבו: פנסים דקים שנמשכים על הכנף, סבכה טרפז שחורה מתחת לפס בהיר, חריצי אור אנכיים בפגוש, פתח תחתון רחב ----
+const G8V = { tY: (d) => 0.99 + 0.14 * d, lc: (d) => 0.715 + 0.55 * d, lmin: 0.875 };
+function g8tvan(h) {
+  const { B, S, level, L } = h, P = B.shell, DT = B.detail, sides = [-1, 1];
+  if (level) {
+    g8far(h, { ...G8V, x0: 0.5, ld: 0.67, drl: [(x, y, d) => y - 0.965 - 0.14 * d], cut: [0.3, [0.2, 0.3], [L - 0.16, 0.5]], front: [[G1W, [(x) => x - 0.775, (x) => 0.815 - x, (x, y) => y - 0.36, (x, y) => 0.55 - y]]], quads: [[G1FK, [0.42, 0.59], [0.515, 0.97]], [G1FK, [0.62, 0.33], [0.62, 0.43]], [G1FS, [0.51, 0.95], [0.51, 0.975], 1]],
+      tail: [0.85, 0.96, 1.76], mir: [1.52, 1.29, 0.2, 0.21], dw: [[2.12, 1.25], [2.43, 1.25], [2.43, 1.78], [2.24, 1.78]], rw: [0.05, 0.68, 1.3, 1.84], x1: 0.77, y0: 0.54, y1: 1.98, pc: -0.36 });
+    return;
+  }
+  const F = g1wrap(h, -1, 0.09), R = g1wrap(h, 1), arc = g1arcX(S);
+  const { top } = g8nose(h, F, { ...G8V, ld: 0.67, bY: (d) => 0.9 - 0.55 * (d - 0.4), bot: 0.28, sill: 0.37, sd: [0.65, 1.08], ya: 0.68, T: P, mat: G1P, wall: G8PW, k: 6,
+    Us: [0, 0.22, 0.42, 0.5, 0.63, 0.79, 0.9, 1.0, 1.1, 1.22, 1.34], Yv: [0.28, 0.335, 0.44, 0.572], yT: (s) => (s <= 0.42 ? 0.585 : g1lerp(0.585, 0.875, (s - 0.42) / 0.08)), hole: (i, j) => (j === 1 && i < 4) || (i === 5 && (j === 1 || j === 2)), out: (i, j) => (j ? 0.008 : 0.002),
+    lamp: [0.51, 0.62, 0.76, 0.9, 1.0, 1.1], lens: [0.6, 0.86, 0.08, 0.76],
+    drl: (M, sx, lo, hi, S1, sE) => { g1ribbon(B.lights, M, [[0.525, lo(0.525) + 0.02], ...[0.54, 0.7, 0.88, 1.05, sE - 0.1].map((s) => [s, hi(s) - 0.016])], 0.022, -0.006, G1W, { th: 0.02 }); g1ribbon(B.lights, M, [0.94, 1.06, sE - 0.12].map((s) => [s, lo(s) + 0.02]), 0.018, -0.012, g1amb(sx)); } });
+  // ---------- הסבכה: לוחיות מדורגות, מסגרת שחורה, פס בהיר למעלה ----------
+  const ed = (y) => 0.415 + 0.27 * (y - 0.6);
+  for (let k = 0; k < 7; k++) { const y = 0.615 + k * 0.052, w = ed(y), n = 6; for (let i = 0; i < n; i++) { const a = -w + (2 * w * (i + (k % 2) * 0.5)) / n, b = Math.min(w, a + (2 * w) / n - 0.016); if (b - a > 0.02) g1sheet(DT, F, 1, 1, (p, j) => [p ? b : a, y - 0.004 + j * 0.034, j ? -0.012 : -0.034], G1R); } }
+  { const U = [[0.505, 0.97], [0.495, 0.86], [0.455, 0.7], [0.42, 0.6], [0.2, 0.592]]; g1ribbon(P, F, [...U, [0, 0.592], ...U.slice().reverse().map(([s, y]) => [-s, y])], 0.024, 0.011, G1K, { th: 0.05, open: 'lr' }); }
+  g1sheet(DT, F, 8, 1, (i, j) => [g1lerp(-0.51, 0.51, i / 8), 0.95 + j * 0.02, 0.008], G1S, { th: 0.03 });
+  { const X = [-0.51, -0.3, 0, 0.3, 0.51]; g1sheet(P, F, 4, 1, (i, j) => [X[i], j ? top(Math.abs(X[i])) - 0.003 : 0.972, 0.003], G1P, { th: 0.05 }); }
+  for (const y of [0.37, 0.405]) g1sheet(DT, F, 6, 1, (i, j) => [g1lerp(-0.62, 0.62, i / 6), y - 0.008 + j * 0.016, -0.015], G1R, { th: 0.02, open: 'lr' });
+  { const X = [-1.1, -1.0, -0.7, -0.35, 0, 0.35, 0.7, 1.0, 1.1]; g1sheet(DT, F, 8, 1, (i, j) => [X[i], 0.268 + j * 0.05, 0.02], G1D, { th: 0.04 }); }
+  for (const sx of sides) g1ribbon(B.lights, F, [[sx * 0.83, 0.36], [sx * 0.835, 0.46], [sx * 0.86, 0.55]], 0.03, -0.01, G1W, { th: 0.02 });
+  // ---------- הצד: קו כתף רציף, חיפוי שחור נמוך ----------
+  for (const sx of sides) {
+    const M = g1flank(h, sx), y0 = 0.4, y1 = 0.47, st = (a, b, n) => g1strip(h, sx, [[y0, ...[a, b].map((f) => (typeof f === 'number' ? f : f[0]))], [y1, ...[a, b].map((f) => (typeof f === 'number' ? f : f[1]))]], n, { off: 0.016, mat: G1D }), A = (k) => [arc(y0, k), arc(y1, k)];
+    st(A(2), A(-1), 3); st(A(1), 4.86, 1);
+    const yc = (d) => 0.99 + 0.02 * (d - 1.4); for (const [a, b, f] of [[1.42, 2.44, [0, 1]], [2.49, 3.6, [1, 1]], [3.64, 4.9, [1, 0]]]) g1dent(P, M, [0, 1, 2, 3].map((k) => { const d = g1lerp(a, b, k / 3); return [d, yc(d)]; }), 0.05, { k: -0.3, fade: f, off: 0.0055 });
+    g1dent(P, M, g1round([[3.6, 1.92], [2.6, 1.92, 0.08], [2.6, 1.3, 0.08], [3.6, 1.3]], 3, 0.36, 1), 0.04, { off: 0.0055 });
+    g1dent(P, M, g1round([[3.64, 1.3], [4.9, 1.3, 0.1], [4.84, 1.92, 0.12], [3.64, 1.92]], 3, 0.36, 1), 0.04, { off: 0.0055 });
+    g1slide(h, sx, { d0: 2.477, d1: 3.62, y0: 0.466, yb: 1.22, y1: 1.98, ys: [0.6, 0.75, 0.9, 1.0, 1.12, 1.24, 1.4, 1.6, 1.8], sill: 1, ...(sx > 0 && { rail: [3.65, 4.78, 1.2] }), handle: [2.7, 1.1] });
+    g1seam(h, sx, [[2.477, 1.98], [3.0, 1.985], [3.62, 1.985]], 0.008); g1handleS(h, sx, 2.27, 1.1, 0.22);
+    g1window(h, sx, [[1.245, 1.92], [1.26, 2.05], [1.295, 2.14], [1.36, 2.19], [1.48, 2.205], [1.63, 2.2], [1.715, 2.185], [1.762, 2.14], [1.782, 2.06]], 2.42);
+  }
+  g1mirrorV(h, { d: 1.55, y: 1.28, w: 0.21, hh: 0.21, dep: 0.13, gap: 0.06, one: 1, sail: [[1.245, 1.42, 1.66], [1.34, 1.46, 1.62], [1.45, 1.52, 1.57]] });
+  // ---------- האחור ----------
+  const at = g8back(h, { x1: 0.77, y0: 0.54, y1: 1.98, pl: [0.54, 0.68, 0.8, 1.1, 1.2, 1.26, 1.7, 2.02], win: [0.05, 0.68, 1.3, 1.84, 0.05], glass: { t: 2 }, hy: [0.76, 1.18, 1.86], pc: 0.36, hd: 1.08 });
+  g5decal(B.lights, 'turboRear', (u, v, o) => at(o)(u, v), -0.7, -0.08, 0.72, 1.03, 0.009);
+  g8tail(h, R, [0.86, 0.985], 0.96, 1.78, [[1.2, 1.76, G1T], [1.09, 1.185, 'amb'], [0.98, 1.075, G1REV]], [[0.5, 1.22], [0.5, 1.48], [0.5, 1.735]]);
+  g1rearBumper(h, R, [0, 0.4, 0.78, 0.85, 0.96, 1.06, 1.18, 1.3], (s) => (s < 0.8 ? 0.52 : 0.66), (s) => (s < 1.1 ? 0.28 : 0.42), (s) => (s < 0.8 ? 0.06 : s < 0.9 ? 0.05 : 0.042), [0.44, 0.64], G1D);
+  for (const s of sides) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.74 : 0.56), 0.36 + j * 0.033, 0.066], G1REF);
+}
+// ---- אמבולנס טורבו: סבכת משושה גבוהה עם שלושה פסים בהירים, פנסים גבוהים שמטפסים על הכנף, פגוש אפור, יחידת מיזוג ופסי אורות על הגג ----
+const G8TA = { tY: (d) => 1.0 + 0.36 * d, lc: (d) => 0.5 + 1.3 * d, lmin: 0.795 };
+function g8tamb(h) {
+  const { B, S, level, L, glows } = h, P = B.shell, DT = B.detail, sides = [-1, 1];
+  if (level) {
+    g8far(h, { ...G8TA, x0: 0.53, ld: 0.54, drl: [(x, y, d) => y - 0.975 - 0.36 * d], cut: [0.3, [0.42, 0.795], [L - 0.16, 0.53]], quads: [[G1FK, [0.36, 0.585], [0.45, 0.8]], [G1FK, [0.45, 0.8], [0.4, 1.0]], [G1FS, [0.4, 0.68], [0.41, 0.71], 1], [G1FS, [0.43, 0.85], [0.42, 0.88], 1]],
+      tail: [0.87, 0.95, 1.7], mir: [1.52, 1.45, 0.2, 0.34], dw: [[2.06, 1.44], [2.38, 1.44], [2.38, 2.04], [2.2, 2.04]], win: [2.78, 3.6, 1.56, 2.04], rw: [0.1, 0.69, 1.5, 2.06, G8FD], x1: 0.8, y0: 0.56, y1: 2.3, pc: -0.4 });
+    if (level === 1) for (const s of sides) { const q = h.sf.R(s * 0.66, 2.38); B.lights.box(q[0], 2.38, q[2] + 0.02, 0.24, 0.08, 0.05, g5sir(s)); }
+    return;
+  }
+  const F = g1wrap(h, -1), R = g1wrap(h, 1), arc = g1arcX(S);
+  const { top } = g8nose(h, F, { ...G8TA, ld: 0.54, bY: (d) => 0.9 - 0.55 * (d - 0.36), bot: 0.27, sill: 0.36, sd: [0.525, 1.18], ya: 0.7,
+    Us: [0, 0.2, 0.37, 0.47, 0.62, 0.86, 0.97, 1.08, 1.2, 1.34], Yv: [0.27, 0.33, 0.42, 0.552], yT: (s) => (s <= 0.37 ? 0.565 : g1lerp(0.565, 0.795, Math.min(1, (s - 0.37) / 0.11))), hole: (i, j) => (j === 1 && i < 4) || (i === 4 && j === 2),
+    lamp: [0.54, 0.64, 0.76, 0.88, 0.97, 1.05], lens: [0.57, 0.83, 0.3, 0.72],
+    drl: (M, sx, lo, hi, S1, sE) => { g1ribbon(B.lights, M, [[0.56, lo(0.56) + 0.02], [0.72, lo(0.72) + 0.02], [0.88, lo(0.88) + 0.022], [0.99, lo(0.99) + 0.026], [1.08, lo(1.08) + 0.03]], 0.024, -0.006, G1W, { th: 0.02 }); g1ribbon(B.lights, M, [0.93, 1.03, sE - 0.1].map((s) => [s, hi(s) - 0.03]), 0.026, -0.012, g1amb(sx)); } });
+  // ---------- הסבכה ----------
+  const ed = (y) => (y < 0.8 ? g1lerp(0.36, 0.455, (y - 0.58) / 0.22) : g1lerp(0.455, 0.4, (y - 0.8) / 0.2));
+  for (const y of [0.615, 0.7, 0.785, 0.87, 0.955]) { const w = ed(y); g1sheet(DT, F, 4, 1, (i, j) => [g1lerp(-w, w, i / 4), y - 0.02 + j * 0.032, j ? -0.022 : -0.05], G1R); }
+  for (const y of [0.66, 0.77, 0.88]) { const w = ed(y); g1sheet(DT, F, 6, 1, (i, j) => [g1lerp(-w, w, i / 6), y - 0.016 + j * 0.032, 0.001], G1S, { th: 0.035, open: 'lr' }); }
+  { const U = [[0.4, 0.99], [0.462, 0.8], [0.365, 0.578]], V = [...U, [0, 0.572], ...U.slice().reverse().map(([s, y]) => [-s, y]), [0, 1.0]]; g1ribbon(DT, F, V, 0.026, 0.012, G1S, { closed: 1, th: 0.055 }); }
+  { const Y = [0.76, 0.8, 0.9, 0.985]; for (const sx of sides) g1sheet(P, F, 1, 3, (i, j) => { const s = i ? 0.535 : ed(Y[j]) + 0.02; return [sx * s, j === 3 ? top(s) - 0.003 : Y[j], 0.002]; }, G1P, { th: 0.05 }); }
+  { const X = [-0.535, -0.3, 0, 0.3, 0.535]; g1sheet(P, F, 4, 1, (i, j) => [X[i], j ? top(Math.abs(X[i])) - 0.003 : 1.005, 0.003], G1P, { th: 0.05 }); }
+  for (const y of [0.36, 0.395]) g1sheet(DT, F, 4, 1, (i, j) => [g1lerp(-0.6, 0.6, i / 4), y - 0.007 + j * 0.014, -0.02], G1R, { th: 0.02, open: 'lr' });
+  for (const sx of sides) { const f = F(sx * 0.74, 0.485, -0.025), n = f.slice(3); g1disc(DT, f, n, 0.044, G1PL, 10, 0.03); g1disc(B.lights, f.map((v, k) => (k < 3 ? v - n[k] * 0.004 : v)), n, 0.031, { c: lin('#c8d0d6'), mr: [0.4, 0.06], g: LG.head }, 10); }
+  g5grille(h, 0.24, 0.825);
+  // ---------- הצד ----------
+  for (const sx of sides) {
+    const M = g1flank(h, sx), y0 = 0.58, y1 = 0.68, A = (k) => [arc(y0, k), arc(y1, k)], a2 = A(2), a1 = A(-1), a3 = A(1);
+    g1strip(h, sx, [[y0, a2[0], 2.38], [y1, a2[1], 2.38]], 1, { off: 0.014, mat: G1D }); g1strip(h, sx, [[y0, 2.395, a1[0]], [y1, 2.395, a1[1]]], 2, { off: 0.014, mat: G1D }); g1strip(h, sx, [[y0, a3[0], 5.72], [y1, a3[1], 5.72]], 1, { off: 0.014, mat: G1D });
+    g8pane(h, sx, 2.78, 3.6, 1.56, 2.04, 0.07, P, G8FR); g1ribbon(P, M, [[2.79, 1.91], [3.59, 1.91]], 0.012, 0.0125, G1K);
+    g1handleS(h, sx, 2.2, 1.3, 0.22);
+    g1window(h, sx, [[1.432, 1.82], [1.448, 1.95], [1.49, 2.06], [1.56, 2.13], [1.68, 2.165], [1.86, 2.17], [1.95, 2.15], [2.0, 2.1], [2.025, 2.02]], 2.36);
+    if (sx > 0) { g1slide(h, sx, { d0: 2.58, d1: 3.76, y0: 0.52, y1: 2.2, ys: [0.75, 1.0, 1.3, 1.44, 1.55, 1.8, 2.05], sill: 1, rail: [3.79, 5.6, 1.36], handle: [2.74, 1.3] }); g1seam(h, sx, [[2.58, 2.2], [3.2, 2.205], [3.76, 2.205]], 0.008); }
+    g5sideLamp(h, sx, 4.75, 2.28, 0.3, g5sir(sx)); g5sideLamp(h, sx, 5.5, 2.28, 0.24, g5scene);
+  }
+  g1mirrorV(h, { d: 1.5, y: 1.46, w: 0.2, hh: 0.34, dep: 0.15, gap: 0.09, sail: [[1.42, 1.4, 1.62], [1.55, 1.42, 1.56], [1.7, 1.45, 1.5]] });
+  // ---------- האחור ----------
+  const at = g8back(h, { x1: 0.8, y0: 0.56, y1: 2.28, pl: [0.56, 0.7, 0.8, 0.95, 1.3, 1.46, 1.8, 2.1, 2.3], win: [0.1, 0.69, 1.5, 2.06, 0.06], hy: [0.78, 2.12], pc: -0.4, hd: 1.3 });
+  g5decal(B.lights, 'turboRear', (u, v, o) => at(o)(u, v), 0.1, 0.68, 0.84, 1.13, 0.009);
+  g8tail(h, R, [0.89, 1.01], 0.95, 1.7, [[1.24, 1.68, G1T], [1.11, 1.225, 'amb'], [0.97, 1.095, G1REV]], [[0.5, 1.26], [0.5, 1.46], [0.5, 1.66]]);
+  for (const s of sides) { const p = h.sf.R(s * 0.66, 2.385); DT.cbox(p[0], 2.385, p[2] + 0.004, 0.3, 0.1, 0.05, 0.02, g5C.trim); B.lights.box(p[0], 2.385, p[2] + 0.026, 0.25, 0.062, 0.03, g5sir(s)); g5glow(glows, [p[0], 2.385, p[2] + 0.07], [0, 0, 1], s, 0.5); }
+  g1rearBumper(h, R, [0, 0.45, 0.81, 0.87, 0.98, 1.09, 1.21, 1.33], (s) => (s < 0.83 ? 0.53 : 0.72), (s) => (s < 1.12 ? 0.3 : 0.5), (s) => (s < 0.83 ? 0.12 : s < 0.92 ? 0.08 : 0.04), [0.52, 0.7]);
+  { const p = R(0, 0.53, 0); for (let k = -4; k < 4; k++) g1q4(DT, [[k, 0], [k, 1], [k + 0.62, 1], [k + 0.62, 0]].map(([a, b]) => [(a + 0.19) * 0.18, 0.536, p[2] + 0.015 + b * 0.085]), [0, 1, 0], g5C.tread); }
+  for (const s of sides) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.76 : 0.56), 0.4 + j * 0.035, 0.125], G1REF);
 }
 const X5 = {
   g5sprint: {
@@ -2366,8 +2516,7 @@ const X5 = {
       const { B, level, glows, sf, z } = h, P = B.shell, D = B.detail;
       const y0 = sf.T(3.3, 0)[1];
       if (level) { P.box(0, y0 + 0.09, z(3.35), 1.1, 0.2, 1.1, g5C.dark); for (const s of G5S) { const x = s * 0.62, y = sf.T(2.2, 0.62)[1]; if (level === 1) B.lights.box(x, y + 0.07, z(2.2), 0.42, 0.12, 0.2, g5sir(s)); else for (const w of [-1, 1]) { const a = [x - w * 0.21, y - 0.02, z(2.2 + w * 0.1)], b = [x + w * 0.21, y - 0.02, z(2.2 + w * 0.1)]; B.lights.quad(a, b, [b[0], y + 0.13, z(2.2)], [a[0], y + 0.13, z(2.2)], g5sir(s)); } } }
-      for (const s of G5S) g5frost(h, s, 2.78, 3.6, 1.56, 2.04);
-      g5vanBack(h, { x: 0.82, y0: 0.5, y1: 2.34, w0: 0.12, w1: 0.72, wy0: 1.52, wy1: 2.08, hy: [0.78, 1.42, 2.2], lx: 0.68, ly: 2.41, hd: 1.42 });
+      g8tamb(h);
       if (level) return;
       // יחידת מיזוג על הגג: גוף משופע, תריסים ומאוורר
       D.cbox(0, y0 + 0.02, z(3.35), 1.24, 0.06, 1.3, 0.02, g5C.trim); P.cbox(0, y0 + 0.12, z(3.35), 1.16, 0.2, 1.2, 0.05, g5C.dark, { top: [0.88, 0.8] });
@@ -2378,9 +2527,6 @@ const X5 = {
         const q = sf.T(d, s * 0.62), y = q[1];
         D.box(s * 0.62, y + 0.018, z(d), w + 0.06, 0.055, 0.24, g5C.trim); B.lights.cbox(s * 0.62, y + 0.095, z(d), w, 0.1, 0.19, 0.03, g5sir(s)); g5glow(glows, [s * 0.62, y + 0.11, z(d)], [0, 1, 0], s, 0.55);
       }
-      g5slide(h, 2.58, 3.76, 0.52, 2.1, 1.38, 5.75);
-      for (const s of G5S) { g5sideLamp(h, s, 4.75, 2.28, 0.3, g5sir(s)); g5sideLamp(h, s, 5.5, 2.28, 0.24, g5scene); }
-      g5grille(h, 0.3, 0.62);
     },
   },
   g5box: { cab: g5cab, back(h) { g5boxBody(h); return true; } },
