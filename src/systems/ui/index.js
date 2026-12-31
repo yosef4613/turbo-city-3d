@@ -282,6 +282,12 @@ export default function create() {
   // סצנה מתחילה על מסך נקי: כל מי שמדליק מצב סצנה (data-hud='cine' — מנוע הסצנות, הבמות של כל הפרקים, ui.cine) מגיע לכאן.
   // שיחה שעוד נשמעת ממשיכה בכתובית בלבד, והטלפון יורד מיד: קודם, אחרי שיחה שנגמרה הוא נשאר עוד שנייה על הסצנה (m25.02)
   const inScene = () => st.cine || st.scene || st.hudMode === 'cine' || (!!root && root.dataset.hud === 'cine');
+  // הסצנה נגמרה ומצב הסצנה נשאר (player/rescue.js): הממשק חוזר, וכל מי שהדליק מאפס את המונה שלו ('tc-scene-off')
+  function sceneOff() {
+    st.cine = st.scene = false;
+    root.dispatchEvent(new Event('tc-scene-off'));
+    if (safe('core', 'mode') === 'play' && !fullmap.isOpen) setHudMode('on'); else if (root.dataset.hud === 'cine') root.dataset.hud = '';
+  }
   function watchScene() {
     let was = false;
     new MutationObserver(() => { const now = root.dataset.hud === 'cine'; if (now && !was) { callToHands(); if (phone.isOpen) phone.close(); } was = now; }).observe(root, { attributes: true, attributeFilter: ['data-hud'] });
@@ -874,6 +880,7 @@ export default function create() {
     objectiveHint(text, loud) { if (hud) hud.setObjHint(text, loud); return !!hud; },
     /** (r8-clear) החץ שעל הדבר הבא (pointer.js): {x, y, z, top?, label, loud} · null */
     isCine: () => st.hudMode === 'cine',
+    sceneOn: () => !!root && root.dataset.hud === 'cine', sceneOff, // מצב סצנה על המסך, מכל מקור שהוא
     pointer(p) { if (pointer) pointer.set(p); return !!pointer; }, pointerState: () => (pointer ? pointer.state() : null),
     // "תפריט המקום" (places.js): מקום נוסף שנפתח ב-F — { id, name, x, z, r?, sub?, open(), close?(), when?() }
     addPlace: (def) => (places ? places.add(def) : false),

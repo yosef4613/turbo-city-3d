@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // סצנות שמביימות בעצמן (לא דרך scenes.play): משחקים את המשימה מההתחלה כמו ב-missions.mjs, ובכל שורת דיבור מצלמים ובודקים —
 // רואים את הדובר, אף אחד לא על הקו שבינו לבין המצלמה, אין דמות בתוך דמות או בתוך רכב, והכתובית לא על הפנים.
-// שימוש: node tests/missions/staged.mjs --dist=<בנייה> [--ids=m05,m25] [--steps=m25.s2,m25.s4 (רק השלבים האלה מצולמים)] [--clean (כל הסיפור, בלי צילום: בכל פעם שסצנה מתחילה אין על המסך טלפון או כרטיס של שיחה קודמת)]   התמונות: TC3D_SHOTS
+// שימוש: node tests/missions/staged.mjs --dist=<בנייה> [--ids=m05,m25] [--steps=m25.s2,m25.s4 (רק השלבים האלה מצולמים)] [--clean (כל הסיפור, בלי צילום: בכל פעם שסצנה מתחילה אין על המסך טלפון או כרטיס של שיחה קודמת, וכשהיא נגמרת הממשק חוזר)] [--paths (עם --clean: גם כישלון, G וטעינה באמצע כל סצנה)]   התמונות: TC3D_SHOTS
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { ROOT } from './world_node.mjs';
+import { slowPlayer, STUCK } from './slow_player.mjs';
 const arg = (k, d = '') => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
 // שוטים שבכוונה אינם על הדובר: התקריב על השטר שיוסף קורא, הכיכר המלאה, ויוסף במרפסת המגדלור (כפיל בגובה, השחקן למטה)
 const ART = ['m25.04', 'm29.04', 'm30.21'];
@@ -20,6 +21,7 @@ let n = 0, bad = 0; const ok = (name, c, info) => { n++; if (!c) bad++; console.
 const solver = fs.readFileSync(path.join(ROOT, 'tests/missions/solver.js'), 'utf8')
   .replace('window.__solveMission = function solveMission', 'window.__solveMission = async function solveMission').replace('const tp = (t, h, center, r0) => {', 'const tp = async (t, h, center, r0) => {')
   .replace(/(?<![\w.])tp\(/g, 'await tp(').replace(/\bT\.step\(/g, 'await window.__st(');
+const stepIndex = (id, step) => { for (let c = 1; c <= 6; c++) { const m = JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/missions_ch${c}.json`), 'utf8')).missions.find((x) => x.id === id); if (m) return m.steps.findIndex((x) => x.id === step); } return 0; };
 const PAGE = ([steps, clean]) => {
   const T = window.__TC3D, M = T.api('missions'), N = () => T.api('npc'), P = T.api('player'), V = T.api('vehicles'), cam = () => T.api('render').camera();
   const R = window.__stg = { steps, log: [], line: null, t: 0, next: 0, k: 0, idle: 0 };
@@ -65,6 +67,7 @@ const PAGE = ([steps, clean]) => {
     const u = document.querySelector('.tcui'), now = u.dataset.hud === 'cine', open = R.ph; R.ph = !!u.querySelector('.phone-wrap.on');
     if (now && !R.was) { const a = M.active(), l = M.speaking && M.speaking(); const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await raf(); await new Promise((r) => setTimeout(r, 350)); await raf(); /* המעבר מתחיל רק בציור הבא — בלי זה מודדים את האמצע שלו */ const o = { step: (a || {}).stepId || 'אחרי ' + R.last, line: l && l.id, before: open, bad: junk() }; R.scenes.push(o); if (o.bad.length) await window.__snap(`clean_${o.step}_${R.scenes.length}`); }
     if (M.active()) R.last = M.active().id; R.was = now;
+    if (now && R.stop) { R.stop = false; throw new Error('EDGE'); }
   }
   window.__st = async (ticks) => {
     for (let left = ticks, wait = 0; left > 0 || wait > 0; ) {
@@ -99,13 +102,30 @@ if (clean) {
   await page.close();
 }
 for (const id of ids) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = [], stuck = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (STUCK.test(m.text())) stuck.push(m.text().split(': ').pop()); });
   await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
   await page.exposeFunction('__snap', (name) => page.screenshot({ path: path.join(SHOTS, name + '.png') }).then(() => true, () => false));
   await page.goto(srv.url + '?test&rstill&nosave'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
+  if (clean) await page.evaluate(slowPlayer);
   await page.evaluate(solver); await page.evaluate(PAGE, [only.length ? only : STEPS[id] || [], clean]);
   const r = await page.evaluate(async ([id, from]) => { if (from != null) window.__TC3D.api('missions').start(id, { force: true, from }); const r = await window.__solveMission(id, { noStart: from != null, maxTicks: 60 * 1500, patience: 120 }); return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, log: window.__stg.log, scenes: window.__stg.scenes }; }, [id, id === 'm05' && !clean ? 6 : null]); // m05: מהמסירה לאלון; הפותר לא מחכה לטעינת האולפן
-  if (clean) { const b = r.scenes.filter((o) => o.bad.length); ok(`${id}: ${r.scenes.length} סצנות מתחילות במסך נקי${r.scenes.some((o) => o.before) ? ` (ב-${r.scenes.filter((o) => o.before).length} הטלפון היה פתוח רגע קודם)` : ''}`, !b.length && !errs.length, b.map((o) => `${o.step}${o.line ? ' ' + o.line : ''}: ${o.bad.join(', ')}`).concat(r.ok ? [] : ['לא נגמרה: ' + r.why.slice(0, 160)], errs.slice(0, 2)).join(' | ')); await page.close(); continue; }
+  if (clean) { // הקולנוע נשאר פתוח: השומר (player/rescue.js) סוגר אחרי 4 שנ' ורושם לקונסול — כל רישום הוא תקלה במקום שבו זה קרה
+    ok(`${id}: אחרי כל סצנה ההוראות, המפה והיעד חוזרים`, !stuck.length, [...new Set(stuck)].join(' | '));
+    if (process.argv.includes('--paths')) for (const step of [...new Set(r.scenes.map((o) => o.step))].filter((x) => x.startsWith(id + '.'))) for (const way of ['כישלון', 'G', 'טעינה']) {
+      stuck.length = 0;
+      const q = await page.evaluate(async ([id, from, way]) => {
+        const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), R = window.__stg, u = document.querySelector('.tcui');
+        T.api('ui').closeChoice && T.api('ui').closeChoice('missions:retry'); if (M.active()) M.abort(true); T.step(60); if (P.vehicle()) { P.exit(true); T.step(40); } R.was = false;
+        if (!M.start(id, { force: true, from })) return { why: 'לא התחילה' };
+        R.stop = true; try { await window.__solveMission(id, { noStart: true, maxTicks: 60 * 200, patience: 60 }); R.stop = false; return { why: 'הסצנה לא הגיעה מכאן' }; } catch (e) { if (e.message !== 'EDGE') return { why: e.message }; }
+        T.step(30); if (way === 'כישלון') M.fail('test'); else if (way === 'G') T.input.tap('mission'); else { T.save('stg'); T.load('stg'); }
+        for (let i = 0; i < 110; i++) { T.step(6); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 10)); }
+        const a = M.active(); return { on: u.dataset.hud === 'cine', free: P.controlEnabled() && P.cameraMode() !== 'cut' && !(M.speaking && M.speaking()), step: a && a.stepId, objective: a && a.objective };
+      }, [id, stepIndex(id, step), way]);
+      if (q.why) { console.log(`  ${step} · ${way}: ${q.why}`); continue; }
+      ok(`${step} · ${way} באמצע הסצנה: לא נשארים בקולנוע`, !stuck.length && !(q.on && q.free), JSON.stringify({ ...q, stuck: stuck.slice(0, 2) }));
+    }
+    const b = r.scenes.filter((o) => o.bad.length); ok(`${id}: ${r.scenes.length} סצנות מתחילות במסך נקי${r.scenes.some((o) => o.before) ? ` (ב-${r.scenes.filter((o) => o.before).length} הטלפון היה פתוח רגע קודם)` : ''}`, !b.length && !errs.length, b.map((o) => `${o.step}${o.line ? ' ' + o.line : ''}: ${o.bad.join(', ')}`).concat(r.ok ? [] : ['לא נגמרה: ' + r.why.slice(0, 160)], errs.slice(0, 2)).join(' | ')); await page.close(); continue; }
   console.log(`— ${id}: ${r.log.length} צילומים`); ok(`${id}: המשימה נגמרה`, r.ok && !errs.length, [r.why, ...r.forced, ...errs.slice(0, 2)].filter(Boolean).join(' | ').slice(0, 400));
   for (const o of r.log) { if (ART.includes(o.id)) o.bad = o.bad.filter((b) => !/מחוץ לתמונה|רחוק/.test(b)); ok(`${o.step} ${o.id} ${o.char} (${o.at} שנ')`, !o.bad.length, `${o.bad.join(' · ') || (o.voice ? 'קול בלבד' : 'תקין')}${o.dist ? ' · ' + o.dist + " מ'" : ''}${o.cine ? '' : ' · בלי מצב סצנה'}`); if (o.bad.length || process.argv.includes('--full')) console.log('    ' + JSON.stringify({ cam: o.cam, fov: o.fov, sub: o.sub, near: o.near }).slice(0, 700)); }
   await page.close();

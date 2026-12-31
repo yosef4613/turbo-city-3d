@@ -244,7 +244,7 @@ export function createKit(M, s, st, E) {
     // מצב קולנוע: פסים שחורים, בלי מד מהירות, מפה וכרטיס המשימה (ui.cine); המשחק ממשיך לרוץ, הכתוביות נשארות, F מדלג.
     // (לא core 'cutscene' — הוא עוצר את הסימולציה). שיחה (dialogue) מפעילה לבד
     cinema(on) {
-      if (cine === !!on) return;
+      if (cine === !!on && !(on && E.api('ui').isCine?.() === false)) return; // השומר (player/rescue.js) יכול לסגור קולנוע שנשכח — הסצנה הבאה פותחת אותו שוב
       cine = !!on;
       try { const U = E.api('ui'); if (U.cine) U.cine(cine); } catch { /* */ }
     },

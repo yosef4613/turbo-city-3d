@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../../tools/serve.mjs';
+import { slowPlayer, STUCK } from './slow_player.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -37,11 +38,12 @@ try {
     const id = 'ss_' + s.id, T = (n) => `${s.id}[${choice.join(',')}]: ${n}`;
     const page = await browser.newPage({ viewport: SMALL, deviceScaleFactor: 1 });
     const errors = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' || STUCK.test(m.text())) errors.push(m.text()); }); // קולנוע שנשכח פתוח (player/rescue.js)
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
+    await page.evaluate(slowPlayer);
     if (LISTEN) await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__heard = []; U.subtitle = (who, text, ms, ...r) => { if (text) window.__heard.push({ t: T.state().tick / 60, who: String(who || ''), text, ms, seen: null }); const q = f.call(U, who, text, ms, ...r); if (text) { const e = document.querySelector('.tcui .subs'); window.__heard.at(-1).seen = !!e && e.textContent.includes(text); } return q; }; });
     const snap = async (name) => { if (!shots) return; await page.setViewportSize(BIG); await page.evaluate(async () => { for (let i = 0; i < 7; i++) { window.__TC3D.step(1); await new Promise((r) => setTimeout(r, 95)); } }); /* המעבר של המצלמה בחדר הוא לפי זמן אמיתי */ await page.screenshot({ path: path.join(SHOTS, `${s.id}_${choice.join('-')}_${name}.jpg`), type: 'jpeg', quality: 72, timeout: 90000 }); await page.setViewportSize(SMALL); };
     // לפתוח את הסיפור (המשימות שלפניו הושלמו), לעמוד 25 מ' מהמקום
