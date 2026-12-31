@@ -93,7 +93,7 @@ const SPECIAL = [
   (A) => A('city', 'rooms')?.has('hotel') && { id: 'hotel', name: 'מלון המפרש', cat: ['hotels'], icon: 'bed', tone: 'teal', x: HOTEL.door.x, z: HOTEL.door.z, nx: 1, nz: 0 },
   (A) => { const d = A('city', 'island')?.light()?.door?.(); return at(d) && { id: 'baylight', name: d.name, cat: ['fun'], icon: 'lighthouse', tone: 'orange', x: d.x, z: d.z, nx: d.nx, nz: d.nz }; },
   (A) => { const d = A('city', 'clocktower')?.info().door; return at(d) && { id: 'clocktower', name: 'מגדל השעון', cat: ['fun'], icon: 'clocktower', tone: 'sand', x: d.x, z: d.z }; },
-  (A) => { const K = A('city', 'funpark'); return K && { id: 'funpark', name: K.park.name, note: 'רכבת הרים, גלגל ענק ודוכנים', cat: ['fun', 'food'], icon: 'ferris', tone: 'red', x: K.park.gate.x, z: K.park.gate.z, nx: 1, nz: 0 }; }, // r8-park
+  (A) => { const K = A('city', 'funpark'); return K && { id: 'funpark', name: K.park.name, note: 'רכבת הרים, גלגל ענק ודוכנים', cat: ['fun', 'food'], icon: 'ferris', tone: 'red', outdoor: 'נכנסים בשער', x: K.park.gate.x, z: K.park.gate.z, nx: 1, nz: 0 }; }, // r8-park
   // המבצר: ברכב מגיעים לתחתית שביל הנחש; הפנים (בור המים והארמון) — ברגל משם
   (A) => { const F = A('city', 'fortress'); const d = F && F.spot('foot'); return at(d) && { id: 'fortress', name: 'מבצר הצוק', note: 'עולים ברגל', cat: ['fun'], icon: 'fortress', tone: 'sand', x: d.x, z: d.z }; },
   // הרכבל: פתח אולם התחנה (31.3 מ' לאורך הציר), ולא הנקודה שלפניו — שם עובר בתחנה העליונה מעקה של מרפסת התצפית
@@ -124,6 +124,7 @@ export function collect(U) {
   // נכסים שלך שנכנסים אליהם דרך מבנה (walkin ב-economy/assets.js): המבנה מסומן במפה
   const own = (A('economy', 'businesses') || []).filter((b) => b.owned && b.walkin);
   for (const [id, w] of [['terminal', 'terminal'], ['farm', 'farm']]) { const m = out.find((q) => q.id === id), b = own.find((q) => q.walkin === w); if (m && b) m.sign = b.name + ' — שלך'; }
+  { const s = out.find((q) => q.id === 'safari'), f = out.find((q) => q.id === 'funpark'), F = A('city', 'funpark'); if (s && A('economy', 'own', 'safari')) s.sign = 'שלך'; if (f && F && F.own('park')) f.sign = 'שלך'; } // בלי פנים: השער עצמו מסומן
 
   const rooms = A('city', 'rooms');
   if (rooms) {
