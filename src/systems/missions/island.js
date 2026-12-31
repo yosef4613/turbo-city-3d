@@ -66,7 +66,7 @@ export function palmStunt() {
     id: 'stunt_palm', kind: 'island', name: 'הזינוק של אי הדקל', minSpeed: 65, minDist: 14, reward: 600, real: true,
     ramp: { x: R.x, z: R.z, heading: R.heading, length: R.len, width: R.wid, height: R.rise },
     landing: { x: r1(R.x + Math.sin(R.heading) * 30), z: r1(R.z - Math.cos(R.heading) * 30) },
-    radio: [L('stunt.palm.1', 'radio', 'דיווח מאי הדקל: רכב נצפה באוויר ליד רחבת התצפית, ונחת בשלום. הדקלים מוחאים כפות.')],
+    radio: [L('stunt.palm.1', 'mordechai', 'דיווח מאי הדקל: רכב נצפה באוויר ליד רחבת התצפית, ונחת בשלום. הדקלים מוחאים כפות.')],
   };
 }
 

@@ -26,7 +26,7 @@ export function createStatus(U) {
   const rkLvl = h('span', { class: 'rk-lvl', text: '' });
   const rkXp = h('span', { class: 'rk-xp num', dir: 'ltr', text: '' });
   const rkFill = h('i');
-  const rkBar = h('div', { class: 'rk-bar' }, rkFill);
+  const rkBar = h('div', { class: 'rk-ln' }, rkFill);
   const rankRow = h('div', { class: 'w-rank' }, rkRing, h('div', { class: 'rk-body' }, h('div', { class: 'rk-top' }, rkName, rkLvl, rkXp), rkBar));
 
   // ---- הנכסים (לחיצה — הרחבה; כשהטלפון פתוח — מורחב מעצמו)
@@ -140,29 +140,28 @@ export function createStatus(U) {
   }
 
   // ===== נכסים ועסקים =====
-  // המוסך של טורבו הוא הנכס הראשון (ממשימה 2). אין לו הכנסה לשעה
+  // המספר — מ-economy.holdings, בדיוק כמו בטלפון. המוסך של טורבו (ממשימה 2) הוא שורה ברשימה: לא קונים אותו ואין לו הכנסה, ולכן הוא לא נספר
   const garage = () => !!safe('economy', 'unlocked', 'garage');
   function refreshAssets() {
     S.assetsDirty = false; S.assetsAge = 0;
-    const all = safe('economy', 'businesses') || [];
-    let n = garage() ? 1 : 0, rate = 0;
-    for (const b of all) if (b && b.owned) { n++; rate += b.income || 0; }
-    if (n !== S.assets.n || rate !== S.assets.rate) {
-      S.assets = { n, rate };
-      asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : 'אין נכסים עדיין';
+    const H = safe('economy', 'holdings') || { list: [], n: 0, rate: 0 }, mine = garage(); let { n, rate } = H;
+    { const F = safe('city', 'funpark'); if (F && F.own('park')) { n++; rate += F.manage.income(); } } // פארק הטיילת (r8-park): הבעלות נשמרת אצלו
+    if (n !== S.assets.n || rate !== S.assets.rate || mine !== S.assets.mine) {
+      S.assets = { n, rate, mine };
+      asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : mine ? 'המוסך של טורבו' : 'אין נכסים עדיין';
       asRate.replaceChildren(...(rate ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
-      assetsRow.classList.toggle('empty', !n);
+      assetsRow.classList.toggle('empty', !n && !mine);
     }
-    if (S.expanded) renderList(all);
+    if (S.expanded) renderList(H.list);
   }
   function renderList(all) {
     S.listAge = 0;
-    const own = (all || safe('economy', 'businesses') || []).filter((b) => b && b.owned);
-    const mine = garage();
-    const key = (mine ? 'g|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
+    const own = all || (safe('economy', 'holdings') || { list: [] }).list;
+    const mine = garage(), F = safe('city', 'funpark'), park = !!(F && F.own('park'));
+    const key = (mine ? 'g|' : '') + (park ? 'p' + F.manage.income() + '|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;
     S.listKey = key;
-    if (!own.length && !mine) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך נכסים — הרשימה בטלפון (P), ב"נכסים"' })); return; }
+    if (!own.length && !mine && !park) { list.replaceChildren(h('div', { class: 'wl-empty', text: 'עוד אין לך נכסים — הרשימה בטלפון (P), ב"נכסים"' })); return; }
     const rows = own.slice(0, 5).map((b) => {
       const f = clamp(b.till / Math.max(1, b.cap), 0, 1);
       const bar = h('i'); bar.style.transform = 'scaleX(' + f.toFixed(3) + ')';
@@ -174,6 +173,7 @@ export function createStatus(U) {
       );
     });
     if (mine) rows.unshift(h('div', { class: 'wl-row' }, h('span', { class: 'wl-dot', vars: { '--c': tok['tc-gold'] } }), h('span', { class: 'wl-name', text: 'המוסך של טורבו' })));
+    if (park) rows.push(h('div', { class: 'wl-row' }, h('span', { class: 'wl-dot', vars: { '--c': tok['tc-red'] || tok['tc-gold'] } }), h('span', { class: 'wl-name', text: 'פארק הטיילת' }), h('span', { class: 'wl-inc' }, h('bdi', { class: 'num', dir: 'ltr', text: '₪' + nf.format(F.manage.income()) }), ' לשעה')));
     if (own.length > 5) rows.push(h('div', { class: 'wl-more', text: 'ועוד ' + (own.length - 5) + '…' }));
     rows.push(h('div', { class: 'wl-foot', text: 'הכול — בטלפון (P), ב"הדברים שלי"' }));
     list.replaceChildren(...rows);

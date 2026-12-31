@@ -9,7 +9,8 @@ import fs from 'node:fs';
 const [mode, ...a] = process.argv.slice(2);
 const arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 // [x, z, heading]: ברגל, במקום שרואים ממנו את מה שבודקים. home — הדלת של הבית הנוכחי
-const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
+const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], funroad: [905, 1486, -1.57], funpark: [868, 1478, -0.6], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
+const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5] }; // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
 const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
 if (mode === 'run') {
   const { chromium } = await import('playwright'); const { serve } = await import('../../tools/serve.mjs');
@@ -36,6 +37,7 @@ if (mode === 'run') {
     if (id === 'palm') { const p = W.poi('palm_hotel') || W.data().poi.find((q) => /palm/.test(q.id)); at = [p.x, p.z, p.heading || 0]; }
     T.input.clear(); window.__ND = 1; P.teleport(at[0], at[1], at[2]);
     if (id === 'sky') R.setCameraOverride({ x: at[0] - 320, y: 210, z: at[1] + 420, lx: at[0], ly: 30, lz: at[1], fov: 60 }); // כמו מהמטוס, מעל המרכז
+    if (id === 'ride') { const V = A('vehicles'), v = V.spawn((V.types() || []).includes('horse') ? 'horse' : 'bicycle', { x: at[0], z: at[1], heading: at[2] }, { driver: 'none' }); T.stepOnly(2); P.enter(v, true); T.input.hold('up'); T.input.hold('boost'); }
     const tick = () => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 300; i++) { T.stepOnly(2); if (i % 10 === 0) await tick(); if (i > 150 && !T.loopStats().pending) break; }
     if (window.gc) window.gc();
@@ -56,7 +58,7 @@ if (mode === 'run') {
     if (id === 'sky') R.setCameraOverride(null);
     if (window.gc) { window.gc(); window.gc(); } o.heap = performance.memory.usedJSHeapSize / 1048576; let b = 0; for (const v of window.__B.values()) b += v; o.buf = b / 1048576;
     return o;
-  }, { id, at: SPOTS[id], poi: { ...POI, hills: 'hills_lookout' }[id], DRAW: a.includes('--draw') });
+  }, { id, at: SPOTS[id] || FARM[id], poi: { ...POI, hills: 'hills_lookout' }[id], DRAW: a.includes('--draw') });
   rec.errs = errs.slice(0, 3); fs.appendFileSync(out, JSON.stringify(rec) + '\n');
   console.log(label, q, 'load', rec.load.toFixed(1), Object.entries(rec.spots).map(([k, v]) => `${k} ${v.frame.toFixed(2)}/${v.calls}/${Math.round(v.tris / 1000)}k${v.draw ? '/' + v.draw.toFixed(0) : ''}`).join(' · '), errs.length ? errs[0] : '');
   await br.close(); await server.close();

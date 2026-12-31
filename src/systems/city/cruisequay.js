@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Geo, col, mixCol } from './geo.js';
 import { K } from './materials.js';
+import { addDry } from '../../shared/dry.js';
 import { FONT } from './brands.js';
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 import { ROAD_LIFT } from './roads.js';
@@ -160,6 +161,7 @@ function build({ env, world }) {
     g.box(x0, Y + door, (west[0] + west[1]) / 2, t, west[1] - west[0], h - door, 0, C.navy, PM, { bottom: true }); g.box((north[0] + north[1]) / 2, Y + door, z0, north[1] - north[0], t, h - door, 0, C.navy, PM, { bottom: true });
     for (const z of west) g.box(x0, Y, z, 0.4, 0.3, door, 0, C.yellow, PM); for (const x of north) g.box(x, Y, z0, 0.3, 0.4, door, 0, C.yellow, PM);
     // גג: לוח לבן שבולט מעל הכניסות, שפה צהובה, ופתחי אור
+    addDry('cruise-hall', [[x0 - 2.8, z0 - 2.5], [x1 + 0.6, z0 - 2.5], [x1 + 0.6, z1 + 0.5], [x0 - 2.8, z1 + 0.5]], Y - 1, top + 0.1);
     g.box((x0 + x1) / 2 - 1.1, top, (z0 + z1) / 2 - 1, x1 - x0 + 3.4, z1 - z0 + 3, 0.34, 0, C.white, PM, { bottom: true, topCol: C.off }); g.box((x0 + x1) / 2 - 1.1, top + 0.34, (z0 + z1) / 2 - 1, x1 - x0 + 3.5, z1 - z0 + 3.1, 0.1, 0, C.sky, PM, { topCol: C.off });
     for (const [x, z] of [[x0 - 2.4, z0 - 2], [x0 - 2.4, 2217], [x0 - 2.4, 2222], [x0 - 2.4, z1 + 0.1], [924, z0 - 2], [931, z0 - 2], [x1 - 0.2, z0 - 2]]) { env.geo(x, z, 'walls').cyl(x, Y, z, 0.13, 0.13, h, 8, C.white, PM, { noTop: true }); solid(x - 0.15, x + 0.15, z - 0.15, z + 0.15, Q.y, top, 'col' + Math.round(x) + '_' + Math.round(z)); }
     for (const z of [2214.5, 2219.5, 2224.5]) g.box(x0 - 1.4, top - 0.07, z, 0.5, 2.2, 0.07, 0, C.lamp, LAMP, { bottom: true }); for (const x of [921, 927.4, 934]) g.box(x, top - 0.07, z0 - 1.1, 2.2, 0.4, 0.07, 0, C.lamp, LAMP, { bottom: true });
@@ -182,6 +184,7 @@ function build({ env, world }) {
   // ---------- סככת ההמתנה על הרציף, צפונית לכניסה ----------
   {
     const { x, z0, z1 } = SHELTER, zc = (z0 + z1) / 2, L = z1 - z0, g = env.geo(x, zc, 'walls');
+    addDry('cruise-shelter', [[x - 2.1, z0 - 0.3], [x + 0.7, z0 - 0.3], [x + 0.7, z1 + 0.3], [x - 2.1, z1 + 0.3]], Y - 1, Y + 2.8);
     g.box(x + 0.6, Y, zc, 0.12, L, 0.5, 0, C.white, PM, { noTop: true }); g.box(x + 0.6, Y + 0.5, zc, 0.08, L, 1.75, 0, C.glass, GLS, { bays: 1.7 }); solid(x + 0.5, x + 0.72, z0, z1, Q.y, Y + 2.4, 'shelter');
     for (let i = 0; i <= 4; i++) { const z = z0 + (L * i) / 4; g.box(x + 0.6, Y, z, 0.14, 0.14, 2.75, 0, C.navy, PM); g.beam(x + 0.6, Y + 2.72, z, x - 1.9, Y + 3.0, z, 0.12, C.navy, PM); }
     g.quadAuto([x + 0.9, Y + 2.8, z0 - 0.3], [x - 2.1, Y + 3.12, z0 - 0.3], [x - 2.1, Y + 3.12, z1 + 0.3], [x + 0.9, Y + 2.8, z1 + 0.3], C.white, PM); g.quadAuto([x + 0.9, Y + 2.7, z1 + 0.3], [x - 2.1, Y + 3.02, z1 + 0.3], [x - 2.1, Y + 3.02, z0 - 0.3], [x + 0.9, Y + 2.7, z0 - 0.3], C.off, PM);

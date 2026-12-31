@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+/** מקש מספר; במסך עם מחירים הוא רק בוחר, ואז F קונה */
+const digit = async (page, n) => { await page.keyboard.press('Digit' + n); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
@@ -395,11 +397,11 @@ try {
         ok(`${tag} עד ${MAX_CALLS} קריאות ציור`, maxCalls <= MAX_CALLS, `${maxCalls} (דלת ${a.calls[0]} · מבטים ${viewCalls.join('/')} · דלפק ${w.calls})`);
         const m = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.api('economy').add(5000, 'test'); T.input.tap('action'); T.step(3); return { menu: H.I().menu(), open: H.choiceOpen(), money: T.api('economy').money(), bag: H.I().bag().length }; });
         // חנות לבוש (player/wardrobe.js): קודם קטגוריה, ואז הפריטים
-        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await page.keyboard.press('Digit1'); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
+        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await digit(page, 1); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
         const priced = m.menu ? m.menu.options.filter((o) => /₪\s*\d/.test(o)) : [];
         ok(`${tag} F פותח תפריט עם מחירים`, m.open && priced.length >= 1, m.menu ? m.menu.options.slice(0, 4).join(' | ') : 'אין תפריט');
         if (priced.length) {
-          await page.keyboard.press('Digit1');
+          await digit(page, 1);
           const b = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(5); const r = { money: T.api('economy').money(), bag: H.I().bag() }; T.api('ui').closeChoice(); T.step(3); return r; });
           const price = Number((/₪\s*(\d+)/.exec(m.menu.options[0]) || [])[1]);
           ok(`${tag} קנייה: הכסף יורד במחיר והפריט בתיק`, price > 0 && m.money - b.money === price && b.bag.length === m.bag + 1, `${m.money} → ${b.money} · ${m.menu.options[0]}`);

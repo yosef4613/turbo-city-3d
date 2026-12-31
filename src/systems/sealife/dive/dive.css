@@ -1,0 +1,15 @@
+.diving .tcui .hud .hide-cine, .diving .tcui .helpl, .diving .tcui .hud .objective, .diving .tcui .hud .notif, .diving .tcui .hud .handsfree, .diving .tcui .hud .district, .diving .tcui .hud .stationcard, .diving .tcui .hud .banner, .diving .tcui .mbrief { opacity: 0; pointer-events: none; }
+.divehud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; direction: rtl; font-family: inherit; color: #eafcff; z-index: 6; }
+.divehud.on { opacity: 1; }
+.divehud .dv-air { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(420px, 70vw); text-align: center; text-shadow: 0 1px 4px #02222f; }
+.divehud .dv-air b { font-size: 17px; font-weight: 700; }
+.divehud .dv-tube { height: 12px; margin-top: 5px; border-radius: 8px; background: rgba(3, 34, 48, .62); box-shadow: inset 0 0 0 1.5px rgba(200, 245, 255, .45); overflow: hidden; }
+.divehud .dv-tube i { display: block; height: 100%; width: 100%; transform-origin: right; background: linear-gradient(90deg, #7fe9ff, #35b4e6); }
+.divehud.low .dv-tube i { background: linear-gradient(90deg, #ffd27a, #f0703a); }
+.divehud .dv-act { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); font-size: 20px; font-weight: 700; background: rgba(3, 34, 48, .7); padding: 7px 18px; border-radius: 12px; }
+.divehud .dv-act kbd { font: inherit; background: #ffd34d; color: #10222b; border-radius: 6px; padding: 1px 10px; margin-inline-end: 9px; }
+.divehud .dv-bag { position: absolute; top: 20px; right: 22px; font-size: 15px; line-height: 1.6; background: rgba(3, 34, 48, .55); padding: 9px 16px; border-radius: 12px; }
+.divehud .dv-keys { position: absolute; bottom: 20px; right: 22px; font-size: 15px; line-height: 1.7; background: rgba(3, 34, 48, .55); padding: 9px 16px; border-radius: 12px; }
+.divehud .dv-note { position: absolute; top: 20px; max-width: calc(100vw - 640px); left: 50%; transform: translateX(-50%); text-align: center; background: rgba(3, 34, 48, .72); padding: 10px 24px; border-radius: 14px; opacity: 0; transition: opacity .35s; }
+.divehud .dv-note.on { opacity: 1; } .divehud .dv-note b { display: block; font-size: 22px; color: #ffe08a; } .divehud .dv-note span { font-size: 17px; }
+.divehud .dv-hide { display: none; }

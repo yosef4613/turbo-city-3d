@@ -25,6 +25,11 @@ export const JOBS = {
     const { buildFloorData, buildCabData } = await import('../systems/city/skytower/interior_props.js');
     return { lobby: buildFloorData('lobby', o), deck: buildFloorData('deck', o), cab: buildCabData() };
   },
+  // חיות הספארי (safari/herds.js): הדגם הקרוב והדגם הדק של מין אחד
+  'safari.kind': async ({ kind }) => {
+    const [{ WILD }, { farShape }] = await Promise.all([import('../systems/animals/wild_table.js'), import('../systems/animals/kit.js')]);
+    return { near: WILD[kind].make(), far: farShape(WILD[kind].make) };
+  },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');
@@ -62,6 +67,8 @@ export const JOBS = {
   'audio.gain': async ({ d, rate }) => (await import('../systems/audio/lib/loudness.js')).loudnessGain({ getChannelData: () => d, sampleRate: rate }),
   // בעלייה: מפת הנורמלים של הגלים (render/water.js)
   'water.normal': async ({ n }) => (await import('../systems/render/water_normal.js')).normalPixels(n),
+  // בעלייה: מסכת המים — חוף, עומק וזרימה (render/water_mask.js)
+  'water.mask': async () => (await import('../systems/render/water_mask.js')).maskPixels(),
   // בעלייה (core/prebuild.js): דגמי התפאורה של העיר — מכוניות חונות, רכבי תצוגה וריהוט רחוב
   'city.kinds': async () => (await import('../systems/city/street/kinds_job.js')).buildKinds(),
   // בעלייה (core/prebuild.js): הגאומטריה הקרובה של הרכב שהשחקן מתחיל בו (vehicles/geo_pack.js — כמו geo_worker.js)

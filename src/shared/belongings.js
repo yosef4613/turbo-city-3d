@@ -36,8 +36,22 @@ export const GADGETS = [
   { id: 'tech-robot', name: 'רובוט שולחן "קוביקו"', price: 260, kind: 'deskbot', color: '#eef2f5', trim: '#2ec4d6' },
 ];
 
-const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.concat(GADGETS).map((x) => [x.id, 'home'])]);
-const ITEM = new Map([...BAGS, ...HOME, ...GADGETS].map((x) => [x.id, x]));
+// פרסים מדוכני המשחק בפארק הטיילת (city/funpark/games.js): לא נמכרים. עומדים בבית על מדף הפרסים (home/house8/keep8.js)
+export const PRIZES = [
+  { id: 'park-bear', name: 'דובי כתום', price: 0, kind: 'bear', color: '#e8842c', trim: '#f7ead2' },
+  { id: 'park-ball', name: 'כדור זהב על כן', price: 0, kind: 'goldball', color: '#e3b341', trim: '#5a3a22' },
+  { id: 'park-pinwheel', name: 'שבשבת צבעונית', price: 0, kind: 'pinwheel', color: '#d9342b', trim: '#f5b51e' },
+  { id: 'park-lion', name: 'אריה מבד', price: 0, kind: 'lion', color: '#e0a94a', trim: '#8a4f22' },
+  { id: 'park-duck', name: 'ברווזון גומי', price: 0, kind: 'duck', color: '#f8cf2e', trim: '#ef7a1c' },
+  { id: 'park-boat', name: 'סירת מפרש קטנה', price: 0, kind: 'sailboat', color: '#2c7fd0', trim: '#f7f4ea' },
+  { id: 'park-bell', name: 'פעמון נחושת', price: 0, kind: 'bell', color: '#c98a3a', trim: '#5a3a22' },
+  { id: 'park-wheel', name: 'דגם של הגלגל', price: 140, kind: 'miniwheel', color: '#ef7a1c', trim: '#f4f4f0' }, // שני אלה נמכרים בעגלת המזכרות
+  { id: 'park-globe', name: 'כדור שלג של הטיילת', price: 65, kind: 'snowglobe', color: '#bfe3f2', trim: '#1e3a70' },
+  { id: 'park-cup', name: 'גביע פטיש הכוח', price: 0, kind: 'cup', color: '#e9bd3e', trim: '#23272e' },
+];
+
+const KIND = new Map([...BAGS.map((x) => [x.id, 'bags']), ...HOME.concat(GADGETS, PRIZES).map((x) => [x.id, 'home'])]);
+const ITEM = new Map([...BAGS, ...HOME, ...GADGETS, ...PRIZES].map((x) => [x.id, x]));
 /** הפריט לפי מזהה, או לפי השם שכתוב בתפריט של החנות */
 export const itemOf = (id) => ITEM.get(id) || null;
 export const byName = (name) => [...ITEM.values()].find((x) => x.name === name) || null;

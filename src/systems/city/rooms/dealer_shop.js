@@ -25,8 +25,9 @@ export function createShop(ctx) {
     if (!c.available) return { ok: false, text: why(c) };
     const pose = pickup(); if (!call('economy', 'buyVehicle', id, { pose, color })) return { ok: false, text: 'הקנייה לא הצליחה, נסה שוב' };
     call('audio', 'play', 'cash', { volume: 0.7 }); ctx.emit('dealer:bought', { id, price: c.price });
-    return { ok: true, pose, text: `מזל טוב! קנית: ${c.name}. המפתחות אצלך, וזה מחכה לך ${pose.bay ? 'בסככת המסירה, מהדלת הצדדית' : 'לפני הכניסה'}` };
+    return { ok: true, pose, text: `מזל טוב! קנית: ${c.name}. המפתחות אצלך, ו${c.type === 'bicycle' ? 'הם מחכים' : 'הוא מחכה'} לך ${pose.bay ? 'בסככת המסירה, מהדלת הצדדית' : 'לפני הכניסה'}` };
   }
+  const outside = (c) => { const q = c.vid && call('vehicles', 'get', c.vid), [x, z] = toWorld(0, 0); return !!q && Math.hypot(q.x - x, q.z - z) < 60; }; // נקנה עכשיו וחונה בסככת המסירה
   const poor = (c) => /מספיק כסף/.test(c.reason || '');
   const why = (c) => { const m = call('economy', 'money') || 0; return poor(c) ? `חסרים לך ${nis(c.price - m)}` : c.reason || 'עוד לא למכירה'; };
 
@@ -35,10 +36,10 @@ export function createShop(ctx) {
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu.options[e.choice]; menu = null; if (q && q.run) q.run(); });
   /** רכב אחד: מחיר, נתונים, קנייה ונסיעת מבחן. done(r) — אחרי קנייה */
   function card(id, { color, done, leave } = {}) {
-    const c = car(id); if (!c) return; const s = stats(id) || {}, art = { draw: (cv) => { import('../../vehicles/photo.js').then((m) => m.carPhoto(ctx)).then((P) => P.shot({ type: c.type, color: color || c.color }, cv)).catch(() => { /* בלי תמונה: הרכב עצמו עומד לידו */ }); } };
-    const L = [{ label: `לקנות את ${c.name}`, item: { name: c.owned ? 'כבר שלך' : 'לקנות עכשיו', price: c.price, state: c.owned ? 'כבר שלך' : null, note: c.owned ? 'אפשר להוציא אותו מהמוסך של טורבו' : c.available || poor(c) ? line(id) : why(c), art, verb: c.owned ? 'כבר שלך' : c.available ? 'לקנות' : poor(c) ? null : 'עוד נעול' }, run: () => { const r = buy(id, color); toast(r.text, { kind: r.ok ? 'ok' : 'warn', icon: r.ok ? 'key' : 'coin', ms: r.ok ? 7000 : 4200 }); if (done) done(r); } }];
-    if (!c.owned) L.push({ label: 'נסיעת מבחן', item: { name: 'נסיעת מבחן', note: `${TEST_SEC} שניות סביב הסוכנות, חינם. בסוף חוזרים לכאן`, art: { kind: 'go' }, verb: 'לצאת לנסיעה' }, run: () => { const no = testWhy(); if (no) { toast(no, { kind: 'warn' }); return; } want = { id, color }; if (leave) leave(); else startTest(); } });
-    open('car', `${c.name} · ${s.kmh ? `עד ${s.kmh} קמ"ש` : ''} · ${c.desc || ''}`.replace(/ · $/, ''), L, { shop: 'side' });
+    const c = car(id); if (!c) return; const s = stats(id) || {}, art = { car: { type: c.type, color: color || c.color || '#8a8f96' } }, say = [s.kmh ? `עד ${s.kmh} קמ"ש` : '', c.desc || ''].filter(Boolean).join(' · ');
+    const L = [{ label: `לקנות את ${c.name}`, item: { name: c.owned ? 'כבר שלך' : 'לקנות עכשיו', say, price: c.price, state: c.owned ? 'כבר שלך' : null, note: c.owned ? (outside(c) ? 'מחכה לך כאן בחוץ, ליד הסוכנות' : 'מחכה לך במוסך של טורבו') : c.available || poor(c) ? line(id) : why(c), art, verb: c.owned ? 'כבר שלך' : c.available ? 'לקנות' : poor(c) ? null : 'עוד נעול' }, run: () => { const r = buy(id, color); toast(r.text, { kind: r.ok ? 'ok' : 'warn', icon: r.ok ? 'key' : 'coin', ms: r.ok ? 7000 : 4200 }); if (done) done(r); } }];
+    if (!c.owned) L.push({ label: 'נסיעת מבחן', item: { name: 'נסיעת מבחן', note: `${TEST_SEC} שניות סביב הסוכנות, חינם. בסוף חוזרים לכאן`, art: { kind: 'key2', t: 'מבחן' }, verb: 'לצאת לנסיעה' }, run: () => { const no = testWhy(); if (no) { toast(no, { kind: 'warn' }); return; } want = { id, color }; if (leave) leave(); else startTest(); } });
+    open('car', c.name, L, { shop: true });
   }
   /** הקטלוג המלא: מסך הרכבים עם הצילומים של הרכבים עצמם (ui/shop/carhall.js). קנייה — דרך buy, כדי שהרכב יחכה בסככה; "להוציא" — מה שכבר שלך */
   function openCatalog({ done } = {}) {

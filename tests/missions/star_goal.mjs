@@ -5,7 +5,7 @@ import { open } from './probe_lib.mjs';
 const [a0, a1] = process.argv.slice(2).filter((a) => !a.startsWith('--')), dist = a0 || process.env.TC3D_DIST || 'dist'; let bad = 0, n = 0;
 const ok = (name, c, info) => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${name}${info === undefined ? '' : ' — ' + JSON.stringify(info)}`); };
 const cap = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r('frozen'), ms))]);
-const list = a1 ? a1.split(',') : ['m05', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm15', 'm18', 'm23', 'm24', 'm25', 'm26', 'm28', 'm30', 'h1', 'h2', 'ss_118', 'ss_bakery', 'ss_book', 'ss_key', 'ss_room7', 'ss_suitcase', 'ss_z_drill'];
+const list = a1 ? a1.split(',') : ['m05', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12', 'm15', 'm18', 'm21', 'm22', 'm23', 'm24', 'm25', 'm26', 'm27', 'm28', 'm29', 'm30', 'h1', 'h2', 'ss_118', 'ss_bakery', 'ss_book', 'ss_key', 'ss_room7', 'ss_suitcase', 'ss_z_drill'];
 let h = null; const start = async () => { h = await open(dist, '&q=low', { width: 640, height: 360 }); }; await start();
 for (const id of list) {
   let frozen = null, worst = 0, seen = 0, shut = [];

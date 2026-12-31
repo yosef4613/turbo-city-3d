@@ -10,11 +10,11 @@ import { LOCAL_IDS, localCell, flatPt } from './cells.js';
 import { say } from './text.js';
 
 const HQ = {
-  'apt-hotel': () => import('../../../../quarry/brands/data/hq_apt-hotel.js'),
-  'airport-taxi': () => import('../../../../quarry/brands/data/hq_airport-taxi.js'),
-  'island-marina': () => import('../../../../quarry/brands/data/hq_island-marina.js'),
-  'village-workshop': () => import('../../../../quarry/brands/data/hq_village-workshop.js'),
-  'village-barn': () => import('../../../../quarry/brands/data/hq_village-barn.js'),
+  'apt-hotel': () => import('../../../../quarry/brands/data/hq_apt-hotel.js?sign'),
+  'airport-taxi': () => import('../../../../quarry/brands/data/hq_airport-taxi.js?sign'),
+  'island-marina': () => import('../../../../quarry/brands/data/hq_island-marina.js?sign'),
+  'village-workshop': () => import('../../../../quarry/brands/data/hq_village-workshop.js?sign'),
+  'village-barn': () => import('../../../../quarry/brands/data/hq_village-barn.js?sign'),
 };
 export const loadHQ = (id) => (HQ[id] ? HQ[id]() : Promise.reject(new Error(id)));
 const NEAR = 600;
@@ -83,7 +83,7 @@ export function buildLocal({ world, env, atlas }) {
   const hotels = blds.filter((b) => b.use === 'hotel' && b.poly).sort((a, b) => { const [ax, az] = cen(a.poly), [bx, bz] = cen(b.poly); return Math.hypot(ax - term.x, az - term.z) - Math.hypot(bx - term.x, bz - term.z); });
   for (const b of hotels.slice(0, 2)) rooftop(b, 'apt-hotel', 16);
   // סדנת הכפר ואסם הכפר — חוות ברובע הכפרי (הגדולות, מתחלפות)
-  const farms = blds.filter((b) => b.district === 'rural' && b.poly && (b.style === 'farm' || b.use === 'mixed')).sort((a, b) => area(b.poly) - area(a.poly));
+  const farms = blds.filter((b) => b.district === 'rural' && !b.north && b.poly && (b.style === 'farm' || b.use === 'mixed')).sort((a, b) => area(b.poly) - area(a.poly));
   farms.slice(0, 6).forEach((b, i) => { const [x, z] = cen(b.poly); if (near([x, z]) > 120) rooftop(b, i % 2 ? 'village-workshop' : 'village-barn', 9); });
   // המרינה הקטנה באי — ליד נמל האי
   const ih = (world.poi || []).find((p) => p.id === 'island_harbor');

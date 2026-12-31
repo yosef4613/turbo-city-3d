@@ -25,6 +25,7 @@ import { createLoading } from '../ui/loading.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
+import { settleRegions, stepRegions } from './far_region.js';
 import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
@@ -86,7 +87,7 @@ function createMarks() {
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
   (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
-  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/safari/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'), () => import('../systems/sealife/surface.js'),
 ];
 const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
@@ -98,7 +99,7 @@ const BOOT_FILES = [
 
 async function boot() {
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] } });
+  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] }, 'water.mask': null });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -117,7 +118,7 @@ async function boot() {
   // marks — תמיד במשחק (הקופסה השחורה), וב-?test&budget: מקטעי זמן בתוך מערכות (שם → מ"ש מצטבר; כלי הנסיעה מאפס בכל פריים) — כדי לדעת מה בתוך
   // המערכת גרם לקפיצה. מערכות: `const M = ctx.engine.marks; if (M) M.add('city.x', ms)` (מחוץ למצב המדידה — null).
   // הערכים במערך קבוע (בלי הקצאות — אחרת המדידה עצמה מנפחת את איסוף הזבל)
-  const engine = { paused: false, film: false, still: false, save: null, ready: false, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
+  const engine = { paused: false, film: false, still: false, save: null, ready: false, startAt: null, idle, drawMs: 0, busyMs: 0, hook: TEST && !SYNC ? { city: 0, world: 0 } : null, marks: !SYNC || REALIDLE ? createMarks() : null, blackbox: null };
 
   const makeCtx = (entry, { api, status }) => {
     // הביטול — גם מהרשימה של המערכת, אחרת מאזין זמני (כל שלב של משימה, כל כניסה למבנה) נשאר שם לנצח עם כל מה שהוא מחזיק
@@ -190,11 +191,15 @@ async function boot() {
   data.prefetch(prof.files || BOOT_FILES);
   const fresh = !(SYNC && !REALIDLE) && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
   engine.fresh = fresh;
+  // r8-light: עד שהשמירה נטענת השחקן "עומד" במקום ההתחלתי, ליד הטרמינל. מי ששואל בטעינה מה קרוב אליו (לוגואי שדה התעופה, ‏~12 מ"ב) — מהשמירה
+  const willLoad = PERSIST && !params.has('nosave') && saves.has('auto');
+  engine.startAt = willLoad ? saves.where('auto') : null;
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
   await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
 
-  if (PERSIST && !params.has('nosave') && saves.has('auto')) saves.load('auto');
+  if (willLoad) saves.load('auto');
+  engine.startAt = null;
   // עובדות על המחשב — ל-ui (אזהרה כשבוחרים איכות גבוהה בכרטיס משולב): settings.get('gpuWeak') / get('gpuName')
   try {
     const re = systems.entries.get('render');
@@ -225,6 +230,7 @@ async function boot() {
       // סרט הפתיחה במחשב איטי (כמה צעדים לפריים): שני צעדים כאחד — העולם הוא רק רקע, והמעבד פנוי לתמונה
       if (engine.film) { filmDt += dt; if (clock.catchUp && filmDt < 0.03) return; dt = filmDt; filmDt = 0; }
       if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
+      stepRegions(systems);
       systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();
     },
@@ -253,6 +259,7 @@ async function boot() {
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
   const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  if (!ctxSync) await settleRegions(systems);
   if (!ctxSync) { const re = systems.entries.get('render'); if (re && re.impl && re.impl.warmRest) re.impl.warmRest(); }
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג

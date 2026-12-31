@@ -37,6 +37,6 @@ export function withParks(lm, { world, env, ctx }) {
     if (kids) kids.frame(night, t, cam.x, cam.z, ctx.clock.tod, wet, env.pull, env.H);
   };
   // לבדיקות: התכנון, הגן הפעיל ומספר הילדים בתמונה
-  lm.parks = { plan, info: () => ({ boxes: nBox, parks: plan.parks.map((p) => ({ id: p.id, name: p.name, plaza: [p.plaza.x, p.plaza.z], lake: [p.lake.x, p.lake.z, p.lake.y], play: [p.play.x, p.play.z], paths: p.paths.length, benches: p.benches.length })), kids: kids ? kids.count() : 0, site: kids ? kids.site() : null, water: water ? water.list.filter((w) => w.mesh.visible).length : 0 }) };
+  lm.parks = { plan, birds: (x, z, r) => (water ? water.birds(x, z, r) : []), info: () => ({ boxes: nBox, parks: plan.parks.map((p) => ({ id: p.id, name: p.name, plaza: [p.plaza.x, p.plaza.z], lake: [p.lake.x, p.lake.z, p.lake.y], play: [p.play.x, p.play.z], paths: p.paths.length, benches: p.benches.length })), kids: kids ? kids.count() : 0, site: kids ? kids.site() : null, water: water ? water.list.filter((w) => w.mesh.visible).length : 0 }) };
   return lm;
 }

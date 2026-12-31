@@ -468,7 +468,7 @@ const redraw = (R, ...ids) => { for (const id of ids) R.redraw(id); };
 const keep = (R) => { R.mem.state = L.save(R.city.st); };
 const set = (R, st) => { R.city.st = st; keep(R); };
 
-function infoMenu(R) { R.menu(T.INFO.title, T.INFO.rows.map(([q, a]) => ({ label: q, run: () => { R.say('info', a, 5.5); R.people.get('info')?.anim.point(true); R.after(2.5, () => R.people.get('info')?.anim.point(false)); } }))); }
+function infoMenu(R) { R.menu(T.INFO.title, T.INFO.rows.map(([q, a], i) => ({ label: q, item: { say: a, verb: 'לשאול איך מגיעים', art: { view: { room: ['services', 'mini', 'council', 'office', 'secretariat'][i] } } }, run: () => { R.say('info', a, 5.5); R.people.get('info')?.anim.point(true); R.after(2.5, () => R.people.get('info')?.anim.point(false)); } }))); }
 function guestSign(R) {
   const r = L.signGuest(R.city.st); set(R, r.st); redraw(R, 'guest'); R.sfx('uiClick');
   show(R, T.GUEST_BOOK.title, 900, 660, (g, w, h) => Art.guestBook(g, w, h, { entries: L.guestEntries(R.city.st) })); R.toast(r.text, 'info', 3600);

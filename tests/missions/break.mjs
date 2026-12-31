@@ -179,6 +179,37 @@ const CASES = {
     out.push(['m08.s1: החפץ עוד ביד', c.before.mission && c.before.mission.phase === 'place' && c.after.mission && c.after.mission.phase === 'place', JSON.stringify([c.before.hand, c.after.hand, c.after.mission && c.after.mission.obj])]);
     const r = await B.stepOn(); out.push(['ומונח ביעד', !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
   }),
+  // m04: טעינה כשהניידת כבר על הגרר — ממשיכים לגרור, ולא חוזרים 2 ק"מ להעמיס (גם בדף חדש)
+  tow_bed: async (h) => {
+    const see = () => h.ev(() => { const a = B.M.active(), V = B.V, L = V.list(), c = L.some((t) => /^tow/.test(t.type) && L.some((v) => /van/.test(v.type) && Math.hypot(v.x - t.x, v.z - t.z) < 9)); /* כל זוג: גרר ממקרה קודם עוד בעולם */
+      return { step: a && a.stepId, ph: a && a.phase, obj: a && a.objective, on: !!c, who: (B.T.api('npc').riding('mordechai') || {}).phase || null }; });
+    await h.ev(async () => { await B.begin('m04', 2); await B.until({ phase: 'tow' }); await B.run(2, 10); });
+    const a = await see(); await h.ev(() => B.reload()); const b = await see(); await h.fresh(); await h.ev(() => B.run(4, 15)); const c = await see(), good = (q) => q.step === 'm04.s3' && q.ph === 'tow' && q.on && q.who === 'in';
+    const f = await h.ev(async () => { const r = await B.finish(); return [B.M.isDone('m04'), r && r.forced]; });
+    return [['הניידת על הגרר', a.ph === 'tow' && a.on, JSON.stringify(a)], ['אחרי טעינה', good(b), JSON.stringify(b)], ['ובדף חדש', good(c), JSON.stringify(c)], ['והמשימה נגמרת', f[0], JSON.stringify(f)]];
+  },
+  // h1: מתחילים במוסך, והטנדר ליד — ההוראה לא שולחת 2.4 ק"מ אל הבית וחזרה
+  h1_near: async (h) => h.ev(async () => {
+    const { M, T, P } = B, out = (B.rows = []); await B.begin('h1', 0); const g = T.api('world').poi('garage_turbo'), q = T.api('city').nearestRoad(g.x, g.z, 60); P.teleport(q.x + 16, q.z, 0); await B.run(2, 10);
+    const a = M.active(), t = a && a.target, d = t ? Math.round(Math.hypot(t.x - g.x, t.z - g.z)) : null; out.push(['היעד ליד המוסך', a && a.stepId === 'h1.s1' && (a.phase !== 'go' || (d != null && d < 80)) && !/הגבעה/.test(a.objective), JSON.stringify([a && a.phase, d, a && a.objective])]); return out;
+  }),
+  // בית החולים, והרכב בחוץ במרחק 15 מ': החץ מראה את היציאה, ולא קיר
+  guide_out: async (h) => h.ev(async () => {
+    const { M, T, V, P } = B, out = (B.rows = []), RM = T.api('city').rooms(), d = RM.door('hospital', 'main'); await B.begin('m08', 0); if (P.vehicle()) P.exit(true);
+    const v = V.spawn('sedan', { x: d.x + d.nx * 14, z: d.z + d.nz * 14, heading: 0 }, {}); T.step(3); P.teleport(d.x + d.nx * 12, d.z + d.nz * 12, 0); P.enter(v, true); await B.run(1, 5); P.exit(true); await B.run(1, 5); P.teleport(d.x + d.nx * 3, d.z + d.nz * 3, 0); T.step(3);
+    RM.enter('hospital', { door: d.id }); await B.waitFor(() => RM.state() === 'in', 40, 60); await B.run(1, 10); RM.walkTo(-1, -26, 0, 0); await B.run(2, 10);
+    const p = M.guide().point; out.push(['החץ — היציאה', !!p && /היציאה|מדרגות|מעלית/.test(p.label), JSON.stringify([RM.state(), p, M.active().objective, M.active().target])]); return out;
+  }),
+  // m01 → m02: הסצנה מתחילה כשזאב יוצא מהטנדר. הוא עומד בחוץ, והמצלמה לא בתוך התא
+  ride_scene: async (h) => h.ev(async () => {
+    const { M, T, V, P } = B, N = T.api('npc'), out = (B.rows = []); await B.begin('m02', 0); M.abort(); await B.run(1, 5);
+    const g0 = T.api('world').poi('garage_turbo'), q = T.api('city').nearestRoad(g0.x, g0.z, 60), v = V.spawn('pickup', { x: q.x, z: q.z, heading: q.heading }, {}); T.step(5); P.teleport(q.x + 2, q.z, 0); T.step(2); P.enter(v, true); T.step(10);
+    N.despawn('zeev'); N.spawn('zeev', { x: q.x + 2, z: q.z + 1, heading: 0 }); N.board('zeev', { vid: v, seat: ['front'], instant: true }); await B.run(1, 5); const in0 = (N.riding('zeev') || {}).phase;
+    N.alight('zeev', { stay: true, despawn: false }); T.step(3); M.start('m02', { force: true }); // כמו במעבר: השלב מוציא אותו, והסצנה מתחילה באותו רגע
+    out.push(['זאב ישב בטנדר', in0 === 'in', in0]);
+    let bad = 0, n = 0, sat = 0; for (let k = 0; k < 60; k++) { await B.run(0.17, 5); const a = M.active(), g = T.api('npc').get('zeev'), c = T.api('render').camera().position; if (!a || a.stepId !== 'm02.s1' || a.intro || a.phase !== 'talk') continue; n++; if (g && g.state === 'sit') sat++; if (k > 12 && V.list().some((v) => { const s = Math.sin(v.heading), q = Math.cos(v.heading), dx = c.x - v.x, dz = c.z - v.z; return Math.abs(dx * s - dz * q) < 2.4 && Math.abs(dx * q + dz * s) < 0.95 && c.y - (v.y || 0) < 1.9; })) bad++; }
+    out.push(['זאב עומד מחוץ לטנדר', n > 10 && sat < 3, sat + '/' + n]); out.push(['המצלמה לא בתוך רכב', n > 10 && !bad, bad + '/' + n]); return out;
+  }),
   // מה שהונח ונתלה, והפסטיבל אחרי הסיום — גם אחרי רענון; ומה שהונח אחרי השמירה לא מופיע כשטוענים אותה
   left_things: async (h) => {
     const out = [], left = () => h.ev(() => { const g = B.T.api('render').scene().getObjectByName('real-actions-left'); return g ? g.children.filter((c) => /sign/.test(c.name)).map((c) => { let k = 0; c.traverse((o) => { if (o.isMesh) k++; }); return k; }) : []; });
@@ -250,6 +281,7 @@ const CASES = {
       U.showObjective = () => { n++; throw new Error('בדיקה: ui'); }; U.setMarker = () => { n++; throw new Error('בדיקה: סמן'); };
       T.step(60); M.fail('time'); T.step(60); T.input.tap('mission'); T.step(90); U.showObjective = f; U.setMarker = g; await B.run(2, 5);
       out.push(['שגיאות ב-ui לא מפילות את המשימות', n > 0 && T.statuses().missions === 'ok' && !!M.active(), `${n} שגיאות · ${T.statuses().missions} · ${(M.active() || {}).stepId}`]);
+      { const er = T.errors().missions || []; out.push(['והשגיאה רשומה ב-errors()', er.some((e) => /בדיקה: /.test(e.error)), JSON.stringify(er.slice(-2))]); }
       const r = await B.stepOn(); out.push(['והשלב נגמר', !!r && !r.forced.length && (M.active() || {}).stepId === 'm08.s2', (M.active() || {}).stepId]); return out;
     });
     h.errors.splice(n0); return r;
@@ -257,7 +289,7 @@ const CASES = {
   // נסעו משם באמצע פעולה ברגל — "חזור", והסמן במקום שעצרו בו
   // m23.s3: הגיעו לנמל האי בסירה, אבל המזח עוד לא בהישג יד — ההנחיה אומרת להתקרב אליו, ויש סמן; ליד המזח אפשר לרדת
   boat_land: async (h) => h.ev(async () => {
-    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { P.exit(); T.step(60); }
+    const { M, P, T, V } = B, out = (B.rows = []), J = JSON.stringify, W = T.api('world'); await B.clean(); if (P.vehicle()) { const w = P.vehicle(); P.exit(); T.step(60); if (P.vehicle()) { V.despawn(w); T.step(10); } } // מקרה קודם יכול להשאיר אותו בסירה בלב ים, ושם לא יורדים
     const v = V.spawn('motorboat', { x: 580, z: 1761, heading: 0 }, { driver: 'none' }); P.teleport(580, 1761, 0); P.enter(v); T.step(30);
     M.start('m23', { force: true, from: 2 }); T.step(20); await B.waitFor(() => M.active() && M.active().stepId === 'm23.s3', 5);
     V.teleport(v, { x: 580, z: 1761, heading: 0 }); if (P.vehicle() !== v) P.enter(v); T.step(60); await B.run(1, 5);
@@ -265,6 +297,35 @@ const CASES = {
     if (a.target) { V.teleport(v, { x: a.target.x, z: a.target.z, heading: 0 }); T.step(60); const b = M.active(); out.push(['ליד המזח: אפשר לרדת', P.canLand() && /^רד מהסירה/.test(b.objective), J([b.objective])]); P.exit(); T.step(90); out.push(['ויורדים', P.mode() === 'foot', P.mode()]); }
     return out;
   }),
+  // מי שכבר מחזיק F כשההוראה "F — החזק" מופיעה — הפעולה מתחילה (engine.js lateHold). קודם לא זז כלום עד ששחררו ולחצו שוב.
+  // העבודות מחוץ לסיפור: tests/jobs/cityworks.mjs
+  hold_early: async (h) => h.ev(async () => {
+    const { M, P, T } = B, out = (B.rows = []), HOLD = /^\S+ — החזק/, obj = () => (M.active() || {}).objective || '';
+    for (const [id, i, name] of [['m02', 1, 'התריס'], ['m02', 3, 'הדלק'], ['m03', 0, 'הרצועה'], ['m04', 2, 'ידית הגרר'], ['m08', 3, 'המנוע'], ['m21', 2, 'הגנרטור']]) {
+      await B.begin(id, i); const a0 = M.active(), sid = a0 && a0.stepId;
+      for (let k = 0; k < 900 && !HOLD.test(obj()) && (M.active() || {}).stepId === sid; k++) { if (id === 'm08' && (M.active() || {}).phase === 'work') break; await B.solve({ onlyStep: sid, guard: 1 }); if (k % 5 === 0) await B.wait(3); }
+      const at = obj(), p = { ...P.position() }; T.input.clear();
+      if (id === 'm08') T.input.hold('action'); else { P.teleport(p.x + 14, p.z, 0); T.step(20); T.input.hold('action'); T.step(20); P.teleport(p.x, p.z, p.heading); } // לוחץ עוד לפני שהגיע
+      let ok = false; for (let k = 0; k < 40 && !ok; k++) { T.step(5); ok = !HOLD.test(obj()) && /%|נתקע/.test(obj()); }
+      out.push([`${sid}: ${name}`, (HOLD.test(at) || id === 'm08') && ok, JSON.stringify([at, obj()])]); T.input.release('action'); T.step(5);
+    }
+    // F שייך לתפריט שהיה פתוח: גם אחרי שהוא נסגר הפעולה לא מתחילה לבד; לחיצה חדשה כן
+    const ready = async () => { await B.begin('m02', 3); for (let k = 0; k < 900 && !HOLD.test(obj()); k++) { await B.solve({ onlyStep: 'm02.s4', guard: 1 }); if (k % 5 === 0) await B.wait(3); } T.input.clear(); T.step(5); };
+    await ready(); const U = T.api('ui'), io = U.isOpen, q = { ...P.position() }; P.teleport(q.x + 14, q.z, 0); T.step(20); U.isOpen = () => 'choice'; T.input.hold('action'); T.step(30); U.isOpen = io; P.teleport(q.x, q.z, q.heading); T.step(90);
+    const after = obj(); T.input.release('action'); T.step(5); T.input.hold('action'); T.step(20); const again = obj(); T.input.release('action'); T.step(5);
+    out.push(['F שנשאר לחוץ מתפריט לא מתחיל פעולה', HOLD.test(after) && /%/.test(again), JSON.stringify([after, again])]);
+    // F שגמר פעולה אחת: את ההוראה הבאה רואים לפחות חצי שנייה לפני שהיא מתחילה
+    await B.begin('m08', 3); for (let k = 0; k < 900 && (M.active() || {}).phase !== 'work'; k++) { await B.solve({ onlyStep: 'm08.s4', guard: 1 }); if (k % 5 === 0) await B.wait(3); }
+    T.input.clear(); T.input.hold('action'); let shown = 0, went = false; for (let k = 0; k < 400 && !went; k++) { T.step(2); if (/^F — החזק: הנמך/.test(obj())) shown += 2; went = /מנמיך/.test(obj()); } T.input.release('action'); T.step(5);
+    out.push(['F שכבר עשה פעולה: ההוראה הבאה נראית חצי שנייה', went && shown >= 30 && shown <= 60, `${shown} צעדים · ${(M.active() || {}).phase} · ${obj()}`]);
+    return out;
+  }),
+  // כל חפץ רשום פעם אחת. קודם הטלסקופ של סיפורי הצד דרס את הטלסקופ של הבית (h1.s11): השלב נפל, והסצנה נעלמה
+  props_once: async (h) => {
+    const n0 = h.errors.length; await h.fresh(); await h.ev(() => B.run(3, 20)); const dup = h.errors.slice(n0).filter((x) => /כבר רשום/.test(x));
+    const r = await h.ev(async () => { const { M, T } = B, H = T.api('home'); if (H.setLevels) H.setLevels(2, 2); T.step(5); await B.begin('h1', 10); await B.run(3, 15); return { a: (M.active() || {}).stepId, e: (T.errors().missions || []).map((x) => x.error) }; });
+    return [['אין שני חפצים באותו שם', !dup.length, dup[0] || ''], ['h1.s11: הטלסקופ מורכב, בלי שגיאה', r.a === 'h1.s11' && !r.e.length, JSON.stringify(r)]];
+  },
 // זאב שהביא את הגרר (m04) מחכה לידו גם כשמתרחקים וחוזרים
   people_back: async (h) => h.ev(async () => {
     const { P, T } = B, out = (B.rows = []), N = T.api('npc'); await B.begin('m04', 0); await B.waitFor(() => N.get('zeev') || N.get('mordechai'), 25);
@@ -310,6 +371,12 @@ const CASES = {
     out.push(['רכב שחונה בצד לא זז', Math.hypot(V.get(w).x - a.x, V.get(w).z - a.z) < 0.3]);
     return out;
   }),
+  // לפני film_day: הסניף נבנה פעם אחת בכל דף
+  g3_order: async (h) => h.ev(async () => {
+    const { M, T } = B, out = (B.rows = []), G = T.api('growth'); await B.clean(); M.start('g3', { force: true }); let at = null, end = null;
+    await B.waitFor(() => { const q = M.speaking(), i = G.site(); if (q && q.id === 'g3.r7') at = i && i.build ? 'בונים' : 'ריק'; if (i && i.build && !end) end = q ? q.id : 'שקט'; return !!end; }, 60, 6);
+    out.push(['g3: "אין שם עדיין סניף" נאמר לפני הבנייה', at === 'ריק' && end === 'שקט', JSON.stringify([at, end])]); return out;
+  }),
   // (r8-walk-b) סרטון הבנייה של הסניף אחרי ערב: השעון ממשיך למחר, ולא חוזר אחורה באותו יום — גם כשמדלגים
   film_day: async (h) => h.ev(async () => {
     const { M, T } = B, out = (B.rows = []), C = T.api('core');
@@ -337,7 +404,7 @@ const CASES = {
     const t = M.active().target; V.teleport(v, { x: t.x + 230, z: t.z + 40, heading: 0 }); await B.run(1, 5); V._testPose(v, { damage: 1 }); T.step(20);
     out.push(['הרכב מושבת', (V.get(v).damage || 0) >= 0.99, V.get(v).damage]);
     B.tap('mission'); await B.run(1, 5); const q = V.get(P.vehicle());
-    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && Math.round(q.x)]);
+    out.push(['אחרי G הרכב תקין', !!q && (q.damage || 0) < 0.3, q && q.damage], ['והוא בנקודת התנופה', !!q && Math.hypot(q.x - t.x, q.z - t.z) < 160, q && [q.x, q.z, t.x, t.z].map(Math.round)]);
     return out;
   }),
   // (r8-walk-b) m12: מגיעים אל המזח מהחוף דרך המים — השלב לא "מגיע" מתחת למזח, וההוראה אומרת לעלות
@@ -363,11 +430,6 @@ const CASES = {
       out.push([`h2: ${name} — אותו יום, רק קדימה`, at === 'h2.s3' && b.day === day && b.tod >= tod + 1.3 && b.tod <= max, `יום ${b.day} ${b.label} ${at}`]);
     } return out;
   }),
-  g3_order: async (h) => h.ev(async () => {
-    const { M, T } = B, out = (B.rows = []), G = T.api('growth'); await B.clean(); M.start('g3', { force: true }); let at = null, end = null;
-    await B.waitFor(() => { const q = M.speaking(), i = G.site(); if (q && q.id === 'g3.r7') at = i && i.build ? 'בונים' : 'ריק'; if (i && i.build && !end) end = q ? q.id : 'שקט'; return !!end; }, 60, 6);
-    out.push(['g3: "אין שם עדיין סניף" נאמר לפני הבנייה', at === 'ריק' && end === 'שקט', JSON.stringify([at, end])]); return out;
-  }),
   nissim_ease: async (h) => h.ev(async () => {
     const F = B.T.api('fishing'), out = (B.rows = []); const a = F.licenceLeft('FISH-OFF'); F.easeLicence('FISH-OFF', 8); const b = F.licenceLeft('FISH-OFF'), s = F.save ? F.save() : null;
     out.push(['בלי הסיפור צריך 25', a.sum === 25, JSON.stringify(a)], ['נסים: 8 לכל היותר', b.sum === 8, JSON.stringify(b)], ['עדיין אי אפשר לקנות', F.licence('FISH-OFF') === 'none']); return out;
@@ -389,7 +451,10 @@ if (argv.includes('--list')) { console.log(Object.keys(CASES).join('\n')); proce
 const only = opt('only').split(',').filter(Boolean), [pa, pn] = (opt('part') || '1/1').split('/').map(Number), names = Object.keys(CASES).filter((k) => !only.length || only.includes(k)).filter((_, i) => i % pn === pa - 1);
 let bad = 0, n = 0;
 const h = await openB({ dist: opt('dist') || process.env.TC3D_DIST || path.join(ROOT, 'dist') });
+const pristine = await h.ev(() => { const J = JSON.stringify, T = window.__TC3D; let d = null; T.step(20); JSON.stringify = (v, ...x) => { const r = J(v, ...x); if (v && v.systems && v.clock) d = r; return r; }; try { T.save('pristine'); } finally { JSON.stringify = J; } return d; });
 for (const k of names) {
+  // כל מקרה מתחיל מאותה שמירה נקייה: קודם רכב הרוס, סירה בלב ים או שלב שנשאר ממקרה אחד הפילו את הבא אחריו
+  await h.ev(async (raw) => { const J = JSON.stringify, T = window.__TC3D; await B.clean(); const w = B.P.vehicle(); JSON.stringify = (v, ...a) => (v && v.systems && v.clock ? raw : J(v, ...a)); try { T.save('pristine'); } finally { JSON.stringify = J; } T.load('pristine'); T.step(20); const p = B.P.vehicle(); if (w && w !== p) B.V.despawn(w); T.step(10); }, pristine);
   let rows; const e0 = h.errors.length;
   try { rows = await CASES[k](h); } catch (e) { rows = [...(await h.ev(() => B.rows || []).catch(() => [])), ['חריגה', false, e.message.slice(0, 300)]]; }
   const errs = h.errors.slice(e0).filter((x) => !/Failed to load resource/.test(x)); if (errs.length) rows.push(['בלי שגיאות', false, errs[0]]);

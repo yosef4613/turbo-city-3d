@@ -212,6 +212,7 @@
 
 /* מרכז המסך — כרזות (משימה הושלמה, פרק חדש, החלפת תחנה) */
 .tcui .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; }
+.tcui[data-phone='on'] .banner { left: 36%; } /* הטלפון מכסה את הימין: שם המשימה לא נחתך מתחתיו */
 .tcui .banner.on { animation: tcui-banner var(--bd, 3.6s) var(--tc-ease) forwards; }
 .tcui .banner .k { font-size: var(--tc-fs-sm); letter-spacing: 4px; color: var(--tc-gold); font-weight: 700; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
 .tcui .banner .t { font-size: 58px; font-weight: 800; line-height: 1.1; color: var(--tc-ink); text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9); margin: 6px 0; }
@@ -353,6 +354,20 @@
 .tcui .phone-wrap.tab[data-app='flights'] .view { display: block !important; font-size: 17px; }
 .tcui .phone-wrap.tab .view > .ph-sec, .tcui .phone-wrap.tab .view > .bz-sum, .tcui .phone-wrap.tab .view > .bz-tabs, .tcui .phone-wrap.tab .view > .bz-ev, .tcui .phone-wrap.tab .view > .ph-hint, .tcui .phone-wrap.tab .view > .ph-empty,
 .tcui .phone-wrap.tab .view > .gr-strip, .tcui .phone-wrap.tab .view > .gr-hero, .tcui .phone-wrap.tab .view > .gr-tabs, .tcui .phone-wrap.tab .view > .gr-car, .tcui .phone-wrap.tab .view > .gr-in, .tcui .phone-wrap.tab .view > .gr-hint, .tcui .phone-wrap.tab .view > .gr-closed, .tcui .phone-wrap.tab .view > :only-child { grid-column: 1 / -1; }
+/* מסך גדול (B): מעטפת אחת לכל אפליקציות הטלפון (phone.js setBig) — אותם צבעים וכתב, על כל המסך */
+.tcui .phone-wrap.big { inset: 0; width: auto; height: auto; }
+.tcui .phone-wrap.big:not([data-mode='preview']):not([data-mode='garage']) .phone { inset: 0; width: auto; height: auto; padding: 0; border-radius: 0; box-shadow: none; background: var(--ui-screen-c); }
+.tcui .phone-wrap.big .phone::before, .tcui .phone-wrap.big .homeln, .tcui .phone-wrap.big .status { display: none; }
+.tcui .phone-wrap.big .phone .screen, .tcui .phone-wrap.big .phone .screen::after { border-radius: 0 !important; }
+.tcui .phone-wrap.big .phone .head { display: flex; height: 62px; padding: 6px 24px 0; }
+.tcui .phone-wrap.big .phone .head .ttl { font-size: 30px; } .tcui .phone-wrap.big .phone .head .ib { width: 44px; height: 44px; }
+.tcui .phone-wrap.big .phone .head::after { content: 'B או E — חזרה לטלפון'; order: 3; margin-inline-start: 8px; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
+.tcui .phone-wrap.big .pcont { padding: 8px 26px 26px; }
+.tcui .phone-wrap.big:not([data-app='growth']):not([data-app='news']) .view { grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+.tcui .phone-wrap.big[data-app='news'] .view, .tcui .phone-wrap.big[data-app='growth'] .view { max-width: 1240px; margin: 0 auto; }
+.tcui .phone-wrap.big[data-app='home'] .view { max-width: 1040px; margin: 0 auto; display: block !important; } .tcui .phone-wrap.big[data-app='home'] .ph-grid { grid-template-columns: repeat(7, 1fr); gap: 18px 6px; margin-top: 18px; }
+.tcui .phone-wrap.big[data-app='map'] .phmap, .tcui .phone-wrap.big[data-app='thread'] .bubbles, .tcui .phone-wrap.big .contact-hero { grid-column: 1 / -1; }
+.tcui.phone-big > :not(.phone-wrap):not(.subs):not(.fpsm) { visibility: hidden; }
 .tcui .ph-pic { display: block; flex: none; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; background: radial-gradient(circle at 50% 42%, #f3f7f8 0%, #cfdae0 62%, #a9bac5 100%); }
 .tcui .ph-pic canvas { display: block; width: 100%; height: 100%; }
 .tcui .phone::before { content: ''; position: absolute; left: -3px; top: 120px; width: 3px; height: 64px; border-radius: 3px 0 0 3px; background: var(--ui-bezel-key); box-shadow: 0 90px 0 var(--ui-bezel-key); }
@@ -378,12 +393,12 @@
 .tcui .ph-hero .wx { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: center; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
 .tcui .ph-hero .m { grid-column: 1 / span 2; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ui-edge); display: flex; justify-content: space-between; font-size: var(--tc-fs-sm); color: var(--tc-mut); }
 .tcui .ph-hero .m b { color: var(--tc-ok); font: 700 var(--tc-fs-md) var(--tc-font-num); }
-.tcui .ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px 2px; } /* 4 בשורה: כל האפליקציות נראות בלי גלילה */
+.tcui .ph-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px 0; margin: 0 -8px; } /* 5 בשורה: כל האפליקציות נראות בלי גלילה */
 .tcui .ph-app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; border: 0; background: transparent; cursor: pointer; border-radius: 16px; outline: none; transition: transform 180ms var(--tc-ease), background 180ms var(--tc-ease); }
 .tcui .ph-app:hover, .tcui .ph-app.focus { background: rgba(255, 255, 255, 0.08); }
 .tcui .ph-app.focus { box-shadow: inset 0 0 0 2px rgba(255, 224, 138, 0.7); }
 .tcui .ph-app:active { transform: scale(0.95); }
-.tcui .ph-app span { font-size: max(12.5px, var(--tc-min)); font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.tcui .ph-app span { white-space: nowrap; font-size: max(12.5px, var(--tc-min)); font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
 .tcui .ph-app .badge { position: absolute; top: 2px; left: 8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--tc-red); font: 700 max(11px, var(--tc-min))/20px var(--tc-font-num); color: var(--tc-ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
 .tcui .ph-dock { margin-top: 18px; padding: 10px; border-radius: 26px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--ui-edge); display: flex; justify-content: space-around; }
 .tcui .ph-hint { margin-top: 14px; text-align: center; font-size: max(11px, var(--tc-min)); color: var(--ui-ink-dim); }
@@ -464,6 +479,9 @@
 .tcui .fullmap > canvas.drag { cursor: grabbing; }
 .tcui .fullmap .vign { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); }
 .tcui .fullmap .ui { position: absolute; inset: 0; pointer-events: none; zoom: var(--ui-k); }
+/* r8-map: המפה הצבעונית — בלי החשכת השוליים, ורקע בצבע הים עד שהמשבצות מגיעות */
+.tcui.mapcolor .fullmap { background: #174586; }
+.tcui.mapcolor .fullmap .vign { background: radial-gradient(ellipse at center, transparent 72%, rgba(4, 16, 40, 0.34) 100%); }
 /* רק כשהמפה פתוחה: מוסתרת — המקרא (בצד ימין) תפס לחיצות מעל הטלפון, למשל הלשונית "שדרוגים" במוסך */
 .tcui .fullmap.on .ui > * { pointer-events: auto; }
 .tcui .fullmap .title { position: absolute; top: 26px; left: 30px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
@@ -472,12 +490,20 @@
 .tcui .fullmap .title .x { width: 38px; height: 38px; margin-inline-start: 6px; border-radius: 12px; border: 1px solid var(--tc-line); background: rgba(255, 255, 255, 0.06); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .tcui .fullmap .title .x:hover { background: rgba(255, 255, 255, 0.14); }
 .tcui .fullmap .legend { position: absolute; top: 250px; left: 30px; width: 232px; padding: 12px 16px; max-height: calc(100% - 470px); overflow: auto; scrollbar-width: none; }
+.tcui .fullmap .legend .lg-h { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; margin: 0; border: 0; background: none; font: 700 var(--tc-fs-sm) var(--tc-font); color: var(--tc-ink); cursor: pointer; }
+.tcui .fullmap .legend .lg-h i { font-style: normal; color: var(--tc-mut); }
+.tcui .fullmap .legend .lg-h[aria-expanded="true"] { margin-bottom: 8px; }
+.tcui .fullmap .legend .lg-g { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px; font-size: var(--tc-fs-sm); }
+.tcui .fullmap .legend .lg-g span { display: flex; align-items: center; gap: 6px; }
+.tcui .fullmap .legend .lg-g i { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); }
 .tcui .fullmap .legend h4 { margin: 0 0 8px; font-size: var(--tc-fs-xs); color: var(--tc-mut); letter-spacing: 1px; }
 .tcui .fullmap .legend .li { display: flex; align-items: center; gap: 10px; font-size: var(--tc-fs-sm); padding: 4px 0; }
 .tcui .fullmap .legend .sw2 { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .tcui .fullmap .legend .ln { width: 22px; height: 4px; border-radius: 2px; flex: none; }
 .tcui .fullmap .legend hr { border: 0; border-top: 1px solid var(--ui-edge); margin: 10px 0; }
 .tcui .fullmap .keys { position: absolute; bottom: 26px; left: 108px; padding: 10px 16px; display: flex; gap: 14px; font-size: var(--tc-fs-sm); color: var(--tc-mut); white-space: nowrap; }
+.tcui .fullmap .keys { transition: opacity 0.4s var(--tc-ease); }
+.tcui .fullmap.nokeys .keys { opacity: 0; pointer-events: none !important; }
 .tcui .fullmap .keys span { display: flex; align-items: center; gap: 7px; }
 .tcui .fullmap .info { position: absolute; top: 118px; left: 30px; padding: 12px 16px; min-width: 240px; }
 .tcui .fullmap .info .r { display: flex; justify-content: space-between; gap: 16px; font-size: var(--tc-fs-sm); padding: 3px 0; }

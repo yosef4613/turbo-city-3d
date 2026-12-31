@@ -4,6 +4,7 @@ import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 import { stripe } from '../util.js';
 import { C, PL, MET, GLOW, GLS, ASP, GRS, PAV, slab, block, man } from './prims.js';
+import { addDry } from '../../../../shared/dry.js';
 
 export function buildHotel(Z) {
   const { S, env, B } = Z;
@@ -32,6 +33,7 @@ export function buildHotel(Z) {
   Z.halos.push([cxH - 8 - 6, sy + 2.2, H.z0 + 2.8, 0xfff0d0, 3], [cxH - 8 + 6, sy + 2.2, H.z0 + 2.8, 0xfff0d0, 3]);
   // גגון הכניסה (porte-cochère)
   const K0 = H.canopy, ky = K0.y;
+  addDry('air-hotel', [[K0.x0, K0.z0], [K0.x1, K0.z0], [K0.x1, K0.z1], [K0.x0, K0.z1]], G - 1, G + ky + 0.2);
   block(g, K0.x0, K0.z0, K0.x1, K0.z1, G + ky, 0.42, col('#e8e4dc'), [K.METAL, 2, 3, 0], { topCol: cream, topPar: MET, bottom: true });
   block(g, K0.x0 - 0.1, K0.z0 - 0.2, K0.x1 + 0.1, K0.z0 + 0.2, G + ky - 0.55, 1.0, col('#2b2440'), PL);
   block(g, K0.x0 - 0.12, K0.z0 - 0.22, K0.x1 + 0.12, K0.z0 - 0.2, G + ky + 0.1, 0.08, col('#e2c27a'), PL);

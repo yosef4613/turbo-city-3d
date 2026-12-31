@@ -89,6 +89,7 @@ export function clearShift(d, v, sp, free, deep) {
   for (let k = 0.5; k <= CLEAR.MAX; k += 0.5) for (const s of [-k, k]) { const b = boxOf(v, s, sp); if (!blocksDoor(d, b, deep) && free(b, s)) return s; }
   return null;
 }
+const OUT = 1.5; // היציאה מהרכב נמשכת 1.42 שנ' (player/seat.js · EXIT.done) — עד אז יוסף עוד צמוד לרכב, והיה מתגלגל איתו
 function clearer(ctx, spot) {
   let t = 0, foot = 0, stuck = 0, sx = NaN, sz = NaN, roll = null;
   const walking = () => { try { return !!ctx.input && WALK.some((k) => ctx.input.down(k)); } catch { return false; } };
@@ -100,7 +101,7 @@ function clearer(ctx, spot) {
     }
     if (gap > CLEAR.FAR) { foot = stuck = 0; return; }
     stuck = walking() && Math.hypot(p.x - sx, p.z - sz) < 0.4 * dt ? stuck + dt : Math.max(0, stuck - dt * 2); sx = p.x; sz = p.z; // הולך ולא זז
-    foot = gap > CLEAR.NEAR ? 0 : foot + dt; const pushing = stuck > CLEAR.STUCK; if ((t += dt) < 0.4 || (foot < 0.9 && !pushing)) return; t = 0;
+    foot = gap > CLEAR.NEAR ? 0 : foot + dt; const pushing = stuck > CLEAR.STUCK; if ((t += dt) < 0.4 || (foot < OUT && (gap <= CLEAR.NEAR || !pushing))) return; t = 0; // קרוב: גם מי שלוחץ W — קודם מסיים לצאת מהרכב
     const V = ctx.api('vehicles'), all = (V.list() || []).filter((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < 22);
     let mine = left; try { mine = left || ctx.api('player').lastVehicle(); } catch { /* */ }
     for (const v of all) { // רכב אחר שחוסם (גם אחרי טעינת שמירה) — רק כשיוסף באמת תקוע
@@ -122,7 +123,7 @@ function clearer(ctx, spot) {
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
-  const halfW = Math.max(o.halfW || (o.vis ? 0 : 1), o.vis ? o.vis / 2 + DOOR.EDGE : 0), depth = o.depth || DOOR.DEPTH;
+  const halfW = Math.max(o.halfW || (o.vis ? 0 : 1), o.vis ? o.vis / 2 + DOOR.EDGE : 0), depth = o.depth || DOOR.DEPTH, FAR2 = (DOOR.PRELOAD_R * 2 + halfW) ** 2;
   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
   const clear = spot && o.clearCar !== false ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
@@ -160,7 +161,8 @@ export function walkDoor(ctx, o) {
   // מול הדלת שהמשימה שולחת אליה: מ-7 מ'. בשאר: מ-3 מ', ורק מי שפונה אל הפתח
   const jam = { x: NaN, z: 0, t: 0 };
   function stuck(dt, p, d, side, gap) {
-    const q = gap < DOOR.STUCK_GOAL_R && down('up') ? ask(ctx, 'player', 'positionInto', _me) : null;
+    // ההליכה נעולה (עבודה, סצנה): הוא עומד כי המשחק עצר אותו, לא כי נתקע (m21, חיבור הגנרטור ליד המיון)
+    const q = gap < DOOR.STUCK_GOAL_R && down('up') && ask(ctx, 'player', 'controlEnabled') !== false ? ask(ctx, 'player', 'positionInto', _me) : null;
     if (!q || d < -depth) { jam.x = NaN; return false; }
     if (gap > 0.6) { // פונה אל הנקודה הקרובה בפתח
       const s = Math.max(-halfW, Math.min(halfW, side)), tx = o.at[0] - nz * s - p.x, tz = o.at[1] + nx * s - p.z, L = Math.hypot(tx, tz) || 1;
@@ -182,9 +184,10 @@ export function walkDoor(ctx, o) {
   function step(dt, p) {
     if (off) return;
     info.steps++; info.p = p;
-    if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
+    if (clear && p && p.foot === false && (p.x - o.at[0]) ** 2 + (p.z - o.at[1]) ** 2 < 625) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
+    if (x * x + z * z > FAR2) { loaded = false; armed = true; if (amount > 0 || signOn) idle(dt); else { px = NaN; wait = 0; } return; } // רחוק (רוב הדלתות שמסביב): כמו gap > PRELOAD_R * 2 למטה, בלי החישוב
     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
     const gap = Math.hypot(d, Math.max(0, Math.abs(side) - halfW));       // המרחק מהפתח עצמו
     if (gap > DOOR.PRELOAD_R * 2) loaded = false;
