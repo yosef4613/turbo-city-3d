@@ -73,6 +73,7 @@ side: {
 | `escape/choco/set.js` | התפאורה |
 | `escape/choco/game.js` | החידות, הרמזים, נחי והסיום |
 | `escape/choco/hud.js` | מה שעל המסך |
+| `escape/choco/kippah.js` | הכיפה של נחי, על מידות השיער שלו, וראש של ילד |
 | `city/rooms/recipe.js`, `recipe.place.js` | תוכנית החדרים והכניסה |
 
 הקוד נטען רק בכניסה (`room-recipe`). `choco.js` נשאר המקום של m46; נוספו לו רק קוביית הזהב והמתכון, ורק אחרי שסיימו את החדר.

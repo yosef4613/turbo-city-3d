@@ -46,7 +46,7 @@ export function hall(K, R, place) {
   });
   TABLE.xs.forEach((x, i) => { K.put([TABLE.x + x, TABLE.z, 0], 0, 0, 0, (g) => bar3(g, SHAPES[i], 0.93, CREAM)); });
   K.prop('pick', [TABLE.x, TABLE.z, 0], (g) => { const c = m('flat', '#2fe06a', { glow: 1 }); for (const q of [-1, 1]) { g.box(0, 0, q * 0.4, 1.02, 0.06, 0.08, c); g.box(q * 0.47, 0, 0, 0.08, 0.06, 0.86, c); } }, { y: 0.92 });
-  K.prop('press', [TABLE.x, TABLE.z, 0], (g) => { g.box(0, 0, 0, 3.9, 0.16, 0.85, C.steel, { bev: 0.03, bottom: true }); g.cyl(0, 0.16, 0.2, 0.13, 0.13, 1.2, C.steel, 14); }, { y: 2.3 });
+  K.prop('press', [TABLE.x, TABLE.z, 0], (g) => { g.box(0, 0, 0, 3.9, 0.16, 0.85, C.steel, { bev: 0.03, bottom: true }); g.cyl(0, 0.16, 0.42, 0.13, 0.13, 2.0, C.steel, 14); for (const q of [-1.5, 1.5]) { g.cyl(q, 0.16, 0.42, 0.07, 0.07, 2.0, C.steel, 12); g.cyl(q, 0.14, 0.42, 0.13, 0.11, 0.1, RED, 12); } }, { y: 2.3 }); // תלוי על שלושה מוטות שעוברים דרך הקורה
   for (const [k, [x, z]] of Object.entries(MOLDS)) { stool(K, x, z); K.prop('mold_' + k, [x, z, 0], (g) => { g.box(0, 0, 0, 0.82, 0.05, 0.62, COP, { bev: 0.012, bottom: true }); bar3(g, k, 0.05, C.steel); for (const s of [-1, 1]) g.box(s * 0.44, 0.01, 0, 0.09, 0.03, 0.24, C.dark, { bottom: true }); }, { y: 0.63 }); }
   SHAPES.forEach((k, i) => K.prop('choc_' + k, [TABLE.x + TABLE.xs[i], TABLE.z, 0], (g) => bar3(g, k, 0, [CH, MILK, CH2, WHT][i]), { y: 0.95 }));
   K.sign({ x: 9.88, z: -11.6, y: 2.55, w: 1.5, h: 0.42, yaw: -PI / 2, text: 'האריזה', bg: '#a62a22', fg: '#f6dcae' });

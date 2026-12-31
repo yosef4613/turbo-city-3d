@@ -5,6 +5,12 @@ import { LOGO } from './entrance_make.js';
 import { PI, LOCKS } from '../../escape/choco/data.js';
 import { furnish, GOLD, DKW } from '../../escape/choco/set.js';
 import { createGame, fresh } from '../../escape/choco/game.js';
+// נחי בן שמונה: נמוך, חולצה תכולה, והכיפה שלו נתפרת על הראש ב-escape/choco/kippah.js
+const NACHI = {
+  id: 'choco-nachi', height: 1.2, age: 8, build: { width: 0.93, belly: 0 }, skin: '#ddb08c', hair: { style: 'slick', color: '#4a3220' }, beard: { style: 'none' },
+  outfit: { top: 'shirt', shirt: '#4fa3dc', main: '#2f3b4a', trousers: '#2f3b4a', shoes: '#1c1512' },
+  accessories: ['peyot'], anim: { posture: 0.05, energy: 0.95, gesture: 'lively' },
+};
 
 const tile = (c) => m('tile', c), wall = (c) => m('plaster', c);
 const lamps = (xs, zs, y, o = {}) => xs.flatMap((x) => zs.map((z) => ({ x, z, w: 0.7, d: 0.7, y, round: true, color: '#ffe0ab', power: 2.8, range: 8.5, ...o })));
@@ -23,7 +29,7 @@ export default (place) => {
     ], doors: [{ at: [0, 0], w: 2.8, h: 2.7, kind: 'slide' }, { at: [2.9, -7], w: 2.6, h: 2.8, kind: 'open' }, door('toPack', 10, -9.6, 1.9, '#a62a22'), door('toPipes', -14.4, -24, 1.9, '#3f7f78'), door('toBoiler', 0, -30, 2.0, '#7a3f1c')] }],
     furnish: { shop: (K, R) => furnish.shop(K, R, { ...place, logo: LOGO.cube }), hall: (K, R) => furnish.hall(K, R, { ...place, logo: LOGO.cube }), pack: furnish.pack, pipes: furnish.pipes, boiler: furnish.boiler },
     people: [
-      { id: 'kid', role: 'boy', v: 7, room: 'hall', at: [-14.7, -7.75, PI / 2], name: 'נחי', title: 'יודע איפה הכול', speed: 2.1, lines: () => [G ? G.kidSays() : 'רגע.'] },
+      { id: 'kid', look: NACHI, room: 'hall', at: [-14.7, -7.75, PI / 2], name: 'נחי', title: 'יודע איפה הכול', speed: 2.1, lines: () => [G ? G.kidSays() : 'רגע.'] },
       { id: 'levi', role: 'cook', v: 4, room: 'boiler', at: [3.0, -29.0, PI / 2], name: 'לוי השוקולטייר', title: 'טועם רשמי', lines: ['ארבעים שנה הוא ישן. אני הייתי ילד כשסבא כיבה את האור.', 'עכשיו הוא ער, ורוצה ארוחת בוקר. גם אני.'] },
     ],
     actions: () => [],

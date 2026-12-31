@@ -3,6 +3,7 @@
 import { ESC } from '../../../shared/escape_state.js';
 import { clamp, ease, lerp } from '../../city/rooms/make_parts.js';
 import { PI, CUBE, SHAPES, SHAPE_NAME, TABLE, MOLDS, PEEK, KID, NET, WRAPS, ROW, CLAW, TAPS, HOP, BOIL, FOOD, NEED, FEATHER, CUBES, PUZZLES, PIECES, ENTRY, LOCKS, ROOM_OF, lineId } from './data.js';
+import { dressChild } from './kippah.js';
 import { createHud } from './hud.js';
 import { createSound } from './sound.js';
 
@@ -81,7 +82,7 @@ export function createGame(R, S, place) {
 
   // ---------- נחי ----------
   function kidTo(k, wait = 0) { const q = KIDAT[k]; if (!q || !ok('steps')) return; later(wait, () => { const p = R.people.get('kid'); if (!p) return; const yaw = Math.atan2(st.x - q[0], -(st.z - q[1])); if (!R.people.go(p, [q[0], q[1], yaw])) T.kid = k; }); }
-  function kidQuiet() { const p = R.people.get('kid'); if (!p || !T.acts) return; const busy = T.mode || T.busy || T.carry || T.acts.some((a) => a.at && Math.hypot(st.x - a.at[0], st.z - a.at[1]) < a.r + 1.2 && a.when && a.when(R)); T.say = T.say || p.d.lines; p.d.lines = busy ? null : T.say; }
+  function kidQuiet() { const p = R.people.get('kid'); if (p) dressChild(p); if (!p || !T.acts) return; const busy = T.mode || T.busy || T.carry || T.acts.some((a) => a.at && Math.hypot(st.x - a.at[0], st.z - a.at[1]) < a.r + 1.2 && a.when && a.when(R)); T.say = T.say || p.d.lines; p.d.lines = busy ? null : T.say; }
   function kidSays() { const k = next(); if (!k) return 'ראית אותו מתעטש? יש לי שוקולד באוזן!'; const L = { molds: 'אני הייתי מתחיל מהמכונית.', belts: 'פעם שלחתי בפס סנדוויץ׳. הוא עוד לא חזר.', wrap: 'אדום, צהוב, כחול. כמו הגרביים שלי, אם היו לי שלוש רגליים.', claw: 'בפעם הקודמת תפסתי מגף. גם מגף זה פרס.', taps: 'אם נרטבים, זה לא היה הברז.', hop: 'קפצתי פה פעם. הגרב נשארה.', feed: 'לא לתת לו את הנעל. היא שלי.', tickle: 'גם אני מתעורר ככה. אימא יודעת.' }; return L[k] || 'לכאן!'; }
   // ---------- כל הפעולות ----------
   function actions(act) {

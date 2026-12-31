@@ -14,7 +14,7 @@ export default {
   text: 'המכונה של סבא נרדמה לפני ארבעים שנה, והמתכון התפזר בכל המפעל. מוצאים אותו, ומעירים אותה.',
   stats: ['10 חידות קצרות', '7 קוביות מחייכות', 'כ-20 דקות'], diff: 1, color: ['#4b2412', '#ffb648'],
   place: { id: 'choco', near: 'מפעל השוקולד' },
-  photo: { place: PLACE, cam: { x: 0.9, y: 1.75, z: -0.55, fov: 58 }, look: { x: 3.5, y: 0.95, z: -3.4 }, day: 1, prep(W) { for (const Q of W.ST) for (const q of Q.props) { q.me.visible = !/^(choc_|puff|jet|water|bub|flood|ck|bridge|gcube|bits|lamp|pick|hintArrow)/.test(q.id); if (q.id === 'cube') q.me.rotation.y = Math.PI + 0.55; } } }, // הקובייה מסתכלת למצלמה; בכניסה הכול חוזר למקום
+  photo: { place: PLACE, cam: { x: 0.9, y: 1.75, z: -0.55, fov: 58 }, look: { x: 3.5, y: 0.8, z: -3.2 }, day: 1, prep(W) { for (const Q of W.ST) for (const q of Q.props) { q.me.visible = !/^(choc_|puff|jet|water|bub|flood|ck|bridge|gcube|bits|lamp|pick|hintArrow)/.test(q.id); if (q.id === 'cube') q.me.rotation.y = Math.PI - 0.8; } } }, // הקובייה מסתכלת למצלמה; בכניסה הכול חוזר למקום
   poster,
   state(ctx, saved) {
     const RM = roomsApi(ctx), m = saved || (RM && RM.mem(PLACE)) || {}, r = m.run, n = r ? Object.keys(r.solved || {}).length : 0;
