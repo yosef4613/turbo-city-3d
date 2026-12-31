@@ -12,7 +12,7 @@ const extra = (id, name, y, o) => ({ id, name, y, h: 4, horizon: 10, rooms: [{ i
 export default () => {
   const F = {}, K0 = { ...LH, mode: 'medium' }; let cur = -1;
   const storeys = [bs.mech, extra('quarters', NAMES[2], YS[1], FLOORS[2] ? FLOORS[2].storey : {}), extra('charts', NAMES[3], YS[2], FLOORS[3] ? FLOORS[3].storey : {}), bs.clock, bs.lamp].map((s, i) => ({ ...s, y: YS[i], rooms: s.rooms.map((r) => ({ ...r })) }));
-  const furnish = {}; TOWER.forEach((id, i) => { const n = LV[i], f = FLOORS[n]; furnish[id] = (K, R) => { K0.mode = mode(); if (base.furnish[id]) base.furnish[id](K, R); else shellOf(K); if (f && f.furnish) f.furnish(K, K0, K0.mode); }; });
+  const furnish = {}; TOWER.forEach((id, i) => { const n = LV[i], f = FLOORS[n]; furnish[id] = (K, R) => { K0.mode = mode(); if (base.furnish[id]) base.furnish[id](K, R); else shellOf(K); if (f && f.furnish) f.furnish(K, K0, K0.mode); if (LH.glows()) LH.glowProp(K, 'glowN_' + id); }; });
   function shellOf(K) { // קירות, קורות ומדרגות של הקומות הנוספות
     const f = K.R.id === 'quarters' ? FLOORS[2] : FLOORS[3], s = (f && f.shell) || {}; LH.octagon(K, 4.3, 4, { wall: s.wall || LH.STONED, base: LH.WOODD, pier: s.pier || LH.WOODD, pw: 0.24, cornice: LH.WOODD, beam: LH.WOODD });
     LH.hatch(K, LH.face(4.3, 225, 0.95), 0.74, Math.PI / 4); LH.spiral(K, LH.face(4.3, 135, 1.0), 4, { a0: -0.8, dir: -1, r: 0.82 });
@@ -30,7 +30,7 @@ export default () => {
     },
     ambience: [{ id: 'waves', volume: 0.1 }, { id: 'wind', volume: 0.14 }, { id: 'rain', volume: 0.06 }],
     start(R) {
-      base.start(R); const s = R.lh; s.busy = true; s.lit = false; s.watch = 1e9; R.mech.lamp(false); R.mech.lever(0); s.w = 0; s.v = 0; s.k = 0; cur = -1; // המנגנון עומד, והעדשה כבויה. בלי לגעת בדגלים
+      base.start(R); const s = R.lh; s.busy = true; s.lit = false; s.watch = 1e9; R.mech.lamp(false); R.mech.lever(0); s.w = 0; s.v = 0; s.k = 0; cur = -1; for (const id of ['glow0', 'glow1']) { const o = R.props[id]; if (o && o.userData.y0 !== undefined) o.position.y = o.userData.y0; } /* הפנסים של החדרים דולקים גם בלילה הזה */ // המנגנון עומד, והעדשה כבויה. בלי לגעת בדגלים
       const run = live.run; R.keeperG = () => (live.run ? live.run.G : null); if (!run) return; run.entered(R); for (const n of [2, 3, 4, 5]) if (FLOORS[n] && run.G.LEVELS[n]) { const c = run.G.C(n), q = (F[n] = FLOORS[n].bind(R, c, K0)); run.G.LEVELS[n].sync = (x) => { if (F[n] === q) q.sync(x); }; run.G.LEVELS[n].step = (x, dt, t) => { if (F[n] === q && q.step) q.step(x, dt, t); }; q.sync(c); }
     },
     step(R, dt) {

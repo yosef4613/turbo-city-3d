@@ -121,7 +121,7 @@ const PEOPLE = {
 };
 
 // הכלים של המגדלור — גם לקומות של "שומר האור" (rooms/keepernight.js)
-export const LH = { octagon, face, spiral, hatch, gear, ring, bar, rodz, lantern, hangLamp, hung, can, torchProp, mesh, C, M, CZ, OCT, IRON, DARKI, BRASS, NEWB, COPPER, GREEN, RED, WOOD, WOODD, STONED, BLACK, ROPE, WHITE, FIRE, WINDOW };
+export const LH = { octagon, face, spiral, hatch, gear, ring, bar, rodz, lantern, hangLamp, hung, can, torchProp, glowProp, glows: () => GLOW.length, mesh, C, M, CZ, OCT, IRON, DARKI, BRASS, NEWB, COPPER, GREEN, RED, WOOD, WOODD, STONED, BLACK, ROPE, WHITE, FIRE, WINDOW };
 export default {
   id: 'lighthouse', style: 'wood',
   storeys: [
