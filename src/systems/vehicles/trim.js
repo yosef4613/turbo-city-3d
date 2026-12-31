@@ -1150,7 +1150,7 @@ export function truckSigns(info, B, level) {
   const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
   if (isHeavy(info) || feat.has('skeletal')) {
     // על הדלת, ובראש התורן — גדול על הגג הגבוה (המכלית: על המכל, trim_trucks.js)
-    side('turbo', ((dm.cabWin || 1.4) + 0.2) / 2 - L / 2 + 0.05, dm.belt - 0.46, 0.64, 0.32, dm.W / 2 + 0.014);
+    side('turbo', ((dm.cabWin || 1.4) + 0.2) / 2 - L / 2 + 0.05, info.ds.signY || dm.belt - 0.46, 0.64, 0.32, dm.W / 2 + 0.014);
     if (feat.has('tractor')) side('turbo', dm.hood + dm.ws + dm.roof - 0.82 - L / 2, dm.cabH + 0.12, 1.3, 0.65, dm.W * 0.466 + 0.02);
   } else if (feat.has('cargoBox')) {
     const { top, fb: bot } = truckPlan(info), h = Math.min((top - bot) * 0.8, (z1 - z0) * 0.46), w = h * 2, yc = (top + bot) / 2 - h / 2;

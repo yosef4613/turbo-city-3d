@@ -72,8 +72,8 @@ function g4steps(h, d0, d1, y0, y1, n, a = G4C.tread) {
 }
 // שפת קשת הגלגל: פלסטיק שחור בולט
 function g4arch(h, w, out, a = G4C.plast) {
-  const { S, sf, z, level } = h, T = level ? h.B.shell : h.B.detail, n = level ? 4 : 12, nv = level ? 1 : 2;
-  if (level > 1) return;
+  const { S, sf, z, level } = h, T = level ? h.B.shell : h.B.detail, n = 12, nv = 2;
+  if (level) return;
   for (const s of [-1, 1]) {
     const at = (t, R) => [S.dA - Math.cos(t) * R, Math.max(S.gc + 0.03, S.r + Math.sin(t) * R)], X = (t) => { const [d, y] = at(t, S.ra + w + 0.01); return sf.sideX(Math.max(0.05, Math.min(S.L - 0.05, d)), Math.max(S.gc + 0.1, y)); };
     g4patch(T, (u, v) => { const t = g4mix(-0.15, Math.PI + 0.15, u), k = Math.round(v * 2), [d, y] = at(t, k === 2 ? S.ra + w : S.ra - 0.008 + k * w * 0.55), x = X(t); return [s * (k === 2 ? x + 0.003 : k ? x + out : x + out - 0.012), y, z(d)]; }, n, nv, 0, a, [s, 0, 0]);
