@@ -230,6 +230,9 @@ export function createKit(M, s, st, E) {
       ticks.push(f);
       return w;
     },
+    // פעולה (F) בתוך מבנה, עד סוף השלב. הכישלון לא מוציא מהמבנה: בלי ההסרה, "נסה שוב" (או F אחרי הכישלון) הפעיל את הפעולה
+    // של הניסיון הקודם — יוסף ננעל, הקולנוע נפתח, והמשימה עמדה במקום (m25.s4)
+    roomAction(R, a) { R.removeAction(a.id); offs.push(() => { try { R.removeAction(a.id); } catch { /* המבנה כבר נסגר */ } }); return R.addAction({ ...a, when: () => !dead && (!a.when || a.when()) }); },
     look(id, at) { if (N && at) N.lookAt(id, at.x, at.y ?? null, at.z); },
 
     // ---- רכבים ----
@@ -238,12 +241,13 @@ export function createKit(M, s, st, E) {
 
     // ---- שליטה, מצלמה, הודעות ----
     // st.stgLock — מונה התקדמות לשומר השליטה (player/rescue.js): נעילה מכוונת לא משתחררת אחרי 6 שנ'; 90 שנ' בלי שורה חדשה — כן
-    lock(on) { if (locked === !!on) return; locked = !!on; st.stgLock = on ? (lockN += 1) : 0; P.setControlEnabled(!on); },
+    lock(on) { if (locked === !!on || (dead && on)) return; locked = !!on; st.stgLock = on ? (lockN += 1) : 0; P.setControlEnabled(!on); },
     // רצף ארוך בלי דיבור (הסיום, זיקוקים): לקרוא מדי פעם כדי לומר "הבמה חיה"
     alive() { if (locked) st.stgLock = (lockN += 1); },
     // מצב קולנוע: פסים שחורים, בלי מד מהירות, מפה וכרטיס המשימה (ui.cine); המשחק ממשיך לרוץ, הכתוביות נשארות, F מדלג.
     // (לא core 'cutscene' — הוא עוצר את הסימולציה). שיחה (dialogue) מפעילה לבד
     cinema(on) {
+      if (dead && on) return;
       if (cine === !!on && !(on && E.api('ui').isCine?.() === false)) return; // השומר (player/rescue.js) יכול לסגור קולנוע שנשכח — הסצנה הבאה פותחת אותו שוב
       cine = !!on;
       try { const U = E.api('ui'); if (U.cine) U.cine(cine); } catch { /* */ }

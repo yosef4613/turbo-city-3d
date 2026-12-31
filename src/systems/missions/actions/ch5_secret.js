@@ -954,7 +954,7 @@ const archive = (k) => {
     mine.steps.push(() => { mine.G.traverse((o) => o.layers.set(8)); if (root) root.add(mine.G); }); // 8 — שכבת הפנים (kit_run.js ROOMS_LAYER)
     r.goal = { x: T.x, z: T.z + 0.95, storey: T.storey, label: 'שולחן העיון' };
     r.removeAction('archive_book'); r.removeAction('read');
-    r.addAction({ id: 'm25_stamps', room: 'hall', at: [T.x, T.z + 0.95], r: 2.2, text: 'להשוות את החותמות', when: () => k.st.phase === 'walk' && !mine.steps.length, run: compare });
+    k.roomAction(r, { id: 'm25_stamps', room: 'hall', at: [T.x, T.z + 0.95], r: 2.2, text: 'להשוות את החותמות', when: () => k.st.phase === 'walk' && !mine.steps.length, run: compare });
     k.dirty();
   }
   function compare() {
