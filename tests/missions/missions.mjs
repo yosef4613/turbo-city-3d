@@ -28,7 +28,7 @@ const CH_DIR = path.join(ROOT, 'src/systems/missions/actions');
 registerHooks({ load: (url, c, next) => (url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: 'export default ' + fs.readFileSync(new URL(url), 'utf8') } : next(url, c)) });
 const STORY_TYPES = [...BASE_TYPES, 'room']; // room — sidestories/act_room.js
 // פרק 9: מקומות שבכוונה אינם על כביש. רק השלבים האלה, לפי שם; כל האחרים נבדקים כרגיל
-const ON_WATER = new Set(['m44.s1', 'm44.s2']), OFF_ROAD = new Set(['m45.s2', 'm48.s1', 'm48.s2']);
+const ON_WATER = new Set(['m44.s1', 'm44.s2', 'm52.s2']), OFF_ROAD = new Set(['m45.s2', 'm48.s1', 'm48.s2', 'm51.s1', 'm51.s2']);
 for (const f of fs.readdirSync(CH_DIR).filter((x) => /^ch\d.*\.js$/.test(x) && x !== 'ch34_kit.js')) STORY_TYPES.push(...Object.keys((await import(path.join(CH_DIR, f))).HANDLERS || {}));
 const FOOT_ACT = new Set(['take', 'put', 'cable', 'give', 'open', 'search', 'peek', 'show']); // פעולות שניגשים אליהן ברגל — גם כניסה לבניין ברחבה (הקניון)
 
