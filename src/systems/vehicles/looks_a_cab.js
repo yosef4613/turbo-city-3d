@@ -43,17 +43,17 @@ const spot = (h) => {
 };
 
 // הגריל של הסופרב: למלות כרום זקופות, שנשברות עם קו הגריל
-const slats = [0, 1, 2, 3, 4, 5].map((k) => { const x = k * 0.0415, bar = (y, f) => [[x * f - 0.0028, y], [x * f + 0.0028, y]]; return { lo: bar(0.482, 0.77), hi: bar(0.908, 0.97), m: 'silver', n: [1, 2], off: 0.021, one: k ? 0 : 1 }; });
+const slats = [0, 1, 2, 3, 4, 5].map((k) => { const x = k * 0.0415, rib = (y, f) => [[x * f - 0.0028, y], [x * f + 0.0028, y]]; return { lo: rib(0.482, 0.77), hi: rib(0.908, 0.97), m: 'silver', n: [1, 2], off: 0.021, one: k ? 0 : 1 }; });
 export const CAB_A = {
   // ב.מ.וו סדרה 5 (G60): מכסה ארוך, בליטה קדמית קצרה, קבינה אחורה, גריל כפול מואר, ושני סימני אור אנכיים בכל פנס
   sedan3: {
     d: D5, ds: { tumble: 0.2, rim: 'a_sedan3', feat: ['fin'] }, nu: NU5, lamp: LAMP5, face: FACE5,
-    front: [...kidneys('silver'), ...lamps5], side: side5('silver'), back: { bar: 'none', low: 0.2 }, rear: REAR5, boot: { y: 0.522 },
+    front: [...kidneys('silver'), ...lamps5], side: side5('silver'), back: { rib: 'none', low: 0.2 }, rear: REAR5, boot: { y: 0.522 },
   },
   // אותה סדרה 5 כניידת: מסגרת כהה, חישוקי שירות, מגן, זרקור וגשר אורות
   police: {
     d: D5, ds: { tumble: 0.2, rim: 'a_police', feat: ['pushguard', 'beacon'], marks: { police: [2.83, 0.67] } }, nu: NU5, lamp: LAMP5, face: FACE5,
-    front: [...kidneys('gloss'), ...lamps5], side: side5(), back: { bar: 'gloss', low: 0.2 }, rear: REAR5, boot: { y: 0.522 }, draw: spot,
+    front: [...kidneys('gloss'), ...lamps5], side: side5(), back: { rib: 'gloss', low: 0.2 }, rear: REAR5, boot: { y: 0.522 }, draw: spot,
   },
   // סקודה סופרב (2024): ליפטבק ארוכה ורגועה, שישה חלונות, גריל אנכי במסגרת כרום, פנסים בשתי קומות ופנסי C אחוריים
   taxi: {
@@ -74,7 +74,7 @@ export const CAB_A = {
     },
     front: [...slats, { lo: [[0.302, 0.625], [0.44, 0.665]], hi: [[0.295, 0.77], [0.452, 0.8]], m: 'gloss', n: [3, 1] }, { lo: [[0.311, 0.745], [0.44, 0.775]], hi: [[0.311, 0.76], [0.441, 0.79]], m: 'drl', n: [3, 1], off: 0.012, lod: 1 }, ...[0.325, 0.378].map((x) => ({ lo: [[x, 0.655], [x + 0.038, 0.665]], hi: [[x, 0.725], [x + 0.038, 0.735]], m: 'silver', n: [1, 1], off: 0.012 }))],
     side: [{ lo: [[1.52, 0.944], [2.6, 0.962], [3.6, 0.986], [4.11, 1.0]], hi: [[1.52, 0.956], [2.6, 0.974], [3.6, 0.998], [4.11, 1.012]], m: 'chrome', n: [6, 1], off: 0.005 }],
-    back: { bar: 'chrome', bw: 0.24 }, boot: { y: 0.514 }, draw: farSign,
+    back: { rib: 'chrome', bw: 0.24 }, boot: { y: 0.514 }, draw: farSign,
     rear: [ // "קריסטל": סימן C בהיר בתוך כל פנס
       { lo: [[0.372, 0.925], [0.445, 0.93]], hi: [[0.372, 0.95], [0.445, 0.955]], m: '#f0a9a4', n: [1, 1], off: 0.014 },
       { lo: [[0.372, 0.785], [0.387, 0.785]], hi: [[0.372, 0.95], [0.387, 0.95]], m: '#f0a9a4', n: [1, 2], off: 0.014 },
@@ -93,13 +93,13 @@ export const CAB_A = {
       zf: 0.65, pf: 2.25, zr: 0.4, pr: 2.7, liftF: 0.05, liftR: 0.1, tuck: 0.08, waist: 0.03, rC: 0.09, bow: 0.18, bowR: 0.1, ridge: 0.2, dlo: 3.85, hip: 0.02, fend: 0.015,
       side: { lo: [0.16, 0.3], hi: [0.7, 0.84], a: 0.034, haunch: 0.03 },
     },
-    lamp: { hT: [[0, 0.9], [0.5, 1.02], [1, 1.4]], hB: [[0, 0.4], [0.6, 0.45], [1, 0.95]], hh: 0.1, hx0: 0.26, hf: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0.3], [0.7, 0.2], [1, 0]], th: 0.075, tx0: 0.14, tf: 0.985, bar: 1, pr: 0.68 },
+    lamp: { hT: [[0, 0.9], [0.5, 1.02], [1, 1.4]], hB: [[0, 0.4], [0.6, 0.45], [1, 0.95]], hh: 0.1, hx0: 0.26, hf: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0.3], [0.7, 0.2], [1, 0]], th: 0.075, tx0: 0.14, tf: 0.985, rib: 1, pr: 0.68 },
     tl: 'line',
     face: {
       g: { w: 0.42, y: [0.82, 0.86], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 },
       low: { y: [0.12, 0.42], w: [0.33, 0.25], n: 0 }, plate: 0.36, drl: [[0.424, 0.6, 0.44, 0.62, 0.408, 0.86, 0.43, 0.88], [0.345, 0.555, 0.424, 0.57, 0.345, 0.585, 0.436, 0.612]],
     },
-    back: { bar: 'none', low: 0.2 }, boot: { y: 0.589 }, draw: farSign,
+    back: { rib: 'none', low: 0.2 }, boot: { y: 0.589 }, draw: farSign,
   },
 };
 // חישוקים: אותם שדות כמו ST ב-mesh_wheel.js, FIN — הגימורים שם. השם: a_<דגם>

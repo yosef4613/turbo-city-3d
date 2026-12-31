@@ -101,13 +101,13 @@ export function tuk(X) {
   box(P, 0, 0.5, seat[1] + 0.03, 0.34, 0.3, 0.34, 0.03, DARK);
   box(P, 0, seat[0] - 0.06, seat[1] + 0.02, 0.46, 0.11, 0.42, 0.045, SEAT, { bot: SEATD });
   box(P, 0, seat[0] + 0.21, seat[1] + 0.25, 0.44, 0.34, 0.075, 0.035, SEAT, { rx: -0.1 });
-  const bar = [0.32, 1.03, -0.68];
+  const rod = [0.32, 1.03, -0.68];
   if (!far) {
-    tube(D, [0, 0.42, zF + 0.17], [0, bar[1] - 0.03, bar[2] - 0.03], 0.03, M.black, k(10, 5));
-    const hb = [[-0.24, bar[1], bar[2]], [-0.1, bar[1] - 0.03, bar[2] - 0.05], [0.1, bar[1] - 0.03, bar[2] - 0.05], [0.24, bar[1], bar[2]]];
+    tube(D, [0, 0.42, zF + 0.17], [0, rod[1] - 0.03, rod[2] - 0.03], 0.03, M.black, k(10, 5));
+    const hb = [[-0.24, rod[1], rod[2]], [-0.1, rod[1] - 0.03, rod[2] - 0.05], [0.1, rod[1] - 0.03, rod[2] - 0.05], [0.24, rod[1], rod[2]]];
     D.sweep(hb, hb.map(() => 0.015), M.frame, { seg: k(8, 4), ref: UP });
-    for (const s of SX) tube(D, [s * 0.22, bar[1], bar[2]], [s * bar[0], bar[1], bar[2]], 0.019, M.rubber, k(10, 5));
-    if (!lod) { box(D, 0, bar[1] + 0.005, bar[2] - 0.075, 0.24, 0.1, 0.08, 0.025, M.gloss, { rx: 0.5 }); for (const s of SX) box(D, s * 0.2, bar[1], bar[2] - 0.005, 0.05, 0.05, 0.05, 0.012, M.black); }
+    for (const s of SX) tube(D, [s * 0.22, rod[1], rod[2]], [s * rod[0], rod[1], rod[2]], 0.019, M.rubber, k(10, 5));
+    if (!lod) { box(D, 0, rod[1] + 0.005, rod[2] - 0.075, 0.24, 0.1, 0.08, 0.025, M.gloss, { rx: 0.5 }); for (const s of SX) box(D, s * 0.2, rod[1], rod[2] - 0.005, 0.05, 0.05, 0.05, 0.012, M.black); }
   }
 
   // ---------- השמשה, העמודים והגג ----------
@@ -144,7 +144,7 @@ export function tuk(X) {
   if (!far) sheet(P, (u, v) => cl(0.006)(lerp(0.17, 0.83, u), lerp(0.27, 0.8, v)), k(8, 3), 1, GLOSS, [0, 0, 1]);
   if (!lod) sheet(B.glass, (u, v) => cl(0.012)(lerp(0.19, 0.81, u), lerp(0.3, 0.77, v)), 8, 1, { t: 2 }, [0, 0, 1]);
 
-  const who = { hip: seat, hand: [bar[0] - 0.045, bar[1] + 0.004, bar[2] + 0.006], foot: [0.17, fy + 0.012, -0.7], knee: 0.35, lean: 0.03, open: true, cap: true, col: { jacket: '#f0efe9', pants: '#23262c', helmet: '#15161a', trim: '#f0efe9', shoe: '#17181a' } };
+  const who = { hip: seat, hand: [rod[0] - 0.045, rod[1] + 0.004, rod[2] + 0.006], foot: [0.17, fy + 0.012, -0.7], knee: 0.35, lean: 0.03, open: true, cap: true, col: { jacket: '#f0efe9', pants: '#23262c', helmet: '#15161a', trim: '#f0efe9', shoe: '#17181a' } };
   if (!lod) rider(P, who, 0); else if (!far) mini(P, who);
   return seat;
 }
