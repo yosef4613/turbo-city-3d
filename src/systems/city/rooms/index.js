@@ -169,7 +169,7 @@ export function withRooms(lm, { world, env, ctx }) {
     inside: () => state === 'in', state: () => state, building: () => (state === 'in' ? cur.pl.id : null), room: () => (T ? T.R.room() : null),
     /** has('archive') — יש מבנה כזה (סינכרוני, גם לפני שנכנסו) */
     has: (id) => places.some((p) => p.id === id),
-    places: () => places.map((p) => ({ id: p.id, name: p.name, light: !!p.light, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), at: p.at || null, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
+    places: () => places.map((p) => ({ id: p.id, name: p.name, light: !!p.light, live: !!p.live, x: p.x, z: p.z, secret: !!(p.secret || (p.locked && p.locked(ctx))), shut: shutWhy(p), at: p.at || null, doors: p.doors.map((d) => ({ id: d.id, x: d.ox, z: d.oz, heading: d.heading, sill: [d.lx, d.lz], out: [d.nx, d.nz], halfW: d.halfW, hidden: !!d.hidden })) })),
     door: (id, door) => { const p = places.find((q) => q.id === id); if (!p) return null; const d = p.doors.find((q) => q.id === door) || p.doors[0]; return { id: d.id, x: d.ox, z: d.oz, heading: d.heading, wx: d.wx, wz: d.wz, nx: d.nx, nz: d.nz }; },
     /** enter('hospital', {door, room, at: [x, z], yaw, storey}) */
     /** יוצאים מיד, בלי להזיז את יוסף (קפיצה מספינת האוויר, sky/ship) */

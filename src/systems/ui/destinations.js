@@ -137,7 +137,7 @@ export function collect(U) {
     const props = (rooms.bizProps ? rooms.bizProps() : []) || [];
     for (const p of rooms.places()) {
       const d = p.doors.find((q) => !q.hidden);
-      if (!d || p.secret) continue;
+      if (!d || p.secret || p.live) continue; // live — הדלת זזה (ספינת האוויר): הנקודה במפה היא התורן, sky_mast
       const L = look(p.id) || [null, ['city'], 'door', 'steel'];
       push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
         x: p.at ? p.at.x : d.sill[0], z: p.at ? p.at.z : d.sill[1], nx: p.at ? p.at.nx : d.out[0], nz: p.at ? p.at.nz : d.out[1], // at — מקום שהדלת שלו לא על הקרקע (אונייה)
