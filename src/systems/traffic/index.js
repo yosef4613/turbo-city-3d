@@ -533,9 +533,16 @@ export default function create() {
       policeCars.push(pc);
     }
   }
-  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => addObstacle(ref, x, z, h, v, len, w, cache);
+  // מכשול נוסע שמעל 90 מ' מהשחקן: נמדד 10 פעמים בשנייה (vehicles מחשב רכבים כאלה באותו קצב), ובין לבין — אותן רשומות. true — טופל
+  let obN = 0;
+  function farObstacle(ref, o, v) {
+    if (!o || !(o.n >= 0) || (stepNo + obN++) % 6 === 0 || (o.x - focus.x) ** 2 + (o.z - focus.z) ** 2 < 8100) return false;
+    const E = o.ents; for (let k = 0; k < o.n; k += 6) pushPseudo(ref, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], v, v * E[k + 5]);
+    return true;
+  }
+  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => { if (!cache || (cache.x - x) ** 2 + (cache.z - z) ** 2 > 16 || !farObstacle(ref, cache, v)) addObstacle(ref, x, z, h, v, len, w, cache); };
   function buildObstacles() {
-    clearPseudos();
+    clearPseudos(); obN = 0;
     if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף, ונגררים של משאיות (systems/port/trailer.js)
     if (!focus.ok || focus.mode === 'view') return;
     if (FV.on && FV.alt > 6) { /* r5-fly: השחקן באוויר — לא מכשול בכביש (הרכבים מתחתיו עצרו וצפרו) */ } else if (focus.mode === 'drive' && focus.vid) {
@@ -573,11 +580,7 @@ export default function create() {
     const Vo = V();
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
-      // נוסע מעל 90 מ' מהשחקן: נמדד 10 פעמים בשנייה (vehicles מחשב רכבים כאלה באותו קצב), ובין לבין — אותן רשומות
-      if (o.n >= 0 && (stepNo + i) % 6 !== 0 && (o.x - focus.x) ** 2 + (o.z - focus.z) ** 2 > 8100) {
-        const E = o.ents, v = o.v || 0; for (let k = 0; k < o.n; k += 6) pushPseudo(o.id, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], v, v * E[k + 5]);
-        continue;
-      }
+      if (farObstacle(o.id, o, o.v || 0)) continue;
       const g = Vo.getInto ? Vo.getInto(o.id, _g) : Vo.get(o.id);
       if (!g) { o.n = -1; continue; }
       o.v = g.speed;
