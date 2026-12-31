@@ -1,13 +1,13 @@
 // מסך הטעינה (ה-HTML שלו ב-index.html). בזמן הטעינה עולה גם הלוגו החי (logo_view.js — ב-Worker, לא על החוט הראשי);
 // עד שהוא מוכן — הכותרת בטקסט. אותו Worker משמש אחר כך את מסך הפתיחה של ui, כך שהנתונים כבר פתוחים.
 // הכול זז ב-transform/opacity בלבד (הפס — scaleX, theme.css): הדפדפן מנפיש גם כשהחוט הראשי עסוק.
-import { mountLogoView } from './logo_view.js';
+import { mountLogoView, offerLogo } from './logo_view.js';
 
 export function createLoading(root) {
   const bar = root && root.querySelector('.ld-bar > i');
   const msg = root && root.querySelector('.ld-msg');
   const title = root && root.querySelector('.ld-title');
-  let logo = null;
+  let logo = null, logoBox = null, logoOn = false;
   let tips = null;
   let finished = false;
   let goal = 0; // לאן הפס בדרך
@@ -26,8 +26,9 @@ export function createLoading(root) {
     const css = 'width:min(640px,60vw,68vh);aspect-ratio:1536/1024;';
     box.style.cssText = css + 'position:absolute;visibility:hidden';
     title.before(box);
+    logoBox = box;
     logo = mountLogoView(box, { fps: () => 30, dpr: 1.25 });
-    logo.ready.then((ok) => { if (finished) return; if (ok) { box.style.cssText = css; title.style.display = 'none'; } else box.remove(); });
+    logo.ready.then((ok) => { if (finished) return; if (ok) { logoOn = true; box.style.cssText = css; title.style.display = 'none'; } else box.remove(); });
   }
   return {
     // p — איפה הפס עכשיו; to, ms — לאן הוא ימשיך לזוז לבד ובכמה זמן, עד הקריאה הבאה: הדפדפן מזיז אותו גם כשהחוט הראשי עסוק
@@ -56,11 +57,29 @@ export function createLoading(root) {
       go.addEventListener('click', () => pick(true)); no.addEventListener('click', () => pick(false));
       draw(); box.append(go, no); msg.after(box);
     },
-    done() {
+    // title — אחרי הטעינה נפתח התפריט: הוא לוקח את הלוגו הזה (takeLogo), ורק אז המסך נמוג. לכל היותר 1.5 שנ'
+    done({ title: toTitle = false } = {}) {
       if (!root) return;
       finished = true;
-      root.classList.add('ld-hide');
-      setTimeout(() => { root.style.display = 'none'; if (logo) { logo.stop(); logo = null; } if (tips) { tips.stop(); tips = null; } }, 500);
+      let gone = false;
+      const hide = () => {
+        if (gone) return; gone = true;
+        root.classList.add('ld-hide');
+        setTimeout(() => { root.style.display = 'none'; offerLogo(null); if (logo) { logo.stop(); logo = null; } if (tips) { tips.stop(); tips = null; } }, 500);
+      };
+      if (!toTitle || !logoOn || !logo.move) { hide(); return; }
+      root.style.pointerEvents = 'none';
+      const src = logoBox.querySelector('canvas'), a = logoBox.getBoundingClientRect(), pic = document.createElement('canvas');
+      offerLogo(logo, (el) => {
+        logo = null; // עכשיו של התפריט
+        // תמונה של הלוגו נשארת כאן, ונעה אל המקום שלו בתפריט בזמן שהמסך נמוג
+        logoBox.append(pic);
+        const b = el.getBoundingClientRect();
+        if (a.width && b.width) { logoBox.style.transition = 'transform 0.45s ease'; logoBox.style.transform = `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width})`; }
+        hide();
+      });
+      try { pic.width = src.width; pic.height = src.height; pic.getContext('2d').drawImage(src, 0, 0); pic.style.cssText = 'display:block;width:100%'; } catch { /* בלי תמונה — רק הדהייה */ }
+      setTimeout(hide, 1500);
     },
     fail(text) {
       if (!root) return;
