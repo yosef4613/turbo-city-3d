@@ -204,7 +204,7 @@ export class PullSet {
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.cut = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -391,7 +391,7 @@ export class PullSet {
       if (this.slot[i] >= 0) continue;
       const R = this.radii[this.cls[i]], dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 > R * R || (this.near[i] && d2 * this.near[i] > R * R)) continue;
+      if (d2 > R * R || (this.near[i] && d2 * (this.cut[i] || this.near[i]) > R * R)) continue;
       if (slack && slack.out(this.x[i], this.z[i], this.cls[i] >= 2 ? 60 : 12)) continue; // cls 2+ — חלקי עגורנים ושרוולים (ארוכים)
       k = this._put(i, k, d2); P.push(i);
     }
