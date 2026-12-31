@@ -8,7 +8,7 @@ import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, headingOf, fwdX, fwdZ, cine } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 import { roomsOf, inside } from './ch1_rooms.js';
-import { trunkPointOf, shutTrunk, carSlotFor } from '../jobs/delivery.js';
+import { trunkPointOf, trunkStand, shutTrunk, carSlotFor } from '../jobs/delivery.js';
 
 registerProps({
   suitcase: () => {
@@ -80,7 +80,7 @@ const forgot = {
     st.p.group.position.set(0, 0, 0);
     st.hfx = addFx({ frame() { const N = npcOf(E), g = N && N.get(st.who); if (!g) return; const h = g.heading; st.held.position.set(g.x + Math.cos(h) * 0.32, groundY(E, g.x, g.z) + 0.32, g.z + Math.sin(h) * 0.32); st.held.rotation.y = -h; } });
   },
-  spot(st, E) { if (st.ph === 'trunk') return st.vid ? carPoint(E, st.vid, 0, -(specOf(E, st.vid).len || 4.8) / 2 - 0.8) : null; return st.ph === 'run' ? st.g : null; },
+  spot(st, E) { if (st.ph === 'trunk') return st.vid ? trunkStand(E, st.vid) : null; return st.ph === 'run' ? st.g : null; },
   interact(M, s, st, E) {
     if (!st.near) return false;
     if (st.ph === 'trunk') { shutTrunk(E, st.vid); st.p.group.removeFromParent(); st.p.group.scale.setScalar(1); st.p.group.rotation.set(0, 0, 0); player(E).setAction('carrySmall', { prop: st.p.group, dy: -0.62, ry: Math.PI / 2 }); E.play('pickup'); st.ph = st.phase = 'run'; st.near = false; M.dirty = true; return true; }

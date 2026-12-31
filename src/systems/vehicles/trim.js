@@ -327,7 +327,10 @@ export function doorLayout(S, info, lod = 0) {
     // מכסה המנוע (מלמעלה): קצה קדמי ושני צדדים
     const hf = Math.max(0.1, S.recTopF + 0.05);
     const hw = (d) => Math.max(0.2, S.section(d).hw - 0.13);
-    if (S.k0 - hf > 0.4) {
+    const TP = trunkPlan(S, info);
+    if (TP && TP.front) { // תא קדמי: הקווים במקום שבו הוא נפתח
+      const a = TP.xAt(TP.d0), e = TP.xAt(TP.d1); gapsTop.push([-a, z(TP.d0), a, z(TP.d0)], [-a, z(TP.d0), -e, z(TP.d1)], [a, z(TP.d0), e, z(TP.d1)], [-e, z(TP.d1), e, z(TP.d1)]);
+    } else if (S.k0 - hf > 0.4) {
       // הקצה הקדמי עוקב אחרי עיגול החרטום (מרכז → פינה), 6 ס"מ מאחורי השפה
       const yh = dm.nose - 0.02, xc = hw(S.k0 * 0.5) * 0.9;
       let dc = hf; while (dc < S.k0 * 0.5 && S.taperY(dc, yh) * W2(S) < xc) dc += 0.01;
@@ -345,8 +348,10 @@ export function doorLayout(S, info, lod = 0) {
       }
     }
     // תא המטען: הקווים בדיוק במקום שבו הוא נפתח (trunk_plan.js)
-    const TP = trunkPlan(S, info), t1 = L - Math.max(0.06, S.recTopR);
-    if (TP && (TP.kind === 'lid' || TP.kind === 'hatch')) {
+    const t1 = L - Math.max(0.06, S.recTopR);
+    if (TP && TP.front && ds2.lid && L - S.k3 > 0.45) { // מכסה המנוע שמאחור
+      const t0 = S.k3 + 0.035; gapsTop.push([-hw(t0) * 0.95, z(t0), hw(t0) * 0.95, z(t0)]); for (const sx of [-1, 1]) gapsTop.push([sx * hw(t0), z(t0), sx * hw(t1) * 0.97, z(t1)]);
+    } else if (TP && !TP.front && (TP.kind === 'lid' || TP.kind === 'hatch')) {
       const x0 = edgeX(TP, S.section(TP.d0).pts[18][1]), m = TP.kind === 'hatch' && !S.boxy ? Math.min(S.k3, t1) : TP.d0;
       gapsTop.push([-x0, z(TP.d0), x0, z(TP.d0)]);
       for (const sx of [-1, 1]) { if (m > TP.d0) gapsTop.push([sx * x0, z(TP.d0), sx * TP.xb, z(m)]); if (t1 > m + 0.02) gapsTop.push([sx * (m > TP.d0 ? TP.xb : x0), z(m), sx * TP.xb, z(t1)]); }
@@ -757,7 +762,7 @@ export function carTrim(S, info, B, glows, sf) {
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
   const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare, glows, ex: (p) => (glows.ex || (glows.ex = [])).push(p) }));
-  drawA(S, info, B, 0, { F, R, SD, T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP, wAtF, wAtR }); // r9-cars-a
+  drawA(S, info, B, 0, { onLid: lidOf(B, S, info, 0), F, R, SD, T, patch, disc, ellipsoid, A, fixed, paint, L_HEAD, L_DRL, L_TAIL, glows, LP, wAtF, wAtR }); // r9-cars-a
   luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
   // ================= הגג ופריטים מיוחדים =================
@@ -876,9 +881,11 @@ const matOf = (B, m, lod) => {
   const k = m + (lod ? '1' : '0'); let a = HEXA.get(k); if (!a) { const q = m[0] === '#' ? { c: lin(m), mr: [0.2, 0.4] } : A[m]; a = lod ? { c: q.c, m: 0 } : q; HEXA.set(k, a); }
   return [lod ? B.shell : B.detail, a];
 };
+// onLid(f) — כל מה ש-f בונה שייך למכסה של תא המטען וזז איתו שלם (כנף, שפה)
+const lidOf = (B, S, info, lod) => (f) => { const n0 = nowAt(B); f(); if (!lod) onTrunk(B, n0, S, info); };
 function partKit(lod, h) {
   const { B } = h, mat = (m) => matOf(B, m, lod), sg = h.S.L / 2;
-  return { ...h, lod, L: h.S.L, W: h.S.W, z: (d) => d - sg, lerp, lin, LG, LIGHT_COLORS, mat, patch, FW: [0, 0, -1], RW: [0, 0, 1], UP: [0, 1, 0], doorPlan,
+  return { ...h, lod, onLid: lidOf(B, h.S, h.info, lod), L: h.S.L, W: h.S.W, z: (d) => d - sg, lerp, lin, LG, LIGHT_COLORS, mat, patch, FW: [0, 0, -1], RW: [0, 0, 1], UP: [0, 1, 0], doorPlan,
     put: (m, f, nu, nv, off, want, uvf) => { const [b, a] = mat(m); return patch(b, f, nu, nv, off, a, want, uvf); },
     disc: (m, p, n, r, seg, r0) => { const [b, a] = mat(m); disc(b, p, n, r, a, seg, r0); },
     box: (m, x, y, zz, sx, sy, sz, ry, rx, rz) => { const [b, a] = mat(m); b.box(x, y, zz, sx, sy, sz, a, ry, rx, rz); },

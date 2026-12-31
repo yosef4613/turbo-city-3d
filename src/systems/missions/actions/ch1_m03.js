@@ -1,10 +1,11 @@
 // משימה 3 — השלט: באמצע הדרך הרצועה משתחררת והשלט מחליק בארגז. עוצרים, יורדים ומהדקים, והשעון ממשיך לרוץ.
 //   על deliver עם prop: "strap": { "at": 0.55, "seconds": 2.2, "say": {kind, lines} } — החלק מהדרך שנשאר כשהרצועה משתחררת.
 import { box, mat, addFx, removeFx } from '../jobs/fx.js';
+import { trunkStand } from '../jobs/delivery.js';
 import { REAL } from './real.js';
 import { player, specOf, carPoint, D, clamp, headingOf } from './ch1_kit.js';
 
-function rear(E, vid) { const sp = specOf(E, vid); const p = carPoint(E, vid, 0, -(sp.len || 4.8) / 2 - 0.75); return p; }
+const rear = (E, vid) => trunkStand(E, vid); // ליד התא: מאחור, או מקדימה כשהמנוע מאחור
 function straps(E, st) {
   const V = E.api('vehicles'), obj = V.object3d && V.object3d(st.vid), p = st.rp.list[0];
   if (!obj || !p || st.belts) return;

@@ -166,7 +166,8 @@ export const PARTS = {
       if (lod < 2) { put('rev', at(0.5, 0.62, 0.12, 0.03), 1, 1, e(0.01), RW); put(sx < 0 ? 'indL' : 'indR', at(0.7, 0.62, 0.2, 0.03), 1, 1, e(0.01), RW); }
       const p = R(sx * 0.66, yT); if (p) h.flare([p[0], p[1], p[2] + 0.03], RW, 0.34, h.LG.tail, h.LIGHT_COLORS[1]);
     }
-    // ---- כנף גבוהה: שני עמודים על הכנפיים (מחוץ למכסה) ולהב לכל הרוחב ----
+    // ---- כנף גבוהה: שני עמודים ולהב לכל הרוחב, נפתחים יחד עם המכסה ----
+    h.onLid(() => {
     const zw = h.z(S.L - 0.2), yw = 1.165, xw = 0.87, G = 'gloss';
     for (const sx of [-1, 1]) {
       const b = T(S.L - 0.5, sx * xw)[1] - 0.03, P = (d, y, x = xw) => [sx * x, y, h.z(d)], L = S.L;
@@ -174,6 +175,7 @@ export const PARTS = {
     }
     h.box(G, 0, yw + 0.012, zw, xw * 2, 0.028, 0.29, 0, -0.07);
     if (!lo) put(G, (u, v) => [(u - 0.5) * 2 * xw, yw + 0.02 + v * 0.03, zw + 0.147], 2, 1, 0, RW);
+    });
   },
   muscle: (h) => {
     const { S, F, R, T, LP, put, lod, lerp, FW, RW, UP } = h, lo = lod > 0, e = FAR(lod), X = (y, k) => LP.wAtF(y) * k, XR = (y, k) => LP.wAtR(y) * k;

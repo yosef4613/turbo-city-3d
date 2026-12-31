@@ -36,7 +36,10 @@ export function luxFeat(S, info, B, sf, lod, h) {
     const up = (u) => 0.05 * (1 - Math.pow(Math.abs(u - 0.5) * 2, 6)) + 0.004, top = (u) => { const p = T(d1, (u - 0.5) * 2 * hw); return p && [p[0], p[1] + up(u), p[2] + 0.045]; };
     patch(B.shell, (u, v) => { const p = T(d0, (u - 0.5) * 2 * hw * 0.96), q = top(u); return p && q ? [lerp(p[0], q[0], v), lerp(p[1] + 0.003, q[1], v * v), lerp(p[2], q[2], v)] : null; }, nu, lo ? 2 : 4, 0, paint, UP);
     patch(B.shell, (u, v) => { const p = T(d1 + 0.02, (u - 0.5) * 2 * hw), q = top(u); return p && q ? [q[0], lerp(p[1] - 0.012, q[1], v), lerp(p[2], q[2], v)] : null; }, nu, 1, 0, paint, [0, 0, 1]);
-    if (!lo) onTrunk(B, n0, S, info);
+    if (!lo) { // מלמטה — נראה כשהתא פתוח
+      patch(B.shell, (u, v) => { const p = T(d0, (u - 0.5) * 2 * hw * 0.96), q = top(u); return p && q ? [lerp(p[0], q[0], v), lerp(p[1] - 0.004, q[1] - 0.004, v), lerp(p[2], q[2], v)] : null; }, 6, 1, 0, paint, [0, -1, 0]);
+      onTrunk(B, n0, S, info);
+    }
   }
   // כונס אוויר על הגג: תעלה נמוכה ורחבה עם פתח כהה מלפנים, שנמסה אל המכסה האחורי
   if (feat.has('roofScoop')) {

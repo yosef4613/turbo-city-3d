@@ -82,7 +82,7 @@ function spotBlocked(E, vid, x, z, gy) {
   return false;
 }
 const ACCESS = new Map();
-const accessLabel = (tp) => (tp.side === 'door' ? 'הדלת האחורית' : tp.side === 'front' ? 'מקדימה' : 'תא המטען');
+const accessLabel = (tp) => (tp.side === 'door' ? 'הדלת האחורית' : tp.side === 'front' ? 'מקדימה' : tp.side === 'hood' ? 'תא המטען, מקדימה' : 'תא המטען');
 function trunkPointOf(E, vid) {
   const tp = rearPointOf(E, vid);
   if (!tp) return null;
@@ -96,7 +96,7 @@ function trunkPointOf(E, vid) {
   const gy = groundY(E, v.x, v.z);
   const h = v.heading, rx = Math.cos(h), rz = Math.sin(h);
   const sideD = sp.w / 2 + 0.85, backD = sp.len * 0.22;
-  const cands = [tp, rearPointOf(E, vid, true),
+  const cands = [tp, ...(tp.side === 'hood' ? [] : [rearPointOf(E, vid, true)]),
     { x: v.x + rx * sideD - fwdX(h) * backD, z: v.z + rz * sideD - fwdZ(h) * backD, heading: wrap(h - Math.PI / 2), side: 'door' },
     { x: v.x - rx * sideD - fwdX(h) * backD, z: v.z - rz * sideD - fwdZ(h) * backD, heading: wrap(h + Math.PI / 2), side: 'door' },
     { x: v.x + fwdX(h) * (sp.len / 2 + 0.75), z: v.z + fwdZ(h) * (sp.len / 2 + 0.75), heading: wrap(h + Math.PI), side: 'front' }];

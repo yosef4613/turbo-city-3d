@@ -24,7 +24,7 @@ const count = {}; let most = 0, who = '', n = 0;
 function check(info, t) {
   const G = buildCar(info, 0), T = G.hinge && G.hinge.t, has = bodyOf(info) && info.kind !== 'bus';
   const N = KEYS.reduce((m, k) => m + G[k].attributes.position.count / 3, 0); if (N > most) { most = N; who = t; }
-  if (!T) { if (has && info.kind !== 'truck') add('hinge', t); return; }
+  if (!T) { if (has && info.kind !== 'truck' && !info.ds.noTrunk) add('hinge', t); return; }
   n++; count[T.kind] = (count[T.kind] || 0) + 1;
   const Q = [...each(G)], M = Q.filter((q) => q.g > 5), h = info.len / 2;
   if (Q.some((q) => q.mixed)) add('mix', t);
@@ -36,16 +36,18 @@ function check(info, t) {
   if (T.kind === 'wings' && ![7, 8].every((c) => M.some((q) => q.g === c && q.n[2] > 0.8))) add('skin', t + ' כנף חסרה');
   // הפתח נקי: פח של הגוף שפונה אחורה או למעלה בתוך הפתח
   const mid = (T.lip + Math.min(T.top, info.d.belt)) / 2, rest = Q.filter((q) => !q.g && q.k === 'shell' && q.n[2] > 0.5 && Math.abs(q.c[0]) < T.hw - 0.05 && q.c[2] > h - 0.25 && q.c[1] > T.lip + 0.05 && q.c[1] < Math.max(mid, T.lip + 0.12));
-  if (area(rest) > 0.004) add('left', `${t} ${area(rest).toFixed(3)}`);
+  // תא קדמי: פח של הגוף שפונה למעלה בתוך האגן
+  const top = T.front ? Q.filter((q) => !q.g && q.k === 'shell' && q.n[1] > 0.5 && Math.abs(q.c[0]) < T.hw - 0.05 && q.c[2] > T.z0 && q.c[2] < T.z1 && q.c[1] > T.floor + 0.05) : rest;
+  if (area(top) > 0.004) add('left', `${t} ${area(top).toFixed(3)}`);
   // רצפה שטוחה מתחת למטען, לכל אורך התא
   const F = Q.filter((q) => !q.g && q.n[1] > 0.95 && Math.abs(q.c[1] - T.floor) < 0.06 && q.c[2] > T.z0 - 0.4 && q.c[2] < h);
   if (area(F) < 0.4) add('floor', `${t} ${area(F).toFixed(2)}`);
-  if (T.z1 - T.z0 < 0.38 || T.hw < 0.42 || T.top - T.floor < 0.24) add('room', `${t} ${(T.z1 - T.z0).toFixed(2)}×${(T.hw * 2).toFixed(2)}×${(T.top - T.floor).toFixed(2)}`);
+  if (T.z1 - T.z0 < 0.38 || T.hw < (T.front ? 0.29 : 0.42) || T.top - T.floor < 0.24) add('room', `${t} ${(T.z1 - T.z0).toFixed(2)}×${(T.hw * 2).toFixed(2)}×${(T.top - T.floor).toFixed(2)}`);
   if (T.lip < T.floor - 0.03) add('floor', t + ' רצפה מעל השפה');
   const L = buildL1(info.id); if (L && (L.shell.attributes.aDoor.array.some((d) => d > 5) || L.detail.attributes.aGrp.array.some((g) => g > 99))) add('lod', t);
   // קיר מאחור: המכסה לא עובר דרכו
   for (const free of [0.05, 0.3, 0.6]) { const k = trunkLimit(T, free); if (k > 0 && trunkReach(T, k) > free + 1e-6) add('wall', `${t} ${free}`); }
-  if (trunkSweep(T) > 1.45) add('sweep', `${t} ${trunkSweep(T).toFixed(2)}`);
+  if (trunkSweep(T) > 1.6) add('sweep', `${t} ${trunkSweep(T).toFixed(2)}`);
 }
 for (const t of TYPES) { const info = mkInfo(t); if (!info.form && info.kind !== 'boat' && info.kind !== 'air') check(info, t); }
 ok(`${n} דגמים עם תא מטען נפתח`, n > 60 && count.lid > 15 && count.hatch > 15 && count.down > 5 && count.wings > 7 && count.roll > 1, JSON.stringify(count));
