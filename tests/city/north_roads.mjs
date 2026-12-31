@@ -20,7 +20,7 @@ async function drive(name, pts, { type = 'sedan', v = 16, traffic = false, max =
   const r = await page.evaluate(({ pts: P, type, v: V0, traffic, max, KEY }) => {
     const T = window.__TC3D, PL = T.api('player'), V = T.api('vehicles'), held = {}, set = (k, on) => { if (!!held[k] === !!on) return; held[k] = on; window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: KEY[k], key: KEY[k].slice(3).toLowerCase(), bubbles: true })); };
     if (PL.vehicle()) PL.exit(true); if (window.__v) V.despawn(window.__v); T.api('police').clear(); // כוכבים מנסיעה קודמת (הבוט נגע ברכב) — לא מעצר באמצע
-     T.api('traffic').setDensity(traffic ? 1 : 0); const [a, b] = P; if (!traffic) for (const q of [...V.list()]) if (q.driver === 'ai') V.despawn(q.id);
+     T.api('police').setEnabled(!!traffic); T.api('traffic').setDensity(traffic ? 1 : 0); const [a, b] = P; if (!traffic) for (const q of [...V.list()]) if (q.driver === 'ai') V.despawn(q.id);
     const vid = window.__v = V.spawn(type, { x: a[0], z: a[1], heading: Math.atan2(b[0] - a[0], -(b[1] - a[1])) }, { driver: 'none' }); PL.teleport(a[0] + 2.4, a[1], 0); PL.enter(vid, true); T.stepOnly(40);
     let nf = 0, t = 0, still = 0, top = 0, maxOff = 0, dy = 0, y0 = null, i = 0, me = true, c = V.get(vid), y = c.y; const stops = [], n = P.length;
     while (t < max) {
