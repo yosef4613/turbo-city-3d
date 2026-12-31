@@ -25,7 +25,7 @@ export function createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, a
     })().catch((e) => { warm = null; ctx.warn('כדורים: ' + (e && e.message)); return false; }); return warm;
   }
   // ---------- הלהקה לפי השעה ----------
-  const friday = () => (((Math.floor(ctx.clock.day || 1) - 1) % 7) + 7) % 7 === 5, win = (h) => WIN.findIndex(([a, b], i) => h > a - 0.05 && h < b + 0.45 && !(i === 1 && friday()));
+  const win = (h) => WIN.findIndex(([a, b]) => h > a - 0.05 && h < b + 0.45);
   function where(i, h, o) { // → false, או {x, y, z, fill, tilt, glow, yaw}
     const w = win(h), c = FLOCK[i], s = slot(i); o.x = s.x; o.z = s.z; o.y = H(s.x, s.z); o.fill = 1; o.tilt = 0; o.glow = 0; o.yaw = i * 1.1; if (i === 0) return h > 5.7 && h < 19.3 && !holy(); if (w < 0 || holy()) return false; const [a, b] = WIN[w], t0 = a + i * 0.2, f = (h - t0) / 0.42; if (f < 0) return false;
     const up = t0 + 0.55, dn = b - 0.05 + i * 0.03, k = (h - up) / (dn - up); if (f < 1) { o.fill = smooth(0, 0.72, f); o.tilt = (1 - smooth(0.62, 1, f)) * 1.5; o.glow = f > 0.4 ? 0.7 + 0.5 * Math.sin(h * 900 + i) : 0; return true; } if (k <= 0) { o.glow = 0.4; return true; }

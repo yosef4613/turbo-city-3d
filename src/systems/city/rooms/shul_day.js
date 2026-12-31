@@ -8,7 +8,7 @@ import { tallit } from './shul_parts.js';
 /** שורות הלוח שבכניסה */
 export function boardRows(key, day) {
   const L = prayers(key, day).map((p) => ({ name: p.name, at: p.at, len: p.len, time: hhmm(p.at) }));
-  if (key === 'yeshiva' && ((day - 1) % 7) < 5) L.push(...SEDARIM.map(([n, a, b]) => ({ name: n, at: a, len: b - a, time: hhmm(a) + '–' + hhmm(b) })), { ...MEALS[1], name: MEALS[1][0], at: MEALS[1][1], len: 1, time: hhmm(MEALS[1][1]) });
+  if (key === 'yeshiva') L.push(...SEDARIM.map(([n, a, b]) => ({ name: n, at: a, len: b - a, time: hhmm(a) + '–' + hhmm(b) })), { ...MEALS[1], name: MEALS[1][0], at: MEALS[1][1], len: 1, time: hhmm(MEALS[1][1]) });
   return L.sort((a, b) => a.at - b.at);
 }
 export const nextPrayer = (key, day, tod) => prayers(key, day).find((p) => p.at + p.len > tod) || null;

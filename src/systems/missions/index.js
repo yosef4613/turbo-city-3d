@@ -16,7 +16,6 @@ import { loadStages, loadStages9 } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
 import { createNextDay } from './next_day.js';
 import { createMap9 } from './map9.js'; import { createWallMap } from './wall_map.js'; import { createSmall9 } from './small9.js'; // השיחה מכפר הנשר, יום אחרי פרק 8
-import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
 import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
 import { createDesk } from './jobs/desk.js'; // לוח העבודות: מקומות, משימה מיוחדת, תוספת רישיון
@@ -29,7 +28,7 @@ const CREW_EVS = ['job:completed', 'mission:completed', 'mission:failed', 'activ
 
 export default function create() {
   let ctx = null;
-  let eng = null, fishLines = null, nextDay, map9 = null, wall9 = null, small9 = null, shabbat = null;
+  let eng = null, fishLines = null, nextDay, map9 = null, wall9 = null, small9 = null;
   let marks = null;
   let gKey = false;
   let keyTarget = null;
@@ -104,7 +103,6 @@ export default function create() {
       ctx.on('ui:choice', (e) => soft('בחירה', () => eng.choice(e)));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
-      shabbat = createShabbat(ctx, () => !eng.free());
       createHomeLines(ctx, eng, await ctx.data.json('story/missions_home.json').catch(() => null));
       fishLines = createFishLines(ctx, eng, await ctx.data.json('story/fish_lines.json').catch(() => null));
       map9 = createMap9(ctx, eng); wall9 = createWallMap(ctx, map9.api, eng); small9 = createSmall9(ctx, map9.api, eng);
@@ -132,7 +130,6 @@ export default function create() {
       soft('רמזים', () => hint && hint.update(dt));
       soft('עבודות מיוחדות', () => desk && desk.update(dt));
       soft('מרכז הרישוי', () => lic && lic.center && lic.center.update(dt));
-      soft('שבת', () => shabbat && shabbat.tick(dt));
       soft('דיג', () => fishLines && fishLines.tick(dt));
       soft('כפר הנשר', () => nextDay && nextDay.tick(dt));
       soft('המפה של אליקים', () => { if (map9) map9.tick(dt); if (wall9) wall9.tick(dt); if (small9) small9.tick(dt); });

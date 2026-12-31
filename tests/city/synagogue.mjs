@@ -46,7 +46,7 @@ ok('נתונים: אין נקודה של משימה / פעילות / חניה / 
 const once = JSON.stringify([W.buildings.length, W.areas.length, W.poi.length, W.props.trees.length, W.buildings[SYN.ids.hall]]);
 applySite(W);
 ok('נתונים: החלה חוזרת לא משנה כלום', once === JSON.stringify([W.buildings.length, W.areas.length, W.poi.length, W.props.trees.length, W.buildings[SYN.ids.hall]]) && W.areas.filter((a) => a.id === 'synagogue_plaza').length === 1);
-ok('שבת לפי הלוח: שישי בערב ושבת — כן; שישי בבוקר ומוצאי שבת — לא; ההסעות נפסקות עוד לפני', isShabbat(6, 19) && isShabbat(7, 11) && !isShabbat(6, 10) && !isShabbat(7, 21) && !isShabbat(1, 19) && isShabbat(14, 11) && ridesOff(6, 16) && !ridesOff(6, 12) && !ridesOff(7, 21));
+ok('בלוח של המשחק אין שישי ושבת: ההסעות פועלות בכל יום ובכל שעה', Array.from({ length: 14 * 24 }, (_, i) => [1 + Math.floor(i / 24), i % 24]).every(([d, t]) => !isShabbat(d, t) && !ridesOff(d, t)));
 let mono = true; for (let s = SYN.stairs.s1; s > SYN.stairs.s0; s -= 0.25) { const a = walkY(s - 0.25), b = walkY(s); if (b != null && a < b - 1e-9) mono = false; }
 ok('הדרך של היורדים: עולה מהרחבה אל הפודיום', mono && walkY(90) === undefined && Math.abs(walkY(50) - F) < 1e-6 && Math.abs(walkY(SYN.stairs.s1 - 0.01) - G0) < 0.05);
 {
@@ -281,11 +281,10 @@ try {
       const T = window.__TC3D, M = T.api('missions'), C = T.api('core');
       window.__syn.foot(-30, 116);
       // בין כ-24 נסיעות, וחלק מהן מוחלפות בנסיעה מהשדה או לאי: ב-40 ניסיונות יוצאת בממוצע רק אחת לבית הכנסת. לכן ביום חול — עד הפעם הראשונה
-      const tries = (tod, day, max = 40) => { let n = 0; for (let i = 0; i < max && !(max > 40 && n); i++) { C.setTime(tod, day, true); if (M.active()) { M.abort(); T.step(2); } if (!M.startJob('taxi')) continue; const o = JSON.stringify([M.active(), M.brief()]); if (/בית הכנסת הגדול/.test(o)) n++; } if (M.active()) { M.abort(); T.step(2); } return n; };
-      return { week: tries(18.5, 9, 400), fri: tries(18.5, 13), late: tries(17.2, 13), sat: tries(18.5, 14) };
+      const tries = (tod, day, max = 40) => { let n = 0; for (let i = 0; i < max && !(max > 40 && n); i++) { C.setTime(tod, day); if (M.active()) { M.abort(); T.step(2); } if (!M.startJob('taxi')) continue; const o = JSON.stringify([M.active(), M.brief()]); if (/בית הכנסת הגדול/.test(o)) n++; } if (M.active()) { M.abort(); T.step(2); } return n; };
+      return { week: tries(18.5, 9, 400), six: tries(18.5, 13, 400), seven: tries(18.5, 14, 400) };
     });
-    ok('בערב של יום חול — המונית מציעה גם נסיעה לבית הכנסת הגדול', r.week > 0, JSON.stringify(r));
-    ok('בשבת, ולפני כניסתה — אין נסיעה לשם', r.fri === 0 && r.late === 0 && r.sat === 0, JSON.stringify(r));
+    ok('בערב של כל יום — המונית מציעה גם נסיעה לבית הכנסת הגדול', r.week > 0 && r.six > 0 && r.seven > 0, JSON.stringify(r));
   }
   const se = await page.evaluate(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.error).join('; ')));
   const bad = errs.concat(se).filter((e) => !/favicon|GPU stall/.test(e));
