@@ -254,7 +254,8 @@ if (ONLY.includes('fork')) {
     // קדימה אל נקודה (רק כדי להגיע לקו); ואז לאורך קו ישר (x, z, h) עד המרחק stop מהנקודה
     // מקשי ההגה לפי הסטייה פחות קצב הסיבוב (הגלגלים האחוריים מגיבים באיחור)
     let ph = 0; const turn = (e, n) => { const h = H.f().h, w = H.wrap(h - ph) / (n / 60); ph = h; return Math.abs(w) < 6 ? e - w * 0.3 : e; };
-    H.go = (x, z, r = 0.8, sec = 40) => { const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
+    let still = 0, back = 0; // נתקע במשטח (לוחץ קדימה ולא זז שנייה) — שתי שניות אחורה ומנסה שוב, כמו נהג
+    H.go = (x, z, r = 0.8, sec = 40) => { still = back = 0; const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; if (back > 0) { back--; H.keys({ down: 1 }); return false; } still = Math.abs(f.speed) < 0.05 ? still + 1 : 0; if (still > 30) { still = 0; back = 60; } H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
     // לאורך הקו; לא מיושרים כשכבר קרובים — חוזרים אחורה תוך כדי יישור ומנסים שוב, כמו נהג
     H.line = (x, z, h, stop_, sec = 90) => {
       const fx = Math.sin(h), fz = -Math.cos(h); let rev = false;
