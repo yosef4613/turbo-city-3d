@@ -1396,8 +1396,9 @@ export default function create() {
         v._coast = true;
         continue;
       }
-      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות
-      if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && ((stepNo + numOf(v)) & 1)) {
+      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות. לא ניידת: בצעד המדולג אין בלימה
+      // ואין היגוי, כלומר חצי מהכוח של שניהם — ניידת במרדף נכנסה בכל פנייה חדה לפינת הבניין, ולא הגיעה אף פעם
+      if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && !v.info.siren && ((stepNo + numOf(v)) & 1)) {
         v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
         v._coast = true;
         continue;
