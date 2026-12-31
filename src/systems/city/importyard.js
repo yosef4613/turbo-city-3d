@@ -132,8 +132,8 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     rect(g, q.x - dx / 2 - 0.12, q.x + dx / 2 + 0.12, q.z - dz / 2 - 0.1, q.z + dz / 2 + 0.22, my - 0.006 + (q.y - y), C.under, ASPH); // הכתם הכהה מתחת לרכב
     // מרחוק: גוף ותא, קטנים מהדגם מכל צד
     const bx = (u, l, w, yy, h, c0, o) => g.box(q.x + fx * u, y + yy, q.z + fz * u, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
-    bx(0, c.L - 0.5, c.W - 0.34, 0.3, c.H * 0.36, hex, { noTop: false }); { // התא: חלונות כהים משופעים וגג בצבע הרכב
-      const y0 = 0.3 + c.H * 0.36, y1 = c.H * 0.93, a0 = c.L * 0.2, a1 = -c.L * 0.4, b0 = c.L * 0.02, b1 = -c.L * 0.3, w0 = c.W * 0.4, w1 = c.W * 0.31, lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P(-0.2, 0, y0);
+    bx(0, c.L - 0.95, c.W - 0.42, 0.3, c.H * 0.34, hex, /* הפינות נסוגות, שלא יבצבצו מעל הפנסים של הדגם המלא */ { noTop: false }); { // התא: חלונות כהים משופעים וגג בצבע הרכב
+      const y0 = 0.3 + c.H * 0.34, y1 = c.H * 0.93, a0 = c.L * 0.2, a1 = -c.L * 0.4, b0 = c.L * 0.02, b1 = -c.L * 0.3, w0 = c.W * 0.4, w1 = c.W * 0.31, lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P(-0.2, 0, y0);
       for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; quadOut(g, lo[k], lo[n], up[n], up[k], C.black, mid); } quadOut(g, up[0], up[1], up[2], up[3], hex, mid);
     }
     if ((q.i * 7 + q.lane * 3) % 5 > 2) { // בחלק מהרכבים רק מדבקה על המכסה
