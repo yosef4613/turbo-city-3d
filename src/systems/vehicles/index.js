@@ -1205,8 +1205,9 @@ export default function create() {
         slow = v._d2 > r * r;
       }
       v._slow = slow;
-      const full = !v.sleep && (v.knockT > simT || (!slow && n < fullN && v._d2 < fullR * fullR));
-      if (full) n++;
+      // רכב בקצב נמוך עדיין תופס את המקום שלו במכסה: אחרת ניידת במרדף רחוק הייתה עוברת לפיזיקה מלאה במקומו, ונוסעת אחרת
+      const slot = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR)), full = slot && !slow;
+      if (slot) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
