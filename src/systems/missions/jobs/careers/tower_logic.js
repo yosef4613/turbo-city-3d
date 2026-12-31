@@ -91,7 +91,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck }) {
   // ---------- הבקשות ----------
   function gateOptions(p) {
     // שער אחד נכון (פנוי ובגודל מתאים), אחד תפוס, ואחד בגודל לא מתאים / חניון מטען
-    const good = p.stand, all = L.stands, wide = p.type === WIDE, out = [{ s: good, good: true }];
+    const good = p.stand, all = L.stands, wide = p.info.cls === 'E', out = [{ s: good, good: true }];
     const busy = all.filter((s) => s !== good && !s.cargo && !atc.standFree(s) && s.types.includes(p.type));
     const bad = wide ? all.filter((s) => s !== good && !s.cargo && !s.types.includes(p.type)) : all.filter((s) => s !== good && s.cargo);
     const pick = (a) => a[Math.floor(rng() * a.length)];

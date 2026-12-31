@@ -303,10 +303,10 @@ export default function createPlayer() {
   function boatBeside() {
     let best = null, bd = 2.4;
     for (const o of V().list()) {
-      if (o.driver !== 'none' || (V().isLocked && V().isLocked(o.id)) || (o.x - foot.x) ** 2 + (o.z - foot.z) ** 2 > 225 || !isBoat(o)) continue;
+      if (o.driver !== 'none' || (V().isLocked && V().isLocked(o.id)) || (o.x - foot.x) ** 2 + (o.z - foot.z) ** 2 > 225 || !(isBoat(o) || (isAir(o) && V().air.afloat && V().air.afloat(o.id)))) continue; // r9-planes: גם מטוס ים שצף ליד המזח
       const sp = V().spec(o.type), c = Math.cos(o.heading), s = Math.sin(o.heading), dx = foot.x - o.x, dz = foot.z - o.z;
       const d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - sp.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - sp.len / 2));
-      if (d < bd) { bd = d; best = o.id; }
+      if (d - (isAir(o) ? 1.5 : 0) < bd) { bd = d; best = o.id; } // מטוס ים: החרטום ארוך, עולים אליו מקצה המזח
       // הסירה שירדו ממנה לחוף: landNear מוריד מעד 11 מ', והדרך חזרה במים או מעבר למעקה. בלי זה היא נשארת לנצח מחוץ להישג יד
       else if (!best && (o.id === lastVid || ctx.api('boats').leftHere?.(o.id)) && Math.hypot(o.x - foot.x, o.z - foot.z) < 13) best = o.id;
     }
@@ -475,10 +475,10 @@ export default function createPlayer() {
     }
     const s = Va.air.exitSpot(old), C = ctx.api('city');
     if (!geo) geo = seatGeometry(Va, old);
-    const w = s.deck ? s : standable(v, s.x, s.z) ? s : standable(v, s.other.x, s.other.z) ? s.other : altExit(v, geo) || s;
+    const w = s.deck || s.shore ? s : standable(v, s.x, s.z) ? s : standable(v, s.other.x, s.other.z) ? s.other : altExit(v, geo) || s;
     Va.setDriver(old, 'none');
     state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false;
-    foot.x = w.x; foot.z = w.z; foot.heading = headingOf(w.x - v.x, w.z - v.z); foot.y = s.deck ? s.y : ground(w.x, w.z, v.y);
+    foot.x = w.x; foot.z = w.z; foot.heading = headingOf(w.x - v.x, w.z - v.z); foot.y = s.deck || s.shore ? s.y : ground(w.x, w.z, v.y);
     foot.speed = 0; foot.vy = 0; foot.grounded = true; savePrev(foot);
     cam.yaw = v.heading; cam.pitch = -0.2;
     ctx.emit('player:exit-vehicle', { vid: old });
@@ -626,8 +626,9 @@ export default function createPlayer() {
     }
   }
   // r5-fly: כלי טיס נטען על מנחת (הקרוב לשמירה) — לא באוויר, לא על גג ולא על כביש
-  function airPose(type, x, z) {
-    const A = V().air, s = A.spec(type), p = A.nearestPad(x, z, s.air) || null;
+  function airPose(type, x, z, h = 0) {
+    const A = V().air, s = A.spec(type); if (s.amph && W().isWater(x, z) && W().heightAt(x, z) < (W().waterLevel(x, z) || 0) - 0.6) return { x, z, y: 0, heading: h }; // r9-planes: מטוס ים נשאר על המים
+    const p = A.nearestPad(x, z, s.air) || null;
     return p ? { x: p.x, z: p.z, y: p.y, heading: p.heading } : { x, z, heading: 0 };
   }
   function spawnSaved(car, pose) {
@@ -1422,7 +1423,7 @@ export default function createPlayer() {
       lastVid = null;
       const car = s.car && typeof s.car === 'object' && typeof s.car.type === 'string' ? s.car : null;
       if (s.mode === 'drive' && isAir({ type: (car && car.type) || s.vtype })) {
-        const type = (car && car.type) || s.vtype, pose = airPose(type, Number(s.x) || 2560, Number(s.z) || 3462);
+        const type = (car && car.type) || s.vtype, pose = airPose(type, Number(s.x) || 2560, Number(s.z) || 3462, Number(s.heading) || 0);
         const id = spawnSaved(car || { type }, pose);
         if (id) enter(id, true); else teleport(pose.x, pose.z, pose.heading);
         rig.reset();
@@ -1443,7 +1444,7 @@ export default function createPlayer() {
         // הרכב שחנה ליד — מחכה שם
         if (car && Number.isFinite(car.x) && Number.isFinite(car.z)) {
           const boat = isBoat(car);
-          if (isAir(car)) spawnSaved(car, airPose(car.type, car.x, car.z)); else if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
+          if (isAir(car)) spawnSaved(car, airPose(car.type, car.x, car.z, Number(car.heading) || 0)); else if (boat ? rescue.deep(car.x, car.z) : !rescue.badSpot(car.x, car.z)) spawnSaved(car, { x: car.x, z: car.z, heading: Number(car.heading) || 0 });
           else if (!boat) spawnSaved(car, rescue.roadSpot(car.x, car.z, false));
         }
       }

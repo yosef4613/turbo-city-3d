@@ -53,6 +53,16 @@
     {"id": "air.tour_plane.see1", "char": "client", "text": "האונייה הטרופה! הילדים לא יאמינו לי שראיתי אותה."},
     {"id": "air.tour_plane.see2", "char": "client", "text": "המגדלור קטן כל כך מכאן. כמו נר על המים."},
     {"id": "air.tour_plane.see3", "char": "client", "text": "זו הכיכר? רגע, אני חושב שראיתי את הבית שלי."},
-    {"id": "air.tour_plane.thanks", "char": "client", "text": "חלום של שלושים שנה. תודה, טייס."}
+    {"id": "air.tour_plane.thanks", "char": "client", "text": "חלום של שלושים שנה. תודה, טייס."},
+    {"id": "air.fire_air.board", "char": "client", "text": "המכל ריק. קודם מים מהים, אחר כך ישר אל האש."},
+    {"id": "air.fire_air.fill", "char": "client", "text": "מכל מלא! לעוף מעל האש, ולפתוח בדיוק מלמעלה."},
+    {"id": "air.fire_air.thanks", "char": "client", "text": "כל המוקדים כבו. הכבאים כאן למטה מוחאים לך כפיים!"},
+    {"id": "air.medevac.board", "char": "client", "text": "הוא קשור היטב. לטוס חלק, כל טלטלה כואבת לו."},
+    {"id": "air.medevac.late", "char": "client", "text": "לא נורא, העיקר שמגיעים בשלום. הרופאים מחכים."},
+    {"id": "air.medevac.thanks", "char": "client", "text": "הצוות כבר על הגג. תודה, טייס, מכאן אנחנו ממשיכים."},
+    {"id": "air.sea_rescue.board", "char": "client", "text": "ראו סירת גומי כתומה, ממערב לחוף. לטוס נמוך ולחפש."},
+    {"id": "air.sea_rescue.see1", "char": "client", "text": "הוא בפנים! רטוב, קר לו, ומחייך. עכשיו לבית החולים."},
+    {"id": "air.sea_rescue.late", "char": "client", "text": "הזמן עובר, אבל הוא מחזיק מעמד. ממשיכים."},
+    {"id": "air.sea_rescue.thanks", "char": "client", "text": "הדייג בידיים טובות. הוא מבטיח לבדוק את המנוע בפעם הבאה."}
   ]
 }

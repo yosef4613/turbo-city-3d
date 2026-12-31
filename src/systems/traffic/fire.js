@@ -282,7 +282,7 @@ export function createFire({ ctx, root, rng, T, now }) {
   }
 
   function update(dt, focus, enabled) {
-    tick++; clock += dt;
+    tick++; clock += dt; if (drops.length) dropStep(dt);
     if (resume) { if (focus.ok && tick % 6 === 0) restore(); return; }
     if (!ev) {
       if (!enabled || !focus.ok) return;
@@ -312,7 +312,7 @@ export function createFire({ ctx, root, rng, T, now }) {
         ev.jet = Math.min(1, (ev.jet || 0) + dt * 0.9);
         const off = Math.hypot(A.x - p.x, A.y - p.y, A.z - p.z);
         // המים הגיעו למוקד — רק עכשיו הוא נחלש
-        if (ev.jet >= 1 && off < 0.9) { p.heat = Math.max(0, p.heat - dt * (ev.helped ? HEAT_S.helped : HEAT_S.base)); p.wet = 1; ev.water = (ev.water || 0) + dt; if (p.heat <= 0.02) { p.heat = 0; p.dead = true; } ev.white = Math.min(1, ev.white + dt * 0.035); }
+        if (ev.jet >= 1 && off < 0.9) { p.heat = Math.max(0, p.heat - dt * (ev.helped ? HEAT_S.helped : HEAT_S.base) * (air.lead ? 0.15 : 1)); p.wet = 1; ev.water = (ev.water || 0) + dt; if (p.heat <= 0.02) { p.heat = 0; p.dead = true; } ev.white = Math.min(1, ev.white + dt * 0.035); }
         const n = ev.crew[1]; if (n) n.face = yawOf(A.x - n.x, A.z - n.z); const m = ev.crew[2]; if (m) m.face = yawOf(A.x - m.x, A.z - m.z);
       }
     } else if (ev.jet > 0) ev.jet = Math.max(0, ev.jet - dt * 1.5);
@@ -382,14 +382,39 @@ export function createFire({ ctx, root, rng, T, now }) {
   // ---------- ציור ----------
   const cam = { x: 0, z: 0 };
   let camObj = null, kitN = 0;
+  // ---------- מהאוויר (r9-planes): מים שמסוק הכיבוי מטיל, ורסס כשהוא שואב מהים. אותה קריאת ציור של האש ----------
+  const drops = []; let dropT = 0;
+  const air = {
+    /** מים יוצאים מ-(x, y, z) במהירות (vx, vz) — קריאה בכל צעד שבו הפתח פתוח. to — גובה הקרקע */
+    drop(x, y, z, vx, vz, to, dt) { dropT += dt * 26; while (dropT > 1) { dropT -= 1; if (drops.length < 90) drops.push({ x: x + (Math.random() - 0.5) * 1.6, y, z: z + (Math.random() - 0.5) * 1.6, vx: vx * 0.7 + (Math.random() - 0.5) * 2.4, vy: -3, vz: vz * 0.7 + (Math.random() - 0.5) * 2.4, to, t: 0, sd: Math.random() }); } },
+    /** טבעת רסס על המים מתחת לרוטור */
+    spray(x, y, z, dt) { dropT += dt * 12; while (dropT > 1) { dropT -= 1; const a = Math.random() * 6.283; if (drops.length < 60) drops.push({ x: x + Math.sin(a) * 3, y: y + 0.3, z: z + Math.cos(a) * 3, vx: Math.sin(a) * 6, vy: 1.6, vz: Math.cos(a) * 6, to: y - 9, t: 0, sd: Math.random(), mist: true }); } },
+    /** נעילת קצב הכבאית: בעבודת כיבוי מהאוויר היא רק עוזרת */
+    lead: false,
+  };
+  function dropStep(dt) {
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const p = drops[i]; p.t += dt; if (!p.mist) p.vy -= 9.8 * dt; else { p.vx *= 1 - 1.4 * dt; p.vz *= 1 - 1.4 * dt; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      let end = p.t > (p.mist ? 1.5 : 6) || p.y < p.to;
+      if (!end && !p.mist && ev && ev.ph !== 'cold') for (const q of ev.P) if (Math.abs(p.y - q.y) < 3 && Math.hypot(p.x - q.x, p.z - q.z) < 7.5) { if (q.heat > 0) { q.heat = Math.max(0, q.heat - 0.045); if (q.heat <= 0.02) { q.heat = 0; q.dead = true; } } q.wet = 1; ev.white = Math.min(1, ev.white + 0.02); air.hits = (air.hits || 0) + 1; if (q.roof || p.y < q.y - 1) end = true; }
+      if (end) drops.splice(i, 1);
+    }
+  }
+  function dropDraw() {
+    for (const p of drops) {
+      if (p.mist) { const u = p.t / 1.5, s = 0.8 + u * 2.4; fx.put(Q.PUFF, p.x, p.y, p.z, s, 0, 0, 0, 0, 0, p.sd, 0, 0.86, 0.92, 0.96, 0.32 * (1 - u)); continue; }
+      const l = Math.hypot(p.vx, p.vy, p.vz) || 1, k = 1.5 + p.sd; fx.put(Q.WATER, p.x, p.y, p.z, p.vx / l * k, p.vy / l * k, p.vz / l * k, 0.3 + Math.min(0.75, p.t * 0.45), 0, 0, p.sd, Math.min(0.6, p.t * 0.3), 0.8, 0.9, 1, 0.75);
+    }
+  }
   function frame() {
+    if (!ev && drops.length) { const R = api('render'); if (R) { fx.begin(clock, R.isNight && R.isNight() ? 0 : 1); dropDraw(); fx.end(); } return; }
     if (!ev) { if (fx.mesh.visible) { fx.hide(); fx.B.hide(); light.intensity = 0; } return; }
     const R = api('render'); if (!camObj && R && R.camera) camObj = R.camera();
     if (!camObj) return;
     const E = camObj.matrixWorld.elements; cam.x = E[12]; cam.z = E[14];
     const d = Math.hypot(cam.x - ev.F.x, cam.z - ev.F.z); if (d > 900) { fx.hide(); fx.B.hide(); light.intensity = 0; return; }
     if (tick % 20 === 0 || ev.day == null) ev.day = R.isNight && R.isNight() ? 0 : 1;
-    fx.begin(clock, ev.day); draw(d); fx.end();
+    fx.begin(clock, ev.day); draw(d); dropDraw(); fx.end();
     if (d < 170) { if (ev.kitDirty || (ev.ph === 'deploy' && tick !== kitN)) { kitN = tick; ev.kitDirty = false; build(); } } else fx.B.hide();
   }
   const F2 = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); };
@@ -461,7 +486,9 @@ export function createFire({ ctx, root, rng, T, now }) {
   }
 
   return {
-    zone, update, frame, save, load, help,
+    zone, update, frame, save, load, help, air,
+    /** המוקדים החיים, למסוק הכיבוי: [{x, y, z, heat, roof}] */
+    spots9: () => (ev && ev.ph !== 'cold' ? ev.P.filter((p) => !p.dead).map((p) => ({ x: p.x, y: p.y, z: p.z, heat: p.heat, roof: p.roof })) : []),
     /** בדיקות: שריפה עכשיו סביב (x, z). מחזיר true כשהתחילה */
     start(x, z, r0 = 0, r1 = 170) { if (ev) return false; pool = null; for (let i = 0; i < 60; i++) { if (search(T.focus, { x, z, r0, r1 })) return true; if (!pool) break; } pool = null; return false; },
     clear, spots, stat: () => ({ ...stat }), nextIn: () => next, setNext(s) { next = s; },

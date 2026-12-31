@@ -4,7 +4,7 @@
 // ---- החוזה: ctx.api('vehicles').air ----
 // types() → ['heli_light', 'plane_light'] · spec(type) → {id, name, air: 'heli'|'plane', len, w, h, reach, vmax, seats, rent, lic, colors}
 // is(vid | type) → bool
-// pads() → [{id, name, kind: 'heli'|'plane'|'runway', x, y, z, r, heading, high}] · pad(id) → הרשומה או null (למשל home לפני רמה 7)
+// pads() → [{id, name, kind: 'heli'|'plane'|'runway'|'sea', x, y, z, r, heading, high}] · pad(id) → הרשומה או null (למשל home לפני רמה 7)
 // nearestPad(x, z, 'heli'|'plane') · padAt(x, z, y) · registerPad({id, name, kind, x, z, y?, r?, heading?}) · removePad(id)
 // occupant(padId) → vid שעומד על המנחת או null · clearPad(padId) → מפנה כלי טיס בלי טייס
 // spawn(type, padId | {x, z, y?, heading, alt?}, {color?, driver?}) → vid | null (null — המנחת לא קיים או תפוס)
@@ -14,6 +14,7 @@
 // mode() → 'easy' | 'real' · setMode(m) — נשמר בהגדרות (flightMode)
 // setLook(vid, {color, accent, logo}) · look(vid) · prepare(types) → Promise (הדגמים נבנים ב-Worker) · ready(types) — r5-air-shop
 // setGate(fn) — fn({vid, type}) → true | 'סיבה': הרישיון / הבעלות של מכונה 75 (ברירת מחדל: מותר). נבדק ב-E ובכל enter
+// מטוס ים (r9-planes, amph בסוג; water.js): afloat(vid) — עומד או שט על המים · state: amph, gear (1 הגלגלים בחוץ) · canExit — רק כשיש חוף או מזח עד ~6 מ'
 // recover(vid, padId?) → {x, z, heading, pad}: מתוקן ומוצב במנחת (המנחת שממנו יצא, או הקרוב)
 // setClub(on) — מסוק ומטוס של מועדון הטיסה מחכים בשדה (ברירת מחדל: כן; 75 יכולה לכבות)
 // אירועים: 'air:enter' {vid, type} · 'air:exit' {vid, type, pad} · 'air:takeoff' {vid, type, pad} · 'air:land' {vid, type, pad, vs, hard} ·
@@ -30,6 +31,8 @@ import { flightView, setFlightView } from '../../../shared/flight_view.js';
 import { prepareShop, shopReady } from './models_shop.js'; // r5-air-shop
 import { createAirHud } from './hud.js';
 import { createShadow } from './shadow.js';
+import { createActor } from './actor.js'; // r9-planes
+import { floatY, blocked, shoreSpot, bob } from './water.js'; // r9-planes: מטוס ים
 
 const KMH = 3.6;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -45,11 +48,12 @@ export function createAir(host) {
   const _o = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -1, z: 0 };
 
   // המשטח שמתחת לנקודה (לא גבוה מ-y): קרקע, כביש/גשר/רציף, גג של בניין, מנחת גבוה, או מים
-  function floor(x, z, y, out) {
+  function floor(x, z, y, out, v) { // v — רק מטוס ים (amph) מקבל כאן יחס אחר: הוא צף
     const w = W();
     let h = w.heightAt(x, z), kind = 'ground', water = false;
     if (!Number.isFinite(h)) h = 0;
-    if (w.isWater(x, z)) { const l = w.waterLevel() || 0; if (h < l - 0.05) { h = l; water = true; kind = 'water'; } }
+    const fl = v && v.info.amph ? floatY(w, v, x, z) : null;
+    if (fl != null) { if (h < fl) { h = fl; water = true; kind = 'water'; } } else if (w.isWater(x, z)) { const l = w.waterLevel() || 0; if (h < l - 0.05) { h = l; water = true; kind = 'water'; } }
     const g = w.raycastGround(x, z);
     if (Number.isFinite(g) && g > h && g <= y) { h = g; water = false; kind = 'deck'; }
     if (y - h > 3) {
@@ -67,10 +71,11 @@ export function createAir(host) {
     floor,
     ray: (o, d, far) => { const c = C(); const h = c.raycast ? c.raycast(o, d, far) : null; return h; },
     padAt: (x, z, y) => pads.at(x, z, y, 3), runway: (x, z, m) => pads.runwayAt(x, z, m),
-    mode, size: 4000,
+    mode, size: 4000, wall: (v, dir) => blocked(W(), v, dir),
     hit(v, dv, x, z) { host.emitHit(v, dv, x, z); if (dv > 3) hurt(v, Math.pow(dv - 3, 1.15) * 0.0072); },
-    touch(v, vs, side) {
-      const A = v.A, p = pads.at(v.p.x, v.p.z, v.p.y) || pads.runwayAt(v.p.x, v.p.z, 4), easy = mode() === 'easy';
+    touch(v, vs, side, F) {
+      const A = v.A, sea = v.info.amph && F && F.water, p = (sea ? pads.seaAt(v.p.x, v.p.z) : pads.at(v.p.x, v.p.z, v.p.y)) || pads.runwayAt(v.p.x, v.p.z, 4), easy = mode() === 'easy';
+      if (sea) { const S = api0('audio'); if (S && S.play) S.play('splash', { x: v.p.x, y: v.p.y, z: v.p.z, volume: Math.min(1, 0.45 - vs * 0.12) }); v.splashT = 0.7; }
       const hard = vs < (v.info.air === 'plane' ? -4.2 : -3.4) || side > 7;
       A.padId = p ? p.id : null;
       if (hard && !easy) hurt(v, Math.min(0.9, (-vs - 3) * 0.07 + Math.max(0, side - 6) * 0.03));
@@ -123,7 +128,7 @@ export function createAir(host) {
 
   // ---------- צעד ----------
   function stepOne(v, dt) {
-    const A = v.A;
+    const A = v.A; gearOf(v);
     // תקלה בטיסה לא מפילה את כל מערכת הרכבים לגיבוי
     try { flight.update(v, dt); } catch (e) { if (errs++ < 3) { ctx.warn('טיסה: ' + (e && (e.stack || e.message))); if (host.ctx.test) console.error('טיסה', e); } v.vel.set(0, 0, 0); return; }
     v.rpm = Math.round(A.spool * (v.info.air === 'heli' ? 2500 : 900 + 1700 * A.thr)); v.load = A.load; v.throttle = A.thr;
@@ -193,6 +198,7 @@ export function createAir(host) {
     const A = v.A;
     if (!A.ground) return { ok: false, why: v.info.air === 'heli' ? 'קודם נוחתים — רווח יורד' : 'קודם נוחתים — רווח יורד, S מאט' };
     if (Math.abs(v.speed) > 2.5) return { ok: false, why: 'קודם עוצרים — S' };
+    if (A.water && v.info.amph) return shoreSpot(W(), v) ? { ok: true } : { ok: false, why: 'עומדים על המים. מתקרבים לאט אל מזח או עולים על החוף, ואז E' };
     if (A.water) return { ok: false, why: 'אי אפשר לצאת כאן — מים' };
     if (A.floorKind === 'roof') return { ok: false, why: 'אין יציאה מהגג הזה — נוחתים במנחת או ברחוב' };
     return { ok: true };
@@ -200,6 +206,7 @@ export function createAir(host) {
   // לאן השחקן יורד: { x, z, heading, y, deck } — deck: מרפסת של city.decks (מנחת גבוה)
   function exitSpot(vid) {
     const v = recOf(vid); if (!v) return null;
+    const shore = v.info.amph && v.A.water ? shoreSpot(W(), v) : null; if (shore) { const q = pads.seaAt(v.p.x, v.p.z); return { ...shore, other: shore, heading: Math.atan2(shore.x - v.p.x, -(shore.z - v.p.z)), pad: q ? q.id : null, deck: null, shore: true }; }
     const p = pads.at(v.p.x, v.p.z, v.p.y), S = SEATS[v.type], c = Math.cos(v.A.yaw), s = Math.sin(v.A.yaw);
     const at = (lx, lz) => ({ x: v.p.x + lx * c - lz * s, z: v.p.z + lx * s + lz * c });
     const o = at(S.door.x, S.door.z), b = at(-S.door.x, S.door.z);
@@ -210,7 +217,7 @@ export function createAir(host) {
     const A = v.A;
     return {
       vid, type: v.type, air: v.info.air, len: v.info.len, vR: v.ph.feel.vR || 0, x: r2(v.p.x), y: r2(v.p.y), z: r2(v.p.z), heading: A.yaw, alt: r2(v.p.y), agl: r2(A.agl), kmh: Math.round(Math.abs(A.vf) * KMH), vs: r2(A.vs),
-      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, hard: !!A.hardLand, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
+      spool: r2(A.spool), thr: r2(A.thr), ground: A.ground, floor: A.floorKind, pad: A.padId, water: A.water, amph: !!v.info.amph, gear: A.gearUp ? 0 : 1, damage: r2(v.damage), destroyed: v.destroyed, warn: A.warn, hard: !!A.hardLand, mode: mode(), from: A.from, pitch: r2(A.pitch), roll: r2(A.roll),
     };
   }
   function recover(vid, padId) {
@@ -218,8 +225,9 @@ export function createAir(host) {
     const kind = v.info.air;
     let p = (padId && pads.get(padId)) || (v.A.from && pads.get(v.A.from)) || null;
     if (p && (kind === 'plane') === (p.kind === 'heli')) p = null;
+    if (p && p.kind === 'sea' && !v.info.amph) p = null;
     if (p && occupant(p.id) && occupant(p.id) !== vid) p = null;
-    if (!p) { let bd = Infinity; for (const q of pads.all()) { if ((kind === 'heli') !== (q.kind === 'heli')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
+    if (!p) { let bd = Infinity; for (const q of pads.all()) { if (q.kind === 'sea' && !v.info.amph) continue; if ((kind === 'heli') !== (q.kind === 'heli')) continue; const oc = occupant(q.id); if (oc && oc !== vid) continue; const d = Math.hypot(q.x - v.p.x, q.z - v.p.z); if (d < bd) { bd = d; p = q; } } }
     if (!p) return null;
     const U = api0('ui'), go = () => {
       if (!host.list.has(vid)) return;
@@ -234,8 +242,9 @@ export function createAir(host) {
   }
   const api = {
     types: () => Object.keys(AIR),
-    spec(type) { const i = AIR[type] ? mkInfo(type) : null; return i ? { id: type, name: i.name, air: i.air, len: i.len, w: i.w, h: i.h, reach: i.a.reach, vmax: i.vmax, seats: i.seats, rent: AIR[type].rent, lic: AIR[type].lic, colors: i.colors.slice() } : null; },
+    spec(type) { const i = AIR[type] ? mkInfo(type) : null; return i ? { id: type, name: i.name, air: i.air, len: i.len, w: i.w, h: i.h, reach: i.a.reach, vmax: i.vmax, seats: i.seats, rent: AIR[type].rent, lic: AIR[type].lic, amph: !!i.amph, colors: i.colors.slice() } : null; },
     is: (x) => !!AIR[x] || !!recOf(x),
+    afloat: (vid) => { const v = recOf(vid); return !!v && !!v.info.amph && v.A.ground && v.A.water; }, // r9-planes: מטוס ים שעומד או שט על המים
     pads: () => pads.all().map((p) => ({ ...p })),
     pad: (id) => { const p = pads.get(id); return p ? { ...p } : null; },
     padAt: (x, z, y) => { const p = pads.at(x, z, y); return p ? { ...p } : null; },
@@ -243,6 +252,8 @@ export function createAir(host) {
     registerPad: (p) => pads.add(p), removePad: (id) => pads.remove(id),
     occupant,
     clearPad(id) { const v = recOf(occupant(id)); if (!v || v.driver !== 'none') return false; host.despawn(v.id); return true; },
+    /** מסוק עבודה שעף לבד (air/work.js): אותו דגם, בלי פיזיקה */
+    actor: (type, look) => (AIR[type] ? createActor({ root: host.root, info: mkInfo(type), look }) : null),
     setLook, look: (vid) => { const v = recOf(vid); return v ? { ...v.look, color: v.color } : null; }, prepare: (types) => prepareShop(types), ready: (types) => shopReady(types),
     spawn, enter, canEnter, canExit, exitSpot, current, state, mode, setMode, recover,
     exit() { const id = current(); if (!id) return { ok: false, why: '' }; const r = canExit(id); if (!r.ok) return r; const s = exitSpot(id); return { ok: !!api0('player').exit(), pad: s && s.pad }; },
@@ -252,6 +263,9 @@ export function createAir(host) {
 
   // ---------- ציור ----------
   const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+  const _e = new THREE.Euler(), _qb = new THREE.Quaternion();
+  // r9-planes: הגלגלים בחוץ (1) או בפנים (0): על המים ומעליהם בפנים; אחרי ההמראה נכנסים, ולפני נחיתה יוצאים
+  function gearOf(v) { const A = v.A; if (A.ground) A.gearUp = !!(A.water && v.info.amph); else if (v.info.amph && A.water) A.gearUp = true; else if (A.agl > 60 || (A.agl > 14 && A.vs > 0.3)) A.gearUp = true; else if (A.agl < 45 && A.vs < -0.2) A.gearUp = false; return A.gearUp ? 0 : 1; }
   let t = 0;
   function frameOne(v, alpha, dt, cam, night) {
     const g = v.vis.grp, A = v.A;
@@ -260,9 +274,11 @@ export function createAir(host) {
     const d = g.position.distanceTo(cam.position);
     g.visible = d < 1400 || v.driver === 'player';
     if (!g.visible) return;
-    v.vis.lookKey = lookKey(v); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
-    const M = v.vis.model; if (M.wantInside) { const q = v.driver === 'player' && d < 4.8; if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
-    v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160 });
+    const M = v.vis.model, fold = M.gear ? gearOf(v) : null; if (M.gear && (!v.vis.gearOn || (v.driver === 'none' && A.spool < 0.02))) { M.gear(fold); v.vis.gearOn = true; }
+    if (v.info.amph && A.water && A.ground) { const b = bob(api0('render'), v, d < 240); g.position.y += b.y; _e.set(b.p, 0, b.r); g.quaternion.multiply(_qb.setFromEuler(_e)); }
+    v.vis.lookKey = lookKey(v) + (fold === 0 ? '|up' : ''); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
+    if (M.wantInside) { const q = v.driver === 'player' && d < 4.8; if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
+    v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160, gear: fold });
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }
   }

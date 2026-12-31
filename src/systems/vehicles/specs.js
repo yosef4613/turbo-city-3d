@@ -682,7 +682,7 @@ export function mkInfo(type) {
   info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
   if (t.kind === 'air') {
     info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
-    info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
+    info.a = t.a; info.air = t.air; info.amph = t.amph || null; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
   } else if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {

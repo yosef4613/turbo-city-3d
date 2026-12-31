@@ -1,6 +1,6 @@
 // המנחתים: איפה ממריאים ונוחתים, ואיפה כלי הטיס מחכים. כולם מקומות אמיתיים שקיימים בעולם:
 //   airport_heli · airport_ga · runway_09 / runway_27 (קצות המסלול) · hospital (הגג) · sky_tower (מרפסת על המגדל) · sail_hotel (גג התצפית) · home (הבית, רמות 7–8)
-// רשומה: { id, name, kind: 'heli' | 'plane' | 'runway', x, z, y, r (מ'), heading, high (מעל העיר — יוצאים אל מרפסת), deck (id ב-city.decks) }
+// רשומה: { id, name, kind: 'heli' | 'plane' | 'runway' | 'sea' (עוגן למטוס ים — רק nearest(…, 'sea') ו-seaAt רואים אותו), x, z, y, r (מ'), heading, high (מעל העיר — יוצאים אל מרפסת), deck (id ב-city.decks) }
 // רישום נוסף (מכונה 75 — האנגר, מנחת קנוי): air.registerPad({...}). מנחת שמשתנה בזמן המשחק (הבית) — at(ctx) → הרשומה או null.
 import { airportLayout } from '../../city/airport/layout.js';
 import { SKYPAD, skypadY } from '../../city/skytower/layout.js';
@@ -29,6 +29,9 @@ export function createPads(ctx) {
     }
     const HL = hospitalLayout(w, (x, z) => W.heightAt(x, z)); // הגג, המנחת והמרפסת — מקור אחד (city/hospital/layout.js)
     if (HL) add({ id: 'hospital', name: 'מנחת בית החולים', x: HL.pad.x, z: HL.pad.z, y: HL.pad.y, r: HL.pad.r, heading: -E90, high: true, deck: 'hospital_roof' });
+    // r9-planes: שני מעגנים למטוס ים — ליד מזח הטיילת (יורדים אל המזח), ומול קצה המסלול (עולים על החוף עם הגלגלים אל השדה)
+    add({ id: 'sea_jetty', name: 'מעגן המטוסים, מזח הטיילת', kind: 'sea', x: 829, z: 1590, y: 0, r: 26, heading: -E90 });
+    add({ id: 'sea_airport', name: 'המים שמול המסלול', kind: 'sea', x: 612, z: 3600, y: 0, r: 34, heading: -E90 });
     add({ id: 'sky_tower', name: 'מנחת מגדל הרקיע', x: SKYPAD.x, z: SKYPAD.z, y: skypadY((x, z) => W.heightAt(x, z)), r: SKYPAD.r - 1.5, heading: SKYPAD.heading, high: true, deck: 'skytower_pad' });
     add({ id: 'sail_hotel', name: 'מנחת מלון המפרש', x: HOTEL_ROOF.x, z: HOTEL_ROOF.z, y: HOTEL_ROOF.y, r: 9, heading: E90, high: true, deck: 'hotel_roof' });
     add({
@@ -54,12 +57,14 @@ export function createPads(ctx) {
     build();
     for (const id of list.keys()) {
       const q = list.get(id);
-      if (q.kind === 'runway' || (!q.at && (Math.abs(q.x - x) > 30 || Math.abs(q.z - z) > 30))) continue;
+      if (q.kind === 'runway' || q.kind === 'sea' || (!q.at && (Math.abs(q.x - x) > 30 || Math.abs(q.z - z) > 30))) continue;
       const p = get(id);
       if (p && Math.hypot(p.x - x, p.z - z) < p.r + m && (y == null || Math.abs(y - p.y) < 3)) return p;
     }
     return null;
   }
+  /** המעגן של מטוס הים שהנקודה בתוכו, או null */
+  function seaAt(x, z) { build(); for (const [id, q] of list) if (q.kind === 'sea' && Math.hypot(q.x - x, q.z - z) < q.r) return get(id); return null; }
   // על המסלול? (מלבן לאורך המסלול)
   function runwayAt(x, z, m = 0) {
     const p = get('runway_09');
@@ -68,11 +73,12 @@ export function createPads(ctx) {
   function nearest(x, z, kind) {
     let best = null, bd = Infinity;
     for (const p of all()) {
+      if ((p.kind === 'sea') !== (kind === 'sea')) continue;
       if (kind === 'heli' ? p.kind !== 'heli' : kind === 'plane' ? p.kind === 'heli' : false) continue;
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < bd) { bd = d; best = p; }
     }
     return best;
   }
-  return { get, all, at, runwayAt, nearest, add: (p) => { build(); return add(p); }, remove: (id) => { out.delete(id); return list.delete(id); } };
+  return { get, all, at, seaAt, runwayAt, nearest, add: (p) => { build(); return add(p); }, remove: (id) => { out.delete(id); return list.delete(id); } };
 }

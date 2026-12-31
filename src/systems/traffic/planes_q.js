@@ -1,5 +1,5 @@
 // המטוסים של turbo-city — הסוגים (מידות) ובניית הרשת (סבב 4: הצורה נבנתה מחדש; המידות, השערים, הדלתות והגלגלים — כמו שהיו).
-// המקור של המידות: המשחק הקודם (quarry/vehicles/planes.js — שם גם שאר הסוגים וההסברים). כאן רק חמשת הסוגים שבשימוש.
+// המקור של המידות: המשחק הקודם (quarry/vehicles/planes.js — שם גם שאר הסוגים וההסברים). כאן תשעת הסוגים של השדה.
 //
 // buildPlane(id, { lod, map, breaks, winGeo }) → { position, normal, color (ליניארי), uv, det, index, tris, tyres, legs, props, anchors, info }
 //   מערכת three: גלגל האף ב-(0,0,0), האף ל-‎-Z, ימין ל-‎+X, ‏y=0 בקרקע.
@@ -8,7 +8,9 @@
 //   det (vec4: x, y, סוג, פרמטר) — פרטים שהשיידר של הצי מצייר חדים בכל מרחק, בלי משולשים ובלי טקסטורה (fleet.js):
 //     1 חלונות נוסעים: x ביחידות חלון, y במטרים, הפסיעה ‏· 2 דלת: x,y במטרים, הפרמטר — חצי רוחב וחצי גובה (doorParam)
 //     3 זכוכית תא הטייס ‏· 4 כנף: x שבר המוטה, y שבר המיתר, המיתר במטרים (שלילי — מלמטה) ‏· 5 סנפיר: y שבר הגובה (אור לוגו)
-//     6 מאוורר: x,y בעיגול היחידה ‏· 7 מתכת מבריקה
+//     6 מאוורר: x,y בעיגול היחידה ‏· 7 מתכת מבריקה ‏· 8 מעטפת מנוע: x לאורך, y היקף, האורך במטרים (תפרים וסגרים) ‏· 9 חרוט המאוורר: x לאורך, y היקף (ספירלה)
+//     3: x,y בתוך השמשה (0..1), הפרמטר — רוחב/גובה (מסגרת מתכת ואטם)
+//   אורך הנורמל: 1 רגיל ‏· 2 — האף הנפתח של מטוס המטען הכבד ‏· 3 — הכבש שלו (מסתובבים בשיידר לפי aLiv — fleet.js; הציר ב-info.visor)
 //   knots — ערכי v שחייבים קודקוד (קפלי הפריסה של האטלס — livery_q.js) ;
 //   breaks — זוויות (v) שבהן הצבע מתחלף בחדות (למטוס בלי אטלס) ; winGeo — חלונות כמשטחים כהים (לחומר בלי השיידר של הצי).
 // ההצללה האפויה (AO) — בצבע הקודקודים: מתחת לכנף, שורש הכנף והזנב, מעל המנועים, הבטן.
@@ -27,20 +29,34 @@ const hex = (h) => [lin((h >> 16 & 255) / 255), lin((h >> 8 & 255) / 255), lin((
 // L אורך, WS מוטה, fw/fh רוחב/גובה הפיוזלאז׳, wc/tc מיתר הכנף בשורש/בקצה, sw משיכת הקצה, zb תחתית הפיוזלאז׳, H גובה הזנב, wz שורש הכנף,
 // dih דיהדרל, wt עובי הכנף [שורש, קצה], kink שבירת שפת הזרימה, eng/prop מיקום המנוע (שבר חצי המוטה), ed קוטר המעטפת, hs מוטת המייצב; fit — תיקון האורך/המוטה
 const TYPES = {
-  'AC-MW-01': { he: 'רחב-פיוזלז׳ דו-מנועי', mk: 'TD-789', fit: [1, 1], L: 62.81, WS: 60.12, fw: 5.77, fh: 5.97, wc: 9.6, tc: 1.9, sw: 14.5, nl: .085, tl: .22, zb: 1.95, H: 17.02, wz: 2.6, dih: 6, wt: [1.35, .28], kink: .34,
-    winglet: 0, eng: [.32], ed: 3.3, elen: 1.3, hs: .33, gear: { main: [[4.9, 2]], tire: [.68, .45] }, doors: [.109, .40, .64, .86], win: [.13, .88, 48, [[.37, .42], [.62, .66]]], liv: 'sunbeak',
+  'AC-MW-01': { he: 'רחב-פיוזלז׳ דו-מנועי', mk: 'TD-789', fit: [1, 1], L: 62.81, WS: 60.12, fw: 5.77, fh: 5.97, wc: 9.6, tc: 1.9, sw: 14.5, nl: .085, tl: .22, zb: 1.95, H: 17.02, wz: 2.6, dih: 6, wt: [1.35, .28], kink: .34, rake: 2.9,
+    winglet: 0, fin: [41, .175, .33, .1, .272], chev: true, eng: [.32], ed: 3.3, elen: 1.3, hs: .33, gear: { main: [[4.9, 2]], tire: [.68, .45] }, doors: [.109, .40, .64, .86], win: [.13, .88, 48, [[.37, .42], [.62, .66]]], liv: 'sunbeak',
     src: 'Boeing 787-9 במקום התלת-מנועי (הבעלים 16:46, סעיף 3 — ברירת מחדל שממתינה לאישור; אותו תפקיד, בלי מטוס נוסף): אורך 62.81 מ׳, מוטה 60.12, גובה 17.02, פיוזלז׳ 5.77 × 5.97; כנף משוכה 32° עם קצה כנף נטוי (בלי כנפון), שני מנועים גדולים מתחת לכנף, זנב רגיל, 4 דלתות לצד, חלונות גדולים. לא בטוח: מוטת המייצב (≈19.8), קוטר המעטפת של המנוע (3.3)' },
-  'AC-NB-01': { he: 'צר-פיוזלז׳', mk: 'TN-320', fit: [0.9911, 0.9666], L: 37.57, WS: 35.8, fw: 4, wc: 6.4, tc: 1.5, sw: 9, nl: .1, tl: .22, zb: 1.65, H: 11.76, wz: 2.1, dih: 6, wt: [.95, .22], kink: .34,
-    winglet: 2.2, eng: [.34], ed: 2.2, elen: 1.15, hs: .36, gear: { main: [[3.8, 1]], tire: [.58, .38] }, doors: [.116, .88], win: [.17, .84, 28, [[.4, .46]]], liv: 'aurelia',
-    src: 'Airbus A320ceo עם sharklets: אורך 37.57 מ׳, מוטה 35.80 מ׳, גובה 11.76 מ׳' },
+  'AC-NB-01': { he: 'צר־גוף', mk: 'TN-321', fit: [1, 1], L: 44.51, WS: 35.8, fw: 4, wc: 6.4, tc: 1.5, sw: 9, nl: .1, tl: .2, zb: 1.65, H: 11.76, wz: 2.1, dih: 6, wt: [.95, .22], kink: .34,
+    winglet: 2.4, fin: [36, .152, .4, .03, .286], eng: [.34], ed: 2.6, elen: .92, chev: true, hs: .36, gear: { main: [[3.8, 1]], tire: [.58, .38] }, doors: [.1, .3, .63, .89], win: [.14, .87, 34, [[.28, .32], [.61, .65]]], liv: 'aurelia',
+    src: 'A321neo: אורך 44.51 מ׳, מוטה 35.8, גובה 11.76; מנועים גדולים חדשים, כנפון סכין גבוה, גוף ארוך' },
   'AC-TP-01': { he: 'טורבו-פרופ אזורי', mk: 'TP-72', fit: [0.9854, 1], L: 27.17, WS: 27.05, fw: 2.8, wc: 2.6, tc: 1.7, sw: .5, nl: .12, tl: .26, zb: .95, H: 7.65, high: true, dih: 1.2, wt: [.5, .25], kink: 0,
     winglet: 0, prop: [.27], ttail: true, hs: .3, gear: { main: [[2.05, 1]], tire: [.45, .3], sponson: true }, doors: [.123, .86], win: [.22, .8, 18, []], liv: 'skyline',
     src: 'ATR 72-600: אורך 27.17 מ׳, מוטה 27.05 מ׳, גובה 7.65 מ׳; כנף עליונה, זנב T ומדחפים' },
-  'AC-RJ-01': { he: 'סילון אזורי', mk: 'TR-75', fit: [0.9848, 0.9706], L: 31.68, WS: 26.0, fw: 3.01, fh: 3.35, wc: 4.7, tc: 1.25, sw: 5.6, nl: .1, tl: .24, zb: 1.15, H: 9.86, wz: 1.55, dih: 5, wt: [.6, .16], kink: .32,
-    winglet: 1.3, eng: [.34], ed: 1.5, elen: 1.05, hs: .38, gear: { main: [[2.6, 1]], tire: [.5, .3] }, doors: [.109, .87], win: [.2, .83, 21, [[.43, .47]]], liv: 'aurelia',
-    src: 'Embraer E175 (הבעלים 16:46, סעיף 2 — דגם אחד, כל הצורה ממנו): אורך 31.68 מ׳, מוטה 26.00 (כנף STD), גובה 9.86, פיוזלז׳ 3.01 × 3.35 (בועה כפולה); כנף נמוכה משוכה 23.5° עם כנפונים, שני CF34-8E מתחת לכנף, זנב רגיל עם מייצב על הפיוזלז׳, 21 חלונות. לא בטוח: מפשק הגלגלים (5.2), מוטת המייצב (≈9.9)' },
-  'AC-CG-01': { he: 'מטוס מטען', mk: 'TF-76F', fit: [0.9876, 1], L: 54.94, WS: 47.57, fw: 5.03, wc: 8.6, tc: 2.0, sw: 12, nl: .09, tl: .22, zb: 1.6, H: 15.85, wz: 2.4, dih: 6, wt: [1.15, .28], kink: .34,
-    winglet: 0, eng: [.34], ed: 2.9, elen: 1.25, hs: .39, cargo: true, gear: { main: [[4.65, 2]], tire: [.62, .42] }, doors: [.12], liv: 'aurelia', src: 'Boeing 767-300F: אורך 54.94 מ׳, מוטה 47.57 מ׳, גובה 15.85 מ׳; כנף נמוכה משוכה 31.5°, שני מנועים מתחת לכנף, זנב רגיל, בלי חלונות נוסעים (הבעלים 18:21: לא כנף עליונה וזנב T)' }
+  'AC-RJ-01': { he: 'סילון אזורי', mk: 'TR-95', fit: [1, 1], L: 41.5, WS: 35.12, fw: 3.01, fh: 3.35, wc: 5.4, tc: 1.15, sw: 8.2, nl: .1, tl: .24, zb: 1.35, H: 10.91, wz: 1.75, dih: 6.5, wt: [.6, .16], kink: .3, rake: 2.3,
+    winglet: 0, eng: [.32], ed: 2.15, elen: 1.05, hs: .36, fin: [38, .165, .42, .07, .28], gear: { main: [[2.97, 1]], tire: [.5, .3] }, doors: [.09, .88], win: [.155, .85, 30, [[.44, .48]]], liv: 'aurelia',
+    src: 'E195-E2: אורך 41.5 מ׳, מוטה 35.12, גובה 10.91, גוף 3.01 × 3.35 (בועה כפולה); אף ארוך ומחודד, גוף דק, כנף ארוכה וצרה עם קצה משוך, מנועים גדולים' },
+  'AC-CG-01': { he: 'מטען רחב־גוף', mk: 'TF-77F', fit: [1, 1], L: 63.73, WS: 64.8, fw: 6.2, wc: 10.8, tc: 1.8, sw: 15.5, nl: .09, tl: .25, zb: 2.05, H: 18.6, wz: 2.75, dih: 6.5, wt: [1.4, .28], kink: .32, rake: 1.6, knife: true,
+    winglet: 0, eng: [.305], ed: 3.95, elen: 1.05, hs: .33, fin: [40, .16, .34, .05, .285], cargo: true, gear: { main: [[5.5, 3]], tire: [.62, .42] }, doors: [.105], liv: 'crateway',
+    src: '777F: אורך 63.73 מ׳, מוטה 64.8, גובה 18.6, גוף 6.2; שני מנועים ענקיים, שלושה סרנים בכל רגל, קצה זנב שטוח כמו להב, בלי חלונות נוסעים' },
+  // r9-planes: ארבעת הגדלים שהיו במשחק הישן ולא בשדה. hump — הקומה העליונה [גובה, רוחב, תחילה, מלא, סוף מלא, סוף] ; main: [x, סרנים, הזזה לאורך]
+  'AC-LG-01': { he: 'שתי קומות, ארבעה מנועים', mk: 'TW-748', fit: [1, 1], L: 70.7, WS: 67.4, fw: 6.5, fh: 6.5, wc: 12.2, tc: 2.1, sw: 18.8, nl: .075, tl: .22, zb: 2.45, H: 19.41, wz: 3.35, dih: 7, wt: [1.7, .32], kink: .36, rake: 2.6,
+    winglet: 0, fin: [43, .165, .36, .055, .28], chev: true, eng: [.35, .62], ed: 3.1, elen: .88, hump: [1.38, .64, .3, 7.4, 23.5, 31.5], hs: .325, gear: { main: [[5.5, 2, -1.5], [1.9, 2, 1.7]], tire: [.62, .42] }, doors: [.115, .27, .43, .62, .84], win: [.09, .9, 62, [[.4, .455], [.6, .64]]], win2: [.12, .37], liv: 'mirage',
+    src: 'quarry AC-LG-01 / 747-8: במשחק אורך 70.7 מ׳ ומוטה 67.4 (כמו במשחק הישן, ומה שנכנס בעמדה), גובה 19.41; קומה עליונה ארוכה, ארבעה מנועים גדולים עם שוליים משוננים, קצות כנף משוכים בלי כנפון' },
+  'AC-HC-01': { he: 'מטען כבד', mk: 'TH-40F', fit: [0.9715, 1], L: 69.1, WS: 73.3, fw: 7.1, fh: 8.0, wc: 11.4, tc: 3.4, sw: 12.5, nl: .07, tl: .24, zb: 1.35, H: 21.08, high: true, wy: 8.55, wzb: .5, dih: -3.2, wt: [1.7, .4], kink: .3,
+    winglet: 0, eng: [.31, .56], ed: 2.9, elen: .85, hang: 1.4, hs: .36, cargo: true, visor: true, gear: { main: [[3.35, 5]], tire: [.62, .42], sponson: [.95, 1.5, 2.3, 1.15, 1.06], ssw: 3 }, doors: [.14], liv: 'boxline',
+    src: 'quarry AC-HC-01 / Antonov An-124-100: אורך 69.1 מ׳, מוטה 73.3, גובה 21.08; כנף עליונה עם שיפוע מטה, ארבעה מנועים, אף שנפתח למעלה, זנב רגיל' },
+  'AC-QJ-01': { he: 'אזורי, ארבעה מנועים', mk: 'TQ-410', fit: [0.9946, 1], L: 31.0, WS: 26.21, fw: 3.56, wc: 4.6, tc: 1.6, sw: 2.7, nl: .1, tl: .25, zb: 1.0, H: 8.59, high: true, dih: -3, wt: [.6, .2], kink: 0,
+    winglet: 0, eng: [.33, .57], ed: 1.42, elen: .74, hang: 1.5, ttail: true, hs: .42, gear: { main: [[2.2, 1]], tire: [.5, .3], sponson: true }, doors: [.17, .86], win: [.21, .82, 26, [[.46, .5]]], liv: 'aurelia',
+    src: 'quarry AC-QJ-01 / BAe 146-300: אורך 31.0 מ׳, מוטה 26.21, גובה 8.59, גוף 3.56; כנף עליונה, ארבעה מנועים קטנים, זנב T' },
+  'AC-TB-01': { he: 'מטען קטן, שתי קורות זנב', mk: 'TK-20F', fit: [0.952, 1], L: 16.8, WS: 22.02, fw: 2.35, fh: 2.5, box: 3.4, Lf: 10.9, uW: .52, wc: 2.35, tc: 1.75, sw: .12, nl: .1, tl: .3, zb: .85, H: 5.9, high: true, wy: 3.55, dih: 1.2, wt: [.34, .2], kink: 0,
+    winglet: 0, prop: [.25], pr: 1.4, pn: .48, boom: true, strut: true, cargo: true, hs: .2, gear: { main: [[1.62, 1]], tire: [.42, .25], sponson: [.5, .36, .55, .42] }, doors: [.17], win: null, liv: 'swiftpak',
+    src: 'quarry AC-TB-01 (אורך 16.8, מוטה 22.02) עם שתי קורות זנב כמו במטוסי מטען קטנים מהסוג הזה: גוף קופסתי קצר עם דלתות אחוריות, כנף עליונה עם תומכות, שני טורבו־פרופ' },
 };
 /** המטוסים לתפאורה */
 export const PLANE_PICK = [
@@ -60,7 +76,30 @@ const W3 = { R: 2.985, W: 2.885, x: [0, .15, .5, 1, 1.7, 2.4, 3.2, 4, 4.9, 6.2, 
   top: [-.6, .07, .52, .92, 1.34, 1.75, 2.18, 2.49, 2.71, 2.88, 2.965, 2.985], bot: [-.6, -1.22, -1.56, -1.87, -2.16, -2.38, -2.57, -2.71, -2.82, -2.92, -2.975, -2.985],
   hw: [0, .7, 1.16, 1.54, 1.9, 2.15, 2.34, 2.53, 2.67, 2.8, 2.87, 2.885],
   cab: { zs: 1.42, zh: 2.2, b: [[.04, 1.62], [1.71, 3.05]], t: [[.04, 1.28], [1.37, 2.35]] } };
-const NOSE = { 'AC-NB-01': [N2, 1], 'AC-RJ-01': [N2, .84], 'AC-TP-01': [N2, .86], 'AC-MW-01': [W3, 1], 'AC-CG-01': [N2, 1.27] };
+// J7 — שתי קומות: אף מעוגל, והתא בקומה העליונה (הגובה כולל את hump). A4 — מטען כבד: אף קהה ותא גבוה. B1 — מטען קטן: חרטום קצר ושמשה גדולה
+const J7 = { R: 3.25, W: 3.25, x: [0, .2, .6, 1.2, 2, 3, 4.2, 5.6, 7.2, 9.2, 11.5],
+  top: [-1.0, -.12, .48, 1.08, 1.68, 2.24, 2.68, 2.98, 3.16, 3.23, 3.25], bot: [-1.0, -1.78, -2.22, -2.57, -2.83, -3.02, -3.13, -3.2, -3.235, -3.25, -3.25],
+  hw: [0, .98, 1.6, 2.13, 2.55, 2.84, 3.04, 3.16, 3.22, 3.245, 3.25],
+  cab: { zs: 2.85, zh: 3.62, b: [[.04, .86], [.93, 1.72], [1.79, 2.5]], t: [[.04, .7], [.77, 1.42], [1.49, 1.98]] } };
+const A4 = { R: 4, W: 3.55, x: [0, .3, .9, 1.7, 2.7, 3.8, 5, 6.3, 8, 10.4, 13],
+  top: [-1.5, -.45, .42, 1.2, 1.95, 2.62, 3.17, 3.56, 3.83, 3.97, 4], bot: [-1.5, -2.42, -3.02, -3.42, -3.68, -3.84, -3.93, -3.97, -3.99, -4, -4],
+  hw: [0, 1.15, 1.88, 2.45, 2.87, 3.15, 3.34, 3.45, 3.52, 3.55, 3.55],
+  cab: { zs: 2.33, zh: 3.0, b: [[.04, .92], [1, 1.86], [1.94, 2.62]], t: [[.04, .76], [.84, 1.52], [1.6, 2.1]] } };
+const B1 = { R: 1.25, W: 1.175, x: [0, .12, .35, .7, 1.1, 1.55, 2.1, 2.7, 3.4],
+  top: [-.42, -.1, .1, .26, .42, .78, 1.1, 1.22, 1.25], bot: [-.42, -.72, -.88, -1.02, -1.12, -1.18, -1.22, -1.245, -1.25],
+  hw: [0, .42, .68, .89, 1.02, 1.1, 1.15, 1.17, 1.175],
+  cab: { zs: .44, zh: .98, b: [[.03, .7], [.76, 1.5]], t: [[.03, .6], [.66, 1.24]] } };
+// E1 — אזורי: ארוך ומחודד ; D1 — שלושה מנועים: מצח גבוה ושמשות גדולות ; T1 — טורבו־פרופ: חרטום צר ושמשה זקופה
+const E1 = { R: 1.675, W: 1.505, x: [0, .15, .4, .9, 1.6, 2.3, 3, 3.8, 4.8, 6.2, 8],
+  top: [-.55, -.27, -.06, .22, .5, .8, 1.2, 1.48, 1.6, 1.66, 1.675], bot: [-.55, -.77, -.92, -1.12, -1.3, -1.43, -1.53, -1.6, -1.645, -1.67, -1.675],
+  hw: [0, .27, .48, .76, 1.02, 1.2, 1.32, 1.41, 1.47, 1.5, 1.505], cab: { zs: .76, zh: 1.3, b: [[.03, .9], [.96, 1.78]], t: [[.03, .68], [.74, 1.46]] } };
+const D1 = { R: 3.01, W: 3.01, x: [0, .2, .6, 1.2, 2, 2.9, 3.8, 4.8, 6, 7.6, 9.6],
+  top: [-.8, -.02, .5, 1.04, 1.52, 1.98, 2.46, 2.76, 2.92, 2.99, 3.01], bot: [-.8, -1.46, -1.87, -2.22, -2.52, -2.72, -2.84, -2.92, -2.97, -3, -3.01],
+  hw: [0, .85, 1.4, 1.9, 2.3, 2.57, 2.74, 2.86, 2.95, 2.99, 3.01], cab: { zs: 1.55, zh: 2.42, b: [[.04, 1.02], [1.09, 1.92], [1.99, 2.74]], t: [[.04, .84], [.91, 1.58], [1.65, 2.18]] } };
+const T1 = { R: 1.4, W: 1.4, x: [0, .12, .35, .8, 1.4, 1.95, 2.45, 3.1, 4, 5.2],
+  top: [-.4, -.18, 0, .2, .4, .6, 1.02, 1.29, 1.38, 1.4], bot: [-.4, -.63, -.78, -.98, -1.15, -1.26, -1.33, -1.38, -1.395, -1.4],
+  hw: [0, .28, .47, .72, .95, 1.1, 1.22, 1.33, 1.39, 1.4], cab: { zs: .56, zh: 1.1, b: [[.03, .68], [.74, 1.5]], t: [[.03, .56], [.62, 1.3]] } };
+const NOSE = { 'AC-LG-01': [J7, 1], 'AC-HC-01': [A4, 1], 'AC-QJ-01': [N2, .92], 'AC-TB-01': [B1, 1], 'AC-NB-01': [N2, 1], 'AC-RJ-01': [E1, 1], 'AC-TP-01': [T1, 1], 'AC-MW-01': [W3, 1], 'AC-CG-01': [D1, 1.03] };
 
 // עקומה חלקה דרך טבלה (Hermite עם נגזרות לפי המרווחים האמיתיים — בלי "גלים"); הפרמטר √a: קצה החרטום יוצא עגול
 function curve(X, Y) {
@@ -80,22 +119,35 @@ function curve(X, Y) {
 
 /** חתך הפיוזלאז׳ במרחק a מהחרטום: {zm מרכז, rv חצי גובה, rs חצי רוחב} */
 function fusShape(t) {
-  const L = t.L, R = t.fw / 2, Rz = (t.fh || t.fw) / 2, zc = t.zb + Rz, [N, ka] = NOSE[t.id], kz = Rz / N.R, kx = R / N.W;
+  const L = t.Lf || t.L, R = t.fw / 2, Rz = (t.fh || t.fw) / 2, zc = t.zb + Rz, [N, ka] = NOSE[t.id], kz = Rz / N.R, kx = R / N.W;
   const top = curve(N.x, N.top), bot = curve(N.x, N.bot), hw = curve(N.x, N.hw), xN = N.x[N.x.length - 1] * ka;
-  const tlv = t.tl * L * 1.3, aT = L - tlv, ze = zc + .42 * Rz, re = .13 * R;
+  const tlv = t.tl * L * 1.3, aT = L - tlv, ze = zc + (t.boom ? .3 : t.visor ? .5 : .42) * Rz, re = (t.boom ? .34 : .075) * R, rk = t.knife ? .2 * Rz : re, rw = t.knife ? .02 * R : re, U = t.hump;
+  const step = (a, p, q) => sm((a - p) / (q - p));
   const f = (a) => {
     let tp, bt, rs;
     if (a < xN) { tp = zc + kz * top(a / ka); bt = zc + kz * bot(a / ka); rs = kx * hw(a / ka); }
     else if (a <= aT) { tp = zc + Rz; bt = zc - Rz; rs = R; }
     else {   // החרוט האחורי: הבטן עולה ברצף (בלי קפל בתחילתו), השדרה יורדת מעט, והקצה מתעגל
       const s = Math.min(1, (a - aT) / tlv), up = lerp(s * s * (3 - 2 * s), Math.pow(s, 1.45), .55);
-      const e = s > .955 ? Math.sqrt(Math.max(0, 1 - ((s - .955) / .045) ** 2)) * .55 + .45 : 1;
-      tp = zc + Rz + (ze + re - zc - Rz) * Math.pow(s, 1.9); bt = zc - Rz + (ze - re - zc + Rz) * up; rs = lerp(R, re, Math.pow(s, 1.55));
+      const e = s > .97 ? Math.sqrt(Math.max(0, 1 - ((s - .97) / .03) ** 2)) * .4 + .6 : 1;
+      tp = zc + Rz + (ze + rk - zc - Rz) * Math.pow(s, 1.9); bt = zc - Rz + (ze - rk - zc + Rz) * up; rs = lerp(R, rw, Math.pow(s, 1.55));
       const m = (tp + bt) / 2, h = (tp - bt) / 2 * e; tp = m + h; bt = m - h; rs *= e;
     }
-    return { zm: (tp + bt) / 2, rv: (tp - bt) / 2, rs };
+    const h = U ? step(a, U[2], U[3]) * (1 - step(a, U[4], U[5])) * U[0] / Rz : 0;
+    return { zm: (tp + bt) / 2, rv: (tp - bt) / 2, rs, h };
   };
   return Object.assign(f, { R, Rz, zc, xN, aT, L, cab: N.cab, ck: [kx, ka, kz] });
+}
+
+/** נקודה על החתך (יחסית לחצאי הצירים): אליפסה ‏· קופסה מעוגלת (box — המעריך) ‏· שתי קומות: איחוד חלק של שני עיגולים (hump) */
+function sect(t, r, ph) {
+  const s = Math.sin(ph), c = Math.cos(ph);
+  if (t.box) { const e = 2 / t.box, g = r.b === undefined ? 1 : r.b, q = (v) => Math.sign(v) * lerp(Math.abs(v), Math.pow(Math.abs(v), e), g); return [-q(s), q(c)]; }
+  if (r.h > 1e-4 && c > 0) {
+    const w = t.hump[1], d = 1 + r.h - w, D = w * w - d * d * s * s;
+    if (D > 0) { const a = d * c + Math.sqrt(D), k = .05 * Math.min(1, r.h * 5), x = a - 1, g = (x + Math.sqrt(x * x + k * k)) / 2, m = 1 + g; return [-s * m, c * m]; }
+  }
+  return [-s, c];
 }
 
 /** פרמטר דלת: חצי רוחב (בצעדים של 5 ס"מ) וחצי גובה, ארוזים במספר אחד */
@@ -109,7 +161,7 @@ export function buildPlane(id, opt) {
   const t0 = TYPES[id]; if (!t0) throw new Error('planes: אין סוג ' + id);
   const lod = !!(opt && opt.lod), map = opt.map, winGeo = !!opt.winGeo, breaks = opt.breaks || [], knots = opt.knots || [];
   const t = Object.assign({}, t0, { id, L: t0.L * t0.fit[0], WS: t0.WS * t0.fit[1] });
-  const L = t.L, R = t.fw / 2, HS = t.WS / 2, yN = .17 * L, F = fusShape(t), Rz = F.Rz;
+  const L = t.L, Lf = t.Lf || L, uW = t.uW || 1, R = t.fw / 2, HS = t.WS / 2, yN = .17 * L, F = fusShape(t), Rz = F.Rz;
   const pos = [], nor = [], col = [], uv = [], det = [], idx = [];
   const NODET = [0, 0, 0, 0];
 
@@ -138,11 +190,15 @@ export function buildPlane(id, opt) {
   }
 
   // ---- משטח הפיוזלאז׳: phi = 2π·v (0 שדרה, π/2 שמאל, π בטן) ----
-  const S = (a, ph) => { const r = F(a); return [-r.rs * Math.sin(ph), r.zm + r.rv * Math.cos(ph), a - yN]; };
+  const odd = !!(t.box || t.hump);
+  const S = (a, ph) => { const r = F(a), q = sect(t, r, ph); return [r.rs * q[0], r.zm + r.rv * q[1], a - yN]; };
+  const crownAt = (a) => S(a, 0)[1];
+  // הזווית (0..π) שבה דופן הגוף בגובה y
+  const phAt = (a, y) => { const r = F(a); if (!odd) return Math.acos(cl((y - r.zm) / r.rv, -1, 1)); let lo = 0, hi = Math.PI; for (let k = 0; k < 26; k++) { const m = (lo + hi) / 2; if (r.zm + r.rv * sect(t, r, m)[1] > y) lo = m; else hi = m; } return (lo + hi) / 2; };
   const N = (a, ph) => {
     if (a < 1e-4) return [0, 0, -1];
-    const r = F(a), h = Math.min(.03, a * .5), dp = [-r.rs * Math.cos(ph), -r.rv * Math.sin(ph), 0];
-    let n = nrm(crs(dp, sub(S(Math.min(L, a + h), ph), S(a - h, ph))));
+    const r = F(a), h = Math.min(.03, a * .5), dp = odd ? sub(S(a, ph + .02), S(a, ph - .02)) : [-r.rs * Math.cos(ph), -r.rv * Math.sin(ph), 0];
+    let n = nrm(crs(dp, sub(S(Math.min(Lf, a + h), ph), S(a - h, ph))));
     if (n[0] * -Math.sin(ph) * r.rv + n[1] * Math.cos(ph) * r.rs < 0) n = [-n[0], -n[1], -n[2]];
     return n;
   };
@@ -153,24 +209,49 @@ export function buildPlane(id, opt) {
   const cz = .33 * L;   // מרכז המטוס (z)
   const zR = cz - .06 * L, yr = .41 * t.fw, hs1 = HS - yr;
   const wLE = (x) => zR + t.sw * cl((x - yr) / hs1, 0, 1.2), wTE = (x) => { const f = (x - yr) / hs1; return f <= t.kink ? zR + t.wc : lerp(zR + t.wc, zR + t.sw + t.tc, (f - t.kink) / (1 - t.kink)); };
-  const wY = (x) => (t.high ? t.zb + t.fw + .25 : t.wz) + Math.max(0, x - R) * Math.tan(t.dih * D2R);
+  const wY = (x) => (t.high ? t.wy || t.zb + t.fw + .25 : t.wz) + Math.max(0, x - R) * Math.tan(t.dih * D2R);
   const wT = (x) => lerp(t.wt[0], t.wt[1], cl((x - R) / (HS - R), 0, 1));
   const engX = (t.eng || t.prop || []).map((f) => f * HS);
 
   // ---- הפיוזלאז׳ ----
   const st = [];
-  { const n = lod ? 7 : 12; for (let i = 0; i < n; i++) st.push(F.xN * (i / n) ** 2);
+  { const n = lod ? 7 : 16; for (let i = 0; i < n; i++) st.push(F.xN * (i / n) ** 2);
     const nm = Math.max(3, Math.round((F.aT - F.xN) / (lod ? 7 : 2.6))); for (let i = 0; i < nm; i++) st.push(lerp(F.xN, F.aT, i / nm));
-    const nt = lod ? 6 : 11; for (let i = 0; i < nt; i++) st.push(lerp(F.aT, L * .985, i / nt)); st.push(L * .985, L * .995, L); }
+    const nt = lod ? 6 : 11; for (let i = 0; i < nt; i++) st.push(lerp(F.aT, Lf * .985, i / nt)); st.push(Lf * .985, Lf * .995, Lf);
+    if (t.hump) { const U = t.hump; for (const q of lod ? [.5, 1] : [.25, .5, .75, 1]) st.push(lerp(U[4], U[5], q)); st.push(U[4]); st.sort((a, b) => a - b); } }
   const seg = lod ? 20 : t.fw > 5 ? 40 : 34;
   let phis = []; for (let j = 0; j <= seg; j++) phis.push(j / seg);
   for (const b of breaks) { phis = phis.filter((v) => Math.abs(v - b) > .008); phis.push(b - .0012, b + .0012); }
   for (const b of knots) { phis = phis.filter((v) => Math.abs(v - b) > .009); phis.push(b); }   // קפלי הפריסה של האטלס — על קודקודים
   phis.sort((a, b) => a - b);
-  const fusVert = (a, v, o, d, c) => { const q = off(a, v * TAU, o); q.m = map.fus(a / L, v); q.d = d; q.c = c; return q; };
-  grid(st.length, phis.length, (i, j) => fusVert(st[i], phis[j], 0));
+  const fusVert = (a, v, o, d, c) => { const q = off(a, v * TAU, o); q.m = map.fus(a / Lf * uW, v); q.d = d; q.c = c; return q; };
+  // האף הנפתח (מטען כבד): התפר משופע — מתחת לתא הטייס, ועד מאחורי הסנטר
+  const vCut = (v) => { const c = Math.cos(v * TAU); return lerp(6.6, 2.35, sm((c + 1) / 2)); };
+  const VIS = t.visor ? { y: 0, z: 0, fy: t.zb + .95, fz: 7.4 - yN } : null;
+  if (VIS && !lod) { VIS.y = crownAt(2.35) - .12; VIS.z = 2.35 - yN + .25; heavyNose(); } else grid(st.length, phis.length, (i, j) => fusVert(st[i], phis[j], 0));
+  function heavyNose() {
+    const big = (q, k) => { q.n = q.n.map((x) => x * k); return q; }, nv = 15, s2 = st.filter((a) => a > 7.2), inC = hex(0x8d9498);
+    grid(nv, phis.length, (i, j) => big(fusVert(vCut(phis[j]) * (i / (nv - 1)) ** 1.7, phis[j], 0), 2));                                    // האף
+    grid(8, phis.length, (i, j) => { const q = off(vCut(phis[j]) * (.12 + .88 * i / 7), phis[j] * TAU, -.16); q.n = q.n.map((x) => -2 * x); q.m = map.none(); q.c = i === 7 ? hex(0x2c3338) : inC; return q; });  // הדופן הפנימית שלו
+    grid(2, phis.length, (i, j) => { const q = off(vCut(phis[j]), phis[j] * TAU, i ? -.16 : 0), k = [0, 0, 2]; return { p: q.p, n: k, m: map.none(), c: hex(0xd9a21b) }; });
+    grid(5 + s2.length, phis.length, (i, j) => fusVert(i < 5 ? lerp(vCut(phis[j]) + .012, 7.2, i / 4.6) : s2[i - 5], phis[j], 0));             // שאר הגוף
+    // הפתח: מסגרת, ואולם מטען עם רצפה, פסי אור ושורות עיגון
+    const hw = 2.7, y0 = VIS.fy, y1 = y0 + 4.5, z1 = 30, hold = (v) => { const a = v * TAU, q = 3.2, S2 = (x) => Math.sign(x) * Math.pow(Math.abs(x), 2 / q); return [-hw * S2(Math.sin(a)), (y0 + y1) / 2 + (y1 - y0) / 2 * S2(Math.cos(a))]; };
+    grid(5, phis.length, (i, j) => { const q = off(vCut(phis[j]) + .012, phis[j] * TAU, i === 0 ? 0 : i < 3 ? -.18 : -.2), h = hold(phis[j]); return { p: i < 4 ? q.p : [h[0], h[1], VIS.fz - .35], n: nrm([h[0] * -.4, ((y0 + y1) / 2 - h[1]) * .4, -1.6]), m: map.none(), c: i < 2 ? hex(0xd9a21b) : i < 4 ? hex(0x7b858c) : hex(0x5d666d) }; });
+    const zs = [VIS.fz - .35, 2, 8, 14, 20, z1];
+    grid(zs.length, phis.length, (i, j) => { const h = hold(phis[j]), v = phis[j], fl = Math.cos(v * TAU) < -.72, top = Math.abs(Math.min(v, 1 - v) - .095) < .012, k = 1 - i * .1; return { p: [h[0], h[1], zs[i]], n: nrm([-h[0], (y0 + y1) / 2 - h[1], 0]), m: map.none(), c: (top ? [2.4, 2.3, 2.05] : fl ? hex(0x4a5157) : hex(0xb7bcbf)).map((x) => x * k) }; });
+    grid(2, 2, (i, j) => ({ p: [(j ? 1 : -1) * hw, i ? y1 : y0, z1], n: [0, 0, -1], m: map.none(), c: hex(0x596066) }));
+    // הכבש: פרוש אל הקרקע ברשת הוא מקופל בתוך האף (כך גם הצל נכון), והשיידר פורש אותו לפי הפתיחה (fleet.js). שני צדדים, פסי דריכה ושוליים צהובים
+    const rl = 9.2, rw = 2.5, rz = VIS.fz - .3, dy = y0 - .1, dz = Math.sqrt(rl * rl - dy * dy);
+    for (const u of [1, -1]) grid(15, 7, (i, j) => { const f = i / 14, x = [-1, -.955, -.95, 0, .95, .955, 1][j] * rw, up = nrm([0, dz, -dy]); const c0 = Math.cos(1.85), s0 = Math.sin(1.85), st1 = (y, z, k) => [(y * c0 - z * s0) * k, (y * s0 + z * c0) * k], P0 = st1((.06 - y0) * f - (u < 0 ? .16 : 0), -dz * f, .42), N0 = st1(up[1], up[2], 3 * u); return { p: [x, y0 + P0[0], rz + P0[1]], n: [0, N0[0], N0[1]], m: map.none(), c: j < 2 || j > 4 ? hex(0xe0a81c) : i % 2 ? hex(0x6b7379) : hex(0x4d555b) }; });
+  }
   // הפתח של ה-APU בקצה הזנב
-  { const r = F(L); grid(2, 9, (i, j) => { const p = S(L, j / 8 * TAU); return { p: i ? p : [0, r.zm, L - yN], n: [0, 0, 1], m: map.none(), c: hex(0x23282d) }; }); }
+  { const r = F(Lf), zE = Lf - yN; if (t.boom) grid(2, 17, (i, j) => { const p = S(Lf, j / 16 * TAU); return { p: i ? p : [0, r.zm, zE], n: [0, 0, 1], m: map.none(), c: hex(0xb9c0c5) }; });
+    else { // צינור הפליטה של ה-APU: טבעת מתכת, דופן פנימית וחור עמוק — הקצה מתעגל אליו ולא נחתך
+      if (t.knife) { /* להב: אין צינור בקצה */ grid(2, 9, (i, j) => { const p = S(Lf, j / 8 * TAU); return { p: i ? p : [0, r.zm, zE], n: [0, 0, 1], m: map.none(), c: hex(0x8b9298) }; }); }
+      const n = lod ? 9 : 19, ring = (k, z, dn, c, d) => (i, j) => { const a = j / (n - 1) * TAU, q = i ? k[1] : k[0]; return { p: [-r.rs * q * Math.sin(a), r.zm + r.rv * q * Math.cos(a), i ? z[1] : z[0]], n: nrm([-Math.sin(a) * dn[0], Math.cos(a) * dn[0], dn[1]]), m: map.none(), c, d }; };
+      if (t.knife) { /* */ } else if (!lod) { grid(2, n, ring([.99, .8], [zE - .02, zE + .16], [1, .25], hex(0x8b9298), [0, 0, 7, 0])); grid(2, n, ring([.8, .66], [zE + .16, zE + .15], [.2, 1], hex(0xb5bbc0), [0, 0, 7, 0])); grid(2, n, ring([.66, .6], [zE + .15, zE - .3], [-1, 0], hex(0x1a1e22))); grid(2, n, ring([0, .6], [zE - .3, zE - .3], [0, 1], hex(0x07090b))); }
+      else grid(2, n, ring([0, 1], [zE, zE], [0, 1], hex(0x23282d))); } }
   // רצועה על הפיוזלאז׳: v0..v1, ‏a0..a1; דגימה בתחנות של הגוף (כדי שלא תשקע בו)
   const stations = (a0, a1, step) => { const o = [a0]; for (const a of st) if (a > a0 + .05 && a < a1 - .05) o.push(a); o.push(a1);
     const r = []; for (let i = 0; i + 1 < o.length; i++) { const n = a0 < F.xN || a1 > F.aT ? Math.max(1, Math.ceil((o[i + 1] - o[i]) / step)) : 1; for (let k = 0; k < n; k++) r.push(lerp(o[i], o[i + 1], k / n)); } r.push(a1); return r; };
@@ -180,9 +261,11 @@ export function buildPlane(id, opt) {
   }
   // ---- חלונות הנוסעים ----
   if (t.win) {
-    const [w0, w1, , skip] = t.win, big = t.fw > 5, pitch = big ? .8 : t.fw > 3.5 ? .72 : .78, vc = .25 - Math.asin(.36) / TAU, hv = .36 / Rz / TAU;
-    const cuts = []; let p = w0; for (const [q0, q1] of skip) { cuts.push([p, q0]); p = q1; } cuts.push([p, w1]);
-    for (const [q0, q1] of cuts) {
+    const [w0, w1, , skip] = t.win, big = t.fw > 5, pitch = big ? .8 : t.fw > 3.5 ? .72 : .78;
+    let vc = .25 - Math.asin(.36) / TAU; const hv = .36 / Rz / TAU;
+    const cuts = []; let p = w0; for (const [q0, q1] of skip) { cuts.push([p, q0]); p = q1; } cuts.push([p, w1]); if (t.win2 && !winGeo) cuts.push([...t.win2, 1]);
+    for (const [q0, q1, up] of cuts) {
+      if (up) vc = phAt(.23 * L, F.zc + Rz * .9) / TAU;
       const n = Math.max(1, Math.round((q1 - q0) * L / pitch)), a0 = q0 * L, a1 = a0 + n * pitch;
       for (const sd of [0, 1]) {
         const V = (v) => (sd ? 1 - v : v), id0 = Math.round(a0) * 7 + sd * 131;
@@ -194,10 +277,10 @@ export function buildPlane(id, opt) {
   // ---- הדלתות (סף L1 = כמו layout.doorLocal) ----
   if (!lod && !winGeo) {
     const door = (ac, side, y0, y1, hw) => {   // side: ‏1 שמאל, ‎-1 ימין
-      const r = F(ac), vAt = (y) => { const v = Math.acos(cl((y - r.zm) / r.rv, -1, 1)) / TAU; return side > 0 ? v : 1 - v; }, hh = (y1 - y0) / 2, yc = (y0 + y1) / 2, m = .07, nv = 5;
+      const r = F(ac), vAt = (y) => { const v = phAt(ac, y) / TAU; return side > 0 ? v : 1 - v; }, hh = (y1 - y0) / 2, yc = (y0 + y1) / 2, m = .07, nv = 5;
       const A = stations(ac - hw - m, ac + hw + m, .6);
       const ys = []; for (let j = 0; j <= nv; j++) ys.push(lerp(y0 - m, y1 + m, j / nv));
-      for (const b of knots) { const y = r.zm + r.rv * Math.cos(b * TAU); let e = 1; for (let j = 1; j < nv; j++) if (Math.abs(ys[j] - y) < Math.abs(ys[e] - y)) e = j; if (y > ys[0] + .05 && y < ys[nv] - .05) ys[e] = y; }
+      for (const b of knots) { const y = S(ac, b * TAU)[1]; let e = 1; for (let j = 1; j < nv; j++) if (Math.abs(ys[j] - y) < Math.abs(ys[e] - y)) e = j; if (y > ys[0] + .05 && y < ys[nv] - .05) ys[e] = y; }
       grid(A.length, nv + 1, (i, j) => fusVert(A[i], vAt(ys[j]), .011, [A[i] - ac, ys[j] - yc, 2, doorParam(hw, hh)]));
     };
     const sill = t.zb + .42 * Rz * 2, top = Math.min(sill + 1.86, F.zc + .9 * Rz), n = t.doors.length;
@@ -205,26 +288,39 @@ export function buildPlane(id, opt) {
     if (t.win) for (const [q0, q1] of t.win[3]) if (n < 4) for (const s of [1, -1]) for (const k of q1 - q0 > .05 ? [-.55, .55] : [0]) door((q0 + q1) / 2 * L + k, s, sill + .5, sill + 1.42, .25);
     // דלתות המטען: בבטן מימין; במטוס המטען — הדלת הראשית הגדולה משמאל
     if (!t.high) for (const u of [.26, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
-    if (t.cargo) door(.25 * L, 1, sill, F.zc + .9 * Rz, 1.7);
+    if (t.cargo && !t.visor) door(t.boom ? .36 * L : .25 * L, 1, t.boom ? t.zb + .3 : sill, t.boom ? F.zc + .72 * Rz : F.zc + .9 * Rz, t.boom ? .95 : 1.7);
+    if (t.hump) for (const s of [1, -1]) door(.275 * L, s, F.zc + Rz * .62, F.zc + Rz * 1.12, .42);
   }
   // ---- תא הטייס: מסגרת כהה ושמשות על המשטח עצמו; חתך אופקי בגובה z, לפי אורך הקשת מהאמצע ----
   {
-    const C = F.cab, [kx, ka, kz] = F.ck, zs = F.zc + C.zs * kz, zh = F.zc + C.zh * kz, crown = (a) => { const r = F(a); return r.zm + r.rv; };
+    const C = F.cab, [kx, ka, kz] = F.ck, zs = F.zc + C.zs * kz, zh = F.zc + C.zh * kz, crown = crownAt;
     const sect = new Map();
     const section = (z) => { let q = sect.get(z); if (q) return q;
       let lo = .02, hi = F.xN; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (crown(m) < z) lo = m; else hi = m; }
       q = [{ a: hi, x: 0, w: 0 }]; let px = 0, pa = hi;
-      for (let k = 1; k <= 90; k++) { const a = hi + (k / 90) ** 2 * 4.6 * ka, r = F(a), x = r.rs * Math.sqrt(Math.max(0, 1 - ((z - r.zm) / r.rv) ** 2)); q.push({ a, x, w: q[k - 1].w + Math.hypot(x - px, a - pa) }); px = x; pa = a; }
+      for (let k = 1; k <= 90; k++) { const a = hi + (k / 90) ** 2 * 4.6 * ka, r = F(a), x = odd ? -S(a, phAt(a, z))[0] : r.rs * Math.sqrt(Math.max(0, 1 - ((z - r.zm) / r.rv) ** 2)); q.push({ a, x, w: q[k - 1].w + Math.hypot(x - px, a - pa) }); px = x; pa = a; }
       sect.set(z, q); return q; };
-    const pt = (z, w, sd, o) => { const q = section(z); let i = 0; while (i + 2 < q.length && q[i + 1].w < w) i++; const e = q[i], g = q[i + 1], f = cl((w - e.w) / (g.w - e.w || 1), 0, 1), a = lerp(e.a, g.a, f), r = F(a);
-      const c = cl((z - r.zm) / r.rv, -1, 1), ph = Math.acos(c); return off(a, w <= 0 ? 0 : sd > 0 ? ph : -ph, o); };
+    const pt = (z, w, sd, o) => { const q = section(z); let i = 0; while (i + 2 < q.length && q[i + 1].w < w) i++; const e = q[i], g = q[i + 1], f = cl((w - e.w) / (g.w - e.w || 1), 0, 1), a = lerp(e.a, g.a, f), ph = phAt(a, z);
+      return off(a, w <= 0 ? 0 : sd > 0 ? ph : -ph, o); };
     const kw = (kx + ka) / 2, pad = .075 * Math.min(1.15, kz), nz = lod ? 2 : 3;
-    const pane = (b, tt, z0, z1, o, nw, c, d, sd) => grid(nz + 1, nw + 1, (i, j) => { const f = i / nz, z = lerp(z0, z1, f), q = pt(z, lerp(lerp(b[0], tt[0], f), lerp(b[1], tt[1], f), j / nw), sd, o); q.m = map.none(); q.c = c; q.d = d; return q; });
+    const pane = (b, tt, z0, z1, o, nw, c, d, sd) => grid(nz + 1, nw + 1, (i, j) => { const f = i / nz, z = lerp(z0, z1, f), q = pt(z, lerp(lerp(b[0], tt[0], f), lerp(b[1], tt[1], f), j / nw), sd, o); q.m = map.none(); q.c = c; q.d = d && [j / nw, f, 3, ((b[1] - b[0]) + (tt[1] - tt[0])) / 2 / (z1 - z0) * (sd > 0 ? 1 : 1)]; return q; });
     const nP = C.b.length, black = hex(0x1b2127), gl = hex(0x0e151c);
     for (const sd of [1, -1]) {
+      if (VIS && lod) { /* אותה צורה מרחוק */ }
       const bE = C.b[nP - 1][1] * kw + pad * 1.5, tE = C.t[nP - 1][1] * kw + pad * 1.5;
       pane([0, bE], [0, tE], zs - pad, zh + pad, lod ? .02 : .011, lod ? 5 : 12, black, null, sd);
-      for (let k = 0; k < nP; k++) pane(C.b[k].map((v) => v * kw), C.t[k].map((v) => v * kw), zs, zh, lod ? .045 : .02, lod ? 2 : k ? 4 : 6, gl, [0, 0, 3, 0], sd);
+      for (let k = 0; k < nP; k++) pane(C.b[k].map((v) => v * kw), C.t[k].map((v) => v * kw), zs, zh, lod ? .045 : .024, lod ? 2 : k ? 4 : 6, gl, [0, 0, 3, 0], sd);
+    }
+  }
+
+  // מגבים, חיישני אוויר (פיטו) וזרועות זווית — רק מקרוב
+  if (!lod && !winGeo) {
+    const stick = (p, q, r0, r1, c, dt) => { const d = nrm(sub(q, p)), u = nrm(crs(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), w = crs(u, d); grid(2, 6, (i, j) => { const a = j / 5 * TAU, n = [0, 1, 2].map((k) => u[k] * Math.cos(a) + w[k] * Math.sin(a)), b = i ? q : p, r = i ? r1 : r0; return { p: b.map((x, k) => x + n[k] * r), n, m: map.none(), c, d: dt }; }); };
+    const [kx, , kz] = F.ck, C = F.cab, z0 = F.zc + C.zs * kz, z1 = F.zc + C.zh * kz, kk = Math.max(.6, Math.min(1.2, kz));
+    for (const sd of [1, -1]) {
+      const at = (z, w) => { let a = .05, b = F.xN; for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (S(m, phAt(m, z))[1] < z - .004 || -S(m, phAt(m, z))[0] < w) a = m; else b = m; } return off(b, sd * phAt(b, z), .05).p; };
+      stick(at(z0 - .03, .1), at(lerp(z0, z1, .82), C.b[0][1] * kx * .6), .016 * kk, .01 * kk, hex(0x14181c));
+      for (const [u, dy] of [[.5, -.16], [.56, -.27]]) { const a = F.xN * u, q = off(a, sd * phAt(a, F.zc + dy * Rz), 0), e = off(a, sd * phAt(a, F.zc + dy * Rz), .1 * kk).p; stick(q.p, e, .02, .014, hex(0x6d757c)); stick([e[0], e[1], e[2] + .03], [e[0], e[1], e[2] - .17 * kk], .013, .008, hex(0x7d858c)); }
     }
   }
 
@@ -233,10 +329,10 @@ export function buildPlane(id, opt) {
     grid(na + 1, nv + 1, (i, j) => {
       const e0 = i / na, s = e0 - .11 * Math.sin(e0 * TAU), a = lerp(a0, a1, s), v = lerp(v0, v1, j / nv), H = (ss, vv) => -.025 + h(cl(ss, 0, 1), vv);
       const q = off(a, v * TAU, H(s, v)), e = .01;   // הנורמל — נומרי, כולל ההתנפחות
-      const da = sub(off(cl(a + .05, 0, L), v * TAU, H(s + .05 / (a1 - a0), v)).p, off(a - .05, v * TAU, H(s - .05 / (a1 - a0), v)).p), dv = sub(off(a, (v + e) * TAU, H(s, v + e)).p, off(a, (v - e) * TAU, H(s, v - e)).p);
+      const da = sub(off(cl(a + .05, 0, Lf), v * TAU, H(s + .05 / (a1 - a0), v)).p, off(a - .05, v * TAU, H(s - .05 / (a1 - a0), v)).p), dv = sub(off(a, (v + e) * TAU, H(s, v + e)).p, off(a, (v - e) * TAU, H(s, v - e)).p);
       let n = nrm(crs(da, dv)); if (dot(n, q.n) < 0) n = [-n[0], -n[1], -n[2]];
       const w = sm(H(s, v) / .14); n = nrm([0, 1, 2].map((k) => lerp(q.n[k], n[k], w)));   // בשוליים — הנורמל של הגוף: החיבור לא נראה
-      return { p: q.p, n, m: map.fus(a / L, v) };
+      return { p: q.p, n, m: map.fus(a / Lf * uW, v) };
     });
   }
   const aW0 = wLE(R) + yN, aW1 = wTE(R) + yN, rise = (s, p, q) => sm(s / p) * sm((1 - s) / q);
@@ -246,7 +342,7 @@ export function buildPlane(id, opt) {
       const d = Math.abs(v - .5), side = sm((.5 - vW + .045 - d) / .05), corner = Math.exp(-(((d - .15) / .07) ** 2));
       return rise(s, .3, .42) * side * (amp * (.34 + .9 * corner) + .025); });
   } else {
-    for (const o of [0, .83]) bulge(aW0 - .8 * R, aW1 + 1.2 * R, o, o + .17, lod ? 5 : 12, lod ? 3 : 6, (s, v) => rise(s, .3, .4) * sm((.17 - Math.min(Math.abs(v), Math.abs(1 - v))) / .09) * (.27 + t.wt[0] * .22 + .05));
+    for (const o of [0, .83]) bulge(aW0 - .8 * R, aW1 + 1.2 * R, o, o + .17, lod ? 5 : 12, lod ? 3 : 6, (s, v) => rise(s, .3, .4) * sm((.17 - Math.min(Math.abs(v), Math.abs(1 - v))) / .09) * (t.wy ? Math.max(.1, t.wy + .42 * t.wt[0] - (t.zb + 2 * Rz) + .12) : .27 + t.wt[0] * .22 + .05));
   }
 
   // ---- כנף / מייצב / סנפיר: תחנות { x, y, z (שפת התקפה), ch, th, ux, uy (כיוון "למעלה" של החתך), s (שבר המוטה), m? } ----
@@ -283,10 +379,11 @@ export function buildPlane(id, opt) {
         wl.push({ x: sd * bx, y: by, z: lerp(e.z, zT, Math.pow(f, 1.25)), ch: lerp(e.ch, .36 * t.tc, Math.pow(f, .8)), th: lerp(e.th, .05, f), ux: -sd * dy / l, uy: dx / l, s: 1 });
       }
       foil(wl, { top: [1, 1, 1], bot: [.92, .92, .92], map: () => map.sw(1) });
+      if (t.wlow) foil([0, 1].map((f) => ({ x: sd * (HS + .1 + f * .55), y: wY(HS) - .05 - f * t.wlow, z: wLE(HS) - .1 + f * .75, ch: lerp(1.5, .6, f), th: lerp(.16, .06, f), ux: -sd * .82, uy: -.57, s: 1 })), { top: [1, 1, 1], bot: [.9, .9, .9], map: () => map.sw(1), kB: .5 });
       const w = wl[n]; tip = [Math.abs(w.x), w.y, w.z + w.ch];
     } else {   // קצה כנף נטוי לאחור (raked) ומעוגל
-      sts.pop(); const rk = Math.min(t.tc * .75, 1.3);
-      for (const f of lod ? [0, 1] : [0, .55, .85, 1]) { const x = lerp(HS - 1.6 * t.tc, HS, f), q = mk(x), k = f * f; q.z += rk * k; q.ch = Math.max(.3, q.ch - (rk + .25 * t.tc) * k); q.th *= 1 - .8 * k; q.y += .25 * k; sts.push(q); }
+      sts.pop(); const rk = t.rake || Math.min(t.tc * .75, 1.3), rl = t.rake ? 5.2 : 1.6 * t.tc;
+      for (const f of lod ? [0, 1] : [0, .55, .85, 1]) { const x = lerp(HS - rl, HS, f), q = mk(x), k = f * f; q.z += rk * k; q.ch = Math.max(.3, q.ch - ((t.rake ? 1.05 : rk) + .25 * t.tc) * k); q.th *= 1 - .8 * k; q.y += .25 * k; sts.push(q); }
       foil(sts, { top: gTop, bot: gBot, kind: 4 });
       const w = sts[sts.length - 1]; tip = [Math.abs(w.x), w.y, w.z + w.ch];
     }
@@ -304,15 +401,15 @@ export function buildPlane(id, opt) {
       // הנורמל לפי כיוון ההתקדמות של הטבעות: קדימה→אחורה — כלפי חוץ (inside הופך)
       const s = o.inside ? -1 : 1, dz = (b.z - a.z) * s, dr = (b.r - a.r) * s, c = Math.cos(th), si = Math.sin(th);
       const n = nrm([c * dz, si * dz * (q.r / ry), -dr]);
-      return { p: [x0 + q.r * c, y0 + (q.dy || 0) + ry * si, q.z], n, m: o.m ? o.m() : map.none(), c: q.c || o.c, d: o.d };
+      return { p: [x0 + q.r * c, y0 + (q.dy || 0) + ry * si, q.z + (o.chev && i === rings.length - 1 && j % 2 ? o.chev : 0)], n, m: o.m ? o.m() : map.none(), c: q.c || o.c, d: o.df ? o.df(i, j / sg) : o.d };
     });
   }
   function disc(x0, y0, z, r, sg, dir, c, d) { grid(2, sg + 1, (i, j) => { const th = j / sg * TAU, x = i * Math.cos(th), y = i * Math.sin(th); return { p: [x0 + r * x, y0 + r * y, z], n: [0, 0, dir], m: map.none(), c, d: d ? [x, y, 6, d] : null }; }); }
 
   // ---- המנועים: שפת כונס מבריקה, תעלה, מאוורר ומפוזר, מעטפת, פליטה, ליבה וחרוט, ופילון ----
-  const props = [], steel = hex(0x7d858c), dark = hex(0x14181c), sg = lod ? 14 : 28;
+  const props = [], steel = hex(0x7d858c), dark = hex(0x14181c), sg = lod ? 14 : t.eng && t.eng.length > 1 ? 24 : 34;
   if (t.eng) for (const x of engX) for (const sd of [1, -1]) {
-    const n = t.fw * t.elen, r = t.ed / 2, zc = cz - (.06 * L - t.sw * (x / HS) + t.fw * .45), y0 = wY(x) - wT(x) * .3 - r * .62, X = sd * x, z0 = zc - n / 2, Z = (s) => z0 + s * n, rr = (l) => l.map(([s, k, c]) => ({ z: Z(s), r: r * k, c }));
+    const n = t.fw * t.elen, r = t.ed / 2, zc = cz - (.06 * L - t.sw * (x / HS) + t.fw * .45), y0 = wY(x) - wT(x) * .3 - r * (t.hang || .62), X = sd * x, z0 = zc - n / 2, Z = (s) => z0 + s * n, rr = (l) => l.map(([s, k, c]) => ({ z: Z(s), r: r * k, c }));
     const eng = () => map.sw(0);
     if (lod) {
       rev(X, y0, rr([[0, .9], [.05, .985], [.35, 1.01], [.82, .8]]), sg, { m: eng });
@@ -321,12 +418,16 @@ export function buildPlane(id, opt) {
       rev(X, y0, rr([[.76, .6], [1.0, .4], [1.12, .06]]), 10, { c: steel });
       disc(X, y0, Z(.8), r * .8, 14, 1, dark);
     } else {
-      rev(X, y0, rr([[.05, .985], [.025, .965], [.006, .925], [.0, .885], [.01, .845], [.04, .81]]), sg, { inside: 1, c: hex(0xdfe4e8), d: [0, 0, 7, 0] });
-      rev(X, y0, rr([[.05, .985], [.14, 1.005], [.3, 1.015], [.5, .99], [.68, .92], [.84, .81]]), sg, { m: eng });
-      rev(X, y0, rr([[.04, .81], [.1, .795, hex(0xaab1b7)], [.24, .81, hex(0x596067)]]).map((q, i) => (i ? q : Object.assign(q, { c: hex(0xb9c0c5) }))), sg, { inside: 1 });
-      disc(X, y0, Z(.235), r * .81, sg, -1, hex(0x3a4148), 22);
-      rev(X, y0, rr([[.1, .015], [.14, .12], [.19, .2], [.24, .25]]), 12, { c: hex(0x2a3036) });
-      rev(X, y0, rr([[.84, .81], [.84, .785], [.7, .8]]), sg, { c: hex(0x2a2f34) });
+      // שפת הכונס — מתכת דקה ומלוטשת; תעלה עם ציפוי סופג רעש; מאוורר עמוק וחרוט עם ספירלה
+      rev(X, y0, rr([[.062, .99], [.03, .972], [.008, .938], [.0, .9], [.006, .868], [.035, .842]]), sg, { inside: 1, c: hex(0xc3cad0), d: [0, 0, 7, 0] });
+      const out = [[.062, .99], [.14, 1.008], [.26, 1.02], [.4, 1.012], [.55, .975], [.7, .905], [.84, .805]];
+      rev(X, y0, rr(out), sg, { m: eng, df: (i, a) => [out[i][0], a, 8, n], chev: t.chev ? .09 * n : 0 });
+      rev(X, y0, rr([[.035, .842, hex(0x6d757c)], [.06, .828, hex(0x545c63)], [.062, .828, hex(0x747c82)], [.17, .822, hex(0x5b636a)], [.172, .822, hex(0x3b4248)], [.26, .83, hex(0x22272c)]]), sg, { inside: 1 });
+      disc(X, y0, Z(.25), r * .83, sg, -1, hex(0x4a525a), 24);
+      { const sp = [[.105, .012], [.12, .075], [.15, .14], [.19, .2], [.25, .262]]; rev(X, y0, rr(sp), 20, { c: hex(0x23282d), df: (i, a) => [i / 4, a, 9, 0] }); }
+      // כנפון קטן על המעטפת (צד הגוף)
+      if (t.ed > 1.6) foil([0, 1].map((f) => ({ x: X - sd * r * (.72 + f * .2), y: y0 + r * (.72 + f * .2), z: Z(.24 + f * .1), ch: n * (.26 - .1 * f), th: .05, ux: .7, uy: sd * .7, s: 0 })), { top: [.95, .95, .95], bot: [.95, .95, .95], map: () => map.sw(0), kB: .5 });
+      rev(X, y0, rr([[.84, .805], [.843, .785], [.7, .8]]), sg, { c: hex(0x2a2f34) });
       disc(X, y0, Z(.72), r * .82, 20, 1, dark);
       rev(X, y0, rr([[.7, .62], [.84, .58], [.94, .5], [1.02, .42]]), 20, { c: hex(0x6d757c), d: [0, 0, 7, 0] });
       rev(X, y0, rr([[1.02, .42], [.97, .38]]), 20, { c: dark }); disc(X, y0, Z(.98), r * .4, 14, 1, dark);
@@ -337,16 +438,17 @@ export function buildPlane(id, opt) {
     foil(P.map((q) => ({ x: X, ux: 1, uy: 0, s: 0, ...q })), { top: [.9, .9, .9], bot: [.9, .9, .9], kB: .5, map: () => map.sw(2) });
   }
   if (t.prop) for (const x of engX) for (const sd of [1, -1]) {   // טורבו־פרופ: מעטפת ארוכה מתחת לכנף, כונס סנטר, צינור פליטה
-    const r = .62, y0 = wY(x) - .3, X = sd * x, zF = wLE(x) - 2.3, zB = wTE(x) + 1.6, ns = lod ? 10 : 18, b2 = () => map.sw(2);
+    const r = t.pn || .62, kp = r / .62, y0 = wY(x) - .3, X = sd * x, zF = wLE(x) - 2.3 * kp, zB = wTE(x) + (t.boom ? .6 : 1.6), ns = lod ? 10 : 18, b2 = () => map.sw(2);
     const Q = (f, k, ky, dy) => ({ z: lerp(zF, zB, f), r: r * k, ry: r * ky, dy: dy * r });
     rev(X, y0, [Q(0, .56, .6, 0), Q(.03, .7, .78, -.03), Q(.1, .86, 1.02, -.1), Q(.25, .95, 1.16, -.16), Q(.5, .95, 1.12, -.1), Q(.75, .75, .8, .05), Q(.93, .4, .42, .25), Q(1, .1, .1, .32)], ns, { m: b2 });
     disc(X, y0, zF, r * .56, ns, -1, dark);
     if (!lod) { rev(X, y0 - .62 * r, [{ z: zF + .28, r: .27, ry: .13 }, { z: zF + .24, r: .3, ry: .16 }, { z: zF + .3, r: .33, ry: .19 }, { z: zF + 1.1, r: .3, ry: .2 }], 12, { m: b2 }); grid(2, 11, (i, j) => { const th = j / 10 * TAU; return { p: [X + i * .26 * Math.cos(th), y0 - .62 * r + i * .12 * Math.sin(th), zF + .275], n: [0, 0, -1], m: map.none(), c: dark }; }); }
     rev(X + sd * r * .8, y0 + .1, [{ z: lerp(zF, zB, .55), r: .1 }, { z: lerp(zF, zB, .62), r: .17 }, { z: lerp(zF, zB, .7), r: .15 }], 8, { c: hex(0x4c5359) });
     disc(X + sd * r * .8, y0 + .1, lerp(zF, zB, .69), .15, 8, 1, dark);
-    const zP = zF - .35;   // חרוט המדחף; הלהבים — מופע נפרד מסתובב (fleet.js)
-    rev(X, y0, [{ z: zP - .55, r: .015 }, { z: zP - .46, r: .13 }, { z: zP - .25, r: .24 }, { z: zP + .05, r: .315 }, { z: zF + .02, r: .33 }], lod ? 8 : 14, { m: b2 });
-    props.push({ x: X, y: y0, z: zP - .05, r: 1.96 });
+    if (!lod) { for (const f of [.2, .42]) rev(X, y0, [0, 1].map((i) => { const k = f < .3 ? [.935, 1.12, -.14] : [.955, 1.15, -.13]; return { z: lerp(zF, zB, f) + i * .02, r: r * k[0] * 1.006, ry: r * k[1] * 1.006, dy: k[2] * r }; }), ns, { c: hex(0x59626a) }); }   // תפרי המעטפת
+    const zP = zF - .35 * kp;   // חרוט המדחף; הלהבים — מופע נפרד מסתובב (fleet.js)
+    rev(X, y0, [{ z: zP - .55 * kp, r: .015 }, { z: zP - .46 * kp, r: .13 * kp }, { z: zP - .25 * kp, r: .24 * kp }, { z: zP + .05, r: .315 * kp }, { z: zF + .02, r: .33 * kp }], lod ? 8 : 18, { m: b2 });
+    props.push({ x: X, y: y0, z: zP - .05, r: t.pr || 1.96 });
     if (winGeo) for (let k = 0; k < 6; k++) {   // בלי הצי — הלהבים חלק מהרשת (החומר דו־צדדי)
       const a = k / 6 * TAU + .3, C = Math.cos(a), D = Math.sin(a), B = [[.25, .1], [.95, .17], [1.8, .14], [1.96, .04]];
       grid(4, 2, (i, j) => { const [q, w] = B[i], e = (j - .5) * 2 * w; return { p: [X + C * q - D * e * .75, y0 + D * q + C * e * .75, zP - .05 + e * .6], n: [0, 0, -1], m: map.none(), c: hex(0x2a2e33) }; });
@@ -354,19 +456,37 @@ export function buildPlane(id, opt) {
   }
 
   // ---- הסנפיר (המיפוי לאטלס — כמו שהיה: s לאורך, h מלמעלה) והמייצבים ----
-  const finY0 = F(.8 * L).zm + F(.8 * L).rv - .25, fz0 = cz + .30 * L, c0 = .20 * L, span = t.H - finY0, swp = Math.tan((t.ttail ? 30 : 36) * D2R), ct = c0 * (t.ttail ? .62 : .42);
+  const FN = t.fin || (t.ttail ? [32, .185, .64, .07, .285] : [39, .19, .4, .07, .27]);   // [משיכה°, מיתר בשורש, יחס הקצה, סנפירון שדרה, תחילה] — שברי האורך
+  const te = t.tailEng, teY = te ? crownAt(.82 * L) + te * .72 : 0;
+  const finY0 = t.boom ? wY(engX[0]) - .5 : te ? teY + te * .8 : F(.8 * L).zm + F(.8 * L).rv - .25, fz0 = cz + FN[4] * L, c0 = FN[1] * L, span = t.H - finY0, swp = Math.tan(FN[0] * D2R), ct = c0 * FN[2];
+  if (te) {   // המנוע השלישי: צינור ישר דרך בסיס הזנב, על כן שיוצא מהשדרה
+    const z0 = .775 * L - yN, z1 = .985 * L - yN, n = z1 - z0, sgt = lod ? 14 : 28, rr = (l) => l.map(([q, k, c]) => ({ z: z0 + q * n, r: te * k, c })), m1 = () => map.sw(1);
+    rev(0, teY, rr(lod ? [[0, .95], [.1, 1.02], [.6, 1], [1, .62]] : [[.02, .985], [.08, 1.02], [.3, 1.05], [.6, 1], [.8, .88], [.94, .72]]), sgt, lod ? { m: m1 } : { m: m1, df: (i, a) => [[.02, .08, .3, .6, .8, .94][i], a, 8, n] });
+    if (!lod) { rev(0, teY, rr([[.02, .985], [.008, .96], [0, .92], [.004, .88], [.014, .86]]), sgt, { inside: 1, c: hex(0xc3cad0), d: [0, 0, 7, 0] }); rev(0, teY, rr([[.94, .72], [1, .6]]), sgt, { c: hex(0x6d757c), d: [0, 0, 7, 0] }); rev(0, teY, rr([[1, .6], [.95, .55]]), sgt, { inside: 1, c: hex(0x14181c) }); }
+    rev(0, teY, rr([[.014, .86], [.12, .8]]), sgt, { inside: 1, c: hex(0x545c63) }); disc(0, teY, z0 + .12 * n, te * .82, sgt, -1, hex(0x3a424a), 22); disc(0, teY, z0 + (lod ? .99 : .955) * n, te * .58, sgt, 1, hex(0x0d1013));
+    foil([[crownAt(.79 * L) - 1.1, .5, 0, 1.02], [teY - te * .8, .62, .02, .9]].map(([y, th, a, c]) => ({ x: 0, y, z: z0 + a * n, ch: c * n, th: th * 1.6, ux: 1, uy: 0, s: 0 })), { top: [1, 1, 1], bot: [1, 1, 1], kB: .5, map: m1 });
+  }
   const finS = (f) => { const c = lerp(c0, ct, f); return { x: 0, y: finY0 + span * f, z: fz0 + span * f * swp, ch: c, th: c * .1, ux: 1, uy: 0, s: f }; };
   const fZ1 = Math.max(fz0 + c0, fz0 + span * swp + ct);
   const crownFix = (p, q) => { if (q.s <= 0) { const r = F(cl(p[2] + yN, 0, L)); p[1] = Math.min(p[1], r.zm + r.rv - .14); } return p; };
   const finMap = (sd) => (q, c, u, p) => map.fin(sd < 0, cl((p[2] - fz0) / (fZ1 - fz0), .004, .996), cl((t.H - p[1]) / span, .004, .996));
-  for (const sd of [1, -1]) {
+  if (!t.boom) for (const sd of [1, -1]) {
     const list = [finS(0), finS(.12), finS(.5), finS(.94), finS(1)]; if (lod) list.splice(1, 1);
     list[list.length - 1].th *= .35; list[list.length - 1].z += .12; list[list.length - 1].ch -= .12;
     // סנפירון שדרה: שפת ההתקפה נמשכת קדימה אל הגוף
-    const d = finS(0); d.s = -.1; d.z -= .062 * L; d.ch += .062 * L; d.th *= .8; d.y -= .25; list[0] = d;
-    foil(list, { top: [1, 1, 1], bot: [1, 1, 1], half: sd, kT: .5, kB: .5, fix: crownFix, kind: 5, map: finMap(sd) });
+    const d = finS(0); d.s = -.1; d.z -= FN[3] * L; d.ch += FN[3] * L; d.th *= .8; d.y -= .25; list[0] = d;
+    foil(list, { top: [1, 1, 1], bot: [1, 1, 1], half: sd, kT: .5, kB: .5, fix: te ? null : crownFix, kind: 5, map: finMap(sd) });
   }
-  {
+  if (t.boom) {   // שתי קורות זנב: מהמנוע אחורה, סנפיר לכל קורה, ומייצב שמחבר ביניהם
+    const X = engX[0], zE = L - yN, za = wTE(X) - .5, yb = wY(X) - .28, rf = 1.95, top = t.H, y1 = yb - .1, ns = lod ? 8 : 16;
+    for (const sd of [1, -1]) {
+      rev(sd * X, yb, [{ z: za - .9, r: .2 }, { z: za, r: .3, ry: .36 }, { z: za + .8, r: .29, ry: .35 }, { z: lerp(za, zE, .6), r: .215, ry: .25, dy: .03 }, { z: zE - .35, r: .14, ry: .17, dy: .05 }, { z: zE - .04, r: .07, ry: .09, dy: .05 }, { z: zE, r: .01, dy: .05 }], ns, { m: () => map.sw(2) });
+      const st = (f) => ({ x: sd * X, y: lerp(y1, top, f), z: zE - rf - .12 + 1.0 * f, ch: lerp(rf, 1.12, f), th: lerp(.2, .1, f), ux: 1, uy: 0, s: f }), z0 = zE - rf - .12;
+      for (const h of [1, -1]) { const q = st(1); q.th *= .3; q.z += .1; q.ch -= .14; foil(lod ? [st(0), q] : [st(0), st(.5), st(.94), q], { top: [1, 1, 1], bot: [1, 1, 1], half: h, kT: .5, kB: .5, kind: 5, map: (q2, c, u, p) => map.fin(h < 0, cl((p[2] - z0) / 2.2, .01, .99), cl((top - p[1]) / (top - y1), .01, .99)) }); }
+      foil([0, 1].map((f) => ({ x: sd * X, y: lerp(yb - .1, yb - .75, f), z: zE - 1.2 + f * .35, ch: lerp(1.05, .55, f), th: .1, ux: 1, uy: 0, s: 0 })), { top: [1, 1, 1], bot: [1, 1, 1], kB: .5, map: () => map.sw(1) });
+    }
+    foil((lod ? [-1, 1] : [-1, -.5, 0, .5, 1]).map((f) => ({ x: f * X, y: top - .75, z: zE - 1.42, ch: 1.22, th: .13, ux: 0, uy: 1, s: .06 + .8 * Math.abs(f) })), { top: gTop, bot: gBot, kind: 4 });
+  } else {
     const tt = t.ttail, hs = HS * t.hs;
     let zl, rc, tcc, sw, y0, xr, dih;
     if (tt) { zl = fz0 + span * swp - .4; rc = .07 * L; tcc = .04 * L; sw = .05 * L; y0 = t.H - .15; xr = .1; dih = 0; }
@@ -380,18 +500,23 @@ export function buildPlane(id, opt) {
     if (tt) rev(0, y0, [{ z: zl - .5, r: .02 }, { z: zl - .2, r: .16 }, { z: zl + .5, r: .22, ry: .2 }, { z: zl + rc * .8, r: .17 }, { z: zl + rc + .5, r: .02 }], 8, { m: () => map.sw(1) });
   }
 
+  // תומכות הכנף
+  if (t.strut) for (const sd of [1, -1]) { const a = [sd * R * .94, t.zb + .5], b = [sd * HS * .46, wY(HS * .46) - .34 * wT(HS * .46)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), zm = wLE(R) + .32 * t.wc;
+    foil([0, 1].map((f) => ({ x: lerp(a[0], b[0], f), y: lerp(a[1], b[1], f), z: zm, ch: .3, th: .11, ux: -(b[1] - a[1]) / l * sd, uy: Math.abs(b[0] - a[0]) / l, s: 0 })), { top: gTop, bot: gBot, kB: .5 }); }
+
   // ---- כן הנסע: המיקומים כמו שהיו (tyres / legs — מצוירים כמופעים ב-fleet.js); בטורבו־פרופ — הגונדולות בצדי הגוף ----
   const tyres = [], legs = [], [tr, tw] = t.gear.tire, zg = cz - .06 * L + t.wc * .55;
-  for (const [gx, nAx] of t.gear.main) for (const sd of [1, -1]) {
-    for (let i = 0; i < nAx; i++) for (const dx of [-.42, .42]) tyres.push({ x: sd * gx + dx * tr * 1.25, y: tr, z: zg - (nAx > 1 ? (i - (nAx - 1) / 2) * tr * 2.3 : 0), r: tr, w: tw });
-    legs.push({ x: sd * gx, z: zg, y0: tr * .9, y1: t.high ? t.zb + .6 : Math.min(wY(gx) - .2, t.zb + 1.4), r: .17 });
+  for (const [gx, nAx, dz = 0] of t.gear.main) for (const sd of [1, -1]) {
+    for (let i = 0; i < nAx; i++) for (const dx of [-.42, .42]) tyres.push({ x: sd * gx + dx * tr * 1.25, y: tr, z: zg + dz - (nAx > 1 ? (i - (nAx - 1) / 2) * tr * 2.3 : 0), r: tr, w: tw });
+    legs.push({ x: sd * gx, z: zg + dz, y0: tr * .9, y1: t.high ? t.zb + .6 : Math.min(wY(gx) - .2, t.zb + 1.4), r: t.boom ? .09 : .17 });
   }
   { const nr = tr * .72; for (const x of [.32, -.32]) tyres.push({ x, y: nr, z: 0, r: nr, w: tw * .9 }); legs.push({ x: 0, z: 0, y0: nr, y1: t.zb + .2, r: .1 }); }
-  if (t.gear.sponson) for (const sd of [1, -1]) rev(sd * R * .82, t.zb + .62, [[-2.3, .02], [-1.9, .32], [-1.1, .56], [0, .66], [1.1, .58], [2.0, .3], [2.6, .02]].map(([z, r]) => ({ z: zg + z, r: r * 1.2, ry: r })), lod ? 8 : 16, { m: () => map.sw(2) });
+  const SP = Array.isArray(t.gear.sponson) ? t.gear.sponson : [.792, .66, 1, .62, .82];
+  if (t.gear.sponson) for (const sd of [1, -1]) rev(sd * R * (SP[4] || .82), t.zb + SP[3], [[-2.3, .02], [-1.9, .32], [-1.1, .56], [0, .66], [1.1, .58], [2.0, .3], [2.6, .02]].map(([z, r]) => ({ z: zg + z * SP[2], r: r / .66 * SP[0], ry: r / .66 * SP[1] })), lod ? 8 : 16, { m: () => map.sw(t.gear.ssw || 2) });
 
   // ---- אנטנות: להבים קטנים על השדרה ובבטן, וכיפת תקשורת ----
   if (!lod) {
-    const blade = (u, up, h, c) => { const r = F(u * L), y = up > 0 ? r.zm + r.rv - .05 : r.zm - r.rv + .05, z = u * L - yN;
+    const blade = (u, up, h, c) => { const r = F(u * L), y = up > 0 ? crownAt(u * L) - .05 : r.zm - r.rv + .05, z = u * L - yN;
       foil([0, 1].map((f) => ({ x: 0, y: y + up * h * f, z: z + f * h * .55, ch: c * (1 - .45 * f), th: .06, ux: 1, uy: 0, s: 0 })), { top: gTop, bot: gTop, kB: .5 }); };
     blade(.2, 1, .36, .4); blade(.56, 1, .36, .4); blade(.3, -1, .3, .36);
     if (t.fw > 3.5) { const a = .66 * L, k = t.fw / 4; bulge(a - 1.3 * k, a + 1.6 * k, -.045, .045, 7, 6, (s, v) => rise(s, .45, .5) * sm((.045 - Math.abs(v)) / .035) * (.26 * k) + .02); }
@@ -416,11 +541,11 @@ export function buildPlane(id, opt) {
     col[k * 3] *= ao; col[k * 3 + 1] *= ao; col[k * 3 + 2] *= ao;
   }
 
-  const rMid = F(.42 * L), rEnd = F(L - .3), lx = R + 1.2;
+  const rMid = F(.42 * L), rEnd = F(Lf - .3), lx = R + 1.2;
   const anchors = {
     navL: [-tip[0] - .08, tip[1] + .05, tip[2] + .1], navR: [tip[0] + .08, tip[1] + .05, tip[2] + .1],
-    tail: [0, rEnd.zm, L - yN + .15],
-    beaconTop: [0, rMid.zm + rMid.rv + (t.high ? .75 : .12), .42 * L - yN], beaconBot: [0, rMid.zm - rMid.rv - .25, .42 * L - yN + 2],
+    tail: t.boom ? [engX[0], wY(engX[0]) - .2, L - yN + .1] : [0, rEnd.zm, L - yN + .3],
+    beaconTop: [0, crownAt(.42 * L) + (t.high ? .75 : .12), .42 * L - yN], beaconBot: [0, rMid.zm - rMid.rv - .25, .42 * L - yN + 2],
     strobeL: [-tip[0] - .08, tip[1] + .05, tip[2] + .4], strobeR: [tip[0] + .08, tip[1] + .05, tip[2] + .4],
     landL: [-lx, wY(lx) - .1, wLE(lx) - .05], landR: [lx, wY(lx) - .1, wLE(lx) - .05],
     nose: [0, legs[legs.length - 1].y1 * .7, -.35],
@@ -429,7 +554,7 @@ export function buildPlane(id, opt) {
   return {
     position: A(Float32Array, pos), normal: A(Float32Array, nor), color: A(Float32Array, col), uv: A(Float32Array, uv), det: A(Float32Array, det), index: A(nv > 65535 ? Uint32Array : Uint16Array, idx),
     tris: idx.length / 3, tyres, legs, props, anchors,
-    info: { id, L, span: HS * 2, height: t.H, noseZ: -yN, tailZ: L - yN, wingY: wY, type: TYPES[id] },
+    info: { id, L, span: HS * 2, height: t.H, noseZ: -yN, tailZ: L - yN, wingY: wY, type: TYPES[id], visor: VIS },
   };
 }
 
