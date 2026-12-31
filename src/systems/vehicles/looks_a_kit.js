@@ -22,8 +22,7 @@ export function fine(h) {
   const amber = (s) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR });
   const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, drl: DRL_W, tail: { c: lin(near ? '#8c0a12' : '#a0121a'), mr: [0, 0.12], g: LG.tail }, led: { c: lin('#ff4a4e'), mr: [0, 0.3], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
   const FAR = { gloss: '#0a0b0d', black: '#101214', trim: '#17191b', satin: '#17191b', grille: '#08090a', chrome: '#c9ced3', silver: '#b9bfc5', lens: '#74787a', metalD: '#4a4f55' };
-  const tint = (k) => ({ ...paint, c: [k, k, k] }); // גוון של צבע הרכב, בכל צבע
-  const shade = (k) => ({ ...paint, ao: k }); // צבע הרכב בצל (שקע, תחתית קפל): 1 בלי צל, 0 הכי כהה. tint לא נראה בפועל — השיידר מתעלם מהגוון כשזה צבע הרכב
+  const shade = (k) => ({ ...paint, ao: k }), tint = shade; // צבע הרכב בצל (תפר, שקע, תחתית קפל): 1 בלי צל, 0 הכי כהה. הגוון עצמו לא משפיע — השיידר מתעלם ממנו כשזה צבע הרכב
   const mat = (m, s = 1) => {
     if (typeof m !== 'string') return [m.m ? B.shell : near && m.g == null ? B.detail : m.g == null ? B.shell : B.lights, !near && m.g == null && !m.m ? { c: m.c, m: 0 } : m];
     if (m === 'paint') return [B.shell, paint]; if (m === 'glass') return [B.glass, { t: 2 }]; if (m === 'cover') return [B.glass, { t: 0 }];
@@ -58,7 +57,7 @@ export function fine(h) {
     for (const s of sides(o)) { const [t, at] = mat(m, s); patch(t, (u, v) => { const p = a(u), q = a(Math.min(1, u + 0.02)), r = a(Math.max(0, u - 0.02)), dy = q[1] - r[1], dh = Math.hypot(q[0] - r[0], q[2] - r[2]), l = Math.hypot(dy, dh) || 1, k = (v - 0.5) * (typeof w === 'function' ? w(u) : w), kx = (q[0] - r[0]) / (dh || 1), kd = (q[2] - r[2]) / (dh || 1); return push(snap([p[0] - (k * dy / l) * kx, p[1] + (k * dh) / l, p[2] - (k * dy / l) * kd], s), dir(s), (o.off != null ? o.off : 0.004) + up - 0.001); }, seg(n), 1, 0.001, at, dir(s)); }
   };
   /** תפר: חריץ דק בגוון כהה של צבע הרכב */
-  const seam = (P, o = {}) => line(tint(0.4), P, o.w || 0.006, { off: 0.0035, ...o });
+  const seam = (P, o = {}) => line(tint(0.12), P, o.w || 0.006, { off: 0.0035, ...o });
   /** קפל בפח: רכס אחד רציף עם נורמלים חלקים. P — הקו; lo / hi — רוחב הפאה מתחת ומעל, o.out — הבליטה, o.f0 / o.f1 — כמה מהר הוא נמוג בקצוות (גדול = מהר), o.k — גוון.
    *  הרוחב קבוע ורק הבליטה נמוגה, לכן אין יתד שנחתכת בקו הדלת. */
   const fold = (P, lo, hi, o = {}) => {
