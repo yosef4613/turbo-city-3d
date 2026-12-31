@@ -6,7 +6,7 @@
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
 import { LOT_FLAT } from './importlot.js';
 import { siteHeight } from './homesite.js'; // המגרש של בית השכן
-import { northHeight, setNorthBase, inNorthLand, inLake, lakeEdge, LAKE } from './north.js'; // הצפון (r8-north): רכס, אגם ודרכים מעבר לקצה הצפוני
+import { northHeight, setNorthBase, inNorthLand, inNorthWater, northWaterEdge, northLevel } from './north.js'; // הצפון (r8-north): רכס, אגם ודרכים מעבר לקצה הצפוני
 import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
 
 export const WORLD_SEED = 7310;
@@ -382,11 +382,11 @@ export function inRiver(x, z) {
   return riverInto(x, z, _ri).edge < 0;
 }
 // מים: ים או נהר
-export function isWater(x, z) { return inNorthLand(x, z) ? inLake(x, z) : inSea(x, z) || inRiver(x, z); }
+export function isWater(x, z) { return inNorthLand(x, z) ? inNorthWater(x, z) : inSea(x, z) || inRiver(x, z); }
 /** גובה פני המים בנקודה: אגם הצפון, ובכל מקום אחר — הים */
-export function waterLevelAt(x, z) { return z < 0 && inLake(x, z) ? LAKE.y : SEA_LEVEL; }
+export function waterLevelAt(x, z) { return z < 0 && inNorthWater(x, z) ? northLevel(x, z) : SEA_LEVEL; }
 // בטוח שאין מים (isWater) ברדיוס r (עד 250 מ') סביב הנקודה: לא בים, וקו החוף והנהר רחוקים יותר. false — אולי יש
-export function farFromWater(x, z, r) { return inNorthLand(x, z) ? lakeEdge(x, z) > r :  !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
+export function farFromWater(x, z, r) { return inNorthLand(x, z) ? northWaterEdge(x, z) > r :  !seaPoly(x, z) && coastDist(x, z) > r && riverInto(x, z, _ri).d > r + RIVER_HW; }
 // מרחק חתום מקו החוף: חיובי ביבשה, שלילי בים (בלי הנהר)
 export function coastSigned(x, z) { const d = coastDist(x, z); return inSea(x, z) ? -d : d; }
 

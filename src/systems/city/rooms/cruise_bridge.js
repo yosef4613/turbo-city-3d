@@ -1,6 +1,6 @@
 // "כוכב הים" — גשר הפיקוד (r7-cruise): חלון פנורמה אל החרטום והעיר, ההגה, מכשירים חיים, כנפי הגשר, וחדר המפות עם המדרגות לסיפון העליון.
 import { m, C, WALLS, hoop, disc, painting, lift, sconce, armchair, lamp, rose, panels } from './cruise_parts.js';
-import { ROOM, STAIR3, FL, Y0 } from './cruise_plan.js';
+import { ROOM, STAIR3, FL, Y0, LOOK } from './cruise_plan.js';
 import { takeHelm, scope, menu } from './cruise_sail.js';
 import * as SHIP from './cruise_sail_plan.js';
 import { FONT } from './kit_signs.js';
@@ -112,7 +112,6 @@ export const people = () => [
   { id: 'br_mate', role: 'pilot', v: 2, room: 'bridge', roam: [[-7.4, -30.7, 0], [-3.4, -29.3, 0], [-8.3, -28.2, P]], wait: [7, 14], name: 'הקצין הראשון', lines: ['ים שקט, רוח קלה מהמערב. יום מושלם', 'המכ״ם רואה כל סירה עד הגשר הגדול', 'קפה? רק אחרי הקשירה. ככה למדתי מרב החובל'] },
   { id: 'br_radio', role: 'pilot', v: 2, seat: true, room: 'bridge', at: S.radio || [-8.2, -27, P], do: 'type', name: 'קצין הקשר', lines: ['הנמל אומר שהדרך פנויה', 'הסירה הכחולה שוב שרה בקשר. מישהו צריך לספר לה שהמיקרופון פתוח'], extra: true },
 ];
-const LOOK = { id: 'cruise-captain', height: 1.8, age: 60, skin: '#cf9f80', build: { width: 1.05, belly: 0.3, shoulders: 1.06 }, hair: { style: 'short', color: '#d9d6cf' }, beard: { style: 'full', color: '#e6e3dc', length: 0.9 }, glasses: null, face: { jaw: 1.02, nose: 'straight', cheeks: 0.55, wrinkles: 0.55 }, outfit: { top: 'captain_jacket', shirt: '#ffffff', main: '#f2f1ec', trousers: '#f2f1ec', trim: '#d6b25a', shoes: '#f0efe9' }, accessories: ['captain_hat'], anim: { posture: 0.02, energy: 0.35, gesture: 'calm' } };
 const TALK = ['ברוך הבא לגשר. מפה רואים את כל העיר, ואת כל מי שרץ לאוטובוס', 'ארבעים שנה בים, ועדיין כל זריחה מפתיעה אותי', 'אונייה גדולה היא כמו סבא: זזה לאט, ועוצרת עוד יותר לאט'];
 export const actions = [
   { id: 'wheel', room: 'bridge', at: [0, -29.7], r: 1.1, first: true, text: 'לאחוז בהגה', sub: () => (SHIP.state() === 'tour' ? 'מכוונים את האונייה' : 'רק כשמפליגים'), when: () => true, run: (R) => takeHelm(R) },

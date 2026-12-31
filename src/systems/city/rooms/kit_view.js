@@ -35,9 +35,9 @@ export function createViews(ctx, frameHook) {
           g.drawImage(gl, w * j, h * i, w, h);
           cam.updateMatrixWorld(); const M = new THREE.Matrix4().extractRotation(cam.matrixWorld).transpose();
           // כיוון בחדר → כיוון בעולם: סיבוב סביב y כך שהקיר של החלון פונה לאן שהחזית האמיתית פונה
-          mats.push(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, M).multiply(new THREE.Matrix4().makeRotationY(-(v.yaw - (SIDE_YAW[v.side || 'n'])))));
+          mats.push(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, M).multiply(new THREE.Matrix4().makeRotationY(-v.yaw)));
         }
-        out.V.push({ storey: v.storey ?? 1, mats, rect: new THREE.Vector4(0, 1 - (i + 1) / V.length, 0.5, 1 / V.length) });
+        out.V.push({ storey: v.storey ?? 1, side: SIDE_YAW[v.side || 'n'], mats, rect: new THREE.Vector4(0, 1 - (i + 1) / V.length, 0.5, 1 / V.length) });
       }
     } finally { call('setCameraOverride', null); cam.fov = fov0; cam.near = near0; cam.updateProjectionMatrix(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.name = 'rooms-view'; out.tex = tex; out.cv = cv;
@@ -47,14 +47,14 @@ export function createViews(ctx, frameHook) {
   }
   /** מחבר את הנוף לקומות של מבנה שנבנה (W — prepareBuilding) */
   function apply(W, shot) {
-    for (const Q of W.ST) { const v = shot && shot.V.find((q) => q.storey === Q.S.i), U = Q.US; if (!U.uViewN) continue; U.uViewN.value = v ? shot.lim : 0; if (!v) continue; U.uView.value = shot.tex; U.uVM.value[0].copy(v.mats[0]); U.uVM.value[1].copy(v.mats[1]); U.uVRect.value.copy(v.rect); }
+    for (const Q of W.ST) { const v = shot && shot.V.find((q) => q.storey === Q.S.i), U = Q.US; if (!U.uViewN) continue; U.uViewN.value = v ? shot.lim : 0; if (!v) continue; U.uViewA.value = v.side; U.uView.value = shot.tex; U.uVM.value[0].copy(v.mats[0]); U.uVM.value[1].copy(v.mats[1]); U.uVRect.value.copy(v.rect); }
   }
   return { shoot, apply, shots: () => [...cache.entries()].map(([id, q]) => ({ id, key: q.key, w: q.cv.width, h: q.cv.height })), canvas: (id) => (cache.get(id) || {}).cv || null };
 }
 /** ברירת מחדל לאחידים של קומה */
-export const viewUniforms = () => ({ uViewN: { value: 0 }, uView: { value: null }, uVM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uVRect: { value: new THREE.Vector4() } });
+export const viewUniforms = () => ({ uViewN: { value: 0 }, uViewA: { value: 0 }, uView: { value: null }, uVM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uVRect: { value: new THREE.Vector4() } });
 export const VIEW_GLSL = /* glsl */`
-uniform float uViewN; uniform sampler2D uView; uniform mat4 uVM[2]; uniform vec4 uVRect;
+uniform float uViewN, uViewA; uniform sampler2D uView; uniform mat4 uVM[2]; uniform vec4 uVRect;
 // הצילום כבר עבר את מיפוי הטונים של החוץ (render/tone.js); כאן הופכים אותו, כדי שהמעבר של הפנים יחזיר בדיוק את אותו צבע
 vec3 viewUntone(vec3 c) {
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -64,6 +64,7 @@ vec3 viewUntone(vec3 c) {
 }
 bool cityView(vec3 d, out vec3 c) {
   c = vec3(0.0); if (uViewN < 0.1) return false;
+  { float ca = cos(uViewA), sa = sin(uViewA); d = vec3(d.x * ca + d.z * sa, d.y, d.z * ca - d.x * sa); } // הצד שצולם (side) הוא הקדימה של הצילום
   // חלון צד מביט אל מעבר למה שצולם (uViewN — חצי הזווית): במקום למרוח את הפיקסל האחרון, הנוף מתקפל בחזרה
   float az = atan(d.x, -d.z), hr = length(d.xz); if (abs(az) > uViewN) { az = sign(az) * max(2.0 * uViewN - abs(az), 0.0); d = vec3(sin(az) * hr, d.y, -cos(az) * hr); }
   vec4 p = uVM[0] * vec4(d, 0.0), q = uVM[1] * vec4(d, 0.0); vec2 a = p.xy / max(p.w, 1e-3), b = q.xy / max(q.w, 1e-3);

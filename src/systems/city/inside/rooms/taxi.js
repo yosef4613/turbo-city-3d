@@ -84,8 +84,8 @@ export default {
     for (const x of [-1.5, 0, 1.5]) K.pendant(x, 5.6, 3.22, { style: 'dome', color: Y, r: 0.24, lr: 1.8, i: 0.8 });
     for (const x of [-3.0, 0, 3.0]) for (const z of [2.0, 4.2]) K.lampPanel(x, z, 1.3, 0.28, { r: 2.2, i: 0.72, c: [1, 0.92, 0.76], frame: BK });
     // ---- המונית שבחוץ ----
-    K.at(2.9, -3.1, Math.PI / 2, () => car(K, { c: '#f5b914', out: 1, taxi: 1, solid: 0 }), -0.12);
-    K.at(-3.6, -3.1, Math.PI / 2, () => car(K, { c: '#f5b914', out: 1, taxi: 1, solid: 0 }), -0.12);
+    K.at(2.9, -3.1, Math.PI / 2, () => car(K, { type: 'turbo_taxi', c: '#f5b914', out: 1, solid: 0 }), -0.12);
+    K.at(-3.6, -3.1, Math.PI / 2, () => car(K, { type: 'turbo_taxi', c: '#f5b914', out: 1, solid: 0 }), -0.12);
     K.person(1.85, 4.6, { yaw: Math.PI * 0.9, kind: 'queue', act: 'wait' }); K.person(3.0, 5.2, { yaw: -Math.PI / 2, act: 'chat' });
   },
 };

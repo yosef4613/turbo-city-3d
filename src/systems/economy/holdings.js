@@ -1,15 +1,18 @@
-// הנכסים שקונים: 33 עסקים, 8 דירות, 4 קומות משרדים ו-4 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
+// הנכסים שקונים: 120 עסקים, 8 דירות, 4 קומות משרדים ו-5 חברות (assets.js) — קנייה ומכירה, קופה, רמות ועובד.
 // קונים מכל מקום: בעסק עצמו, בכל סניף שלו, בבנק המפרץ או ישר מהטלפון (בקשת הבעלים, 30.12). מהמשחק הקודם (074v_econ.js): econTill / econCollect — קופה עם תקרה; econSell — 75%.
 // כל עסק הוא רשת: הסניפים הם הדלתות של אותו מותג בעיר (city.inside) והחנות שבקניון. קונים סניף אחד או את כל מה שנשאר (10% הנחה).
 // קופה, רמה ועובד — אחד לכל העסק, והמחיר והתוספת לפי מספר הסניפים. s.br — הבניינים שלך; 'mall' — הסניף שבקניון (בקשת הבעלים, 30.12).
 // הכול לפי שעות משחק (שעה = דקה אמיתית). כל קנייה — הנכס, שדרוג או עובד — מחזירה את עצמה ב-60, 75 או 90 דקות (econ.json · businesses.payback).
 import { ASSETS } from './assets.js';
+import { HOMES } from '../../shared/homes.js';
 import { priceOf, incomeOf, upgradeOf, candidatesOf, tillAfter, branchValue, branchPrice, chainIncome, chainPrice } from './model.js';
 
 // עסק שהוחלף בין גרסאות — מי שקנה אותו לפני v2.0.4 מקבל את החדש ולא מאבד את הכסף
 const RENAMED = { cinema: 'books' };
-const BANK_BRAND = 'bay';
-const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null, br: [] });
+// רשתות שגדלו מאז גרסה 3.3: כמה סניפים היו להן אז. מי שהחזיק את כולם נשאר בעל כל הרשת. שמירה חדשה זוכרת את המספר בעצמה (n)
+const THEN = { bakery: 10 };
+const BANKS = new Set(['bay', 'sela']); // בכל בנק בעיר קונים נכסים
+const fresh = () => ({ owned: false, till: 0, earned: 0, lv: 1, w: null, br: [], x: 0, whole: false }); // x — סניפים ותיקים (r9-shops): הרשת קטנה בין גרסאות, וההכנסה והערך שלהם נשארו אצל הבעלים
 export const MALL = 'mall'; // המזהה של הסניף שבקניון
 
 export function createHoldings({ ctx, cfg, call, money, change, lockReason, lockOf }) {
@@ -41,6 +44,8 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
   }
   const total = (a) => branches(a).length;
   const have = (a) => biz[a.id].br.length;
+  /** כמה סניפים מכניסים לך כסף: אלה שברחוב, והוותיקים */
+  const paying = (a) => have(a) + biz[a.id].x;
   const mine = (id, bid) => biz[id].br.includes(bid);
   const branch = (a, bid) => branches(a).find((q) => q.bid === bid) || null;
   const missing = (a) => branches(a).filter((q) => !mine(a.id, q.bid));
@@ -62,18 +67,22 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
 
   // סניף שמור שהבניין שלו כבר לא חנות של המותג (העיר השתנתה בין גרסאות) — מקבלים במקומו סניף אחר, ולא מאבדים את הכסף
   function settle() {
-    if (!live) return;
+    const I = live && call('city', 'inside'); if (!I || !I.open || !I.open().length) return; // העיר לא עלתה — לא נוגעים
+    let moved = 0;
     for (const a of list) {
       const s = biz[a.id];
-      if (!s.owned || total(a) < 2 && s.br.length > 1) continue; // העיר לא עלתה — לא נוגעים
-      const lost = s.br.filter((b) => !branch(a, b)).length;
-      if (lost) s.br = s.br.filter((b) => branch(a, b)).concat(missing(a).slice(0, lost).map((q) => q.bid));
+      if (!s.owned) continue;
+      const lost = s.br.filter((b) => !branch(a, b)).length, whole = s.whole; s.whole = false;
+      if (!lost && !(whole && missing(a).length)) continue;
+      const add = missing(a).slice(0, whole ? undefined : lost).map((q) => q.bid); // מי שהיו לו לפחות כמו כל הסניפים שיש היום — בעל כל הרשת
+      s.br = s.br.filter((b) => branch(a, b)).concat(add); s.x += Math.max(0, lost - add.length); moved++; // מה שאין לו מקום ברחוב ממשיך להכניס, ונמכר עם העסק
     }
     ownedAll = null;
+    if (moved) call('ui', 'toast', 'הרחובות סודרו מחדש: הסניפים שלך במקומות חדשים, וההכנסה נשארה כמו שהייתה', { icon: 'shop', ms: 9000 });
   }
 
   const unit = (a) => incomeOf(cfg, a, biz[a.id]);                         // סניף אחד
-  const income = (a) => chainIncome(cfg, a, biz[a.id], Math.max(1, have(a))); // כל מה ששלך (ולפני הקנייה — סניף אחד)
+  const income = (a) => chainIncome(cfg, a, biz[a.id], Math.max(1, paying(a))); // כל מה ששלך (ולפני הקנייה — סניף אחד)
   /** מה קונים ובכמה. what: מזהה של סניף, או 'all' — כל מה שנשאר. {ids, n, price, add (₪ לשעה), back (דקות), full, confirm} */
   function deal(a, what) {
     const s = biz[a.id], left = missing(a), all = what === 'all', L = all ? left : left.filter((q) => q.bid === what);
@@ -88,14 +97,14 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
   // ---------- איפה השחקן: ליד הנכס, או בבנק המפרץ ----------
   let banks = null;
   function bankDoors() {
-    if (!banks || !banks.length) banks = (call('city', 'shops') || []).filter((s) => s.brand === BANK_BRAND && s.sign).map((s) => ({ bid: s.bid, x: s.sign.x + s.sign.nx * 1.5, z: s.sign.z + s.sign.nz * 1.5 }));
+    if (!banks || !banks.length) banks = (call('city', 'shops') || []).filter((s) => BANKS.has(s.brand) && s.sign).map((s) => ({ bid: s.bid, x: s.sign.x + s.sign.nx * 1.5, z: s.sign.z + s.sign.nz * 1.5 }));
     return banks;
   }
   const indoor = () => { const I = call('city', 'inside'); return I && I.inside && I.inside() ? I.stats() : null; };
   const indoorMall = () => { const M = call('city', 'mall'); return M && M.inside && M.inside() ? M : null; };
   function atBank() {
     const s = indoor();
-    if (s) return s.brand === BANK_BRAND;
+    if (s) return BANKS.has(s.brand);
     const m = indoorMall();
     if (m) return m.nearAction() === 'shop-bay'; // הסניף של הקניון (C2-BANK במשחק הקודם)
     const p = call('player', 'position');
@@ -125,7 +134,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
   }
 
   const owned = () => list.reduce((n, a) => n + (biz[a.id].owned ? 1 : 0), 0);
-  // אבן דרך: תואר ומענק (1, 5, 10, 20, 33 וכל 49 הנכסים)
+  // אבן דרך: תואר ומענק (econ.json · milestones)
   function milestone() {
     const M = C.milestones;
     while (reached < M.length && owned() >= M[reached].n) {
@@ -159,10 +168,39 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     return amount;
   }
 
+  // ---------- הבתים שגרים בהם (r9-homes): קבוצה לעצמה. לא נספרים ב-49 הנכסים, באבני הדרך ובהכנסה; המחיר ששולם נשמר, והמכירה מחזירה 75% ממנו ----------
+  const casa = {}; // id → כמה שולם
+  const homeWhy = (h, story) => (casa[h.id] != null ? 'הבית כבר שלך' : lockOf(h, story) || lockReason(null, 0, h.price));
+  const homes = {
+    list: () => HOMES.map((h) => {
+      const owned = casa[h.id] != null, lock = owned ? null : lockOf(h), reason = owned ? null : homeWhy(h);
+      return { id: h.id, group: 'home', name: h.name, type: h.kind, area: h.area, text: h.text, feats: h.feats, price: h.price, sell: Math.round((owned ? casa[h.id] : h.price) * C.sell), chapter: h.chapter, owned, available: !owned && !reason, reason, locked: !!lock, x: h.door.wx, z: h.door.wz, income: 0, till: 0 };
+    }),
+    own: (id) => casa[id] != null,
+    why: (id, story) => { const h = HOMES.find((q) => q.id === id); return h ? homeWhy(h, story) : 'הבית לא קיים'; },
+    buy(id, story) {
+      const h = HOMES.find((q) => q.id === id), reason = h ? homeWhy(h, story) : 'הבית לא קיים';
+      if (reason) return { ok: false, reason };
+      casa[id] = h.price; change(-h.price, 'home:buy:' + id, 'home');
+      ctx.emit('homes:bought', { id, name: h.name, price: h.price });
+      return { ok: true, reason: null };
+    },
+    sell(id) {
+      if (casa[id] == null) return 0;
+      const h = HOMES.find((q) => q.id === id), back = Math.round(casa[id] * C.sell);
+      delete casa[id]; change(back, 'home:sell:' + id, 'home');
+      ctx.emit('homes:sold', { id, name: h ? h.name : id, price: back });
+      return back;
+    },
+  };
+
   const api = {
+    /** הבתים: list, own, why, buy, sell — docs/v2/r9-homes.md */
+    homes: () => homes,
     // --- החוזה למכונות אחרות (docs/v2/r5-econ.md) ---
-    /** כל 49 הנכסים (או קבוצה אחת: 'biz' / 'apt' / 'office' / 'company'), עם המצב שלהם */
+    /** כל 137 הנכסים (או קבוצה אחת: 'biz' / 'apt' / 'office' / 'company'), עם המצב שלהם */
     businesses(group) {
+      if (group === 'home') return homes.list(); // רק כשמבקשים: הרשימה הרגילה נשארת 49 הנכסים
       const out = [];
       for (const a of list) {
         if (group && a.group !== group) continue;
@@ -173,7 +211,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
           brand: a.brand, type: a.type, kind: a.kind, colors: a.colors, slogan: a.slogan, note: a.note, chapter: a.chapter,
           till: Math.floor(s.till), cap: inc * C.tillHours, earned: Math.round(s.earned), sell: api.sellPrice(a.id),
           level: s.lv, worker: s.w, available: !s.owned && !reason, reason, locked: !!lock, x: a.door[0], z: a.door[1], building: a.bid, walkin: a.walkin || null,
-          have: s.br.length, total: T, full: T > 1 && s.br.length >= T, unit: unit(a),
+          have: s.br.length, total: T, full: T > 1 && s.br.length >= T, unit: unit(a), extra: s.x,
         });
       }
       return out;
@@ -222,7 +260,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     /** 75% ממה ששווים הסניפים שלך; עם bid — סניף אחד */
     sellPrice(id, bid) {
       const a = by.get(id);
-      return a ? Math.round(branchValue(cfg, a, biz[id]) * C.sell) * (bid != null ? 1 : Math.max(1, have(a))) : 0;
+      return a ? Math.round(branchValue(cfg, a, biz[id]) * C.sell) * (bid != null ? 1 : Math.max(1, paying(a))) : 0;
     },
     /** מכירה: הכול, או סניף אחד (bid). הסניף האחרון שנמכר סוגר את העסק, והקופה עוברת אליך */
     sellBusiness(id, bid) {
@@ -252,7 +290,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     nextUpgrade(id) {
       const a = by.get(id), s = biz[id];
       if (!a || !s.owned || s.lv >= C.levels) return null;
-      const u = upgradeOf(cfg, a, s.lv + 1), n = have(a);
+      const u = upgradeOf(cfg, a, s.lv + 1), n = paying(a);
       u.price *= n; u.add = chainIncome(cfg, a, { ...s, lv: s.lv + 1 }, n) - income(a);
       return { ...u, reason: money() < u.price ? 'אין מספיק כסף' : null };
     },
@@ -266,7 +304,7 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
     },
     // --- עובד: אחד לכל עסק, מתוך שלושה מועמדים קבועים; הגיוס והתוספת — לפי מספר הסניפים ---
     /** [{id, name, trait, desc, add (₪ לשעה אחרי השכר), fee}] */
-    candidates: (id) => (by.has(id) && by.get(id).group === 'biz' ? candidatesOf(cfg, by.get(id)).map((c) => { const a = by.get(id), n = Math.max(1, have(a)); return { ...c, fee: c.fee * n, add: chainIncome(cfg, a, { ...biz[id], w: c.id }, n) - chainIncome(cfg, a, { ...biz[id], w: null }, n) }; }) : []),
+    candidates: (id) => (by.has(id) && by.get(id).group === 'biz' ? candidatesOf(cfg, by.get(id)).map((c) => { const a = by.get(id), n = Math.max(1, paying(a)); return { ...c, fee: c.fee * n, add: chainIncome(cfg, a, { ...biz[id], w: c.id }, n) - chainIncome(cfg, a, { ...biz[id], w: null }, n) }; }) : []),
     worker: (id) => (biz[id] && biz[id].w ? api.candidates(id).find((c) => c.id === biz[id].w) || null : null),
     hire(id, wid) {
       const c = api.candidates(id).find((x) => x.id === wid);
@@ -306,9 +344,10 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
       const R = C.collectRadius ** 2;
       for (const q of ownedList()) if (biz[q.id].till >= 1 && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= R) collectOne(q.id, false);
     },
-    save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}), ...(s.owned && !(s.br.length === 1 && s.br[0] === home(by.get(k))) ? { br: s.br.slice() } : {}) }])),
+    save: () => Object.fromEntries(Object.entries(biz).filter(([, s]) => s.owned || s.earned).map(([k, s]) => [k, { owned: s.owned, till: Math.floor(s.till), earned: Math.round(s.earned), ...(s.lv > 1 ? { lv: s.lv } : {}), ...(s.w ? { w: s.w } : {}), ...(s.owned && !(s.br.length === 1 && s.br[0] === home(by.get(k))) ? { br: s.br.slice() } : {}), ...(s.owned && s.x ? { x: s.x } : {}), ...(s.owned && live && total(by.get(k)) > 1 ? { n: total(by.get(k)) } : {}) }])),
     // שמירה ישנה (10 עסקים, בלי lv ו-w) — אותם מזהים, והשאר ריק. בלי br — הסניף הראשי הוא שלך
     reached: () => reached,
+    casa: { save: () => ({ ...casa }), load(s) { for (const k in casa) delete casa[k]; if (s && typeof s === 'object') for (const h of HOMES) if (Number.isFinite(s[h.id])) casa[h.id] = s[h.id]; ctx.emit('homes:loaded', {}); } },
     load(b, ms) {
       ownedAll = null;
       for (const a of list) {
@@ -317,6 +356,8 @@ export function createHoldings({ ctx, cfg, call, money, change, lockReason, lock
         if (!x) continue;
         s.owned = !!x.owned; s.till = Math.max(0, Number(x.till) || 0); s.earned = Math.max(0, Number(x.earned) || 0);
         if (s.owned) s.br = Array.isArray(x.br) && x.br.length ? [...new Set(x.br.filter((q) => Number.isFinite(q) || typeof q === 'string'))] : [home(a)];
+        if (s.owned) s.x = Math.max(0, Math.min(99, Math.round(x.x) || 0));
+        { const was = Number(x.n) || THEN[a.id] || 0; s.whole = s.owned && was > 1 && s.br.length >= was; } // היה בעל כל הרשת כשנשמר
         s.lv = Math.max(1, Math.min(C.levels, Math.round(x.lv) || 1));
         s.w = s.owned && candidatesOf(cfg, a).some((c) => c.id === x.w) ? x.w : null;
       }

@@ -1,0 +1,13 @@
+import p0 from './p0.mjs';
+// אחרי חמש הקומות: המערה (אם נאספו עשרה צדפים), חזרה אל הפנס, להדליק, הסיום, הפרסים, והעולם כמו קודם. אחר כך משחק חוזר ויציאה.
+export default async (h, w0, world) => {
+  const money = () => h.ev(() => window.__TC3D.api('economy').money()); await h.idle(); const n = (await h.S()).gold.length; h.ok('כל עשרת הצדפים נמצאו במשחק עצמו', n === 10, n + '/10');
+  await h.ev(() => K.run().go(1)); await h.pump(40); await h.dialogs(); await p0(h); await h.idle(); const m0 = await money();
+  await h.ev(() => K.run().go(5)); await h.pump(40); await h.idle(); await h.use('light'); await h.click('[data-v="go"]');
+  const end = await h.ev(async () => { const t = Date.now(), f = () => { const b = document.querySelector('.kpr-box'); return b && b.dataset.keeper === 'end'; }; let turned = false; while (Date.now() - t < 150000 && !f()) { if (K.run() && K.run().scene() && Math.random() < 0.05) K.key('KeyF'); const s = K.run() && K.run().sea(); if (s) turned = turned || s.pos().h < -0.2 || s.pos().h > 0; window.__TC3D.simOnly(3); await new Promise((r) => setTimeout(r, 12)); } return { end: f(), sec: Math.round((Date.now() - t) / 1000), text: f() ? document.querySelector('.kpr-box').textContent.slice(0, 160) : '' }; });
+  h.ok('בסיום הדלת פתוחה: בלי שרשרת ומנעול', await h.ev(() => { const q = K.run().out().h; return !q.chain.visible && q.fallen.visible; }));
+  h.ok('הסיום רץ עד הסיכום', end.end, JSON.stringify(end)); await h.shot('end'); await h.ev(async () => { K.key('KeyF'); await K.until(() => !window.__TC3D.api('city').keeper().active(), 20); }); await h.pump(50);
+  const w1 = await world(), g = await h.ev(() => { const T = window.__TC3D, k = T.api('city').keeper(), m = k.mem(); return { wins: m.wins, shells: k.canGold(), best: m.best }; }); h.ok('אחרי הסיום: העולם בדיוק כמו קודם', w1.left === 0 && w1.dom === 0 && w1.ctl && w1.lit === w0.lit && w1.wx === w0.wx && Math.hypot(w1.x - w0.x, w1.z - w0.z) < 3 && w1.room === 'out' && Math.abs(w1.clock.tod - w0.clock.tod) < 1, JSON.stringify([w0, w1]));
+  h.ok('הפרס: 2,500 ₪, ניצחון ראשון, ואור זהוב', (await money()) - m0 === 2500 && g.wins === 1 && g.shells, JSON.stringify([m0, await money(), g]));
+  const again = await h.ev(async () => { const k = window.__TC3D.api('city').keeper(); let r = null; k.start({ mode: 'easy', fresh: true }).then((v) => { r = v; }); await K.until(() => r !== null, 60); await K.pump(10); const s = K.state(); k.stop(); await K.pump(40); return { r, lv: s.lv, solved: Object.keys(s.solved).length, active: k.active(), wins: k.mem().wins }; }); h.ok('משחק חוזר מתחיל נקי, ואפשר לצאת מיד', again.r === true && again.lv === 1 && again.solved === 0 && !again.active && again.wins === 1, JSON.stringify(again));
+};

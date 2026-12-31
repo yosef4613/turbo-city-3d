@@ -12,7 +12,6 @@ import { buildBusStops } from './transit.js';
 import { buildParking } from './parking.js';
 import { buildHotel } from './hotel.js';
 import { buildWalkways } from './walkway.js';
-import { buildCars } from './cars.js';
 import { buildBarriers } from './barrier.js';
 import { MEN } from './prims.js';
 import { createStanders } from '../../../peds/standers.js';
@@ -57,11 +56,6 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   yield; safe('parking', buildParking);
   yield; safe('hotel', buildHotel);
   yield; safe('walkways', buildWalkways);
-  // רכבים חונים — גושי התנגשות (כל רכב, בציר ראשי: הרכבים בחניונים ובמפרצים עומדים בכיוון x או z)
-  S.cars.forEach((c, i) => {
-    const alongX = Math.abs(Math.sin(c.h)) > 0.7, hl = c.type === 'van' ? 2.5 : c.taxi || c.type === 'sedan' || c.type === 'suv' ? 2.3 : 1.95, hw = 0.98;
-    Z.colliders.push({ minX: c.x - (alongX ? hl : hw), maxX: c.x + (alongX ? hl : hw), minZ: c.z - (alongX ? hw : hl), maxZ: c.z + (alongX ? hw : hl), h: 1.5, id: 'ls-car-' + i, y0: S.G, y1: S.G + 1.6 });
-  });
   let tileTris = 0;
   for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
   for (const c of Z.colliders) { try { env.addCollider(c); } catch (e) { warn('collider ' + c.id); } }
@@ -75,8 +69,10 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   group.add(signMesh);
   yield;
   // הרכבים
-  const cars = buildCars(S.cars, (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33)));
-  group.add(cars.group);
+  // (r9-realcars) הרכבים בחניונים, בהשכרה ובתור המוניות: הדגמים האמיתיים, ואפשר להיכנס אליהם (street/yard_cars.js)
+  const floorAt = (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33));
+  const TYPE = { van: 'minivan', taxi: 'turbo_taxi' }, real = S.cars.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.taxi ? TYPE.taxi : TYPE[c.type] || c.type || 'sedan', color: c.color || '#cccccc', y: floorAt(c.x, c.z) + 0.03, flat: true, drive: true }));
+  env.realCars = (env.realCars || []).concat(real);
   // לוח הטיסות הגדול (אותו לוח של הטרמינל מבפנים — createBoard)
   yield;
   let board = null, boardMesh = null, boardMat = null, flights = null;
@@ -115,7 +111,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     flights: () => flights,
     setFlights(list) { flights = list; if (board && board.setFlights) board.setFlights(list); },
     barriers: () => (barriers ? barriers.state() : []),
-    stats: () => ({ cars: cars.count, carMeshes: cars.meshes, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
+    stats: () => ({ cars: S.cars.length, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
     lot: () => lotFree(S, (ctx.clock && ctx.clock.tod) || 12),
     force: null,
   };
@@ -127,7 +123,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     group.visible = forced !== null ? forced : d < FAR;
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
-    signMesh.visible = near; cars.group.visible = near; if (men) men.group.visible = near; if (boardMesh) boardMesh.visible = near;
+    signMesh.visible = near; if (men) men.group.visible = near; if (boardMesh) boardMesh.visible = near;
     if (barriers && barriers.group) barriers.group.visible = near && (forced === true || !cam || Z.barriers.some((b) => (b.x - cam.x) ** 2 + (b.z - cam.z) ** 2 < 48400)); // זרוע בעובי 12 ס"מ: מעבר ל-220 מ' היא פחות מפיקסל וקריאת ציור שלמה
     // r3-perf3: זרועות המחסום הן מופעים, ורחוק הן רק עלות
     signMat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));

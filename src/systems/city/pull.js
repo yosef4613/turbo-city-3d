@@ -192,18 +192,19 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // (r4-gfx-streets) עם ריהוט הרחוב יש ~15 אלף פריטים: ה-refresh עובר רק על תאי הרשת (GC מ') שבטווח — לא על כל העיר; הפריטים
 // הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
 const GC = 64;
-const RCAP = [520, 320, 0, 0, 0, 260, 90, 200]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
+const RCAP = [520, 320, 0, 0, 0, 260, 90, 200, 430]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
 // סוגים עם חלונות (תחנות אוטובוס, השרוולים בשדה — ~50 פריטים מתוך 15 אלף) — ברשת נפרדת (deep): חישוב החדרים שמאחורי הזכוכית הוא
 // 80% מהשיידר הרזה (facade_lean.js), וכך כל השאר לא מחכים לו. אותו חומר, אותם פריטים, עוד קריאת ציור אחת כשהם בטווח
 const surfacesOf = (parts, out = new Set()) => { for (const p of parts) for (let o = 11; o < p.length; o += 16) out.add(Math.floor(p[o] + 0.5)); return out; };
 export class PullSet {
   constructor(deep = false) {
+    this.spare = 0; // חתיכות למה שנוסף אחרי finish
     this.deep = deep ? null : new PullSet(true); this.toDeep = []; this.deepItem = []; // סוג / פריט כאן → שם
     this.kinds = []; this.kindKey = new Map();
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -223,6 +224,12 @@ export class PullSet {
     if (this.toDeep[kind] != null) this.deepItem[i] = this.deep.add(this.toDeep[kind], e, tint, cls, shadow);
     return i;
   }
+  // (r9-realcars) פריט שכבר לא צריך (setOff) מקבל סוג, מקום וצבע חדשים — גם אחרי finish, כל עוד הסוג נרשם לפניו (חצרות מוסך טורבו, שגדלות באמצע המשחק)
+  reuse(i, kind, M, tint, cls, shadow) {
+    const e = Float32Array.from(M.elements || M);
+    this.kind[i] = kind; this.M[i] = e; this.tint[i] = [tint[0], tint[1], tint[2]]; this.cls[i] = cls; this.sh[i] = shadow ? 1 : 0; this.x[i] = e[12]; this.z[i] = e[14]; this.off[i] = false;
+    this.gridN = -1; this.dirty = true;
+  }
   // אחרי כל הרישום: PC (קודקודים לחתיכה) שממזער את הריפוד, הטקסטורה, החומר והרשת
   finish(base, map, name) {
     if (this.mesh) return this.mesh;
@@ -237,7 +244,7 @@ export class PullSet {
     }
     const packed = packKinds(this.kinds, PC);
     this.PC = PC; this.lay = packed.lay; this.rows = packed.rows;
-    this.cap = Math.max(1, this._capacity());
+    this.cap = Math.max(1, this._capacity()) + this.spare;
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);

@@ -66,6 +66,7 @@ export function buildStreets({ world, env, atlas }) {
     const L = j.list.filter((it) => it.ok && !it.deck);
     if (L.length < 3 || L.length !== j.list.length) continue;
     if (L.some((it) => E[it.ei].e.cls === 'highway' || E[it.ei].e.bridge)) continue;
+    if (L.some((it) => E[it.ei].e.story)) continue; // הדרך לכפר הנשר: בלי שלטים, מנווטים לפי האבנים (r8-ch8)
     const names = L.map((it) => E[it.ei].e.name || '');
     const a = L[0], qa = E[a.ei];
     // הרחוב השני: הראשון עם שם אחר

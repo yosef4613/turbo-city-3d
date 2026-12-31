@@ -37,6 +37,9 @@ try {
     for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(6, 200); const s = await G.scan('.tcui .phone'); ok('מסך הבית של הטלפון · ' + SIZES[k].width, clean({ ...s, over: [] }), tell({ ...s, over: [] })); } await G.page.setViewportSize(SIZES.s);
     for (const a of apps) {
       await G.page.locator(`.ph-app[data-id="${a}"]`).click(); await G.wait(320); await G.step(6, 100); if (a === 'map') await G.wait(200);
+      if (a === 'escape') { // מסך מלא ולא אפליקציה: חדרי הבריחה (tests/escape/hall.mjs). E סוגר
+        const up = await G.page.locator('.eschall').waitFor({ timeout: 20000 }).then(() => true, () => false); ok('טלפון: escape — נפתח מסך חדרי הבריחה', up); const s = await G.scan('.eschall'); ok('חדרי בריחה: שלם', clean({ ...s, over: [] }), tell({ ...s, over: [] })); await G.key('KeyE', 4); await G.wait(300); ok('E סוגר את חדרי הבריחה', !(await G.page.locator('.eschall').count())); await G.ev(() => window.__TC3D.api('ui').openPhone('home')); await G.wait(200); continue;
+      }
       if (a === 'camera') { // לא מסך בטלפון: הטלפון עולה ורואים דרכו (tests/goals/camera.mjs). Backspace מחזיר לטלפון
         ok('טלפון: camera — נפתחת המצלמה', (await ui()).open === 'camera'); await G.key('Backspace', 6); await G.wait(200); ok('Backspace מהמצלמה חוזר לטלפון', (await ui()).open === 'phone' && (await ui()).app === 'home'); continue;
       }

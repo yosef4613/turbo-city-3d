@@ -56,9 +56,9 @@ float aN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.
 vec3 anWild( float kind, float px ) {
   vec3 c = vAi.rgb;
   if ( kind < 2.5 ) { // r — כיוון הפסים: 0 לאורך z, חצי — לגובה, 1 — הפוך (ראש)
-    float t = vAc.r * 3.14159, wb = ( aN( vAo * 5.0 ) - 0.5 ) * 1.5 + ( aN( vAo * 17.0 ) - 0.5 ) * 0.5, fq = 30.0 + 26.0 * smoothstep( 0.32, 0.5, vAc.r );
-    float ph = ( ( vAo.z + 0.1 ) * cos( t ) + ( vAo.y - 1.0 ) * sin( t ) ) * fq + wb, w = px * fq * 0.55;
-    c = mix( c, vAd.rgb, mix( smoothstep( -0.12 - w, 0.12 + w, sin( ph ) + 0.1 - ( 1.0 - vAc.g ) * 1.2 ), 0.5, smoothstep( 1.0, 2.2, w ) ) );
+    float t = min( vAc.r, 0.76 ) * 3.14159, wb = ( aN( vAo * 5.0 ) - 0.5 ) * 1.5 + ( aN( vAo * 17.0 ) - 0.5 ) * 0.5, fq = 30.0 + 26.0 * smoothstep( 0.32, 0.5, vAc.r );
+    float ph = ( ( vAo.z + 0.1 ) * cos( t ) + ( vAo.y - 1.0 ) * sin( t ) ) * fq + wb, w = px * fq * 0.55; float sn = mix( sin( ph ), sin( abs( vAo.x ) * 165.0 + wb * 0.4 + 0.9 ), smoothstep( 0.855, 0.885, vAc.r ) ); // (3.5) מעל 0.87 — קווים לאורך גשר האף
+    c = mix( c, vAd.rgb, mix( smoothstep( -0.12 - w, 0.12 + w, sn + 0.1 - ( 1.0 - vAc.g ) * 1.2 ), 0.5, smoothstep( 1.0, 2.2, w ) ) );
   } else if ( kind < 3.5 ) { // כתמים: תאי וורונוי, עם רווח בהיר ביניהם. r — גודל וכמות (0 — בלי)
     vec3 q = vAo * vec3( 5.2, 4.4, 5.2 ) + ( aN( vAo * 9.0 ) - 0.5 ) * 0.7, b = floor( q - 0.5 ), f; float d1 = 9.0, d2 = 9.0;
     for ( int i = 0; i < 8; i ++ ) { vec3 o = vec3( float( i & 1 ), float( ( i >> 1 ) & 1 ), float( i >> 2 ) ), g = b + o; f = g + 0.2 + 0.6 * vec3( aH( g ), aH( g + 7.3 ), aH( g + 13.1 ) ) - q; float d = dot( f, f ); if ( d < d1 ) { d2 = d1; d1 = d; } else if ( d < d2 ) d2 = d; }
@@ -116,7 +116,7 @@ export function animalMaterial() {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 anC = anPaint( normal, normalize( vViewPosition ) ); diffuseColor.rgb *= anC;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += anC * uAnGlow;');
   };
-  m.customProgramCacheKey = () => 'animals-3';
+  m.customProgramCacheKey = () => 'animals-4';
   return m;
 }
 

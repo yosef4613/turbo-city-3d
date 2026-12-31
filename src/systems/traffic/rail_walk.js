@@ -116,7 +116,7 @@ export function createRailWalk(R) {
   function approaching(T, S) { if (T.aboard) { chime(); say(`התחנה הבאה: ${S.short}. היציאה בצד ימין`); } else if (st === S && on === 2 && Math.sign(loc.lat || 1) === T.dir) say(`${KINDS[T.kind].full} נכנסת לרציף ${T.dir > 0 ? 1 : 2}. נא להתרחק מהקו הצהוב`); }
   function departed(T, S) {
     if (!T.aboard) return; const U = api('ui'), E = api('economy');
-    if (ride && !ride.paid) { ride.paid = true; const ok = E && E.can && E.can(FARE) && E.spend(FARE, 'rail') !== false; if (U && U.toast) U.toast(ok ? `כרטיס רכבת · ₪${FARE}` : 'כרטיס רכבת · הפעם על חשבון הכרטיסן', { kind: 'info', icon: 'train', ms: 3200 }); ctx.emit('rail:boarded', { train: T.id, type: T.kind, from: S ? S.id : null, fare: ok ? FARE : 0 }); }
+    if (ride && !ride.paid) { ride.paid = true; const gold = (() => { try { return !!(api('city').rooms().mem('express') || {}).pass; } catch { return false; } })(); const ok = gold || (E && E.can && E.can(FARE) && E.spend(FARE, 'rail') !== false); if (U && U.toast) U.toast(gold ? 'כרטיס הזהב של אקספרס חצות: הנסיעה חינם' : ok ? `כרטיס רכבת · ₪${FARE}` : 'כרטיס רכבת · הפעם על חשבון הכרטיסן', { kind: 'info', icon: 'train', ms: 3200 }); ctx.emit('rail:boarded', { train: T.id, type: T.kind, from: S ? S.id : null, fare: ok && !gold ? FARE : 0 }); }
     say(`הדלתות נסגרו. התחנה הבאה: ${nextName(T)}`);
   }
   /** מישהו בפתח? הדלת מחכה */

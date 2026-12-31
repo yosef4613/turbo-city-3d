@@ -5,7 +5,7 @@ import { ringDisc } from './models_shop_heli.js';
 
 const PI = Math.PI;
 /** להב מדחף מפותל לאורך +Y, במישור XY */
-function propBlade(R, tag, tipTag) {
+export function propBlade(R, tag, tipTag) {
   const st = [[0.12, 0.07, 1.15, 0.5], [0.24, 0.12, 0.95, 0.24], [0.5, 0.165, 0.62, 0.14], [0.8, 0.14, 0.42, 0.1], [0.94, 0.1, 0.36, 0.09], [1, 0.03, 0.34, 0.09]].map(([t, c, a, th]) => { const u = [Math.sin(a), 0, Math.cos(a)]; return { t, c, a, th, u }; });
   // המיתר מסובב סביב Y: בונים כנף ישרה ומסובבים כל קודקוד לפי הזווית שלו
   const w = wing(st.map((s) => ({ p: [0, s.t * R, -s.c * 0.4], c: s.c, th: s.th, up: [1, 0, 0] })), { n: 3, cam: 0.03, tip: false, tag });
@@ -14,7 +14,7 @@ function propBlade(R, tag, tipTag) {
   return o.cut([[-1, R * 0.9], [1, R * 0.9], [1, R * 2], [-1, R * 2]], FRONT, tipTag);
 }
 /** קווי הגאים על כנף (מבט על) */
-const surf = (w, pts, lw = 0.016) => w.line(pts, lw, TOP);
+export const surf = (w, pts, lw = 0.016) => w.line(pts, lw, TOP);
 
 export function planeTwin() {
   const H = new Part();

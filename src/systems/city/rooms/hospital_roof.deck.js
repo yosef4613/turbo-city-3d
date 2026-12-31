@@ -1,29 +1,28 @@
-// גג בית החולים — מנחת המסוקים (r5-fly). יורדים כאן מהמסוק, והמעלית יורדת אל הכניסה הראשית.
-const R = 13;
-export default ({ world, ctx }) => {
-  const b = (world.buildings || []).find((q) => q.poi === 'hospital'); if (!b) return null;
-  let a = 0, X = 0, Z = 0;
-  for (let i = 0, n = b.poly.length; i < n; i++) { const p = b.poly[i], q = b.poly[(i + 1) % n], c = p[0] * q[1] - q[0] * p[1]; a += c; X += (p[0] + q[0]) * c; Z += (p[1] + q[1]) * c; }
-  X /= 3 * a; Z /= 3 * a;
-  const poi = (world.poi || []).find((p) => p.id === 'hospital') || { x: X, z: Z };
-  let Y = null;
-  const top = () => { if (Y == null) { const p = ctx.api('vehicles').air.pad('hospital'); if (p) Y = p.y; } return Y; };
-  const LX = X + R + 1.2; // דלת המעלית, מזרחית לעיגול
+// גג בית החולים (r9-hospital): המעלית שבפנים מגיעה לכאן, והמעלית שכאן חוזרת פנימה. המנחת, שביל, גינת גג, ומרפסת תצפית על מרכז העיר.
+// הציור — city/hospital/roof.js (חלק מהבניין, נראה גם מהאוויר). המידות — city/hospital/layout.js.
+import { hospitalLayout } from '../hospital/layout.js';
+import { buildHospitalRoof, roofItems, roofScopes } from '../hospital/roof.js';
+
+const LIFT_IN = { at: [-25.6, -14], yaw: Math.PI / 2, door: 'main', keep: false }; // מבואת המעליות בפנים (rooms/hospital.js · LIFT). keep: false — הגוף עובר לדלת הראשית; אחרת הוא נופל מהגג אל תוך הבניין, נדחף הצידה, והפנים נסגרים
+export default ({ world, env, ctx }) => {
+  const L = hospitalLayout(world, env.H); if (!L) return null;
+  const { roof: r, pad: p, lift: l } = L, Y = r.y, scopes = roofScopes(L, world), M = 0.5, door = l.x - l.w / 2;
+  const taken = () => { try { return !!ctx.api('vehicles').air.occupant('hospital'); } catch { return false; } };
+  const TOP = { bed: 1.2, tub: 2, bench: 0.9, lift: 3.6 };
   return {
-    id: 'hospital_roof', name: 'מנחת בית החולים',
-    ground: (x, z) => (Math.hypot(x - X, z - Z) < R || (x > X && x < LX && Math.abs(z - Z) < 1.6) ? Y : null),
-    spots: { main: { x: X + R - 1, z: Z, heading: -Math.PI / 2 } },
-    actions: [{ id: 'down', x: X + R - 0.4, z: Z, r: 2, text: 'מעלית — לרדת לכניסה', run: (D) => { D.leave(poi.x, poi.z, Math.PI); } }],
-    build(g, { col, PL, LAMP }) {
-      top();
-      const w = col('#F3F5F4'), steel = col('#B9C4C8'), teal = col('#2C7F92');
-      for (let k = 0; k < 28; k++) {
-        const a0 = (k / 28) * Math.PI * 2, a1 = ((k + 1) / 28) * Math.PI * 2, p = [X + Math.sin(a0) * R, Z - Math.cos(a0) * R], q = [X + Math.sin(a1) * R, Z - Math.cos(a1) * R];
-        if (p[0] > X && Math.abs(p[1] - Z) < 2.4) continue;
-        g.beam(p[0], Y + 1.05, p[1], q[0], Y + 1.05, q[1], 0.07, w, PL); g.beam(p[0], Y + 0.55, p[1], q[0], Y + 0.55, q[1], 0.04, steel, PL); g.beam(p[0], Y, p[1], p[0], Y + 1.05, p[1], 0.06, w, PL);
-        if (k % 4 === 0) g.box(p[0], Y + 0.05, p[1], 0.2, 0.2, 0.14, 0, col('#9FFFC8'), LAMP);
-      }
-      g.box(LX + 0.6, Y, Z, 0.8, 3.4, 2.9, 0, w, PL); g.box(LX + 0.18, Y, Z, 0.08, 2.0, 2.3, 0, teal, PL); g.box(LX + 0.16, Y + 2.45, Z, 0.08, 1.8, 0.26, 0, col('#E9FFF4'), LAMP);
-    },
+    id: 'hospital_roof', name: 'גג בית החולים', L,
+    ground: (x, z) => (x > r.x0 + M && x < r.x1 - M && z > r.z0 + M && z < r.z1 - M ? Y : null),
+    boxes: roofItems(L).map(([kind, x, z, w, d]) => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: Y + TOP[kind] }))
+      .concat(scopes.map((s) => ({ minX: s.x - 0.2, maxX: s.x + 0.2, minZ: s.z - 0.2, maxZ: s.z + 0.2, top: Y + 1.4 }))),
+    spots: { main: { x: door - 1.6, z: l.z, heading: -Math.PI / 2 }, view: { x: r.x0 + 2.4, z: p.z + 2, heading: -Math.PI / 2 - 0.5 } },
+    actions: [
+      { id: 'down', x: door - 0.9, z: l.z, r: 2, text: 'מעלית — לרדת', run: (D) => D.menu('המעלית · עכשיו בגג', [
+        { label: 'קומת כניסה — מודיעין, מיון, בית מרקחת', run: () => { D.room('hospital', { room: 'lifts', storey: 0, ...LIFT_IN }); } },
+        { label: 'קומה 1 — אשפוז וילדים', run: () => { D.room('hospital', { room: 'lifts1', storey: 1, ...LIFT_IN }); } },
+        { label: 'קומה 2 — קפיטריה, הדמיה, מרפאת ילדים', run: () => { D.room('hospital', { room: 'lifts2', storey: 2, ...LIFT_IN }); } }]) },
+      ...scopes.map((s) => ({ id: 'scope-' + s.id, x: s.x + 0.9, z: s.z, r: 1.4, text: 'משקפת — ' + s.name, sub: s.d < 950 ? `${Math.round(s.d / 10) * 10} מ'` : `${(s.d / 1000).toFixed(1)} ק"מ`, run: (D) => D.scope({ x: s.x + Math.sin(s.a) * 0.7, y: Y + 1.6, z: s.z - Math.cos(s.a) * 0.7, yaw: s.a, pitch: s.pitch }) })),
+    ],
+    build(g) { buildHospitalRoof(g, L, scopes, true); },
+    open(D) { if (!taken()) D.toast('הגג: המנחת לפניך, ומעבר לו מרפסת התצפית על העיר'); },
   };
 };

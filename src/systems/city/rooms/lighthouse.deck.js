@@ -11,7 +11,7 @@ export default ({ world, env }) => {
   const lit = (D) => { const m = D.ctx.api('missions'); return !!(m && m.flag && m.flag('lighthouse_lit')); };
   let beam = null;
   return {
-    id: 'lighthouse_deck', name: 'מרפסת המגדלור', ground: (x, z) => { const r = Math.hypot(x - X, z - Z); return r > RL + 0.44 && r < RO - 0.28 ? Y : null; },
+    id: 'lighthouse_deck', name: 'מרפסת המגדלור', dims: { X, Z, Y, RL, RO } /* ל"שומר האור" (keeper/floors/f5_deck.js) */, ground: (x, z) => { const r = Math.hypot(x - X, z - Z); return r > RL + 0.44 && r < RO - 0.28 ? Y : null; },
     spots: { main: { x: P(DOOR + 0.42, 4.4)[0], z: P(DOOR + 0.42, 4.4)[1], heading: DOOR - 1.0 } } /* לאורך הטבעת: שהמצלמה לא תהיה בתוך הפנס */,
     actions: [
       { id: 'in', x: P(DOOR, RL + 0.6)[0], z: P(DOOR, RL + 0.6)[1], r: 1.25, text: 'לחזור אל הפנס', run: (D) => { D.room('lighthouse', { room: 'lamp', at: [0, -7.2], yaw: Math.PI, storey: 2 }); } },

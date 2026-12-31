@@ -1,24 +1,14 @@
 // פרחי שמיים מחוץ למשימה (r8-pirchei): ההזמנה והכרזות לפני ערב הפתיחה, וההופעה החוזרת אחריו — כל מוצאי שבת בכיכר, בכל פעם שיר אחר.
 // נקרא מ-ch56_ambient.js בכל צעד. ההופעה עצמה — ch56_show.js; הבמה — ch56_festival_set.js.
-// מתי: יום השבת של לוח המשחק, אחרי צאתה, 19:40–23:40. לא בשבת, לא בערב שבת, לא כשהחג צמוד, ולא בימי האבל שבלוח (כשיש לוח חגים: shared/calendar.js).
+// מתי: יום השבת של לוח המשחק, אחרי צאתה, 19:40–23:40. לא בשבת ולא בערב שבת.
 import * as THREE from 'three';
 import { isShabbat, dayLabel } from '../../../shared/shabbat.js';
 import { fest, SQ, SPOTS } from './ch56_festival_set.js';
 import { FIRE_AT } from './ch56_show.js';
 import { groundY, fx, fz, dist } from './ch56_kit.js';
 
-// הלוח של r8-chagim: אם הקובץ קיים בבנייה — שואלים אותו; אם לא — רק יום השבוע
-let CAL = null; try { CAL = Object.values(import.meta.glob('../../../shared/calendar.js', { eager: true }))[0]; } catch { /* בדיקות Node, בלי Vite */ }
-/** ימי אבל: מאחרי פסח ועד שבועות (גם אחרי ל"ג בעומר — אין הופעה), ומי"ז בתמוז עד תשעה באב. גם לא מראש השנה עד יום הכיפורים */
-export function quietDate(q) {
-  if (!q) return false;
-  const { m, d } = q;
-  return (m === 1 && d > 21) || m === 2 || (m === 3 && d < 6) || (m === 4 && d >= 17) || (m === 5 && d <= 9) || (m === 7 && d <= 10);
-}
-export function concertNight(day, tod, cal = CAL && CAL.calendar) {
-  if (!(tod >= 19.6 && tod < 23.7) || dayLabel(day, tod) !== 'מוצאי שבת' || isShabbat(day, tod)) return false;
-  try { return !(cal && quietDate(cal.date(day, tod))); } catch { return true; }
-}
+/** מוצאי שבת, בשעות של ההופעה (במשחק אין חגים ואין תאריך — רק יום השבוע) */
+export const concertNight = (day, tod) => tod >= 19.6 && tod < 23.7 && dayLabel(day, tod) === 'מוצאי שבת' && !isShabbat(day, tod);
 const START = 20.25, LAST = 23.2, NEAR = 70, SONG = 96; // מאיזו שעה מתחילים כשיוסף בכיכר · אחרי LAST כבר לא מתחילים · אורך השיר בהופעה
 const W = { n: 0, told: 0, held: 0, news: 0, invited: false, ph: null, t: 0, cheer: 0, fw: false, vol: -1, title: '' };
 

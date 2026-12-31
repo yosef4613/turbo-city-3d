@@ -14,6 +14,8 @@ export const ROLES = {
   port_semi: { types: ['semi', 'conttruck'], name: 'ראש התורן', color: 0x1f5fa8 },   // הובלה כבדה בנמל
   port_truck: { types: ['conttruck', 'truck'], name: 'משאית המכולות', color: 0x1f5fa8 },   // משמרות בנמל (jobs/port.js)
   boat_motor: { types: ['boat_motor', 'motor', 'motorboat', 'boat'], name: 'הדולפין', boat: true, color: 0xf4f4f0 },
+  villa_yacht: { types: ['boat_y46'], name: 'היאכטה', boat: true, color: 0x1d1f22, custom: { stripe: '#f2c230' } }, // m44: היאכטה של הווילה (villa126) שנסחפה
+  water_tanker: { types: ['watertank', 'tanker', 'truck'], name: 'מכלית המים', color: 0x3f8fc4 }, // m45: מובילים אחריה את הפילים
   speedboat_mm: { types: ['speedboat_mm', 'motorboat', 'motor', 'boat'], name: 'הסירה של מגה־מוטורס', boat: true, color: 0x151515, custom: { stripe: '#c8202a', gel: '#17191d' } },
   shuki_coupe: { types: ['shuki_coupe', 'sport'], name: 'הקופה של שוקי', color: 0xe6402e },
   old_coupe: { types: ['muscle', 'sport'], name: 'הקופה של זאב', color: 0x1f5fa8 }, // m06: חיכתה עשרים שנה מתחת לכיסוי
@@ -26,6 +28,8 @@ export const ROLES = {
   festival_racer_2: { types: ['festival_racer_2', 'sport'], name: 'נהג מהפסטיבל', color: 0x8e5bd6 },
   radio_van: { types: ['radio_van', 'minivan', 'van'], name: 'הניידת של קול טורבו', color: 0xf2a33a },
   broken_car: { types: ['sedan', 'hatch'], name: 'הרכב התקוע', color: 0x9a3b2b },
+  north_plow: { types: ['heavytow', 'turbo_flatbed', 'truck'], name: 'המפלסת', color: 0xf5b700 }, // m42: "הכפית"
+  north_truck: { types: ['turbo_flatbed', 'heavytow', 'truck'], name: 'המשאית לצפון', color: 0xf5b700 }, // m41: שיירה לכפר הנשר
   rival: { types: ['sport', 'sedan'], name: 'יריב', color: 0x3a7bd5 },
   // m24: הג׳יפ של הדייגים באי ("המפתחות בפנים") — מחכה ליד נמל הדייגים, ובו רודפים אחרי גדעון מהמגדלור
   police_block: { types: ['police', 'sedan'], name: 'ניידת במחסום' },
@@ -85,6 +89,9 @@ export async function loadStory(data) {
       const file = String(ch.file || '').replace(/^data\//, '');
       const j = file ? await data.json(file) : null;
       const byId = new Map(((j && j.missions) || []).map((m) => [m.id, m]));
+      // פרק שנכתב בכמה קבצים (פרק 9): files — הנוספים. קובץ או משימה שעוד לא קיימים — מדלגים, ומי שחיכה להם לא נתקע
+      for (const f of ch.files || []) { const q = await data.json(String(f).replace(/^data\//, '')).catch(() => null); for (const m of (q && q.missions) || []) byId.set(m.id, m); }
+      if (ch.files) for (const m of byId.values()) if (m.start && m.start.after) m.start.after = m.start.after.filter((id) => byId.has(id) || !(ch.missions || []).includes(id));
       for (const mid of ch.missions || []) {
         const m = byId.get(mid);
         if (!m) continue;
@@ -106,7 +113,8 @@ export async function loadStory(data) {
   // סיפורי הצד (data/story/side/*.json, sidestories/): אותה צורה, kind 'side' — לא חלק מסדר הסיפור
   const sides = (await loadSideStories(data).catch((e) => { console.warn('סיפורי הצד לא נטענו:', e); return []; })).map(normalizeDef);
   defs.push(...sides);
-  const main = order.slice(); // 30 המשימות (פרס סוף הסיפור, מהדורות החדשות)
+  // 30 המשימות הראשונות (פרס סוף הסיפור, מהדורות החדשות). פרק 7 ממשיך אחרי הסוף: chapters.json → finale אומר איפה הסיפור הראשון נגמר
+  const fin = order.indexOf((chapters && chapters.finale) || ''), main = fin >= 0 ? order.slice(0, fin + 1) : order.slice();
   insertSlots(order, defs);
   const lines = new Map();
   const walk = (o) => {

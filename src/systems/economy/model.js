@@ -101,6 +101,8 @@ export function tillAfter(b, prev, hours, tillHours) {
 export const paybackOf = (cfg, a) => cfg.businesses.payback[a.kind];
 /** המחיר: ההכנסה לשעה × דקות ההחזר (שעת משחק = דקה) */
 export const priceOf = (cfg, a) => a.income * paybackOf(cfg, a);
+// 12345 → 12,345. לא toLocaleString: businesses() עוברת על 137 נכסים, וזה היה רוב הזמן שלה
+const commas = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 /**
  * למה הנכס עוד לא נפתח (או null): הקנייה הראשונה אחרי משימה 2, ואז לפי הפרק או לפי דרגת הנהג — מה שבא קודם.
  * st: {ready — משימה 2 הושלמה, chapter, xp — סכום ה-XP של העבודות}
@@ -111,7 +113,7 @@ export function assetLock(cfg, a, st) {
   if (st.chapter >= a.chapter || (!a.story && need != null && st.xp >= need)) return null;
   if (a.story || need == null) return `נפתח בפרק ${a.chapter}`;
   const R = cfg.jobs.ranks, r = R.xp.indexOf(need);
-  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${need.toLocaleString('en-US')} XP בעבודות (יש לך ${Math.floor(st.xp || 0).toLocaleString('en-US')})`}`; // כמה יש — כי ה-XP שלמעלה על המסך כולל גם את הסיפור
+  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${commas(need)} XP בעבודות (יש לך ${commas(Math.floor(st.xp || 0))})`}`; // כמה יש — כי ה-XP שלמעלה על המסך כולל גם את הסיפור
 }
 /** תוספת קבועה: חלק מההכנסה הבסיסית, לפחות ₪1 לשעה */
 const part = (a, k) => Math.max(1, Math.round(a.income * k));
@@ -183,12 +185,13 @@ export function statBars(spec, up, cfg) {
 
 // ניסיון מהסיפור: כל משימה של פרק נותנת חלק שווה, כך שבסוף הפרק מגיעים לפחות לסכום הזה (הדרגות: 300 · 900 · 2,000 · 4,000).
 // נספר מהמשימות שהסתיימו, ולכן גם שמירות ישנות מקבלות אותו, ומשחק חוזר לא נותן פעמיים. רק לדרגה הכללית, לא לבונוס של עבודה.
-export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000];
+export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000, 4600, 5200];
+const xpAt = (ch) => STORY_XP[Math.max(0, Math.min(STORY_XP.length - 1, +ch || 0))]; // פרק שאין לו ערך לא מוריד ניסיון (פרק 7 הוריד מ"אגדה" ל"מתחיל")
 /** done: Set של מזהים · chapters: Map מזהה → פרק */
 export function storyXp(done, chapters) {
   const n = {}, all = {};
   for (const [id, ch] of chapters) { all[ch] = (all[ch] || 0) + 1; if (done.has(id)) n[ch] = (n[ch] || 0) + 1; }
   let xp = 0;
-  for (const ch of Object.keys(n)) xp += ((STORY_XP[ch] || 0) - (STORY_XP[ch - 1] || 0)) * (n[ch] / all[ch]);
+  for (const ch of Object.keys(n)) xp += (xpAt(ch) - xpAt(ch - 1)) * (n[ch] / all[ch]);
   return Math.round(xp);
 }

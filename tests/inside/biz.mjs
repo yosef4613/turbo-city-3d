@@ -29,7 +29,7 @@ try {
       return out;
     });
     for (const q of r) { if (q.group === 'company') { console.log(`${q.how ? '·' : '○'} חברה: ${q.name} — ${q.how || 'אין פנים משלה'}`); continue; } ok(`${q.name} (${q.id})`, !q.taken && !!q.how && q.bid === q.bid2 && q.off < 14, `${q.how || 'אין פנים'}${q.taken ? ' · הדלת של ' + q.taken + ' חוסמת אותה' : ''}${q.bid !== q.bid2 ? ` · בניין ${q.bid2}, ובכלכלה ${q.bid}` : ''}${q.off ? ` · ${q.off} מ' מהדלת שבכלכלה` : ''}`); }
-    ok('46 נכסים (בלי החברות)', r.filter((q) => q.group !== 'company').length === 46, String(r.filter((q) => q.group !== 'company').length));
+    ok('132 נכסים (בלי החברות)', r.filter((q) => q.group !== 'company').length === 132, String(r.filter((q) => q.group !== 'company').length));
   }
   if (PART === 'deal') {
     await page.evaluate(() => { window.__H.E().add(500000, 'test'); window.__TC3D.emit('story:chapter', { chapter: 6 }); });

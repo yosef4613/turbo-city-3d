@@ -5,6 +5,11 @@
 
 import { luxTypes } from './specs_lux.js';
 
+import { applyBodies, applyFleet } from './specs_body.js';
+import { applyLooksC } from './looks_c.js';
+import { applyA } from './looks_a.js';
+import { applyB } from './looks_b.js';
+import { TUK } from './looks_a_mpv.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -379,12 +384,12 @@ const X = {
   taximpv: {
     q: 'VS-TX-02', name: 'מונית מיניוואן', cat: 'service', kind: 'car', seats: 7, mass: 1750, power: 140, vmax: 50, drive: 'fwd', mu: 1.06, gears: 6, colors: [P.yellow], livery: 'taxi',
     d: { L: 4.8, W: 1.85, H: 1.72, wb: 2.9, of: 0.95, hood: 0.92, ws: 0.95, roof: 2.45, rw: 0.2, trunk: 0.28, nose: 0.88, belt: 1.04, tail: 1.02, gc: 0.16, wd: 0.68 },
-    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'van', feat: ['taxiSign'] }, tyre: 0.23,
+    ds: { zf: 0.1, pf: 3.4, zr: 0.04, pr: 6, fl: 0.6, hl: 'wrap', gr: 'slit', tl: 'vert', doors: 4, tumble: 0.1, rim: 'aero' /* עם 'van' הרכב עובר 15,000 משולשים */, feat: ['taxiSign'] }, tyre: 0.23,
   },
   policesuv: {
     q: 'VS-PL-02', name: 'ניידת שטח', cat: 'service', kind: 'car', seats: 5, mass: 2100, power: 250, vmax: 60, drive: 'awd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
     d: { L: 4.9, W: 1.95, H: 1.75, wb: 2.88, of: 0.94, hood: 1.22, ws: 0.66, roof: 2.42, rw: 0.25, trunk: 0.35, nose: 0.94, belt: 1.11, tail: 1.09, gc: 0.21, wd: 0.76 },
-    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'vert', doors: 4, tumble: 0.12, rim: 'twin5', feat: ['pushguard', 'beacon'] }, tyre: 0.26,
+    ds: { zf: 0.09, pf: 4.6, zr: 0.05, pr: 5.5, fl: 1.5, hl: 'split', gr: 'big', tl: 'vert', doors: 4, tumble: 0.12, rim: 'offroad' /* כמו taximpv */, feat: ['pushguard', 'beacon'] }, tyre: 0.26,
   },
   maint: {
     q: 'VS-MN-01', name: 'טנדר תחזוקה', cat: 'service', kind: 'car', seats: 5, mass: 2200, power: 150, vmax: 47, drive: 'rwd', mu: 1.05, gears: 6, colors: ['#F08A1C'], livery: 'maint',
@@ -448,7 +453,7 @@ const W2 = {
     d: { L: 3.9, W: 2.0, H: 2.75, wb: 2.2, of: 0.75, wd: 1.5, gc: 0.42, nose: 1.3, belt: 1.35, tail: 1.0, hood: 1.5, ws: 0.13, roof: 1.7, rw: 0, trunk: 0.3 }, tyre: 0.46,
     ds: { rim: 'tractor', bk: 'tractor', feat: [] },
   },
-  // ג׳יפ פתוח (W17 ‏"ג׳יפ פתוח", 14,500 ₪): בסיס הדיפנדר הקצר — בלי גג ובלי חלונות צד, קשת גלגול, שמשה קדמית
+  // ג׳יפ פתוח (W17 ‏"ג׳יפ פתוח", 14,500 ₪): בסיס קצר — בלי גג ובלי חלונות צד, קשת גלגול, שמשה קדמית
   jeepopen: {
     q: 'W17-OJ', name: 'ג׳יפ פתוח', cat: 'suv', kind: 'car', seats: 4, mass: 1650, power: 110, vmax: 41.7, drive: 'awd', mu: 1.05, gears: 5, colors: ['#c9b27a', P.seagreen, P.orange, P.graphite, P.red],
     d: { L: 4.0, W: 1.79, H: 1.9, wb: 2.36, of: 0.62, hood: 1.15, ws: 0.3, roof: 2.25, rw: 0.04, trunk: 0.26, nose: 1.1, belt: 1.25, tail: 1.25, gc: 0.25, wd: 0.81 },
@@ -517,6 +522,8 @@ const X3 = {
   },
 };
 Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה והעל (r6-luxury)
+applyBodies(T); // r9-cars: הגוף, החזית והאחור החדשים — מראה בלבד
+applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם אחרי דגם
 
 // ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
@@ -524,6 +531,7 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
   const Y = '#F5B700', noF = (d, ...x) => ({ ...d, feat: (d.feat || []).filter((f) => !x.includes(f)) });
   // base — דגם המקור (לבדיקות "איזה סוג זה" בתא הנהג, במושב ובפיזיקה)
   T.carrier_empty = { ...T.carrier, base: 'carrier', q: 'VH-TR-06', name: 'מוביל רכבים ריק', mass: 9500, d: { ...T.carrier.d, H: 2.95 }, ds: { ...T.carrier.ds, feat: ['carrier'] } }; // בלי המכוניות: אותה גאומטריה חוץ מהן
+  T.watertank = { ...T.tanker, base: 'tanker', q: 'TB-TR-07', name: 'מכלית מים', colors: ['#3f8fc4'], ds: { ...T.tanker.ds, feat: ['tanker', 'water'] } }; // m45: בלי שלטי דלק וחומר דליק
   const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {
     turbo_truck: mk('truck', 'TB-TR-01', 'משאית טורבו', 'heavy'),
@@ -547,6 +555,10 @@ Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה 
     carrier_turbo: mk('carrier', 'TB-TR-05', 'מוביל רכבים טורבו', 'heavy'),
   });
 }
+applyFleet(T); // r9-cars: הקבינות ודגמי הצי
+Object.assign(T, TUK); // טוק־טוק (r9-cars-a): form 'tuk', הגאומטריה — looks_a_tuk.js
+applyA(T); // r9-cars-a: פרטיים, משפחתיים, טנדרים ומוניות — כל דגם לפי רכב אחד (looks_a.js)
+applyB(T); // r9-cars-b: מסחריות, משאיות, גררים, אמבולנסים וכבאיות — כל דגם לפי רכב אמיתי אחד
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
@@ -555,9 +567,9 @@ export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 export const LAMP = {
   // מיני 5 דלתות: פנסים עגולים גדולים בפינות העליונות (קוטר ~20 ס"מ), פנסים אחוריים אנכיים בפינות
   hatch: { hs: 'round', hc: [0.56], hr: 0.1, ts: 'vert', tx0: 0.6 },
-  // לנד רובר דיפנדר (הקלאסי): עגולים 7″ בלוח החזית, האיתות בפינת הכנף, אשכול קטן ונמוך בפינות האחוריות
+  // עגולים 7″ בלוח החזית, האיתות בפינת הכנף, אשכול קטן ונמוך בפינות האחוריות
   jeep: { hc: [0.6], hr: 0.092, hy: 0.93, ind: [0.79, 0.93, 0.04], tt: 1.02, th: 0.32, tx0: 0.66 },
-  // טויוטה היילקס: פנסי ארגז אנכיים גבוהים בפינות הארגז
+  // פנסי ארגז אנכיים גבוהים בפינות הארגז
   pickup: { th: 0.4, tx0: 0.7 },
   // מכונית־העל טריז: פנסי Y דקים בחלק העליון של הדופן האחורית (TC_SP05: v 0.46–0.96 מ׳)
   wedge: { ts: 'line', tx0: 0.46, tx1: 0.95, th: 0.1, bar: 0 },
@@ -600,7 +612,7 @@ export const LAMP = {
 export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup', truck_turbo: 'turbo_truck', tractor: 'semi',
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
-for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
+for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = T[k].ds.nu ? { ...LAMP[k], ...T[k].ds.lamp } : LAMP[k];
 T.turbo_citybus.ds.lamp = LAMP.bus;
 export const TYPES = Object.keys(T);
 export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];
@@ -622,6 +634,10 @@ export function catOf(k) {
   if (t.cat === 'heavy') return 'work';
   return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
 }
+// הצבע ברחוב (r9-cars): רכב יומיומי מקבל צבע מהתמהיל של הרחוב (data/traffic/config.json · colors — רוב לבן, כסוף, אפור ושחור);
+// ספורט, יוקרה, דו־גלגלי, משאיות, רכבי שירות ודגמים מיוחדים — מהצבעים שלהם
+const OWN_PAINT = new Set(['cyber', 'sixsix', 'monster', 'buggy', 'camper', 'jeepopen', 'oldpickup', 'offpickup', 'tractor']);
+export const ownPaint = (k) => { const t = T[baseOf(k)] || T[k]; return !t || t.colors.length < 2 || t.kind === 'truck' || t.kind === 'bus' || OWN_PAINT.has(baseOf(k)) || ['sport', 'lux', 'moto', 'service'].includes(catOf(k)); };
 export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכרה בלבד (systems/fishing/sea)
 export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 
@@ -666,7 +682,7 @@ function shapeKeys() {
   KEYS = [...k]; DKEYS = [...dk];
 }
 // המושב הקדמי במשאית: מטרים מהחרטום. האמבולנס עם התיבה — מכסה מנוע של 1 מ', ולכן המושב רחוק יותר (קודם הנהג ישב בתוך השמשה)
-export const cabSeatD = (info) => { const t = info.base || info.id; return t === 'tow' ? 1.5 : t === 'boxamb' ? 1.95 : 1.0; };
+export const cabSeatD = (info) => { if (info.d && info.d.seat) return info.d.seat; const t = info.base || info.id; return t === 'tow' ? 1.5 : t === 'boxamb' ? 1.95 : 1.0; };
 export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;
@@ -682,7 +698,7 @@ export function mkInfo(type) {
   info.sc = t.sc || null; // [רוחב, גובה, אורך] — המתיחה של הגאומטריה (sizedBoat)
   if (t.kind === 'air') {
     info.len = t.a.L; info.w = t.a.W; info.h = t.a.H; info.wb = t.a.L * 0.3; info.r = 0.2; info.tw = 0.15;
-    info.a = t.a; info.air = t.air; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
+    info.a = t.a; info.air = t.air; info.amph = t.amph || null; info.climb = t.climb; info.sink = t.sink; info.ds = { feat: [] }; info.d = { L: t.a.L, W: t.a.W, H: t.a.H, gc: 0.5, hood: 1, ws: 0.5, nose: 1, belt: 1, tail: 1 };
   } else if (t.kind === 'boat') {
     info.len = t.b.L; info.w = t.b.B; info.h = (t.b.fb + 1.2); info.wb = t.b.L * 0.6;
   } else {

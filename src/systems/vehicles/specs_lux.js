@@ -31,7 +31,7 @@ export const luxTypes = (P) => ({
   grandsuv: {
     q: 'VH-LX-05', name: 'שטח יוקרתי "חרמון"', cat: 'lux', kind: 'car', seats: 7, mass: 2700, power: 420, vmax: 69, drive: 'awd', mu: 1.12, gears: 8, colors: ['#15181C', '#F1F1EE', '#20364F', '#4C5A4C', '#6E1F2B'],
     d: { L: 5.34, W: 2.03, H: 1.84, wb: 3.29, of: 0.89, hood: 1.52, ws: 0.6, roof: 2.75, rw: 0.27, trunk: 0.2, nose: 1.1, belt: 1.25, tail: 1.22, gc: 0.22, wd: 0.86 },
-    ds: { zf: 0.05, pf: 5, zr: 0.05, pr: 5, fl: 0.9, side: 'straight', hl: 'rect', gr: 'temple', tl: 'vert', doors: 4, tumble: 0.1, rim: 'lux20', feat: ['rails', 'chromeLine', 'sun'], lamp: { gw: 0.36, gy0: 0.56, gy1: 1.06, hh: 0.11, ht: 1.03, th: 0.42, tx0: 0.78 } }, tyre: 0.29,
+    ds: { zf: 0.05, pf: 5, zr: 0.05, pr: 5, fl: 0.9, side: 'straight', hl: 'rect', gr: 'temple', tl: 'vert', doors: 4, tumble: 0.1, rim: 'lux20', feat: ['chromeLine', 'sun'], lamp: { gw: 0.36, gy0: 0.56, gy1: 1.06, hh: 0.11, ht: 1.03, th: 0.42, tx0: 0.78 } }, tyre: 0.29,
   },
   // סלון יוקרה ארוך: בסיס גלגלים של 3.55 מ', דלתות אחוריות ארוכות, שני גוונים
   flagship: {

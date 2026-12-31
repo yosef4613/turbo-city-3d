@@ -64,7 +64,7 @@ export function createAlbum({ ctx, call, state, changed }) {
     const put = (page, r, q) => { if (!r) return; r.page = page; r.q = q; const c = best.get(page.id); if (better(r, c)) best.set(page.id, r); };
     for (const page of pages) {
       const f = page.find; if (!f || f.sky || (v.inside && f.api !== 'npc')) continue;
-      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14)) || (f.strict && !inHours(t, f.hours))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
+      if (f.place) { const q = f.place, d = Math.hypot(q.x - v.x, q.z - v.z); if (d > (f.far || Math.max(420, (q.h || 20) * 14)) || (f.high && v.y < f.high) || (f.strict && !inHours(t, f.hours))) continue; const s = { x: q.x, y: q.y ?? (q.y = Math.max(0, call('world', 'heightAt', q.x, q.z) || 0)), z: q.z, h: q.h, w: q.w }; put(page, judge(v, s, { big: true, time: !!f.hours && !inHours(t, f.hours) }), s); continue; }
       for (const q of source(f.api, v.x, v.z)) {
         if (!fits(f, q)) continue; const h = q.h || f.h || 1, w = q.w || f.w || h, d2 = (q.x - v.x) ** 2 + (q.z - v.z) ** 2; if (d2 > (f.far || Math.min(NEAR * 3, Math.max(h, w) * 220)) ** 2) continue;
         const s = { x: q.x, y: q.y || 0, z: q.z, h, w, k: f.k || 1 }; put(page, judge(v, s, { big: h > 5 || w > 9, dark: night && !f.night && !v.inside }), s);

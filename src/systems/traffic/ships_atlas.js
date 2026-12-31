@@ -73,6 +73,19 @@ export function createShipAtlas({ getRenderer = null } = {}) {
   for (const c of [g, ge]) { const gr = c.createRadialGradient(160, 608, 3, 160, 608, 31); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#8fc4ff'); gr.addColorStop(0.55, '#1f6bff'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(128, 576, 64, 64); }
   lampUV.blue = R(134, 582, 52, 52);
   box(g, 192, 576, 64, 64, '#3f5f52'); g.strokeStyle = '#f2f2ee'; g.lineWidth = 4; g.beginPath(); g.arc(224, 608, 26, 0, 7); g.stroke(); box(g, 212, 594, 5, 28, '#f2f2ee'); box(g, 231, 594, 5, 28, '#f2f2ee'); box(g, 214, 605, 20, 5, '#f2f2ee');
+  // r9-planes: תאים ליאכטות (ships_yacht_q.js) — שמשה במסגרת (המסגרת הלבנה היא העמוד בין שתי שמשות) ומי ג'קוזי
+  {
+    const x = 256, y = 576;
+    for (const m of [0, 1]) { // שתי שמשות: 0 — חלקה עם רמז לפנים, 1 — עם ברק אלכסוני
+      const X = x + m * 64; box(g, X, y, 64, 64, '#f4f6f6'); box(g, X + 3, y + 3, 58, 58, '#1b232b');
+      vgrad(g, X + 5, y + 6, 54, 52, [[0, '#9cc3d8'], [0.22, '#6590aa'], [0.5, '#3a5f7a'], [0.8, '#22394b'], [1, '#2f4b5d']]);
+      box(g, X + 5, y + 40, 54, 2, 'rgba(12,20,28,0.5)');
+      if (m) { g.fillStyle = 'rgba(255,255,255,0.17)'; g.beginPath(); g.moveTo(X + 34, y + 6); g.lineTo(X + 54, y + 6); g.lineTo(X + 28, y + 58); g.lineTo(X + 8, y + 58); g.fill(); } else box(g, X + 40, y + 6, 12, 52, 'rgba(226,218,200,0.09)');
+      vgrad(ge, X + 5, y + 6, 54, 52, [[0, '#d9a865'], [0.7, '#a87840'], [1, '#5a3d20']]);
+    }
+    const ball = (c, X, r, st) => { c.fillStyle = st; c.beginPath(); c.arc(X, y + 32, r, 0, 7); c.fill(); };
+    ball(g, 480, 31, '#eef1f1'); { const q = g.createRadialGradient(480, y + 32, 3, 480, y + 32, 27); q.addColorStop(0, '#c6f2f4'); q.addColorStop(0.5, '#58c3d2'); q.addColorStop(1, '#2592ae'); ball(g, 480, 26, q); } for (let k = 0; k < 22; k++) { const a = k * 2.4, r = 4 + (k * 7) % 19; box(g, 480 + Math.cos(a) * r, y + 32 + Math.sin(a) * r, 3, 2, 'rgba(255,255,255,0.75)'); }
+  }
   box(g, 448, 512, 64, 64, '#ffffff'); // תא לבן: חלקים בצבע קודקודים בלבד
   // תא חלון: זכוכית עם השתקפות שמיים; בזוהר — אור חם
   vgrad(g, 384, 512, 64, 64, [[0, '#7f9fb8'], [0.45, '#34495c'], [1, '#1d2b38']]);
@@ -294,7 +307,7 @@ export function createShipAtlas({ getRenderer = null } = {}) {
   }
   return {
     mat, tex, lampUV, brandUV, winUV: [416 / W, 1 - 544 / H], whiteUV: [480 / W, 1 - 544 / H], flagUV: R(2, 514, 124, 84), pilotUV: R(514, 514, 252, 60),
-    winRect: R(386, 514, 60, 60), tireUV: R(513, 577, 62, 62), ringUV: R(577, 577, 62, 62), heliUV: R(193, 577, 62, 62), doorUV: R(641, 577, 62, 62), emblemUV: R(769, 513, 126, 126), waveUV: R(897, 513, 126, 126),
+    winRect: R(386, 514, 60, 60), tireUV: R(513, 577, 62, 62), ringUV: R(577, 577, 62, 62), heliUV: R(193, 577, 62, 62), paneUV: [R(257, 577, 62, 62), R(321, 577, 62, 62)], spaUV: R(449, 577, 62, 62), doorUV: R(641, 577, 62, 62), emblemUV: R(769, 513, 126, 126), waveUV: R(897, 513, 126, 126),
     contUV: [0, 1, 2, 3].map((i) => R(i * 256 + 1, 1299, 254, 58)),
     trim: trimUV, hull,
     // תא שם (טקסט עברי, צבע). bg — צבע הדופן: רקע חצי שקוף (נחתך מקרוב), כך שהמיפמאפ של אותיות דקות לא "נאכל" ב-alphaTest מרחוק

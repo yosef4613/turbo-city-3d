@@ -18,6 +18,7 @@ const SURF = {
   site: { k: K.PAVERS, c: '#C9C2B4', lift: 0.08, s: 2 },
   parking: { k: K.ASPHALT, c: '#3a3d40', lift: 0.08 },
   dealer: { k: K.ASPHALT, c: '#46494c', lift: 0.08 }, // המגרש של סוכנות הרכב (shared/dealer.js); הסימונים — rooms/dealer_exterior.js
+  depot: { k: K.ASPHALT, c: '#43464a', lift: 0.08 }, // חניוני המשאיות והאוטובוסים והרציפים (shared/depots.js); הסימונים — city/depots/exterior.js
   shul: { k: K.STONE, c: '#D3C3A0', lift: 0.1, s: 9 }, // החצרות של בתי הכנסת בשכונות והישיבה (shared/shuls.js)
   runway: { k: K.ASPHALT, c: '#2f3236', lift: 0.08 },
   taxiway: { k: K.ASPHALT, c: '#383b3f', lift: 0.075 },
