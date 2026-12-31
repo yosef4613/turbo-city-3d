@@ -9,7 +9,7 @@ import { villaValues } from './villa_value.js';
 
 /** הדגמים לפי דרגת הבית, מהזול ליקר; [אורך, רוחב] — כמו ב-vehicles/specs.js (הבדיקה משווה) */
 export const CAR_SIZE = {
-  ev: [4.72, 1.85], roadster: [4.2, 1.8], evsuv: [4.64, 1.89], coupesuv: [4.75, 1.92], exec: [5, 1.9],
+  ev: [4.72, 1.85], roadster: [4.5, 1.9], evsuv: [4.64, 1.89], coupesuv: [4.75, 1.92], exec: [5, 1.9],
   sportsedan: [4.96, 1.97], sport: [4.27, 1.79], luxsuv: [4.93, 1.98],
   luxury: [5.36, 1.95], gt: [4.8, 1.96], cabrio: [4.85, 1.9],
   wedge: [4.78, 2], midengine: [4.54, 1.93], comet: [4.42, 1.84],
