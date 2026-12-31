@@ -1086,7 +1086,7 @@ const X2 = {
       g3wipers(h, (x, k) => sf.F(x, 1.36 + k * 0.22), [[-0.76, -0.1, 0.5], [0.02, 0.7, 0.5]]);
     }
     if (lv === 1) g2p(B.shell, (u, v) => sf.F((u - 0.5) * 1.26, 0.66 + 0.24 * v), 2, 1, 0.03, g2paint, FW); // מרחוק: שפה ישרה למסכה
-    g4mirrors(h, 0.26, [[1.74, 0.36, 0.17, 0.1]], [1.87], { r: 0.03, x: 0.12, arm: 0.016 });
+    g4mirrors(h, 0.26, [[1.74, 0.36, 0.17, 0.1]], [1.87], { door: 1, r: 0.03, x: 0.12, arm: 0.016 });
     // בית שחור לפנסי הבומרנג, מתחת לפנס
     for (const sx of [-1, 1]) g2p(lv ? B.shell : B.detail, (u, v) => { const y = 0.6 + 0.43 * v; return sf.F(sx * W * ((0.265 + 0.043 * v) * (1 - u) + (0.452 + 0.024 * v) * u), y); }, lv ? 2 : 5, lv ? 1 : 3, lv ? 0.006 : 0.0035, lv ? bl : G2A.gloss, FW);
     if (lv) g2far(h, [[-0.88, 0.88, 1.32, 2.48]]);
@@ -1792,6 +1792,7 @@ function g4rail(h, d, y0, y1, a = G4C.chrome) {
 function g4mirrors(h, d, H, arms, o = {}) {
   const { sf, z, level, W, B } = h, xm = W / 2 + (o.x || 0.14), zm = z(d - (o.fwd || 0.05)), a = o.a || G4C.blk, P = B.shell, D = B.detail;
   for (const s of [-1, 1]) {
+    const from = o.door && !level ? nowAt(B) : null;
     if (level) { const y0 = Math.min(...H.map((q) => q[0] - q[1] / 2)), y1 = Math.max(...H.map((q) => q[0] + q[1] / 2)); P.box(s * xm, (y0 + y1) / 2, zm, H[0][2], y1 - y0, 0.12, a); continue; }
     for (const y of arms) { let q = d + 0.1; while (q < d + 0.6 && sf.sideX(q, y) < W * 0.43) q += 0.03; const xb = sf.sideX(q, y); D.sweep([[s * (xb - 0.04), y, z(q)], [s * (xb + 0.06), y, z(q) - 0.06], [s * xm, y, zm]], o.arm || 0.018, G4C.blk, { seg: 5 }); }
     for (const [y, hh, w, dp] of H) {
@@ -1800,6 +1801,7 @@ function g4mirrors(h, d, H, arms, o = {}) {
       D.quad(q(-w / 2 + e, y - hh / 2 + e), q(w / 2 - e, y - hh / 2 + e), q(w / 2 - e, y + hh / 2 - e), q(-w / 2 + e, y + hh / 2 - e), G4C.mirror);
     }
     const [y, hh, w, dp] = H[0]; B.lights.box(s * (xm + 0.02), y + hh * 0.3, zm - dp / 2 - 0.004, w * 0.55, 0.03, 0.016, g4ind(s));
+    if (from) markDoor(B, from, s < 0 ? 1 : 2); // door — על הדלת, וזזה איתה
   }
 }
 // לוחית על החזית: מלבן [x0, x1] × [y0, y1] שצמוד לפח
