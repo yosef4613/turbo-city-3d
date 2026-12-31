@@ -9,7 +9,7 @@ import { FONT } from './brands.js';
 import { LAMP_LED } from './lamps.js';
 import { addDry } from '../../shared/dry.js';
 import { CARS } from './street/parked_data.js';
-import { LOT, ROAD_N, GATE_N, GATE_S, BOOTH, DESK, COLS, BANDS, STEP, PER, SLOTS, RAMP, rowName } from '../../shared/importlot.js';
+import { LOT, ROAD_N, GATE_N, GATE_S, BOOTH, DESK, COLS, BANDS, STEP, PERS, ROWS, STAGE, SLOTS, RAMP } from '../../shared/importlot.js';
 import { YARD } from '../../shared/portstate.js';
 
 /** o: כלי העזר של portquay.js — flat, rect, arrow, top (הגובה המצויר), lift (רישום משטח מעל הקרקע) */
@@ -40,9 +40,10 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   // ---------- הסימונים: מקומות, מספרי שורות, חיצים במעברים ----------
   COLS.forEach((c, k) => BANDS.forEach((z0, b) => {
     const s = c.h > 0 ? 1 : -1, back = c.x - s * 2.62, front = c.x + s * 2.5, xa = Math.min(back, front), xb = Math.max(back, front);
-    for (let n = 0; n <= PER; n++) mark(xa, xb, z0 - STEP / 2 + n * STEP - 0.05, z0 - STEP / 2 + n * STEP + 0.05);
+    for (let n = 0; n <= PERS[b]; n++) mark(xa, xb, z0 - STEP / 2 + n * STEP - 0.05, z0 - STEP / 2 + n * STEP + 0.05);
     digits(k * 2 + b + 1, c.x + s * 4.1, z0 - STEP * 1.35, 1.5);
   }));
+  for (const r of ROWS) { const n = r.cars.reduce((q, c) => q + c[1].reduce((k, e) => k + e[1], 0), 0), e = r.h ? 1 : -1; for (let i = 0; i <= n; i++) mark(r.x + (i - 0.5) * r.step - 0.05, r.x + (i - 0.5) * r.step + 0.05, r.z - 2.6, r.z + 2.6); digits(r.row, r.x - r.step / 2 - 1.1, r.z + e * 1.6, 1.5); }
   function digits(num, x, z, h) { // ספרות שבע־מקטעים על האספלט, נקראות מהצפון
     const SEG = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111], w = h * 0.5, t = h * 0.13, s = String(num), g = env.geo(x, z, 'marks');
     [...s].forEach((ch, i) => { const cx = x + (s.length > 1 ? (i ? -1 : 1) * w * 0.68 : 0), q = SEG[+ch], bar = (x0, x1, a, b) => rect(g, cx - x1, cx - x0, z - b, z - a, my + 0.002, C.yellow); /* מי שבא מהשער מביט דרומה: ימין שלו — מערב */
@@ -102,16 +103,25 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     list.push({ lot: true, near: 2.6, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
-    solid(q.x - c.L / 2, q.x + c.L / 2, q.z - c.W / 2, q.z + c.W / 2, 1.5, 'car' + q.i);
-    const g = env.geo(q.x, q.z, 'marks'), sx = Math.sin(q.h), P = (u, w, h) => [q.x + sx * u, y + h, q.z + sx * w], hex = col(q.hex), S = c.sec; // u — קדימה, w — ימינה
-    rect(env.geo(q.x, q.z, 'marks'), q.x - c.L / 2 - 0.12, q.x + c.L / 2 + 0.12, q.z - c.W / 2 - 0.1, q.z + c.W / 2 + 0.22, my - 0.006, C.under, ASPH); // הכתם הכהה מתחת לרכב
+    const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
+    solid(q.x - dx / 2, q.x + dx / 2, q.z - dz / 2, q.z + dz / 2, 1.5, 'car' + q.i);
+    const g = env.geo(q.x, q.z, 'marks'), P = (u, w, h) => [q.x + fx * u - fz * w, y + h, q.z + fz * u + fx * w], hex = col(q.hex), S = c.sec; // u — קדימה, w — ימינה
+    rect(g, q.x - dx / 2 - 0.12, q.x + dx / 2 + 0.12, q.z - dz / 2 - 0.1, q.z + dz / 2 + 0.22, my - 0.006, C.under, ASPH); // הכתם הכהה מתחת לרכב
     // מרחוק: גוף ותא, קטנים מהדגם מכל צד
-    g.box(q.x, y + 0.3, q.z, c.L - 0.5, c.W - 0.34, c.H * 0.36, 0, hex, PM, { noTop: false }); g.box(q.x - sx * 0.25, y + 0.3 + c.H * 0.36, q.z, c.L * 0.4, c.W - 0.62, c.H * 0.3, 0, C.black, PM, { topCol: mixCol(hex, C.black, 0.15) });
+    const bx = (u, l, w, yy, h, c0, o) => g.box(q.x + fx * u, y + yy, q.z + fz * u, fx ? l : w, fx ? w : l, h, 0, c0, PM, o);
+    bx(0, c.L - 0.5, c.W - 0.34, 0.3, c.H * 0.36, hex, { noTop: false }); bx(-0.25, c.L * 0.4, c.W - 0.62, 0.3 + c.H * 0.36, c.H * 0.3, C.black, { topCol: mixCol(hex, C.black, 0.15) });
     // הפלסטיק המגן: יריעה לבנה על מכסה המנוע, לפי הגובה של הדגם, ורצועה על הדלתות
     const hood = S.filter((k) => k[4] < c.H * 0.86 && k[0] < 0), n = hood.length; let prev = null;
     for (let i = 1; i < n; i++) { const k = hood[i], w = Math.min(k[5], c.W / 2) * 0.84, r = [P(-k[0], -w, k[4] + 0.03), P(-k[0], w, k[4] + 0.03)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
   }
   // הרכב שנוסע מהאונייה: אחד לכל דגם שיש לו מקום ריק (port/imports.js מזיז אותו)
   for (const type of new Set(YARD.slots.filter((q) => !q.full).map((q) => q.type))) list.push({ lot: true, mover: true, off: true, type, hex: '#F1F1EE', x: RAMP.x1, y, z: RAMP.z, h: 0, got: (it, set) => { YARD.movers.set(type, it); YARD.set = set; } });
-  void rowName;
+
+  // ---------- הבמה שליד דרך הנמל: שלושה רכבי תצוגה, שלט, ותאורה ----------
+  { const T = STAGE, x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2; let g0 = -1e9, g1 = 1e9; for (const x of [x0, T.x, x1]) for (const z of [z0, T.z, z1]) { const t = top(x, z); g0 = Math.max(g0, t); g1 = Math.min(g1, t); }
+    const y1 = g0 + T.h, g = env.geo(T.x, T.z, 'walls'); g.box(T.x, g1 - 0.3, T.z, T.w, T.d, y1 - g1 + 0.3, 0, C.navy, PM, { topCol: C.off }); g.box(T.x, y1 - 0.13, z0 - 0.03, T.w - 0.3, 0.07, 0.08, 0, C.cool, LAMP); // פס אור בחזית
+    T.cars.forEach(([type, hex], i) => list.push({ lot: true, type, hex, x: T.x + (i - 1) * T.step, y: y1 + 0.01, z: T.z + 0.1, h: T.turn }));
+    for (const e of [-1, 1]) { g.box(T.x + e * 4.3, y1, z1 - 0.3, 0.2, 0.2, 3.7, 0, C.navy, PM); g.box(T.x + e * 2.4, y1 + 3.72, z1 - 0.62, 0.9, 0.5, 0.1, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM }); }
+    g.box(T.x, y1 + 2.2, z1 - 0.3, 8.9, 0.16, 1.5, 0, C.navy, PM, { bottom: true }); plate(main, 8.8, 1.46, T.x, y1 + 2.95, z1 - 0.39, Math.PI);
+    env.addCollider({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: 2.4, id: 'import-stage', y0: g1 - 0.3, y1: y1 + 1.5 }, null); if (env.spots) env.spots.push([T.x, T.z - 1, 13, 0xfff2d6, 1, LAMP_LED, 3.6]); }
 }

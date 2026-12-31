@@ -5,7 +5,7 @@ import { DESK, rowName } from '../../shared/importlot.js';
 
 export const OFF = 0.06;
 const nis = (n) => '₪' + Math.round(n).toLocaleString('he-IL');
-const WAIT = [{ x: 1396.4, z: 2874.6 }, { x: 1412, z: 2866 }, { x: 1417, z: 2866 }, { x: 1422, z: 2866 }, { x: 1427, z: 2866 }]; // כאן מחכה הרכב שנקנה, החזית אל השער
+const WAIT = [{ x: 1396.4, z: 2874.6 }, { x: 1412, z: 2869.4 }, { x: 1417, z: 2869.4 }, { x: 1422, z: 2869.4 }, { x: 1427, z: 2869.4 }]; // כאן מחכה הרכב שנקנה, החזית אל השער
 
 export function createSale(ctx) {
   const call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
@@ -20,7 +20,7 @@ export function createSale(ctx) {
   }
   const item = (c, hex, group, row) => {
     const p = price(c), m = call('economy', 'money') || 0, s = call('economy', 'vehicleStats', c.id), why = c.reason && !/מספיק כסף/.test(c.reason) ? c.reason : '';
-    return { name: c.name, group, price: p, state: c.owned ? 'כבר שלך' : null, verb: c.owned ? 'כבר שלך' : why ? 'עוד לא' : m < p ? 'חסר כסף' : 'לקנות', say: `בסוכנות ${nis(c.price)}`, note: why || [row ? `שורה ${row}` : '', s ? `עד ${s.kmh} קמ"ש` : ''].filter(Boolean).join(' · '), art: { car: { type: c.type, color: hex } } };
+    return { name: c.name, group, price: p, state: c.owned ? 'כבר שלך' : null, verb: c.owned ? 'כבר שלך' : why ? 'עוד לא' : m < p ? 'חסר כסף' : 'לקנות', say: `בסוכנות ${nis(c.price)}`, note: why.replace(' — ', ' —\u00a0') || [row ? `שורה ${row}` : '', s ? `עד ${s.kmh} קמ"ש` : ''].filter(Boolean).join(' · '), art: { car: { type: c.type, color: hex } } };
   };
   function open(id, title, opts) { menu = { id, opts }; call('ui', 'choice', id, title, opts.map((o, i) => ({ id: i, label: o.item.name, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: true }); }
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu.opts[e.choice ?? e.index]; menu = null; if (q && !q.c.owned) buy(q.c, q.hex); });

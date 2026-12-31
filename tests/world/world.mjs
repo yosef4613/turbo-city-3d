@@ -63,7 +63,7 @@ try {
     // היער של הצפון (r8-north) נוסף בטעינה
     const nw = addNorth({ roads: { nodes: [{ id: 0, x: 2100, z: 80, kind: 'end' }], edges: [] }, props: { trees: [] } }), north = nw.props.trees.length;
     const fw = worldAt(path.join(ROOT, 'data')), full = fw.props.trees.length, edged = addEdge(fw, isWater).props.trees.length; // (r8-north) הקצוות: יער במקום העצים הבודדים שהיו שם
-    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 − 1 מול האקווריום − 2 בשטח של מגרש היבוא ובכניסה אליו − 8 בחניוני המשאיות והאוטובוסים + היער של הצפון)', st.w.hasData && full === 11096 + 11 - 1 + 11 - 1 - 2 - 8 + palmPlan().trees.length + north && st.w.trees === edged && edged > full + 3000, `עצים ${full}, ועם חגורת היער בקצות העולם ${st.w.trees}/${edged}, מקומות ${st.w.pois}`);
+    ok('world.json נטען (11,060 עצים + דקלי האי − 2 של שדרת המגדלים + 38 של בית הכנסת הגדול + 11 סביב הקניון − 1 + 11 − 1 מול האקווריום − 3 בשטח של מגרש היבוא ובכניסה אליו − 8 בחניוני המשאיות והאוטובוסים + היער של הצפון)', st.w.hasData && full === 11096 + 11 - 1 + 11 - 1 - 3 - 8 + palmPlan().trees.length + north && st.w.trees === edged && edged > full + 3000, `עצים ${full}, ועם חגורת היער בקצות העולם ${st.w.trees}/${edged}, מקומות ${st.w.pois}`);
 
     // heightAt זהה למחולל — 1000 נקודות (כולל מחוץ למפה)
     let seed = 12345;
