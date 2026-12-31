@@ -27,3 +27,5 @@
 .trw-card .sum { border-top: 1px solid var(--tc-line); margin-top: 9px; padding-top: 9px; display: flex; justify-content: space-between; font-size: 21px; font-weight: 800; color: var(--tc-gold); }
 .trw-card .n { font-size: 14px; color: var(--tc-mut); margin-top: 7px; }
 @keyframes trw-in { from { opacity: 0; transform: translateX(24px); } }
+body.trawl-map .tcui .minimap { visibility: hidden; }
+body.trawl-map .tcui .kline { bottom: 336px; }

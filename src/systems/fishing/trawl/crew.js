@@ -17,9 +17,9 @@ export const POSTS = {
   moor: { tr_tzadok: [1.9, 0.0, 1.4], tr_tanchum: [-1.3, 6.6 - 3.4, 2.4], tr_yinon: [1.4, 3.4, 0.6] },
   sail: { tr_tzadok: [1.55, -5.0, 0], tr_tanchum: [-2.75, 1.7, -1.6], tr_yinon: [2.6, 5.5, 1.6] },
   capt: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [-2.75, 1.7, -1.6], tr_yinon: [2.6, 5.5, 1.6] },
-  shoot: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [2.35, 7.2, 2.7], tr_yinon: [-2.35, 7.9, -2.6] },
-  haul: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [2.3, 6.9, -2.2], tr_yinon: [-2.35, 7.9, 2.4] },
-  sort: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [0.6, 5.3, -2.1], tr_yinon: [-1.2, 5.55, -0.9] },
+  shoot: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [-2.3, 6.3, 2.9], tr_yinon: [-2.35, 7.9, -2.6] },
+  haul: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [-2.3, 6.3, 2.6], tr_yinon: [-2.35, 7.9, 2.4] },
+  sort: { tr_tzadok: [0, -5.05, 0], tr_tanchum: [-1.55, 2.45, -1.0], tr_yinon: [-1.2, 5.55, -0.9] },
 };
 const STEP = { x: NETPIER.x - NETPIER.hw + 0.5, z: TRAWL_BERTH.z + 0.5 };
 

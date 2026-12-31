@@ -312,7 +312,7 @@ export default function create() {
     onTrawl: () => { const t = trawl && trawl.get(); return !!(t && t.aboard()); }, trawl: () => (trawl ? trawl.get() : null), loadTrawl: () => (trawl ? trawl.load() : null), trawlTrips: () => (trawl ? trawl.trips() : 0),
     load, places: () => places, hud: () => (shore ? shore.hud : null), scene: () => (shore ? shore.scene : null),
     // שורת המקשים הקבועה (ui/help) — null כשלא דגים
-    keys: () => (shore && busy ? shore.hud.keys() : null),
+    keys: () => (busy === 'trawl' ? trawl.get().keys() : shore && busy ? shore.hud.keys() : null),
   };
 
   return {

@@ -13,7 +13,7 @@ export function createUi(ctx) {
   return {
     root,
     show(v) { put('on', !!v, (q) => root.classList.toggle('on', q)); },
-    map(v) { put('map', !!v, (q) => vis(map, q)); },
+    map(v) { put('map', !!v, (q) => { vis(map, q); document.body.classList.toggle('trawl-map', q); }); }, // המכ"ם במקום המפה הקטנה
     say(k, text, s = '', o = {}) { put('box', !!text, (v) => vis(box, v)); put('k', k || '', (v) => { kb.textContent = v; vis(kb, v); }); put('t', text || '', (v) => { tx.textContent = v; }); put('s', s, (v) => { sub.textContent = v; vis(sub, v); }); put('r', !!o.red, (v) => box.classList.toggle('red', v)); put('d', !!o.down, (v) => kb.classList.toggle('down', v)); },
     /** מד עם אזור ירוק [a, b] ומחוון v; fill — עוד פס דק של מילוי. הכול 0–1 */
     gauge(v, a = 0, b = 0, fill = null, l = '', r = '') { put('g', v != null, (q) => vis(bar, q)); put('f', fill != null, (q) => vis(bar2, q)); put('lb', !!(l || r), (q) => vis(lbl, q)); if (v != null) { put('gz', a.toFixed(3) + b.toFixed(3), () => { zone.style.left = a * 100 + '%'; zone.style.width = (b - a) * 100 + '%'; }); put('gv', Math.round(Math.min(1, Math.max(0, v)) * 250) / 250, (q) => { pin.style.left = q * 100 + '%'; }); } if (fill != null) put('fv', Math.round(Math.min(1, Math.max(0, fill)) * 200) / 200, (q) => { pin2.style.width = q * 100 + '%'; }); put('la', l, (q) => { la.textContent = q; }); put('lb2', r, (q) => { lb.textContent = q; }); },
@@ -32,6 +32,6 @@ export function createUi(ctx) {
     },
     card(o, sec = 9) { if (!o) { card.classList.remove('on'); cardT = 0; return; } card.innerHTML = ''; el('h4', '', card).textContent = o.title; const dl = el('dl', '', card); for (const [a, b] of o.rows) { el('dt', '', dl).textContent = a; el('dd', '', dl).textContent = b; } if (o.sum) { const q = el('div', 'sum', card); el('span', '', q).textContent = o.sum[0]; el('span', '', q).textContent = o.sum[1]; } if (o.note) el('div', 'n', card).textContent = o.note; root.classList.add('on'); last.on = true; card.classList.remove('on'); void card.offsetWidth; card.classList.add('on'); cardT = sec; },
     tick(dt) { if (cardT > 0 && (cardT -= dt) <= 0) card.classList.remove('on'); }, cardOn: () => cardT > 0,
-    text: () => ({ key: last.k, text: last.t, sub: last.s, card: cardT > 0 ? card.textContent : null }), num, dispose() { root.remove(); },
+    text: () => ({ key: last.k, text: last.t, sub: last.s, card: cardT > 0 ? card.textContent : null }), num, dispose() { document.body.classList.remove('trawl-map'); root.remove(); },
   };
 }
