@@ -42,7 +42,7 @@ export function coasterRide({ M, crowd, call }) {
     info: () => ({ s: S.s, v: S.v, gone: S.gone, dwell: S.dwell, run: run(), h: p.y }), speed: () => S.v,
     jump(s) { S.s = s % T.L; S.gone = Math.max(1, s - STOP); trackAt(T, S.s, p); S.v = p.v; },
   };
-  for (let i = 0; i < CARS; i++) crowd.addRiders((m) => M.get(k0 + i, m), COASTER_SEATS, (n) => !(mine && i === 0 && n < 2), { full: i ? 0.9 : 1 });
+  for (let i = 0; i < CARS; i++) crowd.addRiders(k0 + i, COASTER_SEATS, (n) => !(mine && i === 0 && n < 2), { full: i ? 0.9 : 1 });
   return R;
 }
 
@@ -85,12 +85,15 @@ export function wheelRide({ M, wheel, crowd, world, ctx, call }) {
       } else if (S.phase === 'peak') { if (!S.hold && (S.t -= dt) <= 0) S.phase = 'ride'; }
       else if (S.phase === 'land') { S.west = Math.min(1, S.west + dt * 1.3); S.t -= dt; }
     },
-    draw(night, t, near) {
+    draw(night, t, near, slow) {
       const cap = near < 130; wheel.near = cap; wheel.lights = true;
       for (let k = 0; k < NC; k++) { if (!cap) { M.hide(kC + k); continue; } cabin(k, pos); M.stand(kC + k, pos.x, pos.y, pos.z, W.ang); const own = k === S.cab || (S.cab < 0 && k === S.want && S.phase !== 'free'); M.door(kC + k, own ? S.door : 0, own ? S.west : 0); }
       if (S.cab >= 0 && cap) { cabin(S.cab, pos); M.stand(kB, pos.x, pos.y, pos.z, W.ang); } else M.hide(kB);
-      // התאורה: ביום רק החישוק; בלילה ארבע תבניות, 9 שניות כל אחת — מרדף, גל מהמרכז, נשימה, והכול יחד
-      mL.makeRotationY(-W.ang).multiply(mR.makeRotationX(wheel.th)).setPosition(W.x, wheel.y, W.z); const p = Math.floor(t / 9) % 4, b = Math.floor(t * 5);
+      if (!slow) R.lamps(night, t, wheel.th);
+    },
+    /** התאורה: ביום רק החישוק; בלילה ארבע תבניות, 9 שניות כל אחת — מרדף, גל מהמרכז, נשימה, והכול יחד */
+    lamps(night, t, th) {
+      mL.makeRotationY(-W.ang).multiply(mR.makeRotationX(th)).setPosition(W.x, wheel.y, W.z); const p = Math.floor(t / 9) % 4, b = Math.floor(t * 5);
       for (let k = 0; k < LIGHT_GROUPS; k++) { const rim = k < 6; let on = rim; if (night > 0.3) { on = true; if (p === 0) on = rim ? (k - b + 6000) % 6 < 3 : (k - 6 + b) % 5 < 3; else if (p === 1) on = rim ? b % 8 > 5 : b % 8 > k - 6; else if (p === 2) on = rim ? (k + (b >> 1)) % 2 === 0 : (k + (b >> 2)) % 2 === 0; } if (on) M.set(kL + k, mL); else M.hide(kL + k); }
     },
     ready: () => S.phase === 'dock' && S.door > 0.95, wait: () => (S.phase === 'call' ? left(S.want) / (S.special ? N / 24 : N / 75) + 1.5 : 2), waitText: () => (S.special ? 'תא הזכוכית בדרך' : 'הגלגל מאט, והתא הבא נעצר'),
@@ -110,7 +113,7 @@ export function wheelRide({ M, wheel, crowd, world, ctx, call }) {
     jump(f) { const d = f * N - S.th; wheel.th += d; S.th += d; },
   };
   // אנשים בתאים האחרים: אבא וילד, או שני ילדים. בסיפור — סבא ונכד בתא של השחקן
-  for (let k = 0; k < NC; k++) if (k % 5 !== 3) crowd.addRiders((m) => M.get(kC + k, m), [[-0.35, CAB.floor + 0.46, -1.12, 1], [0.35, CAB.floor + 0.46, 1.12, 0]], () => wheel.near && k !== S.cab && !(S.phase !== 'free' && S.cab < 0 && k === S.want), { full: 0.8 });
-  R.guests = false; for (let k = 0; k < 1; k++) { crowd.addRiders((m) => M.get(kC + Math.max(0, S.cab), m), [[-0.38, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'old' }); crowd.addRiders((m) => M.get(kC + Math.max(0, S.cab), m), [[0.36, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'kid' }); }
+  for (let k = 0; k < NC; k++) if (k % 5 !== 3) crowd.addRiders(kC + k, [[-0.35, CAB.floor + 0.46, -1.12, 1], [0.35, CAB.floor + 0.46, 1.12, 0]], () => wheel.near && k !== S.cab && !(S.phase !== 'free' && S.cab < 0 && k === S.want), { full: 0.8 });
+  R.guests = false; for (let k = 0; k < 1; k++) { crowd.addRiders(() => kC + Math.max(0, S.cab), [[-0.38, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'old' }); crowd.addRiders(() => kC + Math.max(0, S.cab), [[0.36, CAB.floor + 0.46, -1.12, 1]], () => R.guests && S.cab >= 0, { kind: 'kid' }); }
   return R;
 }

@@ -827,7 +827,7 @@ function stagePower(k) {
   function inside(R) {
     if (R.power) R.power(!!ph);
     if (ph || !R.addAction) return;
-    R.addAction({
+    k.roomAction(R, {
       id: 'm21_gen', room: 'bay', at: [24.5, -10.6], r: 1.8, text: 'לחבר את הגנרטור', when: () => !ph && st.rp && st.rp.list.some((q) => q.state === 'carry'),
       run: () => R.work(4, 'מחבר את הגנרטור…', () => {
         if (k.dead || ph) return;
