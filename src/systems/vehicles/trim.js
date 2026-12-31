@@ -9,7 +9,7 @@ import { drawA } from './looks_a.js';
 import { cabSeatD } from './specs.js';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { surf as surfFull } from './body.js';
-import { decalUV } from './plates.js';
+import { brandUV, decalUV } from './plates.js';
 import { lampPlan, headShape, tailShape } from './lamps.js';
 import { faceFront, faceRear, faceMirror, faceLod } from './trim_face.js';
 import { tractorBody, tankerBody, carrierBody, heavyLod, isHeavy, innerTyres, sideMarkers, tailLift } from './trim_trucks.js';
@@ -1380,6 +1380,12 @@ function contFrame(p, info, B, tailLight) {
   tailLight(0.74);
 }
 
+// לוח אלכסוני עם שלט של עסק מהעיר (ds.brand): התא באטלס נבחר לכל רכב בחומר (קבוצה 11 — plates.js · brandShift), ולצדו פס כתום ופס בצבע המשאית
+function brandSide(B, W, sx, z0, len, fb, h, off) {
+  const x = sx * (W / 2 + off), y0 = fb + h * 0.2, y1 = fb + h * 0.79, hh = y1 - y0, sk = hh * 0.28, tw = hh * 2.6, w = tw - sk, a = z0 + (len - tw) * 0.5;
+  patch(B.lights, (u, v) => [x, lerp(y0, y1, v), a + u * w + v * sk], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 11 }, [sx, 0, 0], (u, v) => { const q = (u * w + v * sk) / tw; return brandUV(sx > 0 ? 1 - q : q, v); });
+  sideQuad(B.shell, x, a - 0.2, a - 0.08, y0, y1, fixed('#e8912a'), sk); sideQuad(B.shell, x, a + w + 0.08, a + w + 0.34, y0, y1, paint, sk);
+}
 // תיבת מטען (משאית) או תא אמבולנס
 function cargoBody(p, info, B, glows, tailLight) {
   const { z0, z1, W, fb, top } = p, D = B.detail, P = B.shell, len = z1 - z0, zm = (z0 + z1) / 2, h = top - fb, yc = (fb + top) / 2;
@@ -1430,6 +1436,7 @@ function cargoBody(p, info, B, glows, tailLight) {
     // תפרי הפנלים — עדינים, ושורת מסמרות בהירה
     for (let k = 1; k < 7; k++) { const z = lerp(z0, z1, k / 7); sideQuad(P, sx * (W / 2 + 0.002), z - 0.007, z + 0.007, fb + 0.1, top - e, TK.seam); }
     if (info.livery === 'turbo') continue; // צי טורבו — שלט הלוגו (truckSigns) במקום הגרפיקה
+    if (info.ds.brand) { brandSide(B, W, sx, z0, len, fb, h, 0.0035); continue; }
     // גרפיקה: לוחיות אלכסוניות — גרפיט, צבע המשאית וכתום
     const x = sx * (W / 2 + 0.0035), zg = z0 + len * 0.16, yb = fb + 0.32, yt = fb + h * 0.7, sk = (yt - yb) * 0.55;
     sideQuad(P, x, zg + len * 0.12, zg + len * 0.5, yb, yt, TK.gfx, sk);
@@ -1643,8 +1650,10 @@ export function truckBackLod(info, B, glows, level) {
     } else for (const sx of SIDES) {
       const x = sx * (W / 2 + 0.01);
       if (amb) { sideQuad(P, x, z0 + 0.1, z1 - 0.1, fb + 0.28, fb + 0.7, fixed('#d3242b')); sideQuad(P, x, lerp(z0, z1, 0.36) - 0.51, lerp(z0, z1, 0.36) + 0.51, top - 0.92, top - 0.34, dark); } else {
+        if (info.ds.brand) brandSide(B, W, sx, z0, len, fb, top - fb, 0.01); else {
         const zg = z0 + len * 0.16, yb = fb + 0.32, yt = fb + (top - fb) * 0.7, sk = (yt - yb) * 0.55;
         sideQuad(P, x, zg + len * 0.12, zg + len * 0.5, yb, yt, TK.gfx, sk); sideQuad(P, x, zg + len * 0.54, zg + len * 0.6, yb, yt, paint, sk); sideQuad(P, x, zg + len * 0.05, zg + len * 0.08, yb, yt, fixed('#e8912a'), sk);
+        }
         if (near && sx > 0) { backQuad(P, z1 + 0.006, -0.012, 0.012, fb + 0.1, top - 0.06, dark); for (const k of [-0.33, -0.1, 0.1, 0.33]) backQuad(P, z1 + 0.008, W * k - 0.014, W * k + 0.014, fb + 0.1, top - 0.06, alu); }
         if (near) { P.box(x, fb + 0.045, zm, 0.02, 0.11, len, alu); P.box(x, top - 0.03, zm, 0.02, 0.06, len, alu); }
       }

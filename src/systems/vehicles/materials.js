@@ -10,7 +10,7 @@
 // איכות: setVehicleQuality('low'|'medium'|'high') — מוריד את הנצנוץ ואת פרטי העיר. מספר תוכניות השיידר קבוע.
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
-import { plateAtlas, plateCell, personalPlate, PLATE_CELL } from './plates.js';
+import { plateAtlas, plateCell, personalPlate, brandShift, PLATE_CELL } from './plates.js';
 import { wrapBands, LAMP_LOOK } from './tune.js';
 import { lookOf } from './geo.js';
 import { vehicleHook } from './look.js';
@@ -808,11 +808,13 @@ export function detailMaterial(env, crank) {
 // מעל מחזיר עם פסי אור דקים (מחזירי פריזמה). דולק: ליבה בוהקת (bloom) ואחידה כמו LED.
 // הלוחיות (קבוצות 8/9) באותה רשת: צבע מהאטלס, התא לפי plateSeed. האחורית מוארת כשהפנסים דולקים.
 const LIGHT_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\n';
-const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform vec4 uPlate;\nuniform vec3 uLens;\nuniform mat3 normalMatrix;\n';
+const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform sampler2D uAtlas;\nuniform vec2 uBrand;\nuniform vec4 uPlate;\nuniform vec3 uLens;\nuniform mat3 normalMatrix;\n';
 // הדגימה מחוץ לתנאים (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
 const LIGHT_COLOR = /* glsl */`
 	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
-	vec3 tcPt = texture2D( uPlateTex, vGrp > 9.5 ? vPUv : uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb; // קבוצה 10 — כיתוב (UV מוחלט)
+	vec3 tcPt = texture2D( uPlateTex, uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb;
+	vec3 tcSg = texture2D( uAtlas, vPUv + ( vGrp > 10.5 ? uBrand : vec2( 0.0 ) ) ).rgb; // קבוצה 10 — כיתוב (UV מוחלט), 11 — שלט העסק של הרכב הזה (plates.js · brandShift)
+	if ( vGrp > 9.5 ) tcPt = tcSg;
 	int tcGi = int( vGrp + 0.5 );
 	// גודל הפיקסל במטרים, והמידות של הפנס מה-UV (אם יש: u לרוחב, v לגובה, 0..1) — מהנגזרות
 	vec3 tcDpx = dFdx( vOP ), tcDpy = dFdy( vOP );
@@ -952,7 +954,7 @@ export function lightMaterial(env, plateSeed) {
   const L = new Array(8).fill(0);
   const LC = LIGHT_COLORS.map((c) => new THREE.Color(c).multiplyScalar(3.2));
   const cell = plateCell(plateSeed);
-  m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) }, uLens: { value: new THREE.Vector3(1, 1, 1) }, ...newDoor() };
+  m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uAtlas: { value: plateAtlas() }, uBrand: { value: brandShift(plateSeed) }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) }, uLens: { value: new THREE.Vector3(1, 1, 1) }, ...newDoor() };
   m.userData.plateSeed = plateSeed;
   m.userData.tcRole = 'lights';
   m.onBeforeCompile = edited('lights', (sh) => Object.assign(sh.uniforms, m.userData.U, SH), (sh) => {
