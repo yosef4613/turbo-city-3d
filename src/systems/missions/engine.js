@@ -1595,11 +1595,12 @@ export function createEngine(ctx, story, acts) {
       clearMissionUi();
       side.completed(def, m.lastResult);
       if (policeOff && def.id === 'm03') { api('police').setEnabled(true); policeOff = false; }
-      ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) || !!def.quiet, chapterEnd: chapterEnd(def) }); // def.quiet — מבחן רישוי: כרטיס תוצאה משלו (licenses/center_exam.js)
+      const end = chapterEnd(def); if (end) comms.hush(end.next ? 30 : 60, def.id); // סוף פרק: רגע של שקט, ואז שיחות והודעות
+      ctx.emit('mission:completed', { id: def.id, reward, quiet: chained(def) || !!def.quiet, chapterEnd: end }); // def.quiet — מבחן רישוי: כרטיס תוצאה משלו (licenses/center_exam.js)
       if (def.kind !== 'story' && def.kind !== 'custom' && def.kind !== 'license' && def.kind !== 'side') ctx.emit('job:completed', { job: def.job || def.kind, pay, id: def.id });
       // בעבודה: כל מה שנכנס, עם תוספת הדרגה והמוסך
       const got = def.kind === 'job' || def.kind === 'race' || def.kind === 'photo' ? Math.max(pay, api('economy').money() - before) : pay;
-      if (!chained(def) && !def.quiet) comms.notify(`${def.title} — הושלמה${got ? ' · ₪' + nfmt.format(got) : ''}${got > pay ? ' (עם תוספת הדרגה והמוסך)' : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
+      if (!chained(def) && !def.quiet && !end) comms.notify(`${def.title} — הושלמה${got ? ' · ₪' + nfmt.format(got) : ''}${got > pay ? ' (עם תוספת הדרגה והמוסך)' : ''}`, { kind: 'ok', urgent: true, ms: 3500 });
       // STUCK #8: הגרר נשאר אצל השחקן מ-m04 — לומר שמותר להחליף
       if (def.id === 'm04') comms.notify('הגרר נשאר אצלך. כבד ואיטי? אפשר לקחת כל רכב פרטי חונה (E) — המשימות לא דורשות את הגרר', { ms: 6000 });
       if (def.kind === 'story' || def.kind === 'side' || def.seq) {
@@ -1641,7 +1642,7 @@ export function createEngine(ctx, story, acts) {
           api('ui').choice('missions:retry', `${def.title} — לנסות שוב מנקודת הביקורת?`, ['נסה שוב', 'לא עכשיו']);
         }
       }
-      ctx.emit('mission:failed', { id: def.id, reason: reasonOf(reason, def) || reason || '', code: reason || '' });
+      ctx.emit('mission:failed', { id: def.id, reason: reasonOf(reason, def) || reason || '', code: reason || '', ...(loading ? { loaded: true } : {}) });
     }
     refreshAvailability();
   }
@@ -1819,7 +1820,7 @@ export function createEngine(ctx, story, acts) {
     if (near && promptNear !== pk) {
       promptNear = pk;
       api('ui').showObjective(first ? `לחץ G — ממשיכים את הסיפור: ${first.def.title}` : again ? `הסיפור ממשיך עוד רגע · G שוב — ${near.def.title}` : soon ? `הסיפור ממשיך עוד רגע: ${soon.title}` : `לחץ G — ${near.resume && near.kind === 'side' ? 'להמשיך: ' : ''}${near.def.title}`);
-    } else if (!near && callWaiting) {
+    } else if (!near && callWaiting && !comms.hushed()) {
       // CH1-12: שיחה של הסיפור מחכה — הנחיה קבועה על המסך, לא רק הודעה חולפת
       const c = storyAvail.find((a) => !a.at);
       const key = 'call:' + c.id;
@@ -2248,6 +2249,7 @@ export function createEngine(ctx, story, acts) {
     const obj = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => !gone(k))) : o);
     return { ...s, done: list(s.done), announced: list(s.announced), flags: obj(s.flags), resume: obj(s.resume), readyIn: obj(s.readyIn), later: Array.isArray(s.later) ? s.later.filter((x) => !(x && gone(x.owner))) : s.later };
   }
+  let loading = false;
   function load(s) {
     if (!s) return;
     s = known(s);
@@ -2257,7 +2259,7 @@ export function createEngine(ctx, story, acts) {
     // CH2-C01: טעינה באמצע שלב (ספירה במירוץ, התקנה במוסך, שיחה) — יציאה מסודרת מהשלב (exit מחזיר את השליטה)
     // abort — כמו הפסקה רגילה: גם המאזינים האחרים יודעים שהמשימה נגמרה (משטרה "רכה", הדרכה, כרטיס ההוראות, המשלוח שביד)
     lapse = null; // השעה של השמירה כבר נטענה — abort לא מחזיר את השעון
-    part('הפסקה לפני טעינה', () => { if (M) abort(true); }); M = null;
+    loading = true; part('הפסקה לפני טעינה', () => { if (M) abort(true); }); M = null; loading = false; // הממשק לא כותב "המשימה הופסקה": היא ממשיכה מהשמירה
     sceneryReset();
     part('נסה שוב', dropRetry); // חלון "לנסות שוב?" שנשאר מלפני הטעינה
     part('שיחות', () => comms.reset());
