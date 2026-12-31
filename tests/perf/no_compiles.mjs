@@ -261,7 +261,7 @@ const SCN = {
     for (const id of ['sedan', 'sport']) {
       S.ph('take ' + id); S.foot(); P.teleport(g.x, g.z, g.heading || 0); S.f(12); E.takeVehicle(id, { enter: true }); await S.fa(30);
       for (const tab of ['rim', 'stk', 'kits']) { S.ph('hall ' + id + ' ' + tab); U.tuneHall({ tab }); await S.fa(24); U.closeTuneHall(); await S.fa(4); }
-      S.ph('buy ' + id); if (!E.buyTune(L[id])) S.note('לא נקנה ' + id); await S.fa(24); S.look(4);
+      S.ph('buy ' + id); if (!E.buyTune(L[id], { show: id === 'sedan' })) S.note('לא נקנה ' + id); if (id === 'sedan') await S.until(400, () => !E.tuneInstall(), 6); await S.fa(24); S.look(4);
     }
     for (const id of ['sedan', 'sport', 'sedan']) { S.ph('call ' + id); S.foot(); P.teleport(g.x + 260, g.z + 120, 0); S.f(12); const r = E.callCar ? E.callCar(id) : null; if (r && !r.ok) S.note('לא הגיע ' + id + ' ' + r.reason); await S.fa(40, 6); S.look(4); }
   } },

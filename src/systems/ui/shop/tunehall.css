@@ -110,3 +110,6 @@
   .carhall.tune .ch-card { width: 246px; } .carhall.tune .ch-card b { font-size: 21px; } .carhall.tune .ch-card .pr { font-size: 23px; } .carhall.tune .ch-card small { font-size: 18px; }
   .carhall .tn-info p, .carhall .tn-cart p, .carhall .th-order li, .carhall .tn-num { font-size: 20px; } .carhall .tn-info h3 { font-size: 32px; }
 }
+.carhall.tune .ch-card .pic { position: relative; } .carhall.tune .ch-card .sk { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(100deg, #223343 30%, #2c4054 48%, #223343 66%) 0 0 / 220% 100%; animation: tn-sk 1.3s linear infinite; }
+.carhall.tune .ch-card.ready .sk { display: none; } .carhall.tune .ch-card .sk .ico { position: static; opacity: 0.75; }
+@keyframes tn-sk { from { background-position: 120% 0; } to { background-position: -100% 0; } } @media (prefers-reduced-motion: reduce) { .carhall.tune .ch-card .sk { animation: none; } }

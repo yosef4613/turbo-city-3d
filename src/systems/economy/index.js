@@ -61,7 +61,7 @@ export default function create() {
   let demo = null;
   let style = null, fuel = null, tow = null; // r5-careers
   let tuning = null; // השדרוגים שרואים על הרכב (tuning.js)
-  let admire = null;
+  let admire = null, installWait = null; // installWait — ההתקנה מחכה שהשחקן יצא מהמוסך
   let summon = null; // הזמנת רכב שלי מהטלפון (summon.js)
   let installer = null; // הרכב על מתקן ההרמה (install.js)
 
@@ -331,7 +331,8 @@ export default function create() {
     buyTune(order, opts = {}) {
       if (!tuning) return false;
       const r = tuning.buy(order || {}, !!opts.show && !!installer, opts.perf || []); if (!r) { tuning.hold = null; return false; }
-      if (opts.show && installer) { const fin = () => { tuning.hold = null; r.apply(); }; if (!installer.start(r.vid, { apply: fin, parts: r.lines.map((l) => l.part), done: opts.done })) fin(); }
+      if (opts.show && installer) { const fin = () => { tuning.hold = null; r.apply(); }; const go = () => { if (!installer.start(r.vid, { apply: fin, parts: r.lines.map((l) => l.part), done: opts.done })) fin(); }, I = call('growth', 'interior');
+        if (I && I.inside && I.inside()) { installWait = { go, inside: I.inside, t: 0 }; I.exit(); } else go(); } // קנה מהדלפק שבתוך המוסך: יוצאים, והמתקן בחוץ
       return true;
     },
     tuneInstall: () => (installer ? installer.info() : null),
@@ -634,6 +635,7 @@ export default function create() {
       tow.update(1 / 60);
       if (installer) installer.update(dt);
       if (summon) summon.update(dt);
+      if (installWait) { const w = installWait; if (!w.inside() || (w.t += dt) > 6) { installWait = null; w.go(); } }
       if (admire) admire.update(dt);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;

@@ -36,6 +36,7 @@ export default function create(K) {
     const k = JSON.stringify([v.type, v.color, v.custom]), was = shots.get(v.id); if (was && was.k === k) return was.c;
     const c = carShot(U, v, 'mc'); shots.set(v.id, { k, c }); return c;
   }
+  const nearShot = (vid, v) => { const st = U.api('vehicles', 'saveState', vid) || {}; return shot({ id: '_near', type: v.type, color: st.color, custom: st.custom || null }); };
   function star(id) { const on = eco('starredCar') === id; eco('starCar', on ? null : id); U.toast(on ? 'T מביא את הרכב האחרון שנהגת בו' : 'T מביא תמיד את הרכב הזה', { kind: 'ok', icon: 'star' }); K.rerender('mc_star_' + id); }
   function mine() {
     const list = (eco('ownedVehicles') || []).filter((v) => !v.boat), t = eco('favoriteCar'), st = eco('starredCar'), driving = U.api('player', 'vehicle');
@@ -65,7 +66,7 @@ export default function create(K) {
     else {
       const ok = Math.round((1 - Math.min(1, v.damage || 0)) * 100);
       out.push(h('div', { class: 'ph-card' },
-        row(iconEl('car', 34, tok['tc-gold']), h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '17px' }, text: sp.name || 'הרכב' }), mut('מצב ', num(ok + '%'))))));
+        h('div', { class: 'mc-near' }, nearShot(vid, v), h('div', {}, h('b', { text: sp.name || 'הרכב' }), mut('מצב ', num(ok + '%')), f ? mut(f.kind === 'electric' ? 'סוללה ' : 'דלק ', num(Math.round(f.pct) + '%')) : null))));
       if (f) {
         const s = eco('gasStation'), cans = eco('fuelCans') || 0;
         out.push(h('div', { class: 'ph-card' },
