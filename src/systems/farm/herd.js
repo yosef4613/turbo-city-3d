@@ -2,7 +2,7 @@
 // הכללים — herd_rules.js; ההתנהגות והציור — herd_sim.js; התנועות והכלים — herd_props.js; המכלאות — site_pens.js.
 // מהמשחק הקודם (074zz_animals34.js): ההרכב — 5 תרנגולות ותרנגול, סוס, 3 כבשים ו-2 עזים; כאן קצת יותר, ובתלת־ממד.
 import * as THREE from 'three';
-import { FARM as F, PENS, farmW, inFarm } from '../../shared/farm.js';
+import { FARM as F, PENS, farmL, farmW, inFarm } from '../../shared/farm.js';
 import { createHerdSim, KIND_IDS, KINDS } from './herd_sim.js';
 import { createHerdRules, ANIMALS, GIVES, PEN_OF, PEN_IDS } from './herd_rules.js';
 import { createHerdPhoto } from './herd_photo.js';
@@ -161,6 +161,8 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   const gate = (g, S, dt) => { const near = Math.hypot(me.u - g.u, me.v - g.w) < g.r + (me.foot ? 0 : 1 + (me.hl || 0) + Math.min(3, me.speed * 0.6)), v = S.stock.value(g.id), k = Math.abs(v) < 0.02 ? 0 : Math.sign(v), to = near ? k || ((g.n ? me.v - g.w : me.u - g.u) < 0 ? 1 : -1) : 0; if (v !== to) S.stock.set(g.id, v < to ? Math.min(to, v + dt * (near ? 2.4 : 1.4)) : Math.max(to, v - dt * (near ? 2.4 : 1.4))); };
   function levels(S) { const st = S.stock, w = W && W.on ? W : null; for (const p of ['cows', 'sheep', 'horses']) { if (!(w && w.kind === 'food' && w.q.pen === p)) st.set('hay:' + p, rules.S.pens[p].food); if (!(w && w.kind === 'water' && w.q.pen === p)) st.set('water:' + p, rules.S.pens[p].water); } if (!(w && w.kind === 'eggs')) { const n = readyHens(); for (let i = 0; i < NESTS; i++) st.set('egg:' + i, i < n ? 1 : 0); } }
   function sense() { me.u = P.u; me.v = P.v; me.foot = P.foot; me.speed = Math.abs(P.speed || 0); me.h = Math.PI - (P.heading + F.a); me.hl = 2.2; } // heading 0 = צפון (‎-v), עם השעון
+  // השעון של החיות מתקדם פעמיים בשנייה (גם רחוק מהחווה)
+  let gopen = true, late = 0; const flush = () => { if (late > 0) rules.tick(late); late = 0; };
   let lvT = 1;
   sync();
   const self = { sim, rules, nameOf, lookOf, back(a) { if (!sim.byId.get(a.id)) enlist(a); dirty = true; } }, photo = createHerdPhoto({ call, geoOf: (k) => (k === 'dog' ? dogGeo || (dogGeo = dog()) : sim.geo(k)), cart: () => ({ geo: cart.geo(), mat: propMat }), warn: (m) => ctx.warn(m) });
@@ -169,15 +171,15 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   const steeds = createSteeds({ ctx, call, herd: self, P, toast, sound });
   return {
     sim, rules, cart, steeds, bird, photo, cards, todo, target, describe, start, step, stop, sync, nameOf, busy: () => !!W, work: () => (W ? { kind: W.kind, u: W.t / W.dur, on: !!W.on } : null),
-    tick(sec) { rules.tick(sec); },
+    tick(sec) { if ((late += sec) >= 0.5) flush(); },
     frame(dt, cam) {
       cart.frame(dt, near && ready, quality() === 'low' ? 130 : 200);
       near = inFarm(P.x, P.z, WAKE) || inFarm(cam.position.x, cam.position.z, WAKE); sim.wake(near, isNight()); bird.frame(dt, near && ready); if (!near) return;
-      t += dt; if (cart.riding()) cart.sense(me); else sense(); sim.step(dt, me); const S = site(); ready = !!(S && S.ready);
-      if (S && S.stock) { for (const g of S.stock.gates) gate(g, S, dt); if ((lvT += dt) > 0.5 || dirty) { lvT = 0; dirty = false; levels(S); for (const a of rules.S.list) if (a.kind === 'sheep' && !W) sim.setShorn(a.id, rules.shorn(a)); } }
+      t += dt; if (cart.riding()) cart.sense(me); else sense(); { const q = farmL(cam.position.x, cam.position.z); sim.focus(q[0], q[1], me.u, me.v); } sim.step(dt, me); const S = site(); ready = !!(S && S.ready);
+      if (S && S.stock) { if (!sim.idle || gopen) { gopen = false; for (const g of S.stock.gates) { gate(g, S, dt); if (S.stock.value(g.id) !== 0) gopen = true; } } if ((lvT += dt) > 0.5 || dirty) { lvT = 0; dirty = false; levels(S); for (const a of rules.S.list) if (a.kind === 'sheep' && !W) sim.setShorn(a.id, rules.shorn(a)); } }
       if (!ready) sim.group.visible = false; // בלי מכלאות אין חיות
     },
-    save: () => { steeds.mark(); return rules.save(); }, load(d) { stop(); cart.reset(); steeds.reset(); rules.load(d); cart.own(rules.S.cart); sync(); },
+    save: () => { flush(); steeds.mark(); return rules.save(); }, load(d) { stop(); late = 0; cart.reset(); steeds.reset(); rules.load(d); cart.own(rules.S.cart); sync(); },
     snapshot: () => ({ n: Object.fromEntries(KIND_IDS.map((k) => [k, sim.list.filter((a) => a.k === k).length])), night: sim.night, calls: sim.calls, near, work: W ? W.kind : null, cart: cart.state(), pens: Object.fromEntries(PEN_IDS.map((p) => [p, [+rules.S.pens[p].food.toFixed(2), +rules.S.pens[p].water.toFixed(2)]])) }),
     dispose() { stop(); bird.dispose(); steeds.dispose(); cart.dispose(); photo.dispose(); sim.dispose(); for (const g of props.values()) g.children[0].geometry.dispose(); },
   };

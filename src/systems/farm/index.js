@@ -146,7 +146,7 @@ export default function create() {
   }
 
   // סוס שעומד מחוץ לחווה: F לידו שולח אותו הביתה
-  function steedPrompt() { const st = P.foot && !busyUi() && herd.steeds.near(); if (!st) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
+  function steedPrompt() { const st = P.foot && herd.steeds.near(); if (!st || busyUi()) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
 
   // ---------- הטרקטור ----------
   function keepTractor() {
