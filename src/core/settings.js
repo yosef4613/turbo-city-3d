@@ -16,7 +16,6 @@ export const DEFAULT_SETTINGS = {
   crewChatter: true, // "הצוות מדבר": ריבי, שמואל ושוקי מתקשרים גם בין המשימות (missions/crew_chatter.js)
   flightMode: 'easy', // r5-fly: טיסה — 'easy' (ייצוב, נחיתה רכה) | 'real'. על הקרקע: F מחליף (vehicles/air)
   flights: 0, // כמה טיסות הסתיימו בנחיתה — ההדרכה על המסך מופיעה בשלוש הראשונות
-  calendar: 'game', // r8-chagim: התאריך העברי — 'game' (מתקדם עם ימי המשחק, משבוע של חג לשבוע של חג) | 'real' (התאריך של היום)
   settingsVersion: 3,
 };
 

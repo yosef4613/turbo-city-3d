@@ -24,8 +24,6 @@ import { createGuard } from './guard.js';
 import { createSideStories, rewardOf } from './sidestories/index.js';
 import { condOk, setCondSource } from './sidestories/cond.js';
 import { addCast } from './sidestories/load.js';
-import { calendar } from '../../shared/calendar.js';
-import { hoursToRest, afterRest, LEAD } from '../../shared/shabbat.js';
 import { isWater as terrainIsWater } from '../../shared/terrain.js';
 
 const START_RADIUS = 25;
@@ -735,11 +733,9 @@ export function createEngine(ctx, story, acts) {
   const rng = () => rngS || (rngS = ctx.rng('jobs'));
   const side = createSide(E, story.side, acts);
   // ---------- סיפורי הצד (sidestories/) ----------
-  setCondSource({ flag: (n) => flags[n], done: (id) => done.has(id), later: (id) => done.has(id) && !(flags[id + '.day'] >= ctx.clock.day), phase: (n) => isPhase(n), feast: () => calendar.feast(ctx.clock.day, ctx.clock.tod), shmita: () => calendar.shmita(ctx.clock.day, ctx.clock.tod) });
-  // פחות משעתיים לשבת או לחג: שום משימה חדשה לא נפתחת, והיא מחכה לצאתם. מה שכבר התחילו — ממשיכים, והשעון מחכה (shabbat.js)
-  const eve = () => hoursToRest(ctx.clock.day, ctx.clock.tod) < LEAD;
+  setCondSource({ flag: (n) => flags[n], done: (id) => done.has(id), later: (id) => done.has(id) && !(flags[id + '.day'] >= ctx.clock.day), phase: (n) => isPhase(n) });
   const sides = createSideStories(E, story.sides || [], {
-    isDone: (id) => done.has(id), resumeAt: (id) => resume[id] ?? null, tod: () => ctx.clock.tod, eve: () => eve(),
+    isDone: (id) => done.has(id), resumeAt: (id) => resume[id] ?? null, tod: () => ctx.clock.tod,
     active: () => (M ? { id: M.id, index: M.index } : null), talking: () => comms.busy() || !!npcConv || director(),
     calm: () => (cutting || lapse || retry ? 'busy' : crewQuiet()), start: (id) => start(id, { force: !M }),
   });
@@ -827,8 +823,8 @@ export function createEngine(ctx, story, acts) {
   function refreshAvailability() {
     const prevIds = new Set([...storyAvail, ...offers].map((x) => x.id));
     storyAvail = [];
-    const sid = nextStory(), late = !M && eve();
-    if (sid && (!M || M.id !== sid) && !(late && resume[sid] == null)) {
+    const sid = nextStory();
+    if (sid && (!M || M.id !== sid)) {
       const d = defs.get(sid);
       if (readyAt[sid] == null) readyAt[sid] = t;
       const money = api('economy').money() || 0;
@@ -846,7 +842,7 @@ export function createEngine(ctx, story, acts) {
     // משימות נוספות שנרשמו (register) ומשימות צמיחת המוסך — זמינות כשהתנאים מתקיימים
     // המוסך והבית קודם: משימות צד שנרשמו (המבצר…) לא דוחקות אותם מהמכסה
     for (const d of [...defs.values()].sort((a, b) => !!b.seq - !!a.seq)) {
-      if (d.kind === 'story' || d.kind === 'side' || done.has(d.id) || d.id === sid || (M && M.id === d.id) || (late && resume[d.id] == null)) continue;
+      if (d.kind === 'story' || d.kind === 'side' || done.has(d.id) || d.id === sid || (M && M.id === d.id)) continue;
       if (d.seq && !passed(d.id) && !(d.start.growth && growthStage() >= d.start.growth)) continue; // עוד יגיע ברצף
       if (!(d.start.after || []).every((a) => done.has(a))) continue;
       if (d.start.growth && growthStage() < d.start.growth) continue;
@@ -858,7 +854,7 @@ export function createEngine(ctx, story, acts) {
       // שמירה ישנה: המוסך והבית מוצעים לצד הסיפור — הם באים על חשבון הצעות הצד, לא בנוסף אליהן
       // סיפורי הצד בנוסף לעבודות ולא על חשבונן (עד שניים: מה שהתחילו, ואז הקרובים) — כשהם תפסו מקום של עבודה, הגרר נעלם מהמפה ו-G לידו לא עשה כלום
       const tales = sides.offers();
-      if (!late) for (const o of side.offers(Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)))) {
+      for (const o of side.offers(Math.max(1, 1 + SIDE_LIMIT - Math.max(1, storyAvail.length)))) {
         if (M && M.id === o.id) continue;
         const def = o.def();
         if (!def) continue;
@@ -904,7 +900,6 @@ export function createEngine(ctx, story, acts) {
       out.state = 'ready';
       out.call = !a.at;
       if (a.at) { out.x = a.at.x; out.z = a.at.z; out.place = placeName(d.start.at); }
-    } else if (eve() && resume[sid] == null) { out.state = 'rest'; out.when = afterRest(ctx.clock.day);
     } else if (d.start.requireMoney && (api('economy').money() || 0) < d.start.requireMoney) { out.state = 'money'; out.need = d.start.requireMoney; }
     else { out.state = 'soon'; out.inSec = Math.max(1, Math.ceil((flowOn ? bridgeDelay(d) : d.start.delay || 0) - (t - (readyAt[sid] ?? t)))); }
     if (d.start.time) out.time = d.start.time;
@@ -916,7 +911,6 @@ export function createEngine(ctx, story, acts) {
     // המשימה הבאה פותחת פרק: אומרים איזה פרק מחכה ומי יתקשר, ולא רק "קרוב אליך: עבודה"
     const ch = story.chapters.find((c) => (c.missions || [])[0] === n.id && !resume[n.id]), q = ch ? `פרק ${ch.num} · ${ch.name}` : `"${n.title}"`;
     const soon = () => { const b = bridgeOf(defs.get(n.id)) || {}, id = b.char || n.giver; return ch && b.kind === 'call' && id ? `${q} — ${comms.charName(id)} ${CALLS_F.has(id) ? 'תתקשר' : 'יתקשר'} עוד מעט` : ''; };
-    if (n.state === 'rest') return `${q} — ${n.when}`;
     if (flowOn) {
       const fs = flow.state();
       if (n.state === 'ready' && n.call && fs && fs.id === n.id && !resume[n.id]) {
@@ -2165,7 +2159,6 @@ export function createEngine(ctx, story, acts) {
     startJob(id) {
       const def = side.defForJob(id);
       if (!def || M || cutting) return false; // באמצע מעבר של הסיפור — הוא קודם
-      if (eve()) { comms.notify(`העבודה תיפתח ${afterRest(ctx.clock.day)}`, { ms: 3500 }); return false; }
       return start(def.id, { def, force: true });
     },
   };
@@ -2185,8 +2178,15 @@ export function createEngine(ctx, story, acts) {
       left: leftSave(), amb: ambientSave(), // מה שהונח ונתלה, והפסטיבל שבכיכר
     };
   }
+  // סיפורי צד שהוצאו מהמשחק (ss_feast_*) ונשארו בשמירה: מתעלמים מהם, גם אם השמירה נעשתה באמצע אחד מהם
+  function known(s) {
+    const gone = (k) => String(k).startsWith('ss_feast_'), list = (a) => (Array.isArray(a) ? a.filter((k) => !gone(String(k).replace(/^offer:/, ''))) : a);
+    const obj = (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => !gone(k))) : o);
+    return { ...s, done: list(s.done), announced: list(s.announced), flags: obj(s.flags), resume: obj(s.resume), readyIn: obj(s.readyIn), later: Array.isArray(s.later) ? s.later.filter((x) => !(x && gone(x.owner))) : s.later };
+  }
   function load(s) {
     if (!s) return;
+    s = known(s);
     part('תפאורה', ambientReset);
     part('משטרה', () => policeBack(null));
     policeSync = true;

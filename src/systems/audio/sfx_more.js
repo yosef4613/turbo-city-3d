@@ -56,25 +56,6 @@ export const MORE_ONE = {
     [64, 60, 62, 55].forEach((m, i) => bell(c, lp, t + i * 0.72, mtof(m), 0.10 * v, 2.2));
     return bell(c, lp, t + 3.4, mtof(48), 0.15 * v, 3.6);
   },
-  /* שופר (ראש השנה): קול ארוך שעולה בסוף, ואחריו שלושה קצרים */
-  shofar(c, o, t, p) {
-    const v = V(p), bp = filt(c, 'bandpass', 900, 0.7, o);
-    const one = (t0, d, f0, f1) => { const g = env(c, bp, t0, 0.07, 0.3 * v, d, 0.18), lp = filt(c, 'lowpass', 1900, 1.2, g); for (const k of [1, 1.004]) { const q = osc(c, 'sawtooth', f0 * k * 0.96, t0, t0 + d + 0.35, lp); q.frequency.linearRampToValueAtTime(f0 * k, t0 + 0.09); q.frequency.setValueAtTime(f0 * k, t0 + d * 0.72); q.frequency.linearRampToValueAtTime(f1 * k, t0 + d); } noise(c, 'pink', t0, t0 + d, env(c, filt(c, 'bandpass', 1500, 1, o), t0, 0.05, 0.035 * v, d, 0.1)); };
-    one(t, 1.9, 392, 415); for (let i = 0; i < 3; i++) one(t + 2.4 + i * 0.62, 0.42, 392, 400);
-    return t + 4.8;
-  },
-  /* רעשן (פורים): שיניים על גלגל, מאט בסוף */
-  grogger(c, o, t, p) {
-    const v = V(p); let x = 0, d = 0.022; while (x < 1.1) { noise(c, 'white', t + x, t + x + 0.03, env(c, filt(c, 'bandpass', rr(1500, 2300), 3.5, o), t + x, 0.001, 0.8 * v, 0.003, 0.018)); x += d; if (x > 0.75) d *= 1.09; } return t + 1.3;
-  },
-  /* תזמורת הרחוב (פורים): קטע שמח קצר במקור, כלי נשיפה, בס ותוף */
-  streetTune(c, o, t, p) {
-    const v = V(p), b = 0.21, N = [62, 65, 69, 65, 70, 69, 67, 65, 64, 67, 70, 67, 69, 0, 69, 0, 62, 65, 69, 74, 72, 70, 69, 67, 65, 64, 65, 67, 62, 0, 62, 0], B = [38, 45, 43, 45, 38, 43, 45, 38];
-    N.forEach((m, i) => { if (m) brass(c, o, t + i * b, m, b * 0.62, 0.075 * v); });
-    B.forEach((m, i) => { const at = t + i * 4 * b; for (const k of [0, 2]) { const g = env(c, o, at + k * b, 0.008, 0.2 * v, 0.09, 0.2); osc(c, 'triangle', mtof(m + (k ? 7 : 0)), at + k * b, at + k * b + 0.35, g); } });
-    for (let i = 0; i < 16; i++) noise(c, 'white', t + i * 2 * b + b, t + i * 2 * b + b + 0.08, env(c, filt(c, 'highpass', 5200, 0.7, o), t + i * 2 * b + b, 0.001, 0.05 * v, 0.008, 0.04));
-    return t + N.length * b + 0.6;
-  },
   /* תקתוק המנגנון */
   clockTick(c, o, t, p) {
     noise(c, 'white', t, t + 0.05, env(c, filt(c, 'bandpass', 2100, 3, o), t, 0.001, 0.12 * V(p), 0.004, 0.02));

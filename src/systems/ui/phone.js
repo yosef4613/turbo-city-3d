@@ -22,7 +22,6 @@ export const APPS = [
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
   { id: 'radio', name: 'רדיו', icon: 'radio', c: '#ff5a5f' },
   { id: 'news', name: 'חדשות', icon: 'mic', c: '#d8402f' }, // apps/news.js: מה שקרה בעיר, תוצאות ושיאים
-  { id: 'calendar', name: 'לוח שנה', icon: 'calendar', c: '#c9862e' }, // r8-chagim: התאריך העברי והחגים (apps/calendar.js)
   { id: 'weather', name: 'מזג אוויר', icon: 'sunny', c: '#3b8fd9', when: (U) => !!U.api('render', 'season') }, // apps/weather.js: התחזית והעונה (r8-seasons)
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
@@ -166,7 +165,7 @@ export function createPhone(U) {
         h('div', { class: 'ph-hero' },
           h('div', { class: 't', text: t.label }),
           h('div', { class: 'wx', title: 'התחזית', on: { click: () => openApp('weather') } }, weatherEl(t.weather, t.night, 38), h('div', { text: WEATHER_NAME[t.weather] || '' })),
-          h('div', { class: 'd', text: `${t.dayName}, ${t.date} · ` + (t.district || 'טורבו סיטי') }),
+          h('div', { class: 'd', text: t.dayName + ' · ' + (t.district || 'טורבו סיטי') }),
           h('div', { class: 'm' }, h('span', { text: 'בחשבון' }), h('b', { dir: 'ltr', text: fmtMoney(money) }))),
         grid,
         h('div', { class: 'ph-hint', text: 'חצים · F — פתיחה · Backspace — חזרה · E — סגירה' }),

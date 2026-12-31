@@ -24,7 +24,7 @@ export function createSideStories(E, defs, h) {
 
   const hoursOk = (d) => { const q = d.start.hours; if (!q) return true; const x = h.tod(); return q[0] <= q[1] ? x >= q[0] && x < q[1] : x >= q[0] || x < q[1]; };
   let ready = false; // הקוד של הסיפורים נטען (lazy.js)
-  const open = (d) => ready && !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || (hoursOk(d) && !(h.eve && h.eve()))); // ערב שבת או חג: אחריהם
+  const open = (d) => ready && !h.isDone(d.id) && (d.start.after || []).every((a) => h.isDone(a)) && condOk(d.start.if) && (h.resumeAt(d.id) != null || hoursOk(d));
   const startSpot = (d) => { if (!spots.has(d.id)) spots.set(d.id, fixedSpot(E, d.start.at)); return spots.get(d.id); };
   // המקום של שלב: שם ממשיכים סיפור שהושהה
   // שלב בתוך מבנה — הדלת שלו; שלב בלי מקום — המקום האחרון שלפניו (שם עצרו), לא של השלב הבא
@@ -44,7 +44,7 @@ export function createSideStories(E, defs, h) {
       if (!open(d)) continue;
       const i = h.resumeAt(d.id), at = i != null ? stepAt(d, i) : d.start.at, q = typeof at === 'string' ? E.place(at, 'road') : at;
       if (!q || !Number.isFinite(q.x)) continue;
-      out.push({ d, at, resume: i != null, dist: Math.hypot(q.x - p.x, q.z - p.z) - (i != null ? 5000 : d.start.feast ? 4000 : 0) }); // מה שכבר התחילו — קודם, ואחריו משימת החג של עכשיו
+      out.push({ d, at, resume: i != null, dist: Math.hypot(q.x - p.x, q.z - p.z) - (i != null ? 5000 : 0) }); // מה שכבר התחילו — קודם
     }
     out.sort((a, b) => a.dist - b.dist);
     // מי שעומדים מולו לא נעלם מהרשימה כשסיפור אחר מתקרב

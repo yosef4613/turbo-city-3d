@@ -696,7 +696,6 @@ function buildOne(b, env) {
     }
   }
   // r4: עמודות מרפסות בולטות (שיכונים ומרינה) — על הגוש התחתון, מקומה א׳ ועד ראשו
-  const balcTop = []; // ראש כל עמודת מרפסות: [x, z, כיוון הקיר, גובה, רוחב, עומק] — לסוכות (feasts)
   if (A.balc && kind === K.PUNCHED) {
     const y1 = y0 + (groundH || st.flH), nf0 = Math.floor((midTop - y1 + 0.3) / st.flH), yt = y1 + nf0 * st.flH;
     const bp = [K.LOGGIA, seed + 71, st.flH, (ex % 80) + 10], dep = b.style === 'white' ? 1.5 : 1.35;
@@ -712,7 +711,7 @@ function buildOne(b, env) {
       else {
         const w = Math.min(5.2, L * (L > 16 ? 0.26 : 0.36)) / L;
         const cen = L > 24 ? [0.16, 0.5, 0.84] : L > 12 ? [0.24, 0.76] : [ROLL(b.id, 12) < 0.5 ? 0.3 : 0.7];
-        for (const t of cen) { balconyStack([g, gf], a, c, t - w / 2, t + w / 2, y1, yt, dep, bc, bp, 5); balcTop.push([a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, (c[0] - a[0]) / L, (c[1] - a[1]) / L, yt, w * L, dep]); }
+        for (const t of cen) balconyStack([g, gf], a, c, t - w / 2, t + w / 2, y1, yt, dep, bc, bp, 5);
       }
     }
   }
@@ -804,8 +803,6 @@ function buildOne(b, env) {
   // פרטים קרובים
   const info = { b, ring, cx, cz, y0, top, roof, roofTop, lantern, st, base, seed, shop: store, streetWall, pal, ringTop, wallTop: midTop, groundH, A, stair, bestD, eave, roofY };
   env.detail(cx, cz, (dg) => details(dg, info, env));
-  // r8-chagim: תיאור קצר של החזית לרחוב — לקישוטי החגים (feasts/): חלונות, דלת וראשי מרפסות
-  if (env.facades && streetWall >= 0) env.facades.push({ id: b.id, a: ring[streetWall], c: ring[(streetWall + 1) % n], y0, gH: groundH, flH: st.flH, bay: st.bay, floors: Math.floor((midTop - y0 - groundH) / st.flH + 0.05), kind, style: b.style, use: b.use, district: b.district, store: !!store, pilotis: !!A.pilotis, stair: !!A.stair, road: bestD, tops: balcTop });
   // שלט מותג (מכונה 17 — שלט אמיתי לכל חנות; לא נוגעים)
   if (shop && streetWall >= 0) {
     const a = ring[streetWall], c = ring[(streetWall + 1) % n];

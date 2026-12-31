@@ -39,7 +39,7 @@ try {
     const errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low' + (s.start.feast ? '&feast=' + s.start.feast : '') + '&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
+    await page.goto(server.url + '?test&nosave&nomenu&rstill&quality=low&rq=low&tod=' + (arg('tod') || (s.start.hours ? s.start.hours[0] + 2 : 11)));
     await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 180000 });
     await page.addStyleTag({ content: '.mbrief{display:none!important}' });
     if (LISTEN) await page.evaluate(() => { const T = window.__TC3D, U = T.api('ui'), f = U.subtitle; window.__heard = []; U.subtitle = (who, text, ms, ...r) => { if (text) window.__heard.push({ t: T.state().tick / 60, who: String(who || ''), text, ms, seen: null }); const q = f.call(U, who, text, ms, ...r); if (text) { const e = document.querySelector('.tcui .subs'); window.__heard.at(-1).seen = !!e && e.textContent.includes(text); } return q; }; });

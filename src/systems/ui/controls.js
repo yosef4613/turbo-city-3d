@@ -112,7 +112,6 @@ export function settingsSections(U) {
     const ms = slider(S.get('mouseSensitivity') || 1, { min: 0.3, max: 2.5, step: 0.1, fmt: (v) => '×' + v.toFixed(1), onChange: (v) => set('mouseSensitivity', v) });
     const inv = toggle(!!S.get('invertY'), (v) => set('invertY', v));
     const un = seg([['kmh', 'קמ"ש'], ['mph', 'מייל לשעה']], S.get('speedUnit') || 'kmh', (v) => set('speedUnit', v));
-    const cl = seg([['game', 'עם ימי המשחק'], ['real', 'התאריך של היום']], S.get('calendar') === 'real' ? 'real' : 'game', (v) => set('calendar', v));
     const ic = seg([['behind', 'מאחור'], ['first', 'גוף ראשון']], S.get('interiorCam') === 'first' ? 'first' : 'behind', (v) => set('interiorCam', v));
     return [
       h('h3', { text: 'שליטה' }), h('p', { text: 'העכבר מסובב את המצלמה סביב הרכב.' }),
@@ -120,7 +119,6 @@ export function settingsSections(U) {
       row('היפוך ציר אנכי', null, [inv.el], null, () => inv.flip()),
       row('יחידות מהירות', null, [un.el], (d) => un.nudge(-d)),
       row('מצלמה בפנים', 'בבית, בטרמינל ובמבנים: מאחור — רואים את יוסף · C מחליף', [ic.el], (d) => ic.nudge(-d)),
-      row('לוח השנה', 'התאריך העברי והחגים בעיר', [cl.el], (d) => cl.nudge(-d)),
     ];
   };
   const keycaps = (a, b) => h('div', { class: 'kc' }, ...a.map((k) => h('span', { class: 'keycap', text: k })), b ? h('span', { class: 'or', text: ' / ' }) : null, ...(b || []).map((k) => h('span', { class: 'keycap', text: k })));

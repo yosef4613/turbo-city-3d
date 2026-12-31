@@ -2,7 +2,7 @@
 import './apps.css';
 import { KINDS } from '../news.js';
 
-const PIC = { story: 'newspage', race: 'flag', fish: 'fish', biz: 'store', port: 'ship', weather: 'wind', police: 'cop', home: 'home8', feast: 'newspage' };
+const PIC = { story: 'newspage', race: 'flag', fish: 'fish', biz: 'store', port: 'ship', weather: 'wind', police: 'cop', home: 'home8' };
 export default function create(K) {
   const { U, h, empty, pic, num } = K, S = { tab: 'all', fresh: 0 };
   const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'news'; };

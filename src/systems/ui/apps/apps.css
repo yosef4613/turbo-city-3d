@@ -210,17 +210,6 @@
 .tcui .nw-tx p { margin: 2px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; line-height: 1.35; }
 .tcui button.rd-row { width: 100%; border: 1px solid transparent; font: inherit; color: inherit; text-align: right; cursor: pointer; outline: none; }
 .tcui button.rd-row.focus { border-color: var(--tc-gold); }
-
-/* לוח שנה (r8-chagim) */
-.tcui .cal-now { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; margin-bottom: 10px; border-radius: 14px; background: linear-gradient(160deg, rgba(201, 134, 46, 0.34), rgba(98, 200, 244, 0.12)); }
-.tcui .cal-now b { font-size: var(--tc-fs-xl); font-weight: 800; }
-.tcui .cal-now span { color: var(--tc-mut); font-size: var(--tc-fs-sm); }
-.tcui .cal-feast b { color: var(--tc-gold); font-size: var(--tc-fs-md); }
-.tcui .cal-feast p { margin: 6px 0; line-height: 1.45; }
-.tcui .cal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
-.tcui .cal-row b { display: block; }
-.tcui .cal-row small, .tcui .cal-note { color: var(--tc-mut); font-size: max(13px, var(--tc-min)); }
-.tcui .cal-note { display: block; margin-top: 8px; }
 /* מזג האוויר (apps/weather.js) */
 .tcui .wt-now { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 14px; }
 .tcui .wt-deg { font-size: 44px; line-height: 1; }

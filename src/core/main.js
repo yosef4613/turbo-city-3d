@@ -9,7 +9,6 @@
 import '../ui/theme.css';
 import { createBus } from './bus.js';
 import { createClock } from './clock.js';
-import { fromCivil } from '../shared/hebcal.js';
 import { createStorage } from './storage.js';
 import { createSettings } from './settings.js';
 import { createInput } from './input.js';
@@ -106,11 +105,7 @@ async function boot() {
   const storage = createStorage({ memoryOnly: !PERSIST });
   const settings = createSettings(storage, bus);
   const tod = params.has('tod') ? Number(params.get('tod')) : 17;
-  // r8-chagim: התאריך של היום ללוח העברי (shared/calendar.js). בבדיקות — רק עם ‎?today=2026-12-08
-  const today = () => { const p = params.get('today'), d = p ? new Date(p + 'T12:00:00') : new Date(); return fromCivil(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
-  const clock = createClock(bus, { tod, scale: settings.get('timeScale'), today: TEST && !params.has('today') ? null : today, real: () => settings.get('calendar') === 'real' });
-  if (params.has('feast')) clock.jumpToFeast(params.get('feast')); // ‎?feast=purim — מתחילים בהכנות לחג (בדיקות וצילומים)
-  bus.on('settings:changed', (e) => { if (e && (e.key === 'calendar' || e.key === '*')) clock.setRealDate(settings.get('calendar') === 'real'); });
+  const clock = createClock(bus, { tod, scale: settings.get('timeScale') });
   const input = createInput(window);
   const data = createData('./data/');
   const rngHub = createRngHub(SEED);
