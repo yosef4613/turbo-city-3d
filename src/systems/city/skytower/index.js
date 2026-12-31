@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { Geo, col, mixCol } from '../geo.js';
 import { K, U } from '../materials.js';
 import { GRID_U } from '../../../shared/grid.js';
+import { createKeys } from './keys.js';
 import { normRing, wall, flatPoly, offsetRing } from '../buildings.js';
 import { FONT, brandFor } from '../brands.js';
 import { typeOfBrand } from '../street/types.js';
@@ -418,6 +419,7 @@ export function withSkytower(lm, { world, env, ctx }) {
 
   // ---------- המזרקות והמופע ----------
   safe('show', () => createShow({ ctx, G0, WY }));
+  safe('keys', () => createKeys({ ctx, show: parts.show, G0: env.H })); // r9: ארבעה מקשים שמנגנים את המזרקות
 
   // ---------- שלב 2: בנייני הציון הנוספים (extras.js) ----------
   let extras = null;
@@ -499,6 +501,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   }
   lm.step = function (dt) {
     if (prevStep) prevStep.call(lm, dt);
+    if (parts.keys) { try { parts.keys.step(dt); } catch (e) { warn('המקשים — ' + (e && e.message)); parts.keys = null; } }
     if (!IN.ctl && !IN.loading) { try { stepOut(dt); } catch (e) { warn('הדלת — ' + (e && e.message)); } }
     if (IN.ctl) { try { IN.ctl.step(dt); front.set(0, IN.ctl ? IN.ctl.doorAmount() : 0); } catch (e) { warn('הפנים — ' + (e && e.message)); } }
   };
@@ -532,7 +535,7 @@ export function withSkytower(lm, { world, env, ctx }) {
       if (c && c.isPerspectiveCamera && cv) parts.beacon.uPx.value = (k * (render.sceneHeight ? render.sceneHeight() : cv.height)) / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     }
     if (parts.show && parts.show.frame) {
-      parts.show.frame(night, t, cam, d);
+      parts.show.frame(night, t, cam, d); if (parts.keys) parts.keys.frame();
       if (parts.water && parts.water.mat) { const s = parts.show.glow(); parts.water.mat.uniforms.uShow.value.set(s.x, s.y, s.z, s.w); parts.water.mat.uniforms.uShowCol.value.copy(s.col); }
     }
   };
@@ -548,6 +551,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     sill: () => ({ x: sill[0], z: sill[1], out: outN.slice(), open: doorIn.amount }),
     info: () => ({ x: tx, z: tz, ground: G0, height: SKY.H, top: parts.skytower && parts.skytower.top, lake: toWorld(0, 30), view: toWorld(SKY.view[0], SKY.view[1]), heading: headingOf(0, -1), parts: [...done].filter((n) => /^!?(skytower|souk|skylobby|lake|water|beacon|show|impostor|twins|dome|wheel|sail|expo)$/.test(n)), far: far.on, extras: extras ? extras.state() : null }),
     show: () => (parts.show && parts.show.state ? parts.show.state() : null),
+    keys: () => parts.keys || null, killShow: () => parts.show && parts.show.kill(), hushShow: (sec) => parts.show && parts.show.hush(sec),
     startShow: (delay) => (parts.show && parts.show.start ? parts.show.start(delay) : false),
     jets: () => (parts.show && parts.show.mesh) || null, // לבדיקות (מחיר הציור של הסילונים)
   };

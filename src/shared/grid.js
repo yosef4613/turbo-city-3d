@@ -46,7 +46,7 @@ float gridPw(vec2 p){
 // ---------- הבקר ----------
 const P = GRID_U.uGrid.value;
 const run = new Map(); // רובע → {to, v}
-let owner = null;
+let owner = null, loose = 0;
 const fr = (v) => v - Math.floor(v);
 function blockOn(p, x, z) { // כמו השיידר, למה שמואר מ-JS
   if (p <= 0) return 0; if (p >= 1) return 1;
@@ -68,9 +68,13 @@ export const GRID = {
     if (sec > 0) run.set(i, { to, v: (to - P[i]) / sec }); else { P[i] = to; run.delete(i); }
   },
   all(to, sec = 0, who = owner) { for (let i = 0; i < P.length; i++) GRID.set(i, to, sec, who); },
+  /** הבמה שהחשיכה נגמרה: אם אף אחד לא מחזיק שוב תוך שנייה (השלב הבא), החשמל חוזר. גם כישלון, ביטול וטעינה עוברים כאן */
+  release(who) { if (owner === who && !loose) loose = 1; },
+  hold(who) { owner = who; loose = 0; },
   /** החשמל חוזר לכל העיר מיד. who — רק אם הוא זה שהחשיך */
-  reset(who) { if (who && owner && who !== owner) return; owner = null; run.clear(); P.fill(1); GRID_U.uGridOn.value = 0; },
+  reset(who) { if (who && owner && who !== owner) return; owner = null; loose = 0; run.clear(); P.fill(1); GRID_U.uGridOn.value = 0; },
   step(dt) {
+    if (loose > 0 && (loose -= dt) <= 0) { GRID.reset(); return; }
     if (!run.size) return;
     for (const [i, r] of run) { P[i] += r.v * dt; if ((r.to - P[i]) * r.v <= 0) { P[i] = r.to; run.delete(i); } }
     if (!run.size && P.every((v) => v >= 1)) GRID.reset();
