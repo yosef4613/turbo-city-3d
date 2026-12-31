@@ -1193,7 +1193,7 @@ export function createEngine(ctx, story, acts) {
     for (const u of api('vehicles').list()) if (u.id !== vid) busy.push(u);
     const pose = freePark(q, busy);
     if (usableCar(v)) api('vehicles').teleport(vid, pose);
-    else { v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', type: 'oldpickup' })); if (!v) return; }
+    else { v = vehicle(spawnVehicle('_wait', pose, { driver: 'none', type: 'pickup_old' })); if (!v) return; }
     clearParking([pose], 5);
     lastCar = v.id;
   }

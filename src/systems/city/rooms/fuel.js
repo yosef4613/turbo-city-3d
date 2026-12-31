@@ -4,6 +4,7 @@
 // ובזמן הריהוט (אחרי שהמרפסת כבר לא נבנתה) חוזרת להיות פתח, כדי שאפשר יהיה לצאת דרכה.
 // רחבת המשאבות שמעבר לו היא תפאורה (z>0), והעיר שברקע מצוירת בחומר החלונות של הערכה, לפי שעת המשחק.
 // מחירים מהמשחק הקודם (SHOP_CATALOG): קפה נהג 22, ארוחת נהג 35, מים 18, חטיף 12, ערכת תיקון 180, מיכל דלק 120.
+import { paintCar } from '../street/car_picture.js';
 import { m, KIND } from './kit_mat.js';
 import { FUEL_BIZ, fuelLook, furnishFuel } from './biz_fuel.js';
 import { dealAction } from './biz_common.js';
@@ -38,9 +39,10 @@ const menuBoard = (n) => (g, w, h) => {
 const truckPhoto = (g, w, h) => {
   const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#e9c58a'); sky.addColorStop(1, '#f6e4bd'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
   g.fillStyle = '#9a7a52'; g.fillRect(0, h * 0.72, w, h);
-  g.fillStyle = '#3f6f8f'; g.beginPath(); g.moveTo(w * 0.14, h * 0.68); g.lineTo(w * 0.14, h * 0.48); g.lineTo(w * 0.52, h * 0.48); g.lineTo(w * 0.52, h * 0.28); g.lineTo(w * 0.69, h * 0.28); g.lineTo(w * 0.76, h * 0.48); g.lineTo(w * 0.88, h * 0.52); g.lineTo(w * 0.88, h * 0.68); g.fill();
-  g.fillStyle = '#d5e6ee'; g.fillRect(w * 0.55, h * 0.32, w * 0.13, h * 0.14);
-  for (const x of [0.27, 0.74]) { g.fillStyle = '#1d1f22'; g.beginPath(); g.arc(w * x, h * 0.69, h * 0.11, 0, 6.3); g.fill(); g.fillStyle = '#d9d4c6'; g.beginPath(); g.arc(w * x, h * 0.69, h * 0.045, 0, 6.3); g.fill(); }
+  // הטנדר עצמו: הדגם שנוסעים בו (pickup_old), כמעט מהצד
+  const m = w / 6.6, V = (x, y, z) => [w * 0.5 + x * m, h * 0.8 - y * m - z * m * 0.12, 0.12 * y - z];
+  g.fillStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.ellipse(w * 0.5, h * 0.79, w * 0.42, h * 0.04, 0, 0, 7); g.fill();
+  paintCar(g, 'pickup_old', '#2f6fb0', V, { yaw: -1.25, eye: [0, 6, -40], warm: [1.1, 0.95, 0.78] });
   g.fillStyle = '#fffaf0'; g.fillRect(0, h * 0.85, w, h * 0.15); rtl(g, h * 0.1, '#4a3626', 700); g.fillText('הטנדר של זאב, שלושים שנה על הכביש', w / 2, h * 0.93, w * 0.94);
 };
 const trailMap = (g, w, h) => {

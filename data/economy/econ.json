@@ -298,6 +298,7 @@
   "list": [
    {
     "id": "oldpickup",
+    "type": "pickup_old",
     "q": "VH-GV-01",
     "name": "הטנדר הישן",
     "price": 0,

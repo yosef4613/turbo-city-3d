@@ -29,7 +29,7 @@ function trimOf(type, info, M) {
 const PLAIN = ['sedan', 'hatch', 'suv', 'sedan', 'minivan', 'hatch'];
 export function carType(color, o = {}) {
   if (o.type) return o.type;
-  if (o.kind === 'pickup') return o.old ? 'oldpickup' : 'pickup';
+  if (o.kind === 'pickup') return o.old ? 'pickup_old' : 'pickup';
   if (o.kind === 'van') return o.siren ? 'ambulance' : 'minivan';
   if (o.kind === 'tow') return 'tow';
   if (o.sport) return 'sport';
@@ -62,7 +62,8 @@ export function carSoup(type, color, o = {}) {
 }
 
 export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lod = 1, hood = false, map = null, decals = null } = {}) {
-  const info = carInfo(type), M = buildCar(info, lod), body = col(color), c = Math.cos(yaw) * s, sn = Math.sin(yaw) * s, c1 = Math.cos(yaw), s1 = Math.sin(yaw);
+  const info = carInfo(type); if (type === 'pickup_old' && s > 0.3) lod = 0; // הטנדר של זאב: הפנסים העגולים, הסבכה והכרום רק בפירוט המלא (רכב אחד לחדר)
+  const M = buildCar(info, lod), body = col(color), c = Math.cos(yaw) * s, sn = Math.sin(yaw) * s, c1 = Math.cos(yaw), s1 = Math.sin(yaw);
   const g0 = G.count;
   const put = (P, N, i, r, g, b, kind, ox = 0, oy = 0, oz = 0, flip = 1) => {
     const px = P[i * 3] * flip + ox, py = P[i * 3 + 1] + oy, pz = P[i * 3 + 2] * flip + oz, nx = N[i * 3] * flip, ny = N[i * 3 + 1], nz = N[i * 3 + 2] * flip;
@@ -70,8 +71,10 @@ export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lo
   };
   { // הגוף
     const A = M.shell.attributes, P = A.position.array, N = A.normal.array, C = A.aPaint.array, O = A.aAO && A.aAO.array, n = A.position.count;
-    for (let i = 0; i < n; i++) { const m = C[i * 4 + 3] > 0.5, o = O ? 0.35 + 0.65 * O[i] : 1; const r = m ? body[0] : C[i * 4], g = m ? body[1] : C[i * 4 + 1], b = m ? body[2] : C[i * 4 + 2]; put(P, N, i, r * o, g * o, b * o, m ? SURF.carpaint : r + g + b > 1.2 ? SURF.chrome : SURF.rubber); }
+    const worn = (info.ds.feat || []).includes('worn') ? col('#b9c4c6') : null; // הטנדר של זאב: הצבע שדהה בשמש, כמו בשיידר (materials.js)
+    for (let i = 0; i < n; i++) { const m = C[i * 4 + 3] > 0.5, o = O ? 0.35 + 0.65 * O[i] : 1, w = worn && m ? 0.22 + 0.37 * Math.max(0, Math.min(1, (N[i * 3 + 1] - 0.4) / 0.55)) : 0; const f = (j) => (m ? (w ? body[j] * (1 - w) + worn[j] * w : body[j]) : C[i * 4 + j]), r = f(0), g = f(1), b = f(2); put(P, N, i, r * o, g * o, b * o, m ? SURF.carpaint : r + g + b > 1.2 ? SURF.chrome : SURF.rubber); }
   }
+  if (!lod && M.detail) { const A = M.detail.attributes, P = A.position.array, N = A.normal.array, C = A.color.array, R = A.aMR.array, n = A.position.count; for (let i = 0; i < n; i++) put(P, N, i, C[i * 3], C[i * 3 + 1], C[i * 3 + 2], R[i * 2] > 0.4 ? SURF.chrome : SURF.rubber); } // סבכה, פגושים, תא וארגז — רק בפירוט המלא
   { const A = M.glass.attributes, P = A.position.array, N = A.normal.array, T = A.aTint && A.aTint.array, n = A.position.count; for (let i = 0; i < n; i++) { const lens = T && T[i] < 0.5, k = Math.max(0, Math.min(1, (P[i * 3 + 1] / info.h - 0.55) / 0.42)); put(P, N, i, lens ? 0.6 : 0.03 + 0.07 * k, lens ? 0.62 : 0.045 + 0.1 * k, lens ? 0.62 : 0.06 + 0.13 * k, SURF.glass); } }
   if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array.map((g) => g % 100), pn = Math.floor(Math.abs(x * 7.3 + z * 3.1)) % 40, n = A.position.count; for (let i = 0; i < n; i++) {
     // כיתוב (קבוצה 10) ולוחיות — טקסטורה מאטלס הלוחיות, לא צבע: נאספים ל-decals {P, N, UV}. בלי decals — הלוחית צהובה חלקה, והכיתוב מדולג
