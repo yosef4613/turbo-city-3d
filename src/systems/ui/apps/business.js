@@ -85,11 +85,11 @@ export default function create(K) {
     const near = branches(b).find((q) => !q.mine);
     if (!near) return [];
     const offer = (what, icon, title, sub, D) => {
-      const on = armed === 'buy:' + b.id + ':' + what;
+      const on = armed === 'buy:' + b.id + ':' + what, lock = !!D.reason && D.reason !== 'אין מספיק כסף'; // נעול: מתי נפתח, בשורה משלו (ליד המחיר המשפט דחס את השם לטור של אות)
       return h('button', { class: 'bz-offer tc-interactive' + (what === 'all' ? '' : ' bz-buy') + (D.reason ? ' off' : '') + (on ? ' armed' : ''), data: { nav: '1', id: 'buy_' + (what === 'all' ? 'all' : 'one'), offer: what === 'all' ? 'all' : 'one' }, on: { click: () => buyBranch(b, what, D) } },
         iconEl(icon, 30, D.reason ? tok['tc-mut'] : tok['tc-gold']),
-        h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דקות אמיתיות')),
-        h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? יישארו ' + fmtMoney(money() - D.price) : D.reason && D.reason.startsWith('נפתח') ? D.reason : D.reason ? 'חסר כסף' : 'לקנות' })));
+        h('span', { class: 'bz-tx' }, h('b', { text: title }), h('small', { text: sub }), lock ? h('small', { class: 'bz-why' }, iconEl('lock', 13, tok['tc-warn']), D.reason) : h('small', { class: 'bz-gain' }, 'עוד ', mny(D.add), ' לשעה · חוזר תוך ', num(D.back), ' דקות אמיתיות')),
+        h('span', { class: 'bz-offer-p' }, D.price < D.sum ? h('s', {}, mny(D.sum)) : null, h('b', {}, mny(D.price)), h('small', { text: on ? 'בטוח? יישארו ' + fmtMoney(money() - D.price) : !D.reason ? 'לקנות' : lock ? 'עוד לא נפתח' : 'חסר כסף' })));
     };
     const one = U.api('economy', 'branchDeal', b.id, near.bid), all = U.api('economy', 'branchDeal', b.id, 'all');
     return [h('div', { class: 'bz-offers' }, offer(near.bid, 'pin', 'הסניף הקרוב', placeOf(near).street + ' · ' + far(near.d), one),

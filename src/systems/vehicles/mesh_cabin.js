@@ -49,7 +49,7 @@ const PALS = {
 const PAL_OF = {
   luxury: 'lux', limo: 'lux', gt: 'lux', luxsuv: 'light', exec: 'tan', cabrio: 'tan', ev: 'light', evsuv: 'light', evhatch: 'light', sport: 'sport', wedge: 'sport', comet: 'sport', midengine: 'sport',
   rearsport: 'sport', superv8: 'sport', superv12: 'sport', superspider: 'tan', hyperev: 'sport', cyber: 'light', vision: 'sport', monster: 'work', sixsix: 'tan', buggy: 'sport', celest: 'light', evsport: 'light', sportsuv: 'sport', grandcoupe: 'tan', grandsuv: 'light', flagship: 'lux',
-  muscle: 'sport', roadster: 'sport', hothatch: 'sport', sportsedan: 'sport', oldpickup: 'old', bus: 'bus', truck: 'work', firetruck: 'work', pumper: 'work', lighttruck: 'work', heavytow: 'work', tow: 'work',
+  muscle: 'sport', roadster: 'sport', hothatch: 'sport', sportsedan: 'sport', oldpickup: 'old', pickup_old: 'old', bus: 'bus', truck: 'work', firetruck: 'work', pumper: 'work', lighttruck: 'work', heavytow: 'work', tow: 'work',
   ambulance: 'work', boxamb: 'work', cargovan: 'work', delivan: 'work', servicevan: 'work', longvan: 'work', maint: 'work', workpickup: 'work', pickup: 'work', police: 'blue', policesuv: 'blue', taxi: 'def', taximpv: 'def',
   sedan: 'tan', suv: 'def', jeepopen: 'tan', jeep: 'tan',
 };
@@ -1083,7 +1083,7 @@ export function buildCabin(S, info, B) {
   if (!S || !info || !info.d || !B || !B.detail || !B.shell) return;
   const dm = info.d, D = B.detail, L = S.L, id = info.base || info.id;
   const sp = space(S, info);
-  const fam = PAL_OF[id] || (info.kind === 'truck' ? 'work' : FAM[hash(id + ':int') % FAM.length]);
+  const fam = PAL_OF[info.id] || PAL_OF[id] || (info.kind === 'truck' ? 'work' : FAM[hash(id + ':int') % FAM.length]);
   const pal = PALS[fam];
   const rig = makeRig(S, info, sp);
   const bus = info.kind === 'bus', truckish = info.kind === 'truck' || id === 'ambulance' || id === 'boxamb';

@@ -81,6 +81,7 @@ function inView(p, info) {
   return _frus.intersectsSphere(_sph);
 }
 
+const ZEEV = '#2f6fb0';
 export default function create() {
   let ctx = null;
   let nextId = 1;
@@ -564,6 +565,7 @@ export default function create() {
 
   function spawn(type, pose = {}, opts = {}) {
     let id0 = resolveType(type) || 'sedan';
+    if (id0 === 'pickup' && colorHex(opts.color) === ZEEV) id0 = 'pickup_old'; // שמירה מלפני 3.5: הטנדר של זאב נשמר כ-pickup בצבע שלו (הצבע הזה לא קיים בטנדר הרגיל)
     const info = mkInfo(id0);
     const id = 'v' + nextId++;
     const color = colorHex(opts.color) || (info.colors.length === 1 ? info.colors[0] : colorRng.pick(info.colors));

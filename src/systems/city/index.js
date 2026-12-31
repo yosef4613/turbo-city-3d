@@ -667,7 +667,7 @@ export default function create() {
     bikeRacks: () => (props && props.bikeRacks ? props.bikeRacks.list() : []),
     parkedCars: () => (props && props.parked ? { ...props.parked.count(), ...props.parked.st } : null),
     // מה עומד ברחוב (לבדיקות — tests/city/door_strips.mjs): עמודים, מדחנים, ספסלים, פחים, תמרורים… ועצים
-    streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r, y: b.y, ang: b.ang, poles: b.poles })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]) }),
+    streetItems: () => ({ moved: props ? props.doorMoves : [], items: props ? props.breakables.map((b) => ({ id: b.id, kind: b.kind, x: b.x, z: b.z, r: b.r, y: b.y, ang: b.ang, poles: b.poles })) : [], trees: ((world && world.props && world.props.trees) || []).map((t) => [t[0], t[1], t[2]]), billboards: ((world && world.props && world.props.billboards) || []).map((t) => [t.x, t.z]), namePoles: lm && lm.brands && lm.brands.poles ? lm.brands.poles() : [] }),
     parkedLook: (x, z, r) => (props && props.parked && props.parked.look ? props.parked.look(x, z, r) : null),
     // הרכב הזה נשמר כאן (street/left.js) — player לא שומר אותו פעם שנייה
     leftHas: (vid) => !!left && left.list().some((e) => e.vid === vid),

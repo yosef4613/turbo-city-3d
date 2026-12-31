@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { PLACES } from '../../../../quarry/brands/places.js';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { builder, setQuadUV } from './geom.js';
+import { besideOpening } from '../../../shared/openings.js';
 import { poolCell, POOL_N, flatCell, flatPt } from './cells.js';
 import { say } from './text.js';
 
@@ -76,6 +77,7 @@ export function buildStreets({ world, env, atlas }) {
     let x = a.px + rx * off + a.tx * 1.2, z = a.pz + rz * off + a.tz * 1.2;
     // (r7-roads) בצומת אלכסוני הפינה נופלת על הרחוב השני — מחפשים פינה פנויה
     if (onRoad(env, x, z, 0.3)) [x, z] = offRoad(env, x, z, 0.5, 12);
+    [x, z] = besideOpening(x, z, 1.2); // לא באמצע פתח שאוטובוסים נכנסים בו (r9-depots)
     poles.push({ j, x, z, y: env.H(x, z) + 0.1 + (qa.sw > 0 ? 0.15 : 0), dist: env.district ? env.district(x, z) : null,
       ta: [a.tx, a.tz], tb: k2 >= 0 ? [L[k2].tx, L[k2].tz] : null, s1: names[0] || null, s2: k2 >= 0 ? names[k2] : null, place: null, district: null });
   }

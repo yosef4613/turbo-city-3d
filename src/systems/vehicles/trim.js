@@ -33,6 +33,7 @@ const A = {
 };
 const paint = { c: [1, 1, 1], m: 1 };
 const fixed = (c) => ({ c: typeof c === 'string' ? lin(c) : c, m: 0 });
+const L_HEAD_OLD = { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }; // פנס ישן: זכוכית בהירה על מחזיר כרום
 const L_HEAD = { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }; // עדשת הקרנה: זכוכית כהה מבריקה (דולקת — לבנה)
 const L_DRL = { c: lin('#e9eef2'), mr: [0, 0.25], g: LG.head };
 const L_TAIL = { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail };
@@ -408,8 +409,8 @@ export function carTrim(S, info, B, glows, sf) {
         const lift = (ds.lamp || {}).lift != null ? ds.lamp.lift : nuFace ? (round1 && ds.face.g ? 0.024 : 0.012) : 0; // דיסקה ישרה על פח מעוגל: מעט החוצה, שלא תיבלע
         const at = (o) => [p[0] + n[0] * (o + lift), p[1] + n[1] * (o + lift), p[2] + n[2] * (o + lift)];
         disc(B.detail, at(0.003), n, rr * 1.18, chromeRing ? A.chrome : A.gloss, sg, rr * 0.97); // טבעת (כרום / שחור)
-        disc(B.detail, at(0.0025), n, rr * 0.98, A.housing, sg, rr * 0.55); // קערת המחזיר
-        disc(B.lights, at(0.006), n, rr * 0.55, L_HEAD, Math.min(16, sg)); // הנורה / עדשה
+        disc(B.detail, at(0.0025), n, rr * 0.98, feat.has('worn') ? A.chrome : A.housing, sg, rr * 0.55); // קערת המחזיר
+        disc(B.lights, at(0.006), n, rr * (feat.has('worn') ? 0.84 : 0.55), feat.has('worn') ? L_HEAD_OLD : L_HEAD, Math.min(16, sg)); // הנורה / עדשה
         disc(B.lights, at(0.005), n, rr * 0.95, L_DRL, sg, rr * 0.86); // טבעת אור יום
         disc(B.glass, at(0.012), n, rr * 1.0, COVER, sg); // כיסוי שקוף
         if (nuFace && (ds.lamp || {}).ring !== 0) disc(B.lights, at(0.0068), n, rr * 0.8, amberL(sx), Math.min(16, sg), rr * 0.7); // איתות: טבעת ענבר בתוך הפנס
@@ -1001,6 +1002,7 @@ function magenDavid(B, at, r, off, n) {
 export function liveryBands(S, info) {
   const dm = info.d, b = dm.belt, h = S.L / 2, lv = info.livery, gc = dm.gc, A0 = -99, Z = 99;
   const at = (y0, y1, c, mode = 0, z0 = A0, z1 = Z) => ({ y0, y1, z0, z1, c, mode });
+  if ((info.ds.feat || []).includes('worn')) { const q = doorPlan(S, info), r = q && (q.rear || q.front); return [at(0, 9, '#b9c4c6', 0.45), ...(r ? [at(r.y0 + 0.01, b - 0.005, '#8fa6a0', 0.15, r.c0 - h + 0.012, Math.min(r.c1, S.dB - S.ra * 0.75) - h)] : []), at(gc, b + 0.1, '#6a4a35', 0.35)]; } // הטנדר של זאב
   if (info.ds.bands) return info.ds.bands.map((q) => at(...q)); // looks_b.js: פסים לפי הדגם
   if (S.nu && !lv) { // הגוף החדש: חלק תחתון כהה ונקי מסביב; nu.bump — פגוש כהה גבוה מלפנים ומאחור (עד קשת הגלגל)
     const N = S.nu, y = gc + (N.sill != null ? N.sill : (info.ds.feat || []).includes('cladding') ? 0.15 : 0.075), dark = '#1a1c1f', out = [at(gc - 0.2, y, dark)];
