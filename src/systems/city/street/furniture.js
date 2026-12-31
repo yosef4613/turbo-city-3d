@@ -16,6 +16,7 @@ import { KINDS, partsOf } from './furniture_kinds.js';
 import { BIKE_COLORS, bikePart } from './parked_kinds.js';
 import { T, typeOfBrand } from './types.js';
 import { inStrip, shopDoors, BIG } from './door_clear.js';
+import { SHULS, inLot } from '../../../shared/shuls.js';
 import { mallFurniture } from '../../../shared/mall_grounds.js';
 import { hospitalFurniture } from '../../../shared/hospital_grounds.js';
 
@@ -136,6 +137,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
   const freePt = (x, z, r, gap, pass) => {
     if (occ.hit(x, z, r, gap)) return false;
     if (openingAt(x, z, r + 0.4)) return false;
+    for (const s of SHULS) if (Math.abs(x - s.O[0]) < 45 && Math.abs(z - s.O[1]) < 45 && inLot(s, x, z, r - 0.1)) return false; // המגרש והחומה של בית כנסת או ישיבה
     for (const p of pois.at(x, z)) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return false;
     for (const s of segs.at(x, z)) {
       const t = ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2;
