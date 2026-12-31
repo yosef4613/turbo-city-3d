@@ -758,7 +758,7 @@ export function carTrim(S, info, B, glows, sf) {
   }
   if (kind === 'car' && !info.cabOnly && !(S.nu && (S.nu.y0 || S.nu.liner || S.nu.trap))) archLips(S, info, B, sf);
   // מגבים על בסיס השמשה
-  if (S.k1 - S.k0 > 0.15) {
+  if (S.k1 - S.k0 > 0.15 && !(ds.own && ds.own.wipers)) { // own.wipers — מגבים ב-looks_b_2.js
     const d = S.k0 + 0.03;
     for (const [x0, x1] of [[-W * 0.36, -0.02], [W * 0.06, W * 0.4]]) {
       patch(B.detail, (u, v) => { const x = lerp(x0, x1, u); const dd = d + 0.03 * Math.abs(u - 0.15) + v * (ds.cab && ds.cab.own ? 0.006 : 0.016); return T(dd, x); }, 6, 1, 0.012, A.gloss, UP);

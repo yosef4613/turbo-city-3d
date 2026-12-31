@@ -139,7 +139,7 @@ const G2 = {
 // ---- קבוצה 3: משאיות קלות — lighttruck, turbo_light, turbo_flatbed, tow, turbo_tow ----
 // ==================================================================================================================
 const g3cab = (x) => ({ cab: 2, hp: 1.3, rE: 0.05, rake: 0.02, liftF: 0.04, waist: 0, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.012, haunch: 0 }, kick: 0, arcF: 0.03, arcFt: 0.3, bow: 0.15, bowL: 0.26, ...x });
-// lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed / turbo_tow — הדור החדש
+// lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed — הדור החדש
 // של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — גרר קל על שלדת ואן. own — מה שנבנה ב-looks_b_2.js
 const G3 = {
   lighttruck: {
@@ -167,19 +167,20 @@ const G3 = {
   tow: {
     top: { tyre: 0.24 },
     d: { L: 7.34, W: 2.12, H: 2.54, cabH: 2.3, cabWin: 2.09, wb: 4.12, of: 0.94, hood: 0.74, ws: 0.66, roof: 0.8, rw: 0.02, nose: 1.12, belt: 1.39, tail: 1.06, gc: 0.25, wd: 0.79, seat: 1.7 },
-    ds: { cab: null, rim: 'g3tow', dual: true, sit: 0.2, noHead: 1, hl: 'rect', tumble: 0.035, xb: 'g3tow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1 }, door: { c0: 1.41, c1: 2.15, y0: 0.52 }, bands: [[0, 0.44, '#1b1d20', 0]] },
+    ds: { cab: null, rim: 'g3tow', dual: true, sit: 0.2, noHead: 1, hl: 'rect', tumble: 0.035, xb: 'g3tow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1, wipers: 1 }, door: { c0: 1.41, c1: 2.15, y0: 0.52 }, bands: [[0, 0.44, '#1b1d20', 0]] },
     nu: { cab: 1, lip: 1, smooth: 1, hp: 1.5, fr: [[0, 0.05], [0.2, 0.012], [0.42, 0], [0.55, 0.02], [0.8, 0.05], [0.93, 0.085], [1, 0.15]], zf: 0.5, pf: 2.7, liftF: 0.02, tuck: 0.05, waist: 0, side: { lo: [0.36, 0.36], hi: [0.82, 0.82], a: 0.022, haunch: 0 }, kick: 0, rC: 0.1, bow: 0.13, bowL: 0.4, dome: 0, lipL: 0.5, ridge: 0.2, arcF: 0.03, arcFt: 0.4,
       bl: [[0.74, 1.35], [1.4, 1.39], [2.3, 1.4]], winTop: 2.02 },
     face: { g: { w: 0.29, y: [0.58, 0.87], pts: [[0, 0.84], [1, 1]], frame: 'gloss', fill: 'solid', logo: 0 }, plate: 0.235 },
     lamp: { hT: [[0, 0.78], [0.5, 0.94], [1, 1.12]], hB: [[0, 0.1], [0.45, 0], [1, 0.22]], ht: 1.06, hh: 0.32, hx0: 0.63, hx1: 0.91 },
   },
+  // הגרר של טורבו: קבינה מעל המנוע — חזית זקופה, פנסי פינה בשתי קומות, גריל מחורץ בצבע הקבינה, קו חלון שיורד לפנים, שער אורות
   turbo_tow: {
     like: 'turbo_flatbed',
-    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.38, cabWin: 1.2, wb: 3.95, of: 1.12, roof: 1.1, ws: 0.26, gc: 0.25, wd: 0.86, seat: 0.98, nose: 1.36, belt: 1.6 },
-    ds: { rim: 'g3van', xb: 'g3ttow', door: { c0: 0.32, c1: 1.27, y0: 0.99 }, bands: [[0, 0.55, '#15171b', 0, -99, -1.7]] },
-    nu: g3cab({ zf: 0.36, pf: 3, rake: 0.05, tuck: 0.05, bl: [[0.28, 1.46], [0.42, 1.47], [0.66, 1.57], [1.25, 1.6], [1.8, 1.6]], st: [0.42, 0.66], winTop: 2.065, rC: 0.09, arcF: 0.04, bow: 0.14 }),
-    face: { g: { w: 0.33, y: [0.5, 0.7], pts: [[0, 0.9], [0.5, 1], [1, 0.97]], frame: 'none', fill: 'mesh', logo: 0.55 }, plate: 0.3 },
-    lamp: { hT: [[0, 0.88], [1, 1.1]], hB: [[0, 0.05], [0.5, 0], [1, 0.2]], ht: 1.04, hh: 0.27, hx0: 0.74 },
+    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.36, cabWin: 1.15, wb: 3.95, of: 1.1, hood: 0.16, ws: 0.3, roof: 1.12, gc: 0.25, wd: 0.84, seat: 0.96, nose: 1.4, belt: 1.53 },
+    ds: { rim: 'g3van', noHead: 1, xb: 'g3ttow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1, wipers: 1 }, door: { c0: 0.3, c1: 1.22, y0: 0.98 }, bands: [[0, 0.36, '#15171b', 0]] },
+    nu: g3cab({ smooth: 1, hp: 1, rE: 0.03, rake: 0.05, zf: 0.3, pf: 3.2, tuck: 0.05, side: { lo: [0.34, 0.34], hi: [0.8, 0.8], a: 0.016, haunch: 0 }, bl: [[0.16, 1.4], [0.44, 1.41], [0.74, 1.58], [1.2, 1.6], [1.8, 1.6]], st: [0.44, 0.74], winTop: 2.05, rC: 0.09, arcF: 0.03, bow: 0.12, bowL: 0.14 }),
+    face: { g: { w: 0.32, y: [0.33, 0.59], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, plate: 0.117 },
+    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 0.86, hh: 0.24, hx0: 0.735, hx1: 0.965 },
   },
 };
 
