@@ -92,6 +92,7 @@ export async function loadStory(data) {
       // פרק שנכתב בכמה קבצים (פרק 9): files — הנוספים. קובץ או משימה שעוד לא קיימים — מדלגים, ומי שחיכה להם לא נתקע
       for (const f of ch.files || []) { const q = await data.json(String(f).replace(/^data\//, '')).catch(() => null); for (const m of (q && q.missions) || []) byId.set(m.id, m); }
       if (ch.files) for (const m of byId.values()) if (m.start && m.start.after) m.start.after = m.start.after.filter((id) => byId.has(id) || !(ch.missions || []).includes(id));
+      if (ch.files && ch.missions) ch.missions = ch.missions.filter((id) => byId.has(id)); // הטלפון וסוף הפרק סופרים רק משימות שיש (אותו אובייקט אצל כולם)
       for (const mid of ch.missions || []) {
         const m = byId.get(mid);
         if (!m) continue;
