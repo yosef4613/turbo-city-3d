@@ -14,11 +14,15 @@ export function crew(k, { on = ['elyakim', 'yoni'], now = false, gap = 1.7 } = {
   const { E } = k, N = k.N, C = on.map((id, i) => ({ id, i, mode: 'free', t: 0, vid: null })), by = (id) => C.find((c) => c.id === id); let live = true, still = 0;
   const behind = (p, i) => { const h = p.heading || 0, s = i % 2 ? 1 : -1, b = gap + (i >> 1) * 1.1; return { x: p.x - Math.sin(h) * b + Math.cos(h) * s * 0.75, z: p.z + Math.cos(h) * b + Math.sin(h) * s * 0.75, h }; };
   const spawn = (c, at) => k.npc(c.id, at, { keep: true });
-  const out = (c) => { if (c.vid) { c.vid = null; try { N.alight(c.id, { stay: true, despawn: false }); } catch { /* */ } } };
+  const out = (c) => { if (c.vid && c.deck) { c.vid = null; c.deck = false; if (N.get(c.id)) N.follow(c.id, null); return; } if (c.vid) { c.vid = null; try { N.alight(c.id, { stay: true, despawn: false }); } catch { /* */ } } };
   function seat(c, vid) {
     if (c.vid === vid || c.t > k.t) return; c.t = k.t + 1.2; if (!N.board) return;
     const p = E.pos(), g = N.get(c.id); if (!g) spawn(c, behind(p, c.i)); const far = g && dist(g, p) > 14;
-    const r = N.board(c.id, { vid, seat: SEAT[c.i] || 'rear', priority: 1, instant: now || far, speed: 2.4, onAbort: () => { if (c.vid === vid) c.vid = null; } }); if (r) c.vid = vid;
+    const r = N.board(c.id, { vid, seat: SEAT[c.i] || 'rear', priority: 1, instant: now || far, speed: 2.4, onAbort: () => { if (c.vid === vid) c.vid = null; } }) || N.board(c.id, { vid, seat: 'any', priority: 1, instant: true });
+    if (r) { c.vid = vid; return; }
+    // אין מושב פנוי: בסירה — יושב מאחור; ברכב של שניים — מחכה, ומופיע שוב כשיורדים
+    const V = k.V, d = V.seat && V.seat(vid, 'driver'); c.vid = vid; c.deck = true;
+    if (E.isBoat ? E.isBoat(vid) : E.api('world').isWater(p.x, p.z)) N.follow(c.id, () => ({ vid, lx: 0.1 + c.i * 0.35, ly: d ? d.y : 0.6, lz: (d ? d.z : 0) + 1.35, lh: 0 })); else k.gone(c.id);
   }
   function tick(dt) {
     if (!live || !N) return; const p = E.pos(); still += dt;
@@ -40,7 +44,7 @@ export function crew(k, { on = ['elyakim', 'yoni'], now = false, gap = 1.7 } = {
     hide(id) { for (const c of id ? [by(id)] : C) if (c) { out(c); c.mode = 'off'; k.gone(c.id); } },
     show(id, at) { for (const c of id ? [by(id)] : C) if (c) { c.mode = 'free'; if (at) spawn(c, at); } },
     where(id) { const c = by(id); return !c || c.mode === 'off' ? 'off' : c.mode === 'park' ? 'park' : c.vid ? 'car' : 'foot'; },
-    ready() { const p = E.pos(); if (!p.vid || !N) return true; return C.every((c) => c.mode !== 'free' || (c.vid === p.vid && (!N.riding || (N.riding(c.id) || { phase: 'in' }).phase === 'in'))); },
+    ready() { const p = E.pos(); if (!p.vid || !N) return true; return C.every((c) => c.mode !== 'free' || (c.vid === p.vid && (c.deck || !N.riding || (N.riding(c.id) || { phase: 'in' }).phase === 'in'))); },
     stop() { live = false; for (const c of C) out(c); },
   };
   k.onDispose(() => { live = false; });
