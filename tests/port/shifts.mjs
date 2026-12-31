@@ -45,7 +45,7 @@ await ev(() => {
     until(fn, sec = 60, n = 6) { for (let t = 0; t < sec * 60; t += n) { if (fn()) return true; T.engine.loop.step(n, false); if (t % 60 < n) T.render(); } return !!fn(); },
     port: () => T.state().traffic.transit.harbor,
     sim: () => H._sim || (H._sim = A('traffic').transit().port ? A('traffic').transit().port.sim : null),
-    begin(kind) {
+    async begin(kind) {
       const M = A('missions'), P = A('player');
       if (P.vehicle()) { P.exit(); H.st(90); }
       T.setTime(11);
@@ -57,6 +57,7 @@ await ev(() => {
       for (let i = 0; i < 900 && !H.s().kind; i++) {
         H.st(6);
         const el = document.querySelector('.choice.on');
+        if (el && !asked && !el.querySelector('button')) { await new Promise((r) => setTimeout(r, 30)); continue; } // התפריט במסך המלא נטען בזמן אמת
         if (el && !asked) { asked = [...el.querySelectorAll('button')].map((b) => b.textContent); const k = { haul: 'הובלה', count: 'ספירה', fork: 'מלגזה', crane: 'מנוף', heavy: 'הובלה כבדה' }[kind]; const b = [...el.querySelectorAll('button')].find((q) => q.textContent.includes(k)); if (!b) return 'אין אפשרות: ' + asked.join('|'); b.click(); }
       }
       return H.s().kind === kind ? asked : 'kind ' + H.s().kind;
@@ -112,7 +113,7 @@ const paid = async (m0, what) => { const r = await ev(() => ({ m: window.__S.mon
 // ---------- הובלה ----------
 async function haul(round, kind = 'haul') {
   const m0 = await ev(() => window.__S.money());
-  const b = await ev((k) => window.__S.begin(k), kind);
+  const b = await ev(async (k) => await window.__S.begin(k), kind);
   ok(Array.isArray(b), 'הובלה: יעקב שואל איזו משמרת, ובוחרים', JSON.stringify(b));
   const a = await ev(async () => {
     const H = window.__S, V = H.A('vehicles'), P = H.A('player'), out = {};
@@ -172,8 +173,8 @@ if (ONLY.includes('haul')) {
   await haul(1);
   // ביטול בשלושה רגעים: לפני ההעמסה, כשהמכולה באוויר, ועם מכולה על המשאית
   for (const at of ['order', 'air', 'cargo']) {
-    const r = await ev((at) => {
-      const H = window.__S, V = H.A('vehicles'), P = H.A('player'), sim = window.__TC3D_PORT(), out = { b: H.begin('haul') };
+    const r = await ev(async (at) => {
+      const H = window.__S, V = H.A('vehicles'), P = H.A('player'), sim = window.__TC3D_PORT(), out = { b: await H.begin('haul') };
       H.until(() => H.s().num, 20);
       const s = H.s(), v = V.get(s.vid);
       P.teleport(v.x + Math.cos(v.heading) * -2.2, v.z - Math.sin(v.heading) * 2.2, 0); H.st(5); H.tap('use'); H.until(() => H.s().sub === 'lane', 15); H.until(() => H.T.state().player.state === 'drive', 12, 30);
@@ -199,7 +200,7 @@ if (ONLY.includes('haul')) {
 if (ONLY.includes('count')) {
   for (const round of [1, 2]) {
     const m0 = await ev(() => window.__S.money());
-    const b = await ev(() => window.__S.begin('count'));
+    const b = await ev(async () => await window.__S.begin('count'));
     ok(Array.isArray(b), `ספירה, סיבוב ${round}: מתחילה`);
     const n = await ev(() => window.__S.s().list.length);
     ok(n >= 4 && n <= 6, 'רשימה של 4–6 מכולות', String(n));
@@ -221,9 +222,9 @@ if (ONLY.includes('count')) {
     await paid(m0, 'ספירה, סיבוב ' + round);
     await health('ספירה');
   }
-  const f = await ev(() => {
+  const f = await ev(async () => {
     const H = window.__S, P = H.A('player'), sim = window.__TC3D_PORT(), m0 = H.money();
-    H.begin('count');
+    await H.begin('count');
     const want = H.s().list.map((q) => q.num), wrong = [];
     for (const r of sim.S.cells) for (const c of r) if (c.k === 3 && wrong.length < 3 && c.us[0] && !c.us[0].boxes.some((b) => want.includes(b.num))) wrong.push(c);
     const errs = [];
@@ -232,13 +233,13 @@ if (ONLY.includes('count')) {
     return { errs, act: H.act(), ev: H.T.events(100).filter((e) => e.type === 'mission:failed').pop(), fine: m0 - H.money() };
   });
   ok(!f.act && f.fine === 90 && f.ev, 'שלוש טעויות: קנס 30 על כל אחת, והמשמרת נסגרת', JSON.stringify(f));
-  await ev(() => { const H = window.__S; H.T.api('ui').closeChoice('missions:retry'); H.begin('count'); H.st(30); H.A('missions').abort(); H.st(20); });
+  await ev(async () => { const H = window.__S; H.T.api('ui').closeChoice('missions:retry'); await H.begin('count'); H.st(30); H.A('missions').abort(); H.st(20); });
   await health('ביטול ספירה');
 }
 
 // ---------- דרגות ----------
 if (ONLY.includes('fork') || ONLY.includes('crane')) {
-  const b = await ev(() => { const H = window.__S; const r = H.begin('crane'); H.A('missions').abort(); H.st(10); return r; });
+  const b = await ev(async () => { const H = window.__S; const r = await H.begin('crane'); H.A('missions').abort(); H.st(10); return r; });
   if (typeof b === 'string') ok(/אין אפשרות/.test(b), 'בדרגה 1 אין מלגזה ומנוף', b);
   const rk = await ev((pay) => window.__S.rank(pay), +arg('--pay', 9200));
   ok(rk >= 3, 'דרגה 3 בעבודת הנמל', String(rk));
@@ -254,8 +255,8 @@ if (ONLY.includes('fork')) {
     // קדימה אל נקודה (רק כדי להגיע לקו); ואז לאורך קו ישר (x, z, h) עד המרחק stop מהנקודה
     // מקשי ההגה לפי הסטייה פחות קצב הסיבוב (הגלגלים האחוריים מגיבים באיחור)
     let ph = 0; const turn = (e, n) => { const h = H.f().h, w = H.wrap(h - ph) / (n / 60); ph = h; return Math.abs(w) < 6 ? e - w * 0.3 : e; };
-    let still = 0, back = 0; // נתקע במשטח (לוחץ קדימה ולא זז שנייה) — שתי שניות אחורה ומנסה שוב, כמו נהג
-    H.go = (x, z, r = 0.8, sec = 40) => { still = back = 0; const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; if (back > 0) { back--; H.keys({ down: 1 }); return false; } still = Math.abs(f.speed) < 0.05 ? still + 1 : 0; if (still > 30) { still = 0; back = 60; } H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
+    let still = 0, back = 0, side = 0; // נתקע (8 שנ' קדימה בלי לזוז; פחות מזה — לפעמים הוא מחליק לאורך המכשול ועובר) — אחורה בסיבוב, כל פעם לצד אחר, ומנסה שוב
+    H.go = (x, z, r = 0.8, sec = 70) => { still = back = 0; const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; if (back > 0) { back--; H.keys(side % 2 ? { down: 1, right: 1 } : { down: 1, left: 1 }); return false; } still = Math.abs(f.speed) < 0.05 ? still + 1 : 0; if (still > 240) { still = 0; back = 70; side++; } H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
     // לאורך הקו; לא מיושרים כשכבר קרובים — חוזרים אחורה תוך כדי יישור ומנסים שוב, כמו נהג
     H.line = (x, z, h, stop_, sec = 90) => {
       const fx = Math.sin(h), fz = -Math.cos(h); let rev = false;
@@ -274,7 +275,7 @@ if (ONLY.includes('fork')) {
   for (let round = 1; round <= +arg('--rounds', 2); round++) {
     if (process.argv.includes('--rounds')) await ev((k) => { const H = window.__S; if (H.act()) H.A('missions').abort(); H.st(120 + k); }, round);
     const m0 = await ev(() => window.__S.money());
-    const b = await ev(() => { const H = window.__S, r = H.begin('fork'), P = H.A('player'), s = H.s(); if (!Array.isArray(r)) return r; P.teleport(s.x - 6, s.z + 3, 0); H.st(5); H.walk(s.x - 1.2, s.z + 1.5, 0.9, 10); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); return { in: H.s().inside, obj: H.act().objective }; });
+    const b = await ev(async () => { const H = window.__S, r = await H.begin('fork'), P = H.A('player'), s = H.s(); if (!Array.isArray(r)) return r; P.teleport(s.x - 6, s.z + 3, 0); H.st(5); H.walk(s.x - 1.2, s.z + 1.5, 0.9, 10); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); return { in: H.s().inside, obj: H.act().objective }; });
     ok(b && b.in, `מלגזה, סיבוב ${round}: עולים עליה ב-E`, JSON.stringify(b));
     if (round === 1) await shot('fork_1_seat');
     for (let i = 0; i < 4; i++) { // מדרגה 4 — ארבעה משטחים
@@ -303,8 +304,8 @@ if (ONLY.includes('fork')) {
     await paid(m0, 'מלגזה, סיבוב ' + round);
     const h = await health('מלגזה'); ok(!h.t.length, 'המלגזה סולקה, בלי רכב נסתר', JSON.stringify(h.t));
   }
-  const c = await ev(() => {
-    const H = window.__S, P = H.A('player'), out = {}; H.begin('fork'); let s = H.s();
+  const c = await ev(async () => {
+    const H = window.__S, P = H.A('player'), out = {}; await H.begin('fork'); let s = H.s();
     P.teleport(s.x - 1.2, s.z + 1.6, 0); H.st(5); H.tap('use'); H.until(() => H.s().inside, 12); H.st(130); H.keys({ up: 1 }); H.st(60); H.keys({});
     // שמירה באמצע המשמרת וטעינה
     const T = H.T; out.saved = T.save('shift'); out.loaded = T.load('shift'); H.st(60); out.act = H.act(); out.foot = P.mode(); out.tools = H.tools(); return out;
@@ -338,11 +339,11 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
   });
   for (const kind of ['rtg', 'sts']) {
     const m0 = await ev(() => window.__S.money());
-    const b = await ev((kind) => {
+    const b = await ev(async (kind) => {
       const H = window.__S, sim = window.__TC3D_PORT(), out = {};
       if (kind === 'sts') out.ship = H.until(() => window.__TC3D_SHIFT.sts() >= 0, 1500, 60);
       window.__TC3D_SHIFT.force = kind;
-      out.b = H.begin('crane'); const s = H.s(); H.ck = s.craneKind; out.kind = s.craneKind; out.lad = s.ladder; void sim; return out;
+      out.b = await H.begin('crane'); const s = H.s(); H.ck = s.craneKind; out.kind = s.craneKind; out.lad = s.ladder; void sim; return out;
     }, kind);
     ok(Array.isArray(b.b) && b.kind === kind, `מנוף (${kind === 'rtg' ? 'חצר' : 'רציף'}): המשמרת מתחילה`, JSON.stringify(b));
     if (b.kind !== kind) continue;
@@ -372,15 +373,15 @@ H.climb = () => { for (let k = 0; k < 4 && H.s().sub !== 'cab'; k++) { const L =
     await paid(m0, `מנוף ${kind}`);
     await health('מנוף ' + kind);
   }
-  const a = await ev(() => {
-    const H = window.__S, sim = window.__TC3D_PORT(), out = {}; window.__TC3D_SHIFT.force = 'rtg'; H.begin('crane'); H.ck = 'rtg';
+  const a = await ev(async () => {
+    const H = window.__S, sim = window.__TC3D_PORT(), out = {}; window.__TC3D_SHIFT.force = 'rtg'; await H.begin('crane'); H.ck = 'rtg';
     out.up = H.climb(); if (H.s().cargo) { H.lift(200); H.until(() => H.s().state.job, 20); } H.lift(200, true); H.keys({ boost: 1 }); H.st(40); H.keys({});
     const s = H.s(), c = sim.rtg[s.k]; out.num = s.cargo;
     H.A('missions').abort(); H.st(10); out.man = c.manual; out.done = H.until(() => !c.cargo, 90); out.stage = sim.find(out.num) && sim.find(out.num).u.stage; H.st(1200); out.moves = c.moves; return out;
   });
   ok(a.num && !a.man && a.done && a.stage !== 'rtg', 'ביטול באמצע הרמה: המנוף חוזר לאוטומט ומניח את המכולה', JSON.stringify(a));
   await health('ביטול מנוף');
-  const g = await ev(() => { const H = window.__S, out = {}; H.begin('crane'); H.ck = 'rtg'; const P = H.A('player'); out.up = H.climb(); const T = H.T; out.saved = T.save('shift'); out.loaded = T.load('shift'); H.st(60); out.act = H.act(); out.hid = P.hidden(); return out; });
+  const g = await ev(async () => { const H = window.__S, out = {}; await H.begin('crane'); H.ck = 'rtg'; const P = H.A('player'); out.up = H.climb(); const T = H.T; out.saved = T.save('shift'); out.loaded = T.load('shift'); H.st(60); out.act = H.act(); out.hid = P.hidden(); return out; });
   ok(!g.act && !g.hid, 'שמירה וטעינה מתוך התא', JSON.stringify(g));
   await health('טעינה מהתא');
 }
