@@ -4,6 +4,7 @@ import { photoArt } from './photos.js';
 import { createPlace } from './place.js';
 import { createPost } from './post.js';
 import { createAqua } from './aqua.js';
+import { createDays } from './days.js';
 import { MOVABLE } from './layout.js';
 import { piece, pieceByName } from '../../../shared/furnish.js';
 import { belongings, byName } from '../../../shared/belongings.js';
@@ -104,14 +105,14 @@ export function createMine({ ctx, call, say, hint, levels }) {
     unbox() { const L = own.filter((q) => q.s === 'door'); for (const q of L) q.s = ''; queue = L.map((q) => q.u); rev++; late = 0.9; return L.length; },
     /** בכל צעד בפנים */
     tick(dt) { if (moved) { moved = false; moveIn(); } if (late > 0 && (late -= dt) <= 0 && !place.on) { const n = store.next(); if (n) place.hold(n.u, n.p); } },
-    aqua,
-    frame(dt) { if (!I) return 0; aqua.frame(dt); return place.frame(dt); },
+    aqua, gift(id) { own.push({ u: 'a' + ++un, p: id, s: 'door', t: nowH() }); rev++; },
+    frame(dt) { if (!I) return 0; aqua.frame(dt); days.frame(dt); return place.frame(dt); },
     enter(i, w, e, again = false) {
-      I = i; W = w; env = e; place.enter(I, W, env); aqua.enter(I, W, env);
+      I = i; W = w; env = e; place.enter(I, W, env); aqua.enter(I, W, env); days.enter(I, W, env, again);
       for (const k of I.lost || []) { const S = slot(); if (S.put[k]) { delete S.put[k]; if (!again) say(`${piece((own.find((q) => q.u === k) || {}).p)?.name || 'רהיט'} לא נכנס כאן. הוא מחכה במחסן`, 'home', 4200); } delete S.moved[k]; }
       if (!again) moved = true;
        L0 = (I.frames || []).filter(reach).slice(0, MAX_FRAMES); names = naming(list()); keepPhotos(); },
-    leave() { place.leave(); aqua.leave(); hid.clear(); if (menu) { const m = menu; menu = null; call('ui', 'closeChoice', m.id); } I = W = env = null; L0 = []; call('player', 'cameraCut', null); },
+    leave() { place.leave(); aqua.leave(); days.leave(); hid.clear(); if (menu) { const m = menu; menu = null; call('ui', 'closeChoice', m.id); } I = W = env = null; L0 = []; call('player', 'cameraCut', null); },
     // ---- לתמונות ולגביעים (goals) ----
     frames(o, y) { O = o; Y0 = y; return I ? list().map((q) => ({ ...q, x: o[0] + q.x, y: y + q.y, z: o[1] + q.z })) : null; },
     names: () => names.slice(),
@@ -121,26 +122,26 @@ export function createMine({ ctx, call, say, hint, levels }) {
     },
     // ---- ההליכה ----
     near() {
-      if (!I || !W) return null; const st = W.st, fx = Math.sin(st.yaw), fz = -Math.cos(st.yaw); let best = null, bd = 1e9;
+      if (!I || !W) return null; const job = days.near(); if (job) return job; const st = W.st, fx = Math.sin(st.yaw), fz = -Math.cos(st.yaw); let best = null, bd = 1e9;
       list().forEach((q, slot) => { if (q.f !== st.f) return; const dx = st.x - q.x, dz = st.z - q.z, out = dx * q.nx + dz * q.nz, u = Math.abs(dx * q.nz - dz * q.nx); if (out < 0.25 || out > REACH || u > q.w / 2 + 0.15 || -(fx * q.nx + fz * q.nz) < 0.8) return; if (out + u < bd) { bd = out + u; best = { slot, q }; } });
       if (!best) return null; const id = hung()[best.slot], A = album(), p = id && A && A.pics.get(id);
       return { mine: 'frame', act: 'frame', k: String(best.slot), slot: best.slot, d: 0.7, label: id ? 'להחליף תמונה' : 'לתלות תמונה שלך', sub: p ? [p.place, p.day ? `יום ${p.day}` : ''].filter(Boolean).join(' · ') : '' };
     },
-    act(a) { if (a.mine === 'frame') choose(a.slot).catch((e) => ctx.warn('תמונה לבית: ' + (e && e.message))); },
+    act(a) { if (a.mine === 'fix') days.fix(); if (a.mine === 'frame') choose(a.slot).catch((e) => ctx.warn('תמונה לבית: ' + (e && e.message))); },
     /** מסתכלים בגביע מקרוב: ההליכה וההנחיות של הבית מחכות */
     busy: () => !!call('goals', 'cupOpen'),
     trophy: (a) => !!call('goals', 'openCups', O[0] + a.cx, O[1] + a.cz, a.f),
-    onChoice(e) { if (!menu || !e || e.id !== menu.id) return false; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run && I) c.run(); else if (c && c.item.no) say(c.item.no, 'info', 2200); else if (m.shut) m.shut(); return true; },
+    onChoice(e) { if (!menu || !e || e.id !== menu.id) return false; const m = menu, c = m.cards[e.choice]; menu = null; if (c && c.run && (I || c.out)) c.run(); else if (c && c.item.no) say(c.item.no, 'info', 2200); else if (m.shut) m.shut(); return true; },
     hang, choose,
-    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: JSON.parse(JSON.stringify(at)), un, aqua: aqua.save() }),
+    save: () => ({ names, fk, own: own.map((q) => ({ ...q })), at: JSON.parse(JSON.stringify(at)), un, aqua: aqua.save(), days: days.save() }),
     load(s) {
       const q = s && typeof s === 'object' ? s : {}; names = Array.isArray(q.names) ? q.names.filter((x) => typeof x === 'string').slice(0, MAX_FRAMES) : []; menu = null; queue = []; fk = q.fk && typeof q.fk.l === 'string' && Array.isArray(q.fk.k) ? { l: q.fk.l, k: q.fk.k.map(String) } : { l: '', k: [] }; hid.clear(); rev++;
       own = (Array.isArray(q.own) ? q.own : []).filter((x) => x && typeof x.u === 'string' && piece(x.p)).map((x) => ({ u: x.u, p: x.p, s: x.s === 'way' || x.s === 'door' ? x.s : '', ...(Number.isFinite(x.t) ? { t: x.t } : null) })); un = Math.max(Number(q.un) || 0, ...own.map((x) => Number(x.u.slice(1)) || 0));
-      aqua.load(q.aqua); at = {}; const ok = (v) => Array.isArray(v) && v.length >= 4 && [0, 1, 2].every((i) => Number.isFinite(v[i])) && /^[SNEW]$/.test(v[3]), pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => ok(v)));
+      aqua.load(q.aqua); days.load(q.days); at = {}; const ok = (v) => Array.isArray(v) && v.length >= 4 && [0, 1, 2].every((i) => Number.isFinite(v[i])) && /^[SNEW]$/.test(v[3]), pick = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => ok(v)));
       for (const [k, v] of Object.entries(q.at && typeof q.at === 'object' ? q.at : {})) if (/^[1-8]:[1-8]$/.test(k) && v) at[k] = { put: pick(v.put), moved: pick(v.moved), gone: Array.isArray(v.gone) ? v.gone.filter((x) => typeof x === 'string') : [] };
     },
     info: () => ({ menu: menu ? menu.cards.map((c) => c.item.name) : null, menuId: menu ? menu.id : null, frames: list().length, own: own.map((q) => ({ ...q })), at: at[lk()] || null, place: place.info(), names: names.slice() }),
   };
-  const post = createPost({ ctx, call, say, hint, sfx, nowH, mine: M }); M.post = post;
+  const post = createPost({ ctx, call, say, hint, sfx, nowH, mine: M }); M.post = post; const days = createDays({ ctx, call, say, hint, sfx, nowH, mine: M, levels, open }); M.days = days;
   return M;
 }

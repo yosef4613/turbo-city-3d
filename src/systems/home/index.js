@@ -106,7 +106,7 @@ export default function create() {
       HOME_UNIFORMS.uWindowGlow.value = 0.08 + 0.92 * nf;
       const pk8 = house8 ? house8.peeking() : null, in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = in8 ? 0.95 + 0.45 * nf : 0;
-      if (in8) { insideFrame(nf, real || 1 / 60); lightYosef(call('render', 'scene'), nf); }
+      if (in8) { insideFrame(nf, real || 1 / 60); if (house8) house8.mine.days.dim(INSIDE().u); lightYosef(call('render', 'scene'), nf); }
       if (house8 && !N.inside()) house8.frame(real);
       N.frame(nf, real);
     },

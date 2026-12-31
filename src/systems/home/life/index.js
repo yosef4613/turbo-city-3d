@@ -251,8 +251,8 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
   }
 
   // ---------- האנרגיה (גם בחוץ) ----------
-  let was = 0;
-  function fuel() { const f = pantry.fed(), k = f ? f.k : 0; if (k !== was) { if (!k && was > 0) say('האנרגיה מהארוחה נגמרה. בבית אפשר לבשל שוב', 'home', 3000); was = k; call('player', 'setVigor', k); } }
+  let was = 0, restK = () => 0, ate0 = 0; // restK — יום טוב אחרי לילה בבית (home/mine/days.js)
+  function fuel() { const f = pantry.fed(), k0 = f ? f.k : 0, k = Math.min(0.25, k0 + restK()); if (k !== was) { if (!k0 && ate0 > 0) say('האנרגיה מהארוחה נגמרה. בבית אפשר לבשל שוב', 'home', 3000); ate0 = k0; was = k; call('player', 'setVigor', k); } }
 
   ctx.on('mall:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('inside:bought', (e) => e && pantry.bought(e.item, e.shop)); ctx.on('terminal:bought', (e) => e && pantry.bought(e.item, e.shop));
   ctx.on('mall:ate', (e) => e && pantry.ate(e.item, e.shop)); ctx.on('inside:ate', (e) => e && pantry.ate(e.item, e.shop));
@@ -301,7 +301,7 @@ export function createHomeLife({ ctx, call, api, say, hint }) {
     pantry, onChoice,
     /** e: { group, toW(x, z), Y0, passTime(minutes) } */
     enter(i, w, v, e) { I = i; W = w; V = v; env = e; cam = createCam8(I); room = createRoom(I, e.group); room.setStage(stageNow()); stageT = 0; guests.enter(I, W, room); },
-    deco: () => deco, decoKey: () => decoKeyOf(deco), setDeco,
+    setRest(fn) { restK = fn; }, deco: () => deco, decoKey: () => decoKeyOf(deco), setDeco,
     /** הפנים התחלף באמצע ביקור (סידור הבית) */
     redo(i, w) { const s = room.stage(); I = i; W = w; guests.leave(); clearHot(); clearPlate(); room.dispose(); cam = createCam8(I); room = createRoom(I, env.group); room.setStage(s); guests.enter(I, W, room); if (menu) sceneOf(); },
     leave() {

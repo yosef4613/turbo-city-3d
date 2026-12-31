@@ -170,6 +170,7 @@ export function createHouse8(env) {
     farR2 = (r + 14) ** 2;
     life.yard.attach({ layout, built, group, mat, toW, Y0, ground }); // הגינה והבריכה
     mine.post.attach({ layout, group, mat, toW, ground, door: doorOutW, drive: cfg.drive, right: !inBlocked(doorOutW.x + 1.75, doorOutW.z, 0.3), enter: () => enter() });
+    mine.days.pantry(life.pantry); life.setRest(mine.days.vigor); mine.days.attach({ group, mat, toW, ground, Y0, door: doorOutW, drive: cfg.drive, trees: layout.trees || [], right: !inBlocked(doorOutW.x + 1.75, doorOutW.z, 0.3), free: (x, z) => !inBlocked(x, z, 0.35) && !(layout.trees || []).concat(layout.plots || []).some((t) => { const w = toW(t.x, t.z); return Math.abs(w.x - x) < (t.w || 1) / 2 + 0.5 && Math.abs(w.z - z) < (t.d || 1) / 2 + 0.5; }) });
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
@@ -247,7 +248,8 @@ export function createHouse8(env) {
   // מה השעה עכשיו, ומתי קמים — על כל כרטיס
   function sleepOpts() {
     const t = call('core', 'time') || ctx.clock, now = t && Number.isFinite(t.tod) ? t.tod : null, at = (h) => { const m = Math.round((((now + h) % 24) + 24) % 24 * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-    return SLEEP.map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
+    const good = `ומחר יום טוב: +${mine.days.gain()}% על כל עבודה, ורצים מהר יותר`;
+    return SLEEP.map((o) => ({ ...o, ...(o.item && /^(morning|h4|h8)$/.test(o.id) ? { item: { ...o.item, say: good, state: 'יום טוב +' + mine.days.gain() + '%' } } : null) })).map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
   }
   function sleepFor(id) {
     const why = /^(morning|h\d)$/.test(id) ? call('missions', 'noSleep') : null;
@@ -540,6 +542,7 @@ export function createHouse8(env) {
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
     mine.tick(dt); if (mine.place.on) { if (actKey) { actKey = ''; actNow = null; } mine.place.step(dt, input); return; }
+    if (mine.days.on) { if (actKey) { actKey = ''; actNow = null; } mine.days.stepIn(dt, input); return; }
     if (mine.aqua.on) { if (actKey) { actKey = ''; actNow = null; } mine.aqua.step(dt, input); return; }
     life.always(dt); if (leaf && doorOut) leaf.set(Math.max(doorOut.amount, life.door()), true); // אורחים: הדלת נפתחת להם
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
@@ -569,6 +572,7 @@ export function createHouse8(env) {
       if (d < 0.75 && d < bd) { const label = life.label(a); if (label) { best = { ...a, label, keys: [AK()] }; bd = d; } }
     }
     { const q = life.near(); if (q && q.d < bd) { best = { ...q, keys: [AK()] }; bd = q.d; } } // אורח, דפיקה בדלת, טלפון
+    { const q = mine.days.near(); if (q) { best = { ...q, keys: [AK()] }; bd = q.d; } } // צינור או נתיך
     if (!best) { const q = mine.near(); if (q) best = { ...q, keys: [AK()] }; } // תמונה על הקיר שמסתכלים בה
     if (best && best.act === 'aqua') { const q = mine.aqua.label(best); if (q) best = { ...best, label: q.text, sub: q.sub }; }
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
@@ -789,7 +793,7 @@ export function createHouse8(env) {
     // ---- בכל צעד (כשהשחקן לא בבית השכן) ----
     update(dt, input, quiet) {
       if (!group) return;
-      life.tick(dt); mine.post.tick(dt, inside);
+      life.tick(dt); mine.post.tick(dt, inside); mine.days.tick(dt, inside);
       if (peekS) {
         peekS.t += dt;
         if (peekS.t > PEEK_S || (peekS.t > 0.15 && (input.pressed('action') || input.pressed('use')))) endPeek();
@@ -825,6 +829,7 @@ export function createHouse8(env) {
       if (hold && (holdT -= dt) <= 0) hold = ''; // holdDoor בלי קריאה חוזרת — נפתחת לבד
       pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
       if (mine.post.step(p, mode === 'foot', input)) { if (busy || inside) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // ארגזים ליד הדלת
+      if (mine.days.step(p, mode === 'foot', input)) { if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // דואר, ציפור והשכן
       if (life.yard.step(dt, p, mode === 'foot' && doorIn.amount < 0.05, input)) { if (life.yard.busy()) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // גינה, עצי פרי, בריכה
       doorIn.step(dt, pose);
       if (busy || inside) return;
