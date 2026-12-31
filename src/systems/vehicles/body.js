@@ -370,7 +370,7 @@ export function makeShape(dm, ds, kind) {
   // טבלה צפופה של חתכים (כל ~1.5 ס"מ) — לשאילתות מהירות של הפרטים (sideX, topY, חזית/אחור)
   // r9-cars: הזזה לאורך (z) של נקודה בשורה i: השמשות קמורות במבט מלמעלה (0 בשפה — החלונות והדלתות לא זזים), והעמוד האחורי נוטה
   const bow = nv('bow', 0), bowR = nv('bowR', 0), lean = nv('lean', 0), leanD = L - nv('leanAt', 0.45);
-  const bowAt = (d) => -bow * (d < k0 ? smooth(k0 - 0.5, k0, d) : 1 - smooth(k1, k1 + 0.45, d)) * (1 - smooth(k0, k1, d) * 0.25) + (boxy ? 0 : bowR * (d < k2 ? smooth(k2 - 0.4, k2, d) : 1 - smooth(k3, Math.max(k3 + 0.01, Math.min(L - 0.05, k3 + 0.35)), d)));
+  const bowAt = (d) => -bow * (d < k0 ? smooth(k0 - nv('bowL', 0.5), k0, d) : 1 - smooth(k1, k1 + 0.45, d)) * (1 - smooth(k0, k1, d) * 0.25) + (boxy ? 0 : bowR * (d < k2 ? smooth(k2 - 0.4, k2, d) : 1 - smooth(k3, Math.max(k3 + 0.01, Math.min(L - 0.05, k3 + 0.35)), d)));
   const shift = !nu ? null : (i, d, x, x18) => {
     let z = 0;
     if (i > 18 && x18 > 0.05) z = bowAt(d) * (1 - Math.pow(Math.min(1, x / x18), 2));
