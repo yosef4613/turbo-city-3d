@@ -356,7 +356,7 @@ export function makeShape(dm, ds, kind) {
 // תחנות הלופט: צפוף בעיגול החרטום/הזנב, בקשתות ובקווי תא הנוסעים
 export function stations(S, lod, extra = []) {
   const L = S.L, list = [], nuEnds = new Set();
-  const n = lod === 2 ? (S.nu ? 2 : S.few ? 5 : 10) : lod === 1 ? Math.round(S.nu ? 3 + L * 0.8 : 12 + L * 1.4 - (S.few ? 4 : 0)) : Math.round((S.nu ? (S.nu.cab ? 1 : 11) : S.few ? 10 : 14) + L * (S.nu ? 0.9 : 2.4));
+  const n = lod === 2 ? (S.nu ? S.nu.n2 || 2 : S.few ? 5 : 10) : lod === 1 ? Math.round(S.nu ? S.nu.n1 || 3 + L * 0.8 : 12 + L * 1.4 - (S.few ? 4 : 0)) : Math.round((S.nu ? (S.nu.cab ? 1 : 11) : S.few ? 10 : 14) + L * (S.nu ? 0.9 : 2.4));
   // L0: תחנה אחידה שצמודה לקו דלת או חלון — מיותרת (כל תחנה היא ~95 משולשים)
   for (let i = 0; i <= n; i++) { const d = (i / n) * L; if (lod || !i || i === n || !extra.some((e) => Math.abs(e - d) < 0.13)) list.push(d); }
   const fr = lod === 2 ? [0.14, 0.45] : lod === 1 ? [0.05, 0.2, 0.5] : S.nu && S.nu.cab ? [0.02, 0.1, 0.3, 0.62] : S.nu ? [0.006, 0.024, 0.07, 0.14, 0.26, 0.46, 0.7] : [0.01, 0.045, 0.12, 0.26, 0.5];
@@ -371,7 +371,7 @@ export function stations(S, lod, extra = []) {
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
-  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e) => lod < 2 || S.nu.st2), ...(lod ? [] : S.nu.st0 || [])]; // תחנות לקו גג / חלונות חופשי
+  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e, k) => !lod || S.nu.st2 || (lod < 2 && k < (S.nu.st1 != null ? S.nu.st1 : 99)))]; // תחנות לקו גג / חלונות חופשי
   for (const e of extra) list.push(e);
   const out = [];
   const minGap = lod === 2 ? (S.nu ? 0.13 : 0.06) : lod === 1 ? 0.045 : 0.014;
@@ -390,6 +390,7 @@ export function stations(S, lod, extra = []) {
   // רמות רחוקות: החזית והאחור נבנים מהפגוש ומשפת המכסה (ולא מתחנות אקראיות) — הצללית נשארת של הדגם
   if (lod && !S.nu) for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * 0.75), S.recF(S.nose) + 0.004, L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * 0.75), L - S.recR(S.topR) - 0.004]) { backs.add(e); list.push(e); }
   if (S.boxy && lod < 2 && !(lod && S.nu)) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
+  if (S.nu && S.nu.fewB) { const f = list.filter((d) => d < L - 0.1 || keep.has(d)); list.length = 0; list.push(...f, L - 0.09, L - 0.022, L); } // fewB — גב קבינה שטוח ומוסתר (looks_b.js): בלי תחנות צפופות
   list.sort((a, b) => a - b);
   for (const d of list) {
     if (d < 0 || d > L) continue;

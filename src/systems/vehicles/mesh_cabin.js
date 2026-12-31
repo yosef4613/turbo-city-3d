@@ -200,8 +200,8 @@ function makeRig(S, info, sp) {
   const bus = info.kind === 'bus';
   const ySeat = big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1; // הרצפה מתחת לנהג (כמו index.js)
   const dS = seatStation(S, info);
-  const xs = -dm.W * 0.22;
-  let hipY = ySeat + 0.42, rec = big ? 0.14 : 0.36;
+  const xs = -(dm.cabW ? info.w : dm.W) * 0.22; // קבינה צרה מהמרכב: המושב כמו seat() ב-index.js
+  let hipY = ySeat + (info.ds.sit || 0.42), rec = big ? 0.14 : 0.36;
   const hipD = dS + 0.02;
   const minHip = ySeat + (big ? 0.34 : 0.08);
   // המשענת לא עוברת את הקיר האחורי של התא (טנדר: הספסל צמוד לגב הקבינה) — תקרה להטיה
