@@ -2,6 +2,8 @@
 // המטרה: שש שמשות מלוכלכות. יוסף מקציף, מגבנה יורדת, והעיר מתגלה. שכר על כל שמשה, ובכל יום לכלוך חדש (הציפורים לא נחות).
 import { m } from './kit_mat.js';
 import { liftDoor } from './kit_lift.js';
+import * as A from './apt_parts_c.js';
+import { greenWall } from './apt_parts_b.js';
 import { createPanes } from './window_wash.js';
 import { PI, C, txt, fill, hider, ease, clamp, lerp } from './make_parts.js';
 
@@ -29,6 +31,13 @@ function lobby(K, R, place) {
   K.put(K.wall('w', 5.4, 0.12), 3.6, 0.22, 2.3, (g) => { g.box(0, 0.6, 0, 3.6, 1.6, 0.2, GRND, { bottom: true }); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { g.box(-1.56 + i * 0.39, 0.66 + j * 0.38, -0.11, 0.35, 0.34, 0.02, GOLD, { bottom: true, bev: 0.006 }); g.box(-1.56 + i * 0.39, 0.88 + j * 0.38, -0.123, 0.22, 0.03, 0.006, GRND); } });
   K.sofa([-6.6, -1.4, PI / 2 + 0.2], { w: 1.8, color: '#cda26a' }); K.plant([-6.9, -11.2, 0], { s: 1.7, n: 20, pot: '#0f4d45' }); K.plant([6.9, -5.0, 0], { s: 1.5, n: 18, pot: '#0f4d45' });
   G.at(0, 0, 0, 0); for (let i = 0; i < 3; i++) { const r = 0.7 + i * 0.6; for (let k = 0; k < 30; k++) { const a = (k / 30) * 2 * PI, b = ((k + 1) / 30) * 2 * PI; G.rod([Math.cos(a) * r, 3.7 + i * 0.28, -6.2 + Math.sin(a) * r], [Math.cos(b) * r, 3.7 + i * 0.28, -6.2 + Math.sin(b) * r], 0.035, i % 2 ? GOLD : LIT, 5); } }
+  // רצפה משובצת סביב הדגם, קיר ירוק חי, פינות ישיבה, דלפק קפה קטן, נברשות ווילונות
+  G.at(0, 0, 0, 0); for (const [r, c] of [[3.35, GRN], [3.2, CREAM], [2.95, GOLD], [2.86, GRND], [2.6, CREAM]]) G.cyl(0, 0.004 + (3.4 - r) * 0.004, -6.2, r, r, 0.004, c, 44); for (let i = 0; i < 20; i++) { const a = i * PI / 10; G.cyl(Math.sin(a) * 3.75, 0.004, -6.2 + Math.cos(a) * 3.75, 0.14, 0.14, 0.004, i % 2 ? GOLD : GRN, 16); }
+  A.rug(K, 0, -1.7, 2.6, 2.6, { color: '#0f4d45', border: '#cda26a', bw: 0.14 }); greenWall(K, K.wall('w', 9.6, 0.05), 3.0, 1.9, 2.5, { frame: '#cda26a' }); greenWall(K, K.wall('e', 8.6, 0.05), 3.4, 1.9, 2.5, { frame: '#cda26a' });
+  A.sofa(K, [6.75, -8.6, -PI / 2], { w: 2.6, color: '#1f6b5c', pil: ['#cda26a', '#efe3cf'], legs: GOLD }); A.rugRound(K, 5.6, -8.6, 1.3, [[1, '#cda26a'], [0.94, '#efe3cf'], [0.5, '#0f4d45']]); A.coffee(K, [5.6, -8.6, 0], { round: true, w: 0.95, top: CREAM, leg: GOLD, set: (g, h) => { A.vase(g, 0, h, 0, 1.1, '#0f4d45', true); A.mug(g, 0.26, h, 0.1, '#ffffff'); } });
+  A.sofa(K, [-6.75, -9.4, PI / 2], { w: 2.0, color: '#cda26a', pil: ['#0f4d45', '#efe3cf'], legs: GOLD }); A.lounge(K, [-5.3, -10.5, 0.5 + PI], { color: '#1f6b5c', wood: GOLD }); A.coffee(K, [-5.5, -9.2, 0], { round: true, w: 0.8, top: CREAM, leg: GOLD, set: (g, h) => A.pile(g, 0, h, 0, 3, 8) });
+  for (const [a, b] of [[0.5, 5.3], [9.7, 14.5]]) A.drapes(K, 's', a, b, { color: '#1f6b5c', rod: GOLD, w: 0.8, h: 4.6 }); for (const x of [-4.9, 4.9]) for (const z of [-3.2, -8.6]) for (const s of [-1, 1]) K.put([x + s * 0.37, z, s * -PI / 2], 0, 0, 0, (g) => { g.box(0, 2.0, 0, 0.12, 0.3, 0.04, GOLD, { bottom: true }); g.cyl(0, 2.16, -0.1, 0.09, 0.07, 0.2, LIT, 12, { bottom: true }); });
+  K.put([2.9, -11.55, PI], 2.4, 0.55, 1.05, (g) => { g.box(0, 0, 0, 2.3, 0.95, 0.5, GRN, { front: m('slats', '#cda26a') }); g.box(0, 0.95, 0, 2.4, 0.05, 0.6, CREAM, { bottom: true, bev: 0.012 }); g.box(-0.7, 1.0, 0.03, 0.6, 0.45, 0.4, GOLD, { bev: 0.05 }); for (let i = 0; i < 6; i++) A.mug(g, 0.05 + (i % 3) * 0.13, 1.0, i < 3 ? -0.08 : 0.08, '#ffffff'); g.cyl(0.85, 1.0, 0, 0.18, 0.2, 0.03, GOLD, 18); for (let i = 0; i < 6; i++) g.ball(0.85 + Math.cos(i * 1.05) * 0.1, 1.05, Math.sin(i * 1.05) * 0.1, 0.045, 0.03, 0.045, m('flat', '#c98a4a'), 9, 6); });
   liftDoor(K, 'n', 7.5, 'מעלית');
   K.sign({ x: -4.5, z: -11.88, y: 2.3, w: 4.4, h: 1.2, yaw: PI, key: 'sq-logo', px: 640, draw: (g, w, h) => { fill(g, w, h, '#042b27'); if (!place.logo(g, w - h * 1.3, h * 0.05, h * 1.2, h * 0.9)) txt(g, 'מ', w - h * 0.6, h / 2, h * 0.7, '#c19f77'); txt(g, 'מגדל הכיכר', (w - h * 1.3) / 2, h * 0.52, h * 0.42, '#f0dcc0', 'center', 900, (w - h * 1.4)); } });
 }
