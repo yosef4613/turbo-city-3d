@@ -29,6 +29,7 @@ import { buildProps } from './props.js';
 import { seeThrough } from '../../shared/see_through.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile, takeEarly } from '../../core/early.js';
+import { cached } from '../../core/boot_cache.js';
 import { goodsTexSteps } from './street/goods_tex.js';
 import { RAW as CAR_RAW } from './street/parked_kinds.js';
 import { createLeft } from './street/left.js';
@@ -1448,7 +1449,7 @@ export default function create() {
       districts = districtBoxes(world.districts);
       hFn = (ctx.status('world') === 'ok' && ctx.api('world').heightFn && ctx.api('world').heightFn()) || null;
       mats = makeMaterials(true);
-      if (!U.uGoodsTex.value) early('city.goods', goodsTexSteps());
+      if (!U.uGoodsTex.value) early('city.goods', goodsTexSteps(await cached('city.goods')));
       const keep = (t) => { if (t && ctx.api('render').keepTexture) ctx.api('render').keepTexture(t); };
       keep(U.uGndTex.value); // 8 ו-10 מ"ב — אחרי ההעלאה לא נחוצים בזיכרון
       startPacker();

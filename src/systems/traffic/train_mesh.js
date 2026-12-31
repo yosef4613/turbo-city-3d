@@ -28,10 +28,14 @@ const UV = {
   ...CELL,
 };
 
+let ready = null; // הפיקסלים מהפתיחה הקודמת (core/boot_cache.js), לציור הבא בלבד
+export const primeTrainAtlas = (px) => { ready = px; };
 export function createTrainAtlas(names, o = {}) {
   const cv = document.createElement('canvas'); cv.width = AW; cv.height = N;
   const em = document.createElement('canvas'); em.width = AW / 2; em.height = N / 2;
   const g = cv.getContext('2d'), e = em.getContext('2d');
+  const old = ready; ready = null;
+  if (old && old.g && old.e && old.g.length === AW * N * 4 && old.e.length === AW * N) { g.putImageData(new ImageData(old.g, AW, N), 0, 0); e.putImageData(new ImageData(old.e, AW / 2, N / 2), 0, 0); e.scale(0.5, 0.5); return atlasOf(cv, em, g, e); }
   e.scale(0.5, 0.5);
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, AW, N);
   e.fillStyle = '#000000'; e.fillRect(0, 0, AW, N);
@@ -168,6 +172,10 @@ export function createTrainAtlas(names, o = {}) {
   for (const [x, w] of [[22, 2], [40, 5], [50, 2], [84, 1.5], [104, 3]]) { g.beginPath(); g.moveTo(1280 + x + 34, 512); g.lineTo(1280 + x + 34 + w, 512); g.lineTo(1280 + x + w - 20, 640); g.lineTo(1280 + x - 20, 640); g.fill(); }
   g.restore();
   for (const p of o.paint || []) p(g, e);
+  if (o.keep) o.keep({ g: g.getImageData(0, 0, AW, N).data, e: e.getImageData(0, 0, AW / 2, N / 2).data });
+  return atlasOf(cv, em, g, e);
+}
+function atlasOf(cv, em, g, e) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const etex = new THREE.CanvasTexture(em); etex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: etex, emissive: 0xffffff, emissiveIntensity: 0.3, alphaTest: 0.45, vertexColors: true, roughness: 0.34, metalness: 0.16 });

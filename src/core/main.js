@@ -26,6 +26,7 @@ import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
 import { settleRegions, stepRegions } from './far_region.js';
+import { openBootCache, setBootData, bootCacheOk, bootCacheHas } from './boot_cache.js';
 import { YOSEF } from '../systems/player/character.js';
 
 const params = new URLSearchParams(location.search);
@@ -98,8 +99,9 @@ const BOOT_FILES = [
 ];
 
 async function boot() {
+  openBootCache({ code: import.meta.url, on: !TEST || params.has('bootcache') }); // תוצאות מהפתיחה הקודמת; בבדיקות — רק עם ‎&bootcache
   // חישובים כבדים של העלייה — ב-Worker, במקביל לטעינה (גם במצב בדיקה: אותו קוד, אותה תוצאה)
-  startPrebuild({ 'city.roads.load': null, 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] }, 'water.mask': null });
+  startPrebuild({ ...(bootCacheHas() ? null : { 'city.roads.load': null }), 'world.ground': null, 'city.kinds': null, 'npc.all': { look: YOSEF, lods: ['y'] }, 'vehicle.near': { type: 'van' }, 'airport.fleet': null, 'water.normal': { n: 256 }, 'npc.all#warm': { look: {}, lods: [0] }, 'water.mask': null });
   // הסדר — לפי מי שמחכה ראשון. 'van' — הרכב שהשחקן מתחיל בו (player/index.js · init)
   let systems = null;
   const bus = createBus({ onListenerError: (owner, type, err) => systems && systems.reportError(owner, 'event:' + type, err) });
@@ -178,8 +180,9 @@ async function boot() {
 
   // פס ההתקדמות לפי הזמנים האמיתיים של הטעינה הקודמת (storage 'loadprof': נתונים, כל מערכת, הכנה, התייצבות) —
   // כך שהפס זז בקצב אחיד ולא "נתקע" על מערכת כבדה. בפעם הראשונה — הערכה קבועה.
-  const prof = storage.get('loadprof', null) || { data: 400, sys: null, prewarm: 1500, settle: 600 };
-  const sysW = prof.sys || {};
+  const prof = storage.get('loadprof', null) || { data: 200, sys: null, prewarm: 3000, settle: 600 };
+  // בפעם הראשונה — היחס שנמדד בין המערכות (tests/perf/load_ab.mjs --sys); השאר — systems.initAll
+  const sysW = prof.sys || (prof.sys = { city: 4200, world: 1850, traffic: 1100, render: 290, missions: 200, peds: 100, home: 100 });
   const sysTotal = Object.values(sysW).reduce((a, b) => a + b, 0) || 3000;
   const T_ALL = prof.data + sysTotal + prof.prewarm + prof.settle;
   const P1 = prof.data / T_ALL, P2 = (prof.data + sysTotal) / T_ALL, P3 = (prof.data + sysTotal + prof.prewarm) / T_ALL;
@@ -187,6 +190,7 @@ async function boot() {
   loading.set(0.02, 'טוען נתונים…');
   const tData = performance.now();
   await data.ready();
+  setBootData(data.version());
   // הקבצים שהעלייה הקודמת טענה (מתעדכן לבד בכל עלייה); בפעם הראשונה — הרשימה הקבועה (רק רמז: קובץ חסר — מדלגים, חדש — נטען כרגיל)
   data.prefetch(prof.files || BOOT_FILES);
   const fresh = !(SYNC && !REALIDLE) && (TEST || params.has('nosave') || !saves.has('auto')); // משחק חדש — מתחילים בשדה התעופה
@@ -196,7 +200,7 @@ async function boot() {
   engine.startAt = willLoad ? saves.where('auto') : null;
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
-  await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
+  await systems.initAll((p, d, to, ms) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…', d ? P1 + to * (P2 - P1) : 0, ms), prof.sys);
 
   if (willLoad) saves.load('auto');
   engine.startAt = null;
@@ -209,7 +213,7 @@ async function boot() {
 
   // הכנה לפני שמסך הטעינה נעלם: נכסים של המערכות (במקביל) ואז קומפילציית כל השיידרים מראש (render) — בלי "קפיצות"
   // באמצע נסיעה
-  loading.set(P2, 'מכין את הציור…');
+  loading.set(P2, 'מכין את הציור…', P3, prof.files ? prof.prewarm : 8000); // פתיחה ראשונה: בכרטיס חלש ההידור ארוך, אז הפס זז לאט
   const tPre = performance.now();
   // הפס זז לפי מספר השיידרים שהתקמפלו. בכרטיס חלש בפעם הראשונה (המטמון של הדפדפן ריק) זה ארוך — אומרים את זה לשחקן
   const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2),
@@ -266,6 +270,7 @@ async function boot() {
   const timings = { loadMs: performance.now(), prewarm: prewarm.render || null, dataMs, prewarmMs, settleMs, settleFrames: settle.frames };
   if (!TEST) storage.set('loadprof', { data: Math.round(dataMs), sys: systems.initTimes(), prewarm: Math.round(prewarmMs), settle: Math.round(settleMs), files: data.loads().map((l) => l.path) });
   engine.ready = true;
+  bootCacheOk(!Object.values(systems.statuses()).includes('fallback'));
 
   if (TEST) {
     input.setEnabled(params.has('keys'));

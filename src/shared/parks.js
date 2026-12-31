@@ -101,13 +101,30 @@ const CACHE = new WeakMap();
 // (r4-inside-civic) השביל אל דלת של מבנה ציבורי נשאר פנוי: בלי פנס, ספסל או פח מול הדלת (מוזיאון המדע)
 const DOORWAYS = CIVIC.filter((p) => p.path && p.at).map((p) => { const L = Math.hypot(p.out[0], p.out[1]); return { x: p.at[0], z: p.at[1], ox: p.out[0] / L, oz: p.out[1] / L, len: p.path.len + 2, hw: p.path.w / 2 + 0.6 }; });
 const inDoorway = (x, z) => DOORWAYS.some((d) => { const dx = x - d.x, dz = z - d.z, o = dx * d.ox + dz * d.oz, a = dx * -d.oz + dz * d.ox; return o > -1 && o < d.len && Math.abs(a) < d.hw; });
-export function planParks(world) {
+const boxOf = (p) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } return [a, b, c, d]; };
+const near = (paths, x, z) => {
+  let best = null;
+  for (const p of paths) {
+    const q = p.box || (p.box = boxOf(p.pts));
+    if (best && (x < q[0] - best.d || x > q[1] + best.d || z < q[2] - best.d || z > q[3] + best.d)) continue;
+    for (let i = 0; i + 1 < p.pts.length; i++) {
+    const a = p.pts[i], b = p.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1]; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const qx = a[0] + dx * t, qz = a[1] + dz * t, d = hyp(qx - x, qz - z);
+    if (!best || d < best.d) best = { d, x: qx, z: qz, p, tx: dx, tz: dz };
+    }
+  }
+  return best;
+};
+// old — אותה תוכנית מהפתיחה הקודמת, בלי near (core/boot_cache.js)
+export function planParks(world, old = null) {
   if (!world || !Array.isArray(world.areas) || !world.props || !Array.isArray(world.props.trees)) return { parks: [], prom: [], keepOut: [] };
   if (CACHE.has(world)) return CACHE.get(world);
+  const done = (plan) => { plan.near = (x, z) => near(plan.parks.flatMap((p) => p.paths).concat(plan.prom), x, z); CACHE.set(world, plan); return plan; };
+  if (old && Array.isArray(old.parks) && Array.isArray(old.prom) && Array.isArray(old.keepOut)) return done(old);
 
   // ---------- מה יש בשטח ----------
   const areas = world.areas.filter((a) => a.kind === 'park' && Array.isArray(a.poly));
-  const box = (p) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } return [a, b, c, d]; };
+  const box = boxOf;
   const aBox = areas.map((a) => box(a.poly));
   const nearPark = (x0, x1, z0, z1, m) => { for (const q of aBox) if (x1 > q[0] - m && x0 < q[1] + m && z1 > q[2] - m && z0 < q[3] + m) return true; return false; };
   const TC = 16, trees = new Map();
@@ -228,19 +245,6 @@ export function planParks(world) {
       out.push(src[j]); i = j;
     }
     return out;
-  };
-  const near = (paths, x, z) => {
-    let best = null;
-    for (const p of paths) {
-      const q = p.box || (p.box = box(p.pts));
-      if (best && (x < q[0] - best.d || x > q[1] + best.d || z < q[2] - best.d || z > q[3] + best.d)) continue;
-      for (let i = 0; i + 1 < p.pts.length; i++) {
-      const a = p.pts[i], b = p.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1]; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const qx = a[0] + dx * t, qz = a[1] + dz * t, d = hyp(qx - x, qz - z);
-      if (!best || d < best.d) best = { d, x: qx, z: qz, p, tx: dx, tz: dz };
-      }
-    }
-    return best;
   };
 
   const keepOut = [];
@@ -431,7 +435,5 @@ export function planParks(world) {
     if (s0 && s1 && s1.d < 60) { const p = { pts: thin(fine(relax(spline([[s0.x, s0.z], D.toRiver[1], [s1.x, s1.z]], false, 4), { w: 3 }), false), false), w: 3, closed: false, kind: 'river', i: pk.paths.length }; pk.paths.push(p); strip(p.pts); }
   }
   keepOut.push(...shoreKeepOut()); // מתלי הרשתות ושולחן המיון (r5-fish-look)
-  const plan = { parks, prom, keepOut, near: (x, z) => near(parks.flatMap((p) => p.paths).concat(prom), x, z) };
-  CACHE.set(world, plan);
-  return plan;
+  return done({ parks, prom, keepOut });
 }
