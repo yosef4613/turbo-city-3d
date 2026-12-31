@@ -183,7 +183,7 @@ function raceStage(k) {
     let d1 = k.dolly(cam(-1.2, 36, 4.4, 0, 6, 3.4, 54), cam(-2.4, 13.5, 2.0, 0.6, 0, 1.3, 46), 9); // מעל הכביש: בצד הכיכר דגלוני הפסטיבל עוברים מול העדשה
     k.dialogue(s.opening.lines, {
       lock: false, holdCam: true,
-      shots: { 'm30.01': 'hold', 'm30.02': cam(4.1, 2.5, 1.62, 0.75, 0.1, 1.45, 34), 'm30.03': cam(1.25, 3.5, 1.28, 2.25, -0.2, 0.95, 30), 'm30.04': cam(2.9, 1.5, 1.35, 5.0, 4.6, 1.5, 40), 'm30.08': 'hold' },
+      shots: { 'm30.01': 'hold', 'm30.02': cam(4.1, 2.5, 1.62, 0.75, 0.1, 1.45, 34), 'm30.03': cam(3.7, 3.1, 1.6, 1.15, 0.1, 1.35, 38) /* גדעון שומע אותו: בתוך הרכב החשוך לא רואים את יוסף, ובמקומו היה רק מכסה מנוע */, 'm30.04': cam(2.9, 1.5, 1.35, 5.0, 4.6, 1.5, 40), 'm30.08': 'hold' },
       onLine(id) {
         if (id !== 'm30.01') d1.stop();
         if (id === 'm30.04' && N) { N.wave('shuki', true); k.after(2.6, () => { if (N.get('shuki')) N.wave('shuki', false); }); }
@@ -419,7 +419,7 @@ function cliffStage(k) {
     },
     objective: () => 'על צוק המגדלור',
     target: () => null,
-    exit() { U.fade(false, 300); },
+    exit() { P.teleport(CLIFF.x, CLIFF.z, -Math.PI / 2); U.fade(false, 300); }, // הפנים אל דלת המגדלור: "היכנס למגדלור" — ורואים אותו
   };
 }
 
@@ -437,7 +437,8 @@ function lightStage(k) {
     k.npc('shabtai', { ...L.A.waitLever, y: L.F });
     jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
     for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
-    jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
+    jobs.push(() => { fw = createFireworks(k, { vol: 0.5 }); // בסיום הם רקע: המוזיקה והקולות נשמעים מעליהם
+    }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
     hold = k.holdF({ at: L.A.standLever, r: 2.4, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
   }
   function ignite() {

@@ -77,6 +77,7 @@ export function createGuard(host) {
   const V = () => api('vehicles');
   const P = () => api('player');
   const npc = () => { try { const N = api('npc'); return N && typeof N.get === 'function' ? N : null; } catch { return null; } };
+  const colorOf = (vid, v) => { const V0 = V(), s = V0.saveState ? V0.saveState(vid) : null; return (s && s.color) ?? v.color ?? null; }; // get() לא מחזיר צבע: אחרי טעינה כל רכב של משימה קיבל צבע אקראי (מכונית המירוץ, m27)
   const isBoat = (type) => { const V0 = V(), sp = V0.spec ? V0.spec(type) : null; return !!(sp && sp.kind === 'boat'); };
   const vget = (vid) => { if (!vid) return null; const V0 = V(); return V0.getInto ? V0.getInto(vid, _v) : V0.get(vid); };
 
@@ -305,7 +306,7 @@ export function createGuard(host) {
           if (p.vid && DIST(p, st.start) > 20) { const q = atStart(st); P().teleport(q.x, q.z, q.heading); host.readPos(); }
           return true;
         }
-        if (!s.drift && o.k >= st.cps.length) return false;
+        if (!s.drift && o.k >= st.cps.length) return 'over'; // עברו את הנקודה האחרונה וניצחו ("ניצחת!"): השלב גמור. קודם m30 התחיל את כל המירוץ הגדול מהתחלה
         if (!E.pos().vid || host.gate()) return 'wait';
         HANDLERS.race.setup(M, s, st, E); // אותה ספירה (3-2-1) ואותם יריבים; רק המקום על המסלול אחר
         if (s.drift) {
@@ -461,7 +462,7 @@ export function createGuard(host) {
   function vehRec(key, vid) {
     const v = vid && V().get(vid);
     if (!v) return null;
-    return { key, vid, type: v.type, color: v.color ?? null, x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
+    return { key, vid, type: v.type, color: colorOf(vid, v), x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
   }
   function capture() {
     const M = host.M;
@@ -611,6 +612,7 @@ export function createGuard(host) {
       if (w.how === 'handler') r = typeof H.restore === 'function' ? H.restore(M, s, st, E, w.data, ctx) : 'start';
       else r = ad.restore(M, s, st, w.data || {}, ctx);
       if (r === 'wait') { wait = w; return; }
+      if (r === 'over') { wait = null; note(M, 'exact', 'השלב כבר הושלם', w.from); host.completeStep(); return; }
       if (r === undefined) r = true;
       if (r !== false) {
         for (const k in w.flags || {}) if (st[k] === undefined) st[k] = true;
@@ -633,7 +635,7 @@ export function createGuard(host) {
   // המשימה נכשלה או הופסקה: "נסה שוב" ימשיך מנקודת הביניים (המנוע לוקח ממנה את המקום)
   function failed(m, reason) {
     wait = null; after = null;
-    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; }
+    if (!cp || cp.id !== m.id || cp.index !== m.index || cp.intro || m.def.kind === 'license' || (reason === 'abort' && JOBS.has(m.def.kind))) { want = null; return; } // license: מבחן רישוי מתחיל תמיד נקי (r5c-d)
     if (reason !== 'abort') cp.tries = (cp.tries || 0) + 1;
     // מירוץ: אף פעם לא חזרה למקום שבו התקבלה המשימה (m08.s4: המוסך, 2.3 ק"מ מהזינוק) — לכל הפחות קו הזינוק
     if (cp.type === 'race' && reason !== 'abort' && m.st && m.st.start && m.st.phase !== 'gather') { if (!(cp.data && cp.data.k > 0)) cp.pose = atStart(m.st); if (m.ckpt) m.ckpt.pose = atStart(m.st); }
@@ -787,7 +789,7 @@ export function createGuard(host) {
     if (!v) return;
     let o = seen.get(key);
     if (!o) seen.set(key, (o = {}));
-    o.vid = vid; o.type = v.type; o.color = v.color; o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
+    o.vid = vid; o.type = v.type; o.color = colorOf(vid, v); o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
   }
   // רכב חדש במקום זה שנעלם: איפה שהיה, ואם יוסף עומד שם או שהמקום רחוק / רטוב — על הכביש לידו
   function remake(key) {

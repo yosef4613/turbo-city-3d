@@ -7,7 +7,7 @@
 // flow() / flowReset() — מדד הזרימה (אחוזונים של זמן הפריים) · idle() — העבודה הדחויה (core/idle.js)
 import { checkContracts } from './contracts.js';
 import { interiorSnapshot } from './interior_loader.js';
-import { doorList } from './walkdoor.js';
+import { doorList, doorsAll } from './walkdoor.js';
 
 export function exposeTestApi({ loop, systems, bus, clock, input, saves, settings, engine, timings = null }) {
   const state = () => ({
@@ -30,6 +30,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     },
     // בלי state() (תמונת מצב של כל המערכות — מקצה ולוקח זמן): למדידות זמן והקצאות (tests/perf/cpu_drive.mjs)
     stepOnly(n = 1) { loop.step(n); },
+    simOnly(n = 1) { loop.step(n, false); }, // בלי ציור — לבדיקות ארוכות שדוגמות את הסימולציה
     render() { loop.step(0); },
     state,
     statuses: () => systems.statuses(),
@@ -37,6 +38,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     api: (id) => systems.api(id),
     events: (n = 50) => bus.history(n),
     emit: (type, payload) => bus.emit(type, payload),
+    on: (type, fn) => bus.on(type, fn),
     input: {
       hold: (a) => input.setVirtual(a, true),
       release: (a) => input.setVirtual(a, false),
@@ -64,6 +66,7 @@ export function exposeTestApi({ loop, systems, bus, clock, input, saves, setting
     initHeap: () => (systems.initHeap ? systems.initHeap() : {}),
     // המקומות שנכנסים אליהם (core/interior_loader.js): מצב, צעדים, הצעד הארוך, זמן לכל שלב
     interiors: () => interiorSnapshot(),
+    doorsAll: () => doorsAll(), // כל הדלתות, גם היציאות שבפנים: { id, side, x, z, nx, nz, w, vis, went, p, amount, locked }
     doors: () => doorList(), // דלתות הכניסה שבחוץ: [{ x, z, nx, nz, w }]
     // מדידת זמן לכל מערכת (כלי הביצועים tests/perf/cpu.mjs): timing(true) ואז takeTiming() — מצטבר מאז הקריאה הקודמת
     timing: (on = true) => systems.setTiming(on),

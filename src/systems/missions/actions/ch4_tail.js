@@ -193,7 +193,7 @@ const tail = {
       if (!st.trick && st.stopped === 'done' && prog > st.total * 0.67 && !st.hold && !red) { st.trick = 5.5; st.trickOn = true; sfx(E, 'brake', 0.5); E.stepChanged(M); }
       if (st.trickOn) { want = Math.min(want, 3.6); if ((st.trick -= dt) <= 0) { st.trickOn = false; st.trick = 1; E.stepChanged(M); } }
       const out = st.drv.control(v, dt, want); V.setControls(st.vid, out.controls);
-      if (out.teleport && d > 25 && st.lead == null) V.teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 25 || out.jam > 1) && st.lead == null) V.teleport(st.vid, out.teleport);
       if (!st.stopped && !red && prog > st.stopAt && (!E.busy(M) || prog > st.stopAt + 60)) tail.stopStart(M, s, st, E, v);
       }
     }
@@ -316,6 +316,8 @@ const tail = {
     if (e.vid === st.vid || e.otherVid === st.vid) { if ((e.impulse || 4) > 2) st.bump = st.away ? 60 : 12; } else if ((e.impulse || 0) > 5 && e.other !== 'terrain' && D(E.pos(), v) < 60 && !(st.bT > M.t)) { st.bump = 16; st.bT = M.t + 1.5; }
   },
   target(M, s, st, E) { if (st.phase === 'park') return { ...PARK, radius: 14, label: 'חניה מאחורי המשאית' }; const v = E.vehicle(st.vid); if (v && st.phase !== 'wait' && st.seen && D(E.pos(), v) > RULES.far) return { ...st.seen, radius: 20, label: 'כאן נראתה לאחרונה' }; return v ? { x: v.x, z: v.z, radius: st.phase === 'wait' ? 25 : 10, label: name17() } : null; },
+  // המשאית כבר חנתה: "שמור 50–120 מטר" סותר את "עצור מאחוריה"
+  help: (M, s, st) => (st.phase === 'park' ? 'סע אל הסימון שמאחורי המשאית ועצור. עכשיו מותר להתקרב' : ''),
   objective(M, s, st, E) {
     const v = E.vehicle(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0;
     if (st.phase === 'wait') return 'סע אל המשאית הכחולה, ליד השער';

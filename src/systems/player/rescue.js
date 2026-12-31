@@ -31,6 +31,7 @@
 // · ידני: להחזיק R שנייה וחצי ("תקוע? החזק R") — לחיצה קצרה על R עדיין מחליפה תחנה (audio מחליף בשחרור).
 // · נקודה בטוחה אחרונה (כמו E.last במשחק הקודם, 074zu_locks_phys): נשמרת כל שנייה כשהכול תקין — גיבוי כשאין כביש קרוב.
 // אירוע: 'player:unstuck' {reason, x, z, vid}.
+import { PORT } from '../../shared/portstate.js';
 import './rescue.css';
 import { headingOf } from '../../core/util.js';
 
@@ -187,7 +188,7 @@ export function createRescue({ exitNow }) {
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
-  let shipT = 0;
+  let shipT = 0, lingerT = 0;
   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
   function setHint(kind, boat) {
@@ -316,7 +317,7 @@ export function createRescue({ exitNow }) {
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
     lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
@@ -387,6 +388,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
+    if (why === 'rooms' || why === 'home' || why === 'puppet' || why === 'cablecar') lockAll = 0; // נעול בכוונה בלי הגבלה: הזמן בתוך המבנה לא נספר נגד השיחה שבאה אחריו (שיחת הסיום נקטעה)
     if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && why !== 'rooms' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
@@ -454,6 +456,7 @@ export function createRescue({ exitNow }) {
 
   // ---------- הבדיקה (כל רבע שנייה) ----------
   function check(step) {
+    if (PORT.onFerry) { stuckT = 0; buildT = 0; wetT = 0; setHint(null); return; } // על סיפון המעבורת בהפלגה: הרכב קשור והסיפון זז — לא תקוע ולא במים
     const P = A('player'), V = A('vehicles'), W = A('world');
     const vid = P.vehicle();
     let wet = false, boat = false;
@@ -461,6 +464,7 @@ export function createRescue({ exitNow }) {
       const v = V.getInto ? V.getInto(vid, _v) : V.get(vid);
       const tm = V.telemetryInto ? V.telemetryInto(vid, _t) : V.telemetry(vid);
       if (!v || !tm) return;
+      if (tm.kind === 'air') { setHint(null); stuckT = 0; buildT = 0; wetT = 0; return; } // כלי טיס: vehicles/air דואג לעצמו (התרסקות, מים, בניין)
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
       // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)
@@ -476,7 +480,7 @@ export function createRescue({ exitNow }) {
         const upY = Number.isFinite(tm.upY) ? tm.upY : 1;
         const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
         const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
-        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
+        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6 && v.type !== 'horse'; // סוס מול גדר לא תקוע: מסתובב במקום, הולך אחורה או קופץ
         const stuck = dead || tilt || pushing || (!boat && tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
         // בתוך בניין (גז בלי תזוזה, המרכז בתוך קופסת בניין) — 3 שנ'
@@ -488,7 +492,10 @@ export function createRescue({ exitNow }) {
         shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
         if (shipT >= 0.75 && !dead && !tilt && !toLand()) setHint('ship', true);
         else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
-        else if (!stuck) setHint(null);
+        else if (!stuck) { // עזבו את הגז כדי ללחוץ R: ההנחיה נשארת עוד 4 שנ' כל עוד לא זזו (קודם נעלמה תוך רבע שנייה, ו-R החליף תחנת רדיו)
+          if (!(hint === 'stuck' && !boat && Math.abs(v.speed) < 0.6 && (lingerT += step) < 4)) setHint(null);
+        }
+        if (stuck) lingerT = 0;
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
       setHint(null); stuckT = 0;
@@ -508,6 +515,7 @@ export function createRescue({ exitNow }) {
         return;
       }
     }
+    if (!wet && !vid && underQuay()) wet = true; // נפל מרציף: מים רדודים מתחת לקיר, בלי שום דרך למעלה
     if (!wet) trackSafe(step, vid);
     // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
     if (wet) { wetT += step; dryT = 0; } else if ((dryT += step) >= DRY_RESET) wetT = 0;
@@ -563,6 +571,12 @@ export function createRescue({ exitNow }) {
   }
 
   // מים עמוקים (לא גשר/מזח) — שם רכב טובע וסירה שטה
+  // יוסף ליד המים, בגובה המים, וכל כיוון הוא קיר רציף (גבוה ממטר) או מים עמוקים — אין לאן ללכת (רציף הנמל). חוף רגיל עולה בהדרגה ולכן לא נחשב
+  function underQuay() {
+    const p = A('player').position(), W = A('world'), lv = W.waterLevel() || 0; if (!p || p.y > lv + 0.15 || p.y < lv - 1) return false;
+    let wall = 0, sea = 0; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, dx = Math.sin(a), dz = Math.cos(a); let k = 0; for (let r = 1.2; r <= 7.2 && !k; r += 1.2) { const x = p.x + dx * r, z = p.z + dz * r; if (deep(x, z)) k = 1; else { const g = W.raycastGround(x, z), h = Number.isFinite(g) ? g : W.heightAt(x, z); if (h > p.y + 1.1) k = 2; else if (h > lv + 0.35) return false; } } if (k === 1) sea++; else if (k === 2) wall++; }
+    return wall >= 3 && sea >= 3;
+  }
   function deep(x, z) {
     const W = A('world');
     return !!W.isWater(x, z) && W.heightAt(x, z) < -0.45 && !(W.raycastGround(x, z) > 0.05);

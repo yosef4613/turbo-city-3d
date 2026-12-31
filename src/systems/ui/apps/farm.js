@@ -31,7 +31,7 @@ export default function create(K) {
   // ---------- נקודת מכירה: הקנייה והמכירה במסך הגדול (farm/shop.js) ----------
   function marketView(I) {
     const bag = Object.entries(I.bag), n = bag.reduce((a, [, v]) => a + v, 0);
-    return [sec('חנות החווה'), h('div', { class: 'ph-card', text: n ? `בתיק ${n} יחידות תוצרת. מוכרים אותן במסך החנות.` : 'זרעים, מכירת תוצרת והחנות עצמה — במסך החנות.' }), act('farm_shop', 'לפתוח את החנות', () => { F('openShop'); }, false, 'primary')];
+    return [sec('חנות החווה'), h('div', { class: 'ph-card', text: n ? `בתיק ${n} יחידות תוצרת. מוכרים אותן במסך החנות.` : 'זרעים, חיות, עגלה, מכירת תוצרת והחנות עצמה — במסך החנות.' }), act('farm_shop', 'לפתוח את החנות', () => { F('openShop'); }, false, 'primary')];
   }
   // ---------- סקירה ----------
   function overview(I) {
@@ -42,6 +42,7 @@ export default function create(K) {
     // החיות: מה מחכה לטיפול עכשיו (r8-herd). לחיצה — ניווט אל המכלאה
     const T = F('herdTodo') || []; out.push(sec('החיות'));
     if (T.length) for (const q of T) out.push(item('h_' + q.id, dot(HERD_C[q.what] || '#7d9c48'), q.title, q.sub, h('span', { class: 'pill', text: 'מחכה' }), () => nav(q.x, q.z, q.title))); else out.push(h('div', { class: 'ph-card', text: 'כל החיות אכלו, שתו וטופלו. התוצרת הבאה בדרך.' }));
+    out.push(h('div', { class: 'ph-card', text: 'רכיבה: E ליד סוס. חיות חדשות ועגלה לסוס או לחמור קונים בחנות החווה.' }));
     // הכלב של יוסף (animals/pet.js)
     const D = U.api('animals', 'pet'); if (D && D.own) { const w = D.mode === 'with'; out.push(sec('הכלב')); out.push(line('dog', '#c39a5c', D.name, w ? (D.seat ? 'יושב איתך ברכב' : 'הולך איתך') : D.food > 0.05 ? 'מחכה בבית, שבע' : 'מחכה בבית, והקערה ריקה', act('dog_call', w ? 'שילך הביתה' : 'לקרוא לו', () => { U.api('animals', 'pet', w ? 'home' : 'call'); K.refresh(); }))); }
     // עד הזריעה הראשונה — איך עובדים כאן, בחמישה צעדים

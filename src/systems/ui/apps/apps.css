@@ -86,6 +86,8 @@
 .tcui .bz-rank-t b { font-size: var(--tc-fs-md); font-weight: 700; color: var(--tc-gold); }
 .tcui .bz-rank-t small { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
 .tcui .bz-rank .meter { height: 5px; }
+.tcui .bz-lock { display: flex; align-items: center; gap: 7px; margin: 12px 2px 7px; font-size: var(--tc-fs-sm); font-weight: 600; color: var(--tc-mut); line-height: 1.4; }
+.tcui .bz-lock .ico { flex: none; }
 /* אירוע בעסק */
 .tcui .bz-ev { margin: 2px 0 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; border-color: color-mix(in srgb, var(--tc-gold) 60%, transparent); }
 .tcui .bz-ev-h { display: flex; align-items: center; gap: 8px; }
@@ -208,6 +210,31 @@
 .tcui .nw-tx p { margin: 2px 0 0; font-size: var(--tc-fs-sm); color: #cdd9e2; line-height: 1.35; }
 .tcui button.rd-row { width: 100%; border: 1px solid transparent; font: inherit; color: inherit; text-align: right; cursor: pointer; outline: none; }
 .tcui button.rd-row.focus { border-color: var(--tc-gold); }
+
+/* רשת סניפים (business.js): שתי הבחירות, "3 מתוך 43", ורשימת הסניפים */
+.tcui .bz-offers { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; }
+.tcui .bz-offer { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 12px; border-radius: 15px; border: 1px solid color-mix(in srgb, var(--tc-gold) 55%, transparent); background: color-mix(in srgb, var(--tc-gold) 11%, var(--ui-hi)); color: inherit; font: inherit; text-align: right; cursor: pointer; outline: none; }
+.tcui .bz-offer:hover, .tcui .bz-offer.focus { border-color: var(--tc-gold); box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .bz-offer .ico { flex: none; }
+.tcui .bz-offer .bz-gain { color: var(--tc-ok); }
+.tcui .bz-offer .bz-gain .num { font-weight: 700; }
+.tcui .bz-offer-p { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 84px; }
+.tcui .bz-offer-p b { font: 800 var(--tc-fs-lg) var(--tc-font-num); color: var(--tc-gold); }
+.tcui .bz-offer-p s { font-size: var(--tc-fs-xs); color: var(--tc-mut); }
+.tcui .bz-offer-p small { font-size: var(--tc-fs-xs); font-weight: 700; color: var(--tc-ink); }
+.tcui .bz-offer.off { border-color: var(--ui-edge); background: var(--ui-hi); }
+.tcui .bz-offer.off .bz-offer-p b { color: var(--tc-warn); }
+.tcui .bz-offer.armed { border-color: var(--tc-red); background: color-mix(in srgb, var(--tc-red) 20%, transparent); }
+.tcui .bz-share { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; margin-bottom: 8px; }
+.tcui .bz-share small { font-size: var(--tc-fs-xs); color: var(--tc-ok); }
+.tcui .bz-share .meter { height: 8px; }
+.tcui .bz-tabs.two { grid-template-columns: 1fr 1fr; }
+.tcui .bz-br { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 6px; }
+.tcui .bz-br-a { flex: none; display: flex; gap: 6px; }
+.tcui .phone-wrap.tab .view > .bz-share, .tcui .phone-wrap.tab .view > .bz-offers { grid-column: 1 / -1; }
+.tcui .phone-wrap.tab .bz-share { margin-bottom: 0; }
+.tcui .phone-wrap.tab .bz-offers { flex-direction: row; margin: 0; }
+.tcui .phone-wrap.tab .bz-offers > * { flex: 1; min-width: 0; }
 /* מזג האוויר (apps/weather.js) */
 .tcui .wt-now { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 14px; }
 .tcui .wt-deg { font-size: 44px; line-height: 1; }

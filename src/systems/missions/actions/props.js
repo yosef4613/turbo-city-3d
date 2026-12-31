@@ -515,7 +515,9 @@ B.ribbon = () => {
 // kind — שם הבנאי; opts — לפי הבנאי (label, brand, shape, size, fragile, text...)
 Object.assign(B, KIT_PROPS);
 // חפצים של פרק (actions/ch<N>*.js): registerProps({ wrench: (o) => ({group, size, height, dispose}) })
-export function registerProps(o) { Object.assign(B, o); }
+// שני חפצים באותו שם: השני היה דורס את הראשון בשקט, ורק אחרי שהקוד שלו נטען (הטלסקופ של h1.s11 מול זה של סיפורי הצד). הראשון נשאר, והשגיאה נראית בבדיקות
+function reg(kind, fn) { if (B[kind] && B[kind] !== fn) { console.error(`[missions] חפץ בשם "${kind}" כבר רשום — צריך שם אחר`); return; } B[kind] = fn; }
+export function registerProps(o) { for (const k of Object.keys(o)) reg(k, o[k]); }
 export function makeProp(kind, opts = {}) {
   const fn = B[kind] || B.parcel;
   const p = fn({ ...opts, kind: opts.kind || kind });
@@ -523,7 +525,7 @@ export function makeProp(kind, opts = {}) {
   if (p.open) { const o0 = p.open; p.open = (k) => { p.openK = k; return o0(k); }; }
   if (p.light) { const l0 = p.light; p.light = (k) => { p.litK = k; return l0(k); }; }
   p.group.name = 'real-prop-' + kind;
-  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  p.group.traverse((o) => { if (o.isMesh && !p.noShadow) { o.castShadow = !o.userData.thin; o.receiveShadow = true; if (o.userData.thin) o.userData.shadow = false; } });
   // חומר שהגילוי (reveal) משנה — לא משוכפל בהדגשה: קודם ההדגשה החליפה אותו בעותק, והחותמת / החריטה אף פעם לא נגלו
   if (p.lit) for (const m of p.lit) m.userData.reveal = true;
   // הדגשה: החפץ "נושם" באור חם כשאפשר לפעול עליו
@@ -538,4 +540,4 @@ export function makeProp(kind, opts = {}) {
 }
 export const PROP_KINDS = Object.keys(B);
 // חפצים של פרק (ch<N>_props.js): registerProp('kind', (opts) => ({ group, size, height, dispose })) — ואז הם עובדים בכל סוגי השלבים
-export const registerProp = (kind, fn) => { B[kind] = fn; };
+export const registerProp = reg;

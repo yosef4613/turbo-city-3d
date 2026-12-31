@@ -188,7 +188,7 @@ function visit(M, s, st, E, dt) {
     else if (w.stage !== 'lift') { ring(R, LIFT[0], LIFT[1], 0); R.goal = { x: LIFT[0], z: LIFT[1], act: 'lift0', label: 'המעלית' }; } // ירד לבד
   } else if (q.si === 1) {
     const P = w.shm;
-    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4, label: 'חדר 102' };
+    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4, storey: 1, label: 'חדר 102' };
     if (P && (w.stage !== 'room' || P.si !== 1)) { w.stage = 'room'; const near = far(R, UP.x, UP.z) < 3; P.path = null; P.roomNow = null; R.people.place(P, { x: near ? -17.4 : clamp(q.x + 1.6, -20, 20), z: -13.3, yaw: PI / 2, storey: 1 }, 'stand'); P.anim.wave(false); w.lead = { P, way: [[-8.4, -13.7], [-7, -10.4], BY], end: BY, i: -1, speed: 2.3 }; }
     if (w.lead) lead(R, w.lead, dt);
   } else { ring(R, 0, 0, 0, false); R.goal = null; }
@@ -211,7 +211,7 @@ function say10(st, E) {
   const v = st.v;
   if (!v) return null;
   if (v.at) return 'גש אל מנשה, ליד הכניסה';
-  if (!v.R) return wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס לבית החולים, אל מנשה';
+  if (!v.R) return 'היכנס לבית החולים, אל מנשה';
   const si = v.R.st.si, w = v.R.m10;
   if (si === 2) return 'רד במעלית לקומה 1';
   if (si === 1) return w && w.stage === 'sit' ? 'שב ליד מנשה' : 'לך אחרי שמואל, לחדר 102';
@@ -318,7 +318,7 @@ const m05s5 = {
   interact: (M, s, st) => st.phase === 'place' && !!st.gate && !st.gate.off && !st.letPut, // בחוץ F לא מניח אותה על המדרכה
   objective(M, s, st, E) {
     if (st.c) return st.c.done ? 'העוגה הגיעה, והקצפת בצד הנכון' : 'לך אל דלפק המודיעין והנח את העוגה (F)';
-    return st.phase === 'place' && st.gate && !st.gate.off ? (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס עם העוגה לבית החולים') : null;
+    return st.phase === 'place' && st.gate && !st.gate.off ? 'היכנס עם העוגה לבית החולים' : null;
   },
   target: (M, s, st, E) => (st.c ? false : st.phase === 'place' && st.gate && !st.gate.off ? doorTarget(E, 'main', 'הכניסה לבית החולים') : null),
   exit(M, s, st, E) { const c = st.c; if (!c) return; st.c = null; if (inside(E) === c.R) { if (!c.done) c.off(); letGo(E, c.R); } },

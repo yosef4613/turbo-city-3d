@@ -46,8 +46,8 @@ try {
 
   // ---------- קניית החנות ----------
   const s0 = await ev(() => { const H = window.__H; return { near: H.go('owner'), own: H.I().own(), m: H.f(), money: H.E().money(), z: H.biz('hats') }; });
-  ok('לוח "למכירה" ליד הדלפק: מחיר והכנסה בתפריט', s0.near === 'owner' && s0.m && s0.m.title.includes('₪600') && s0.m.title.includes('₪10'), s0.m && s0.m.title);
-  const s1 = await ev(() => { const H = window.__H; const next = H.E().standing().next, was = H.E().standing().owned; H.I().choose(/לקנות את העסק/); window.__TC3D.step(30); return { bonus: next && H.E().standing().owned >= next.n && was < next.n ? next.bonus : 0, money: H.E().money(), owned: H.E().own('hats'), own: H.I().own() }; });
+  ok('לוח "למכירה" ליד הדלפק: מחיר והכנסה בתפריט', s0.near === 'owner' && s0.m && /^הסניף הזה · ₪600/.test(s0.m.options[0]) && /^כל הרשת — \d+ סניפים/.test(s0.m.options[1]), s0.m);
+  const s1 = await ev(() => { const H = window.__H; const next = H.E().standing().next, was = H.E().standing().owned; H.I().choose(/^הסניף הזה/); window.__TC3D.step(30); return { bonus: next && H.E().standing().owned >= next.n && was < next.n ? next.bonus : 0, money: H.E().money(), owned: H.E().own('hats'), own: H.I().own() }; });
   ok('קנינו: הכסף ירד במחיר (פחות מענק הנכס הראשון) והחנות של יוסף', s1.owned && s1.bonus > 0 && s0.money - s1.money === s0.z.price - s1.bonus, [s0.money, s1.money, s0.z.price, s1.bonus]);
   const staff = await page.waitForFunction(() => { window.__TC3D.step(6); return window.__H.I().own().staff; }, null, { polling: 100, timeout: 30000 }).then(() => true, () => false); // הדמות נבנית ב-Worker
   ok('ארגזי סחורה הגיעו, והעובד הנוסף במקום', s1.own.crates === 6 && staff, { ...s1.own, staff });

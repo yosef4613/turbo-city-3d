@@ -35,7 +35,7 @@ export function addCar(G, type, color, { x = 0, y = 0, z = 0, yaw = 0, s = 1, lo
     for (let i = 0; i < n; i++) { const m = C[i * 4 + 3] > 0.5, o = O ? 0.35 + 0.65 * O[i] : 1; const r = m ? body[0] : C[i * 4], g = m ? body[1] : C[i * 4 + 1], b = m ? body[2] : C[i * 4 + 2]; put(P, N, i, r * o, g * o, b * o, m ? SURF.carpaint : r + g + b > 1.2 ? SURF.chrome : SURF.rubber); }
   }
   { const A = M.glass.attributes, P = A.position.array, N = A.normal.array, T = A.aTint && A.aTint.array, n = A.position.count; for (let i = 0; i < n; i++) { const lens = T && T[i] < 0.5; put(P, N, i, lens ? 0.6 : 0.022, lens ? 0.62 : 0.032, lens ? 0.62 : 0.042, SURF.glass); } }
-  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array, n = A.position.count; for (let i = 0; i < n; i++) {
+  if (M.lights) { const A = M.lights.attributes, P = A.position.array, N = A.normal.array, Gq = A.aGrp.array.map((g) => g % 100), n = A.position.count; for (let i = 0; i < n; i++) {
     // קבוצה 10 — כיתוב מאטלס הלוחיות (הלוגו של טורבו): לא צבע אלא טקסטורה — נאסף ל-decals {P, N, UV}, ובלעדיו מדולג
     if (Gq[i] > 9.5) { if (decals) { const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = N[i * 3], nz = N[i * 3 + 2]; decals.P.push(x + px * c + pz * sn, y + py * s, z - px * sn + pz * c); decals.N.push(nx * c1 + nz * s1, N[i * 3 + 1], -nx * s1 + nz * c1); decals.UV.push(A.uv.getX(i), A.uv.getY(i)); } continue; }
     const q = LAMP[Math.round(Gq[i])] || LAMP[0]; put(P, N, i, q[0], q[1], q[2], SURF.glass); } }

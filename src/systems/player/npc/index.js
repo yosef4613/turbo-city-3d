@@ -12,6 +12,7 @@ import { prebuildNpc, takeNpc } from './pool.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
 import { createDirector } from './converse.js';
+import { CONDUCT } from '../gestures.js';
 import { createRiders } from './riders.js';
 import { createCompanion } from './companion.js';
 import { createSurface } from '../surface.js'; // הנעליים על המדרכה שרואים, לא בתוכה
@@ -210,7 +211,7 @@ export function createNpc(ctx) {
 
   // pose.look — מראה חד־פעמי לדמות שאינה ב-npc_looks.json (נוסעי המונית — missions/jobs/taxi.js)
   function spawn(id, pose = {}) {
-    const look = looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
+    const look = pose.dress || looks[id] || (pose.look && typeof pose.look === 'object' ? pose.look : null);
     if (!look || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return false;
     let n = npcs.get(id);
     if (n) { place(n, pose); return true; }
@@ -535,7 +536,7 @@ export function createNpc(ctx) {
     // q.stand — עומד על סיפון של סירה (systems/fishing/sea); אחרת יושב
     const st = q.stand ? 'stand' : 'sit';
     if (n.state !== st) n.state = st;
-    n.anim.set(st);
+    n.anim.set(st); if (st === 'sit' && n.anim.setLegs) n.anim.setLegs(q.legs);
     n.fstate = st;
     return true;
   }
@@ -612,7 +613,7 @@ export function createNpc(ctx) {
     if (n.follow && !n.rider) {
       let q = null;
       try { q = n.follow(); } catch { q = null; }
-      if (q && q.vid) applyLocal(n, q);
+      if (q && q.vid) { applyLocal(n, q); if (q.legs && n.anim.setSeat) { n.carSeat = true; n.anim.setSeat('car'); } } // r5-air-shop: נוסע בכלי טיס
       else if (q && Number.isFinite(q.x) && Number.isFinite(q.z)) {
         n.walk = null; n.turnTo = null;
         n.x = q.x; n.z = q.z; n.h = wrapAngle(Number(q.heading) || 0);
@@ -822,6 +823,14 @@ export function createNpc(ctx) {
       if (!n || !n.anim.gesture) return false;
       return n.anim.gesture(kind, sec) !== false;
     },
+    /** ניצוח על מקהלה: beat — הפעימה עכשיו, big — גודל התנועה 0..1, n — פעימות בתיבה (3 / 4). לקרוא בכל צעד; null — מפסיק */
+    conduct(id, beat, big = 0.5, n = 4) {
+      const q = npcs.get(id);
+      if (!q || !q.anim.gesture) return false;
+      if (beat == null) return q.anim.gesture(null);
+      CONDUCT.b = beat; CONDUCT.big = big; CONDUCT.n = n;
+      return q.anim.gesture('conduct', 1);
+    },
     // חפץ ביד ימין (Object3D): נתלה בנקודת האחיזה של כף היד — ציר Y לאורך האצבעות (‎-Y אל הקצות), ‎-X אל כף היד. המיקום והסיבוב
     // של החפץ עצמו נשמרים (יחסית לנקודה). null — מורידים. הגאומטריה והחומרים נשארים של מי שהעביר (לא משחררים אותם)
     hold(id, obj) {
@@ -835,6 +844,14 @@ export function createNpc(ctx) {
         n.grip.add(obj); n.held = obj;
       }
       n.anim.hold(!!obj);
+      return true;
+    },
+    // חפץ על הראש (קסדה, כובע): מצויר בלבד, של מי שהעביר. null — מורידים
+    wear(id, obj) {
+      const n = npcs.get(id), head = n && n.b.bones && n.b.bones.head;
+      if (!head) return false;
+      if (n.worn) { n.worn.removeFromParent(); n.worn = null; }
+      if (obj) { head.add(obj); n.worn = obj; }
       return true;
     },
     // follow(id, fn) — fn() → {x, y?, z, heading, state:'stand'|'walk'|'sit', speed?} בכל צעד; null — מפסיקים
@@ -924,6 +941,7 @@ export function createNpc(ctx) {
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('mission:started', onMStart); ctx.on('mission:completed', onMDone); ctx.on('mission:failed', onMFail);
       await comp.init();
+      if (!(ctx.sync ?? ctx.test) && ctx.defer) ctx.defer(() => { if (!bgrid) buildGrid(); }, { key: 'npc-grid', maxWaitMs: 8000 }); // קודם: בתוך הפריים של השיחה הראשונה
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה

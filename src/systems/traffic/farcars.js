@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 
 const FAR_LOW = [55, 47], FAR_DEF = [90, 78];
-const MAX_INST = 160, CAP_CARS = 140;
+const MAX_INST = 300, CAP_CARS = 140; // 140 רכבים, והשאר — תחבורה ומה שזז בנמל (r5-port; מה שעומד — createStill)
 const CULL_PAD = 6;
 const NB = 48;
 const GLASS = new THREE.Color(0x0f161d), GLASS_T = new THREE.Color(0x33444f), RUBBER = new THREE.Color(0x17191b), RIM = new THREE.Color(0x9aa2a8), TRIM = new THREE.Color(0x1b1f23), PLATE = new THREE.Color(0xf0c419), CONTACT = new THREE.Color(0x060708), HEAD = new THREE.Color(0xe4ebf0), TAIL = new THREE.Color(0xa3121a), WHITE = new THREE.Color(1, 1, 1);
@@ -367,7 +367,7 @@ function* silhouetteGen(o, a, dbg = null) {
     const P = lg.attributes.position, G = lg.attributes.aGrp;
     for (let i = 0; i < P.count; i++) {
       if ((i & 255) === 255) yield;
-      const g = Math.round(G.getX(i)), z = P.getZ(i);
+      const g = Math.round(G.getX(i) % 100), z = P.getZ(i);
       if (!(g === 0 && z < 0) && !(g === 1 && z > 0)) continue;
       const x = Math.abs(P.getX(i)), y = P.getY(i), e = lb[g];
       if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y;
@@ -480,7 +480,7 @@ export function createFarCars({ ctx, root, isSiren }) {
   }
   // מופע: מזהה גאומטריה, מטריצה וצבע; false — אין מקום (ממשיכים לצייר את המקור)
   // (מה שכבר במקום — הגאומטריה, הצבע, הנראות של המקום מהפריים הקודם — לא נכתב שוב; רק המטריצה בכל פריים)
-  const slotGid = new Int32Array(MAX_INST).fill(-1), slotCol = new Float32Array(MAX_INST * 3).fill(-1);
+  const slotGid = new Int32Array(MAX_INST).fill(-1), slotCol = new Float64Array(MAX_INST * 3).fill(-1); // Float64: ב-Float32 הצבע המעוגל אף פעם לא שווה, ונכתב (והטקסטורה עולה לכרטיס) בכל פריים
   function put(gid, m, color) {
     if (gid < 0 || !bm || used >= MAX_INST) return false;
     const k = used;
@@ -493,6 +493,24 @@ export function createFarCars({ ctx, root, isSiren }) {
     if (k >= shown) bm.setVisibleAt(k, true);
     used++;
     return true;
+  }
+
+  // ---------- מה שעומד במקום (המכולות שבערימות בנמל): רשת משלהם, אותו חומר ואותה תוכנית שיידר. מטריצה נכתבת רק כשמשהו השתנה,
+  // בלי חיתוך לכל מופע — פריים שבו כלום לא זז לא עולה כלום מלבד קריאת הציור. max מופעים, sphere — הכדור שמכיל את כולם (חיתוך אחד)
+  function createStill(name, max, geos, sphere) {
+    const vn = geos.reduce((n, g) => n + g.attributes.position.count, 0), b = new THREE.BatchedMesh(max, vn, undefined, mat), ids = [];
+    b.name = name; b.sortObjects = false; b.perObjectFrustumCulled = false; b.matrixAutoUpdate = false; b.visible = false;
+    for (const g of geos) { ids.push(b.addGeometry(g)); g.dispose(); }
+    for (let k = 0; k < max; k++) { b.addInstance(ids[0]); b.setColorAt(k, WHITE); b.setVisibleAt(k, false); }
+    b.boundingSphere = sphere; root.add(b);
+    const gi = new Int8Array(max), on = new Uint8Array(max);
+    return {
+      mesh: b,
+      set(k, g, m, color) { if (gi[k] !== g) { gi[k] = g; b.setGeometryIdAt(k, ids[g]); } b.setMatrixAt(k, m); if (color) b.setColorAt(k, color); if (!on[k]) { on[k] = 1; b.setVisibleAt(k, true); } },
+      kind(k, g) { if (gi[k] !== g) { gi[k] = g; b.setGeometryIdAt(k, ids[g]); } }, // רק הצורה (פרטים / פשוטה)
+      hide(k) { if (on[k]) { on[k] = 0; b.setVisibleAt(k, false); } },
+      dispose() { root.remove(b); b.dispose(); },
+    };
   }
 
   function lightsOn(R) {
@@ -642,11 +660,14 @@ export function createFarCars({ ctx, root, isSiren }) {
 
   // תחבורה: צורה מכמה חלקים [{g, glass?, glow?}] (צבעי הקודקודים; זכוכית — כהה; glow 3 חלון בלילה, 4 מואר תמיד) → מזהה,
   // ‎-1 אם אין שכבה
-  function shape(parts) {
+  function build(parts) {
     const B = builder();
-    for (const p of parts) if (p && p.g && p.g.attributes.position) B.add(p.g, p.glass ? GLASS : null, [0, 0, p.glow || 0, 0]);
-    return B.count() ? addGeo(B.build()) : -1;
+    for (const p of parts) if (p && p.g && p.g.attributes.position) B.add(p.g, p.glass ? GLASS : null, [p.tint || 0, 0, p.glow || 0, 0]); // tint — הצבע של המופע
+    return B.count() ? B.build() : null;
   }
+  function shape(parts) { const g = build(parts); return g ? addGeo(g) : -1; }
+  // גאומטריה שכבר עברה build: נוספת לשכבה, ואפשר להשתמש בה שוב (createStill)
+  const addBuilt = (g) => (g ? addGeo(g) : -1);
 
   function end() {
     if (!bm) return;
@@ -660,9 +681,9 @@ export function createFarCars({ ctx, root, isSiren }) {
     mat.dispose();
   }
   return {
-    begin, cars, end, shape, prepare, release, dispose,
+    begin, cars, end, shape, build, addBuilt, createStill, prepare, release, dispose,
     // תחבורה: מופע של צורה (מטריצה מקומית=עולם) — false כשאין מקום או שאין שכבה
-    put: (gid, m) => put(gid, m, WHITE),
+    put: (gid, m, color = WHITE) => put(gid, m, color),
     lowQ: () => low,
     camera: () => cam,
     count: () => used,

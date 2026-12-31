@@ -53,7 +53,7 @@ export async function createSea(ctx, core) {
     const L = core.licence('FISH-OFF');
     if (L !== 'owned') {
       if (L === 'can') { ask('לדיג בים העמוק צריך רישיון דיג עמוק. לקנות עכשיו?', [['לקנות · ₪250', () => { if (call('economy', 'spend', 250, 'fishing:רישיון דיג עמוק')) { core.grantLicence('FISH-OFF'); offer(b); } else toast('אין מספיק כסף — הרישיון עולה ₪250', 'warn'); }], ['לא עכשיו', () => {}]]); return; }
-      const w = core.log().water, a = Math.max(0, 15 - w.pond), c = Math.max(0, 10 - w.shore);
+      const q = core.licenceLeft('FISH-OFF'), a = q.pond, c = q.shore; if (q.sum < a + c) { toast(`לים העמוק צריך רישיון דיג עמוק. עוד ${q.sum} תפיסות, מהבריכה או מהחוף`, 'warn', 5200); return; }
       toast('לים העמוק צריך רישיון דיג עמוק. חסרות עוד ' + [a ? a + ' תפיסות בבריכה' : '', c ? c + ' מהחוף' : ''].filter(Boolean).join(' ו-'), 'warn', 5200); return;
     }
     const W = sea(); if (W.storm) { deck.line(b, 'storm_no'); return; }
@@ -90,13 +90,13 @@ export async function createSea(ctx, core) {
     const b = S.ex ? S.ex.b : G.rental && fleet.byId(G.rental.boat); if (!b || !b.vid || (b.mode !== 'moored' && !b.land) || call('player', 'mode') !== 'foot') { S.far = 0; return; }
     const p = P().position(), q = quay(b), w = b.land ? -1 : 1, dx = (p.x - q[0]) * w, dz = Math.abs(p.z - q[1]);
     if (b.land && !S.armed) { if (Math.hypot(dx, dz) > 2.2) S.armed = true; S.far = 0; return; } // הרגע ירד: לא עולים שוב בטעות לפני שהתרחק
-    if (dx < 0.95 && dx > -1 && dz < 2.4 && p.y < 4 && (ctx.input.axis('x') || ctx.input.axis('y')) && Math.sin(p.heading) * w < -0.25) { S.far += dt; if (S.far > 0.12) board(b); } else S.far = 0;
+    if (dx < 0.95 && dx > -1 && dz < 3.2 /* גם מפינת הרציף: 2.4 הוא בדיוק השפה, ושם עמדו מול הסירה ושום דבר לא קרה */ && p.y < 4 && (ctx.input.axis('x') || ctx.input.axis('y')) && Math.sin(p.heading) * w < -0.25) { S.far += dt; if (S.far > 0.12) board(b); } else S.far = 0;
   }
   function board(b) {
     S.b = b; S.at = b.land ? 'land' : 'berth'; S.home = false; core.hold('sea'); solids(true); prompt(null);
     deck.skipperAt(b, S.ex ? 'mate' : 'helm'); sfx('bump', 0.4);
     document.body.classList.add('sea-crew'); ui.sonar.prime(() => echo(b));
-    deck.board(b, () => { if (S.ex) startExam(); else menu(); });
+    deck.board(b, () => { if (S.ex) startExam(); else if (!b.land) menu(); }); // בשובר הגלים הרשימה נפתחת ב-F ("לאן עכשיו"): כשנפתחה לבד, אותו F בחר את השורה הראשונה והסירה הפליגה
   }
   function stepAshore(done) {
     const b = S.b; ui.hud(null); ui.keys(null); ui.status(null);

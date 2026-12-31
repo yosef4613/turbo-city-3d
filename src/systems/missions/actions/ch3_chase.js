@@ -2,6 +2,7 @@
 // Q — מציצים אחורה ומגלים אותו · מרדף במסלול קבוע שתוכנן על רשת הסמטאות (ליד המאפייה והבאר) · סמטה בלי מוצא,
 // ארגזים, הנהג בורח · הכרטיס והפתק ביד. הבאר קבועה בעולם (WORLD).
 // הרכב האפור נוסע "על מסילה" (מיקום לפי זמן משחק): תמיד אותו מסלול, לא נתקע בקירות, וקל לרדוף אחריו.
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointAlong, runLengths, headingOf } from '../roadnet.js';
@@ -166,7 +167,7 @@ export const WORLD = {
     try { p = WCTX.api('player').position(); } catch { return; }
     if (!p) return;
     const d = Math.hypot(p.x - WELL.x, p.z - WELL.z);
-    if (d < 400 && !WELLSC && !wellAsked) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); }
+    if (d < 400 && !WELLSC && !wellAsked && !FV.fast) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); } // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
     else if (d > 600 && WELLSC) { WELLSC.dispose(); WELLSC = null; }
   },
   dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; wellGen = null; },
@@ -666,6 +667,9 @@ const alley_chase = {
   target(M, s, st, E) {
     return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
+  // מי שעומד או איבד אותו: איפה האפור עכשיו (אין עמוד אור, והוא מחכה מעבר לפינה)
+  guideAt(M, s, st) { return st.phase === 'mini_flee' && st.rail && !st.spin ? { x: st.rail.st.x, z: st.rail.st.z, label: 'הרכב האפור', far: true } : null; },
+  help(M, s, st) { return st.phase === 'mini_flee' ? 'סע אחרי הרכב האפור. מעליו חץ צהוב' : ''; },
   objective(M, s, st) {
     if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';

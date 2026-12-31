@@ -101,6 +101,18 @@ export function tillAfter(b, prev, hours, tillHours) {
 export const paybackOf = (cfg, a) => cfg.businesses.payback[a.kind];
 /** המחיר: ההכנסה לשעה × דקות ההחזר (שעת משחק = דקה) */
 export const priceOf = (cfg, a) => a.income * paybackOf(cfg, a);
+/**
+ * למה הנכס עוד לא נפתח (או null): הקנייה הראשונה אחרי משימה 2, ואז לפי הפרק או לפי דרגת הנהג — מה שבא קודם.
+ * st: {ready — משימה 2 הושלמה, chapter, xp — סכום ה-XP של העבודות}
+ */
+export function assetLock(cfg, a, st) {
+  const C = cfg.businesses, need = C.openXp[a.chapter];
+  if (!st.ready && st.chapter < 2) return C.firstNeed.text;
+  if (st.chapter >= a.chapter || (!a.story && need != null && st.xp >= need)) return null;
+  if (a.story || need == null) return `נפתח בפרק ${a.chapter}`;
+  const R = cfg.jobs.ranks, r = R.xp.indexOf(need);
+  return `נפתח בפרק ${a.chapter}, או ${r > 0 ? `בדרגת ${R.names[r]} בעבודות` : `עם ${need.toLocaleString('en-US')} XP בעבודות (יש לך ${Math.floor(st.xp || 0).toLocaleString('en-US')})`}`; // כמה יש — כי ה-XP שלמעלה על המסך כולל גם את הסיפור
+}
 /** תוספת קבועה: חלק מההכנסה הבסיסית, לפחות ₪1 לשעה */
 const part = (a, k) => Math.max(1, Math.round(a.income * k));
 /** השדרוג לרמה level: {level, add, price} */
@@ -122,6 +134,23 @@ export function incomeOf(cfg, a, s) {
   if (s && s.w) { const t = cfg.businesses.workers.traits.find((x) => x.id === s.w); if (t) n += part(a, t.add); }
   return n;
 }
+
+// ---------- רשת סניפים: כל סניף שלך ברמה של העסק ועם אותו עובד, ולכן סניף נוסף עולה לפי מה שהוא מכניס ברמה הזאת ----------
+/** מה ששולם על סניף אחד: המחיר והשדרוגים (בלי העובד) — ממנו מחושבת המכירה */
+export function branchValue(cfg, a, s) {
+  let v = priceOf(cfg, a);
+  for (let l = 2; l <= ((s && s.lv) || 1); l++) v += upgradeOf(cfg, a, l).price;
+  return v;
+}
+/** המחיר של סניף נוסף עכשיו: כולל הרמה והעובד (אחרת קונים סניפים בזול אחרי השדרוג) */
+export function branchPrice(cfg, a, s) {
+  const c = s && s.w ? candidatesOf(cfg, a).find((x) => x.id === s.w) : null;
+  return branchValue(cfg, a, s) + (c ? c.fee : 0);
+}
+/** ההכנסה לשעה מ-n סניפים */
+export const chainIncome = (cfg, a, s, n) => incomeOf(cfg, a, s) * n;
+/** המחיר של n הסניפים שנשארו עד כל הרשת — chain.discount פחות מסכום הסניפים */
+export const chainPrice = (cfg, a, s, n) => Math.round(branchPrice(cfg, a, s) * n * (1 - cfg.businesses.chain.discount));
 
 /** ההשפעה של רמה על המדדים (באחוזים, לתצוגה): {power, vmax, brake, grip, boost, capacity} */
 export function partEffect(cfg, part, level) {

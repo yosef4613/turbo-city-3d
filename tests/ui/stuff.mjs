@@ -165,6 +165,7 @@ try {
   await openCat('biz'); await click('[data-id="st_more"]');
   ok('"עסקים למכירה" — אל אפליקציית הנכסים', (await app()) === 'business');
   // קונים ישר מהטלפון, גם רחוק מהעסק (בקשת הבעלים, 30.12)
+  await ev(() => { window.__TC3D.api('economy').unlock('garage'); window.__TC3D.step(5); }); // קונים נכס רק אחרי משימה 2
   const biz = await ev(() => { const E = window.__TC3D.api('economy'), b = E.businesses().filter((x) => !x.owned && x.available && x.group === 'biz').sort((p, q) => p.price - q.price)[0]; return b && { id: b.id, x: b.door ? b.door[0] : b.x, z: b.door ? b.door[1] : b.z, name: b.name }; });
   ok('רחוק מהעסק', !(await ev((id) => window.__TC3D.api('economy').canBuyHere(id), biz.id)), JSON.stringify(biz));
   await ev((id) => { const e = document.querySelector(`.tcui [data-id="${id}"]`) || document.querySelector(`.tcui [data-id$="${id}"]`); if (e) e.scrollIntoView({ block: 'center' }); }, biz.id);

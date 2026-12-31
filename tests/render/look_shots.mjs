@@ -48,6 +48,21 @@ export const SHOTS = [
   { id: 'f_yoni', face: 'yoni', cam: [0.95, 1.6, 1.52, 36, -0.35] },
   { id: 'f_menashe', face: 'menashe', cam: [1.6, 1.55, 1.25, 42, 0.35] },
   { id: 'f_street', street: true },
+  // (r8-beauty) מקומות שחסרו: גשרים, חווה, אי הדקל, פארק, מתוך הרכב, המוסך מבחוץ
+  { id: 'e_bridge', drive: [2035, 2160] },
+  { id: 'e_towerbridge', drive: [965, 2800], flip: true },
+  { id: 'e_farm', at: [1880, 125], h: 0.3 },
+  { id: 'e_island', drive: [500, 1851] },
+  { id: 'e_palm', drive: [335, 1270] },
+  { id: 'e_hood', drive: [2003, 1660], hood: true },
+  { id: 'e_hood_sub', drive: [2105, 2290], hood: true },
+  { id: 'e_glass1', drive: [2003, 1660], flip: true },
+  { id: 'e_glass2', drive: [2160, 1300], flip: true },
+  { id: 'e_garage', at: [1398, 2160], h: 2.6 },
+  { id: 'e_park', at: [2700, 1640], h: 0.8 },
+  { id: 'e_beach', at: [880, 1620], h: 5.6 },
+  { id: 'e_fields', at: [3480, 2660], h: 4 },
+  { id: 'e_suburb', at: [2650, 760], h: 1 },
 ];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -86,7 +101,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             for (let i = 0; i < 200 && P.mode() !== 'drive'; i++) T.step(2);
             T.step(90);
           }
-          P.teleport(p.x, p.z, p.h); await window.__settle(60);
+          P.teleport(p.x, p.z, p.h); for (let i = 0; i < 8 && P.cameraMode && P.cameraMode() !== (s.hood ? 'hood' : 'chase'); i++) { T.input.tap('camera'); T.step(3); } await window.__settle(60);
           T.input.hold('up'); T.step(40); T.input.clear(); await window.__settle(12);
         } else if (s.walk || s.at) {
           window.__foot();

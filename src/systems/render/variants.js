@@ -351,5 +351,13 @@ export function createVariants({ shadows, renderer = null, scene = null }) {
 
   // on — רשת הביטחון פעילה; קריאה חוזרת — מתחילים מחדש (אחרי החלפת איכות כל התוכניות חדשות)
   function setAsync(on) { asyncOn = !!on && !!renderer && renderer.extensions.has('KHR_parallel_shader_compile'); known = new WeakSet(); waiting.clear(); }
-  return { scan, scanLive, sync, setAsync, setPatient(on) { patient = !!on; }, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
+  // r8-smooth: תוכנית שהודרה נשארת עד סוף המשחק. three מוחק אותה כשהחומר האחרון שלה משתחרר, ולכן כל מבנה שנבנה ברקע (החדרים, הזכוכית,
+  // השלטים) הידר שוב את אותם שיידרים בדיוק, בכל פעם. כאן: עוד "שימוש" אחד לכל תוכנית חדשה. אחרי אובדן הקשר המערך מתחלף — מתחילים מחדש
+  let pinArr = null, pinN = 0;
+  function pin() {
+    const L = renderer.info.programs;
+    if (L !== pinArr) { pinArr = L; pinN = 0; }
+    while (L && pinN < L.length) L[pinN++].usedTimes++;
+  }
+  return { scan, scanLive, sync, setAsync, pin, setPatient(on) { patient = !!on; }, flushAsync, waiting: () => waiting.size, count: () => pairs.length, stats: () => ({ ...stats }) };
 }

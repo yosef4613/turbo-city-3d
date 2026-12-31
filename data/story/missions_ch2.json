@@ -622,7 +622,7 @@
    },
    "steps": [
     {
-     "id": "m08.s1", "hop": {"left": 650, "label": "דלג לעיר"},
+     "id": "m08.s1", "hop": {"left": 650, "label": "דלג לעיר", "go": "דלג לתחנה"},
      "type": "deliver",
      "hint": "הבא את ערכת המנוע מתחנת הדלק בדרום אל המוסך",
      "pickup": "gas_station_3",
@@ -722,7 +722,11 @@
         "look": "yosef",
         "stay": true
        }
-      ]
+      ],
+      "open": {
+       "shot": "wide",
+       "sec": 1.8
+      }
      },
      "lines": [
       {
@@ -730,7 +734,8 @@
        "char": "shabtai",
        "text": "בלמים חדשים. אירוני, נכון? צריך לנסוע מהר כדי להביא משהו שעוזר לעצור.",
        "act": {
-        "gesture": "shrug"
+        "gesture": "shrug",
+        "shot": "close"
        }
       }
      ],

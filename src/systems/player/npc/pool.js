@@ -2,7 +2,7 @@
 // העבודה או השיחה התחילה. כאן: מי שיודע שדמות עומדת להופיע מבקש אותה מראש (כשהמשימה מתחילה, כשמתקרבים לדלת), והיא נבנית
 // בפריים משלה — דמות אחת בכל פעם, עם פריימים פנויים ביניהן. לא תלוי באיך buildNpc עובד בפנים (רשתות, מפת פנים בקנבס…).
 //   prebuildNpc(look, lods)  — להכין;  npcReady(look, lods) — מוכנה (או שאין למה לחכות);
-//   takeNpc(look, lods)      — הדמות המוכנה, ואם אין — בנייה מיד;  await npcSoon(look, lods) — בפריים משלה, ואז היא
+//   takeNpc(look, lods)      — הדמות המוכנה, ואם אין — דמות עם שלד בלבד, שהגוף שלה מגיע מה-Worker (b.bare עד אז);  await npcSoon(look, lods) — בפריים משלה, ואז היא
 // דמות שנלקחה שייכת למי שלקח (dispose שלו). מה שלא נלקח — עד KEEP דמויות, והישנה משתחררת. בבדיקות דטרמיניסטיות — הכול מיד.
 import { buildNpc } from './build.js';
 import { nextFrame } from '../../../core/interior_loader.js';
@@ -13,7 +13,7 @@ const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search)
 const SYNC = Q.has('test') && !Q.has('budget') && !Q.has('realidle');
 const list = []; // { key, look, lods, b, res, held } — held: מישהו כבר מחכה לה (npcSoon)
 let pumping = false;
-export const poolStats = { built: 0, sync: 0, worst: 0 };
+export const poolStats = { built: 0, sync: 0, late: 0, worst: 0 };
 
 const keyOf = (look, lods) => lods.join() + JSON.stringify(look);
 const free = (key) => list.find((e) => e.key === key && !e.held);
@@ -50,8 +50,11 @@ export function npcReady(look, lods = [0, 1]) { if (SYNC || !look) return true; 
 export function takeNpc(look, lods = [0, 1]) {
   const e = SYNC ? null : free(keyOf(look, lods));
   if (e) { list.splice(list.indexOf(e), 1); if (e.b) return e.b; }
-  poolStats.sync++;
-  return buildNpc(look, { lods });
+  if (SYNC) { poolStats.sync++; return buildNpc(look, { lods }); }
+  // r8-smooth: אף אחד לא הכין אותה (150–260 מ"ש בתחילת משימה, במעבד איטי פי 4). השלד מיד, והגוף מה-Worker — כמה פריימים אחר כך
+  const b = buildNpc(look, { lods, late: true }); poolStats.late++;
+  offload('npc.all', { look, lods }).then((all) => b.fill(all)).catch((err) => console.warn('[דמויות] הגוף לא הגיע', err && err.message));
+  return b;
 }
 export async function npcSoon(look, lods = [0, 1]) {
   if (SYNC) return buildNpc(look, { lods });

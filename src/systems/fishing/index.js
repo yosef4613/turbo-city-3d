@@ -6,6 +6,7 @@ import { createMarket, createRest, priceOf as payOf } from './market.js';
 import { createFishEngine, kgText, kgExact, kgAbout } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
 import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
+import { PORT } from '../../shared/portstate.js';
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
 const FREE_R = 600;     // מ' — רחוק: הדגמים והטקסטורה משתחררים
@@ -15,7 +16,7 @@ const CREEL_MAX = 50;   // כמו במשחק הקודם; עם צידנית מה�
 const int = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
-const fresh = () => ({ own: {}, rod: null, bait: null, creel: [], rec: {}, n: {}, water: { pond: 0, shore: 0, sea: 0 }, total: 0, lost: 0, freed: 0, sold: 0, earned: 0, granted: 0, best: null, lic: {}, gift: false });
+const fresh = () => ({ own: {}, rod: null, bait: null, creel: [], rec: {}, n: {}, water: { pond: 0, shore: 0, sea: 0 }, total: 0, lost: 0, freed: 0, sold: 0, earned: 0, granted: 0, best: null, lic: {}, gift: false, ease: null });
 
 export default function create() {
   let ctx = null, eng = null, gear = null, G = fresh();
@@ -73,13 +74,14 @@ export default function create() {
     if (api.placeBusy && api.placeBusy(p.x, p.z)) return null; // לוח התחרות: F פותח אותו, לא מטיל (life/rewards.js)
     const c = closest(p.x, p.z);
     if (c && c.dist < SPOT_R && c.spot.water !== 'sea') return c.spot;
+    if (call('boats', 'placeNear')) return null; // על המזח של חנות הסירות, ליד סירה או הדלפק: F שלהם. דגים שם בעמדה המסומנת, או בין הסירות
     return freeSpot(p.x, p.z, p.heading);
   }
   function setNear(s) {
     if (s === near || (s && near && s.id === near.id && Math.hypot(s.x - near.x, s.z - near.z) < 1)) return;
     near = s;
     call('ui', 'removePlace', 'fishing');
-    if (s) call('ui', 'addPlace', { id: 'fishing', name: 'לדוג כאן', sub: s.name, x: s.x, z: s.z, r: 5, when: () => !busy && call('player', 'mode') === 'foot', open: () => { api.start(s.id); return false; } });
+    if (s) call('ui', 'addPlace', { id: 'fishing', name: 'לדוג כאן', sub: s.name, x: s.x, z: s.z, r: 5, shy: true, when: () => !busy && !PORT.onFerry && call('player', 'mode') === 'foot', open: () => { api.start(s.id); return false; } });
   }
   function scan() {
     const p = call('player', 'mode') === 'foot' ? pos() : null;
@@ -219,13 +221,19 @@ export default function create() {
     if (G.lic[id]) return 'owned';
     const L = gear.licences.find((l) => l.id === id);
     if (!L) return 'none';
-    return !L.need || Object.entries(L.need).every(([k, n]) => G.water[k] >= n) ? 'can' : 'none';
+    return !L.need || licenceLeft(id).sum <= 0 ? 'can' : 'none';
   }
+  // מה חסר לרישיון: {pond, shore, sum}. מה שכבר נתפס נספר. easeLicence(id, n) (סיפור): לכל היותר עוד n תפיסות מעכשיו, מכל מקום — ואז sum קטן מ-pond+shore
+  function licenceLeft(id) {
+    const L = gear.licences.find((l) => l.id === id) || {}, o = { sum: 0 }; for (const [k, n] of Object.entries(L.need || {})) { o[k] = Math.max(0, n - (G.water[k] || 0)); o.sum += o[k]; }
+    if (G.ease && G.ease.id === id) o.sum = Math.min(o.sum, Math.max(0, G.ease.at - G.total)); return o;
+  }
+  const easeLicence = (id, n) => { if (!G.lic[id] && !(G.ease && G.ease.id === id)) G.ease = { id, at: G.total + n }; };
   const told = new Set();
   function checkLicences() {
     if (told.has('FISH-OFF') || licence('FISH-OFF') !== 'can') return;
     told.add('FISH-OFF');
-    toast('השלמת 15 תפיסות בבריכה ו-10 בחוף — אפשר לקנות רישיון דיג עמוק');
+    toast('תפסת מספיק — אפשר לקנות רישיון דיג עמוק');
   }
   function grantLicence(id) {
     const L = gear.licences.find((l) => l.id === id);
@@ -288,7 +296,7 @@ export default function create() {
     log: () => ({ species: Object.fromEntries(Object.entries(G.n).map(([id, n]) => [id, { n, best: G.rec[id] ? { ...G.rec[id] } : null }])), total: G.total, lost: G.lost, released: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, water: { ...G.water }, best: G.best ? { ...G.best } : null }),
     land, lost,
     // רישיונות
-    licence, grantLicence, licences: () => gear.licences.map((l) => ({ ...l, state: licence(l.id) })), trialLeft,
+    licence, licenceLeft, easeLicence, grantLicence, licences: () => gear.licences.map((l) => ({ ...l, state: licence(l.id) })), trialLeft,
     // מנוע, מאבק ומסך משותפים (גם לסירה)
     engine: () => eng, kgText, weightText, lostText: (why) => LOST_TEXT[why] || LOST_TEXT.hook,
     // begin({ species, len, kg, rod, line?, from: {dist, cap?, wave?, storm?} }) → המאבק של fight.js (step בכל צעד)
@@ -338,7 +346,7 @@ export default function create() {
       scan();
     },
     frame(alpha, real) { if (sea) sea.frame(alpha, real); if (life) life.frame(); if (shore && shore.active()) shore.frame(alpha, real); },
-    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift, market: market.save(), sea: sea ? sea.save() : null, life: life ? life.save() : undefined }),
+    save: () => ({ v: 1, own: { ...G.own }, rod: G.rod, bait: G.bait, creel: G.creel.map((r) => ({ ...r })), rec: { ...G.rec }, n: { ...G.n }, water: { ...G.water }, total: G.total, lost: G.lost, freed: G.freed, sold: G.sold, earned: G.earned, granted: G.granted, best: G.best, lic: { ...G.lic }, gift: G.gift, ease: G.ease ? { ...G.ease } : null, market: market.save(), sea: sea ? sea.save() : null, life: life ? life.save() : undefined }),
     load(s) {
       if (shore && shore.active()) shore.stop(true);
       busy = null; asking = null; told.clear();
@@ -355,7 +363,7 @@ export default function create() {
         for (const k of ['total', 'lost', 'freed', 'sold', 'earned', 'granted']) N[k] = int(s[k]);
         N.best = row(s.best) ? { ...s.best } : null;
         if (isObj(s.lic)) for (const l of gear.licences) if (s.lic[l.id]) N.lic[l.id] = 1;
-        N.gift = !!s.gift;
+        N.gift = !!s.gift; N.ease = isObj(s.ease) && gear.licences.some((l) => l.id === s.ease.id) ? { id: s.ease.id, at: int(s.ease.at) } : null;
       }
       G = N;
       if (life) life.load(s && s.life);

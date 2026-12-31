@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // (r8-story-a) בדיקות קבועות למה שנמצא כשהסיפור כולו שוחק כשחקן ראשון (docs/v2/r8-story-a.md).
-// שימוש: node tests/missions/r8_story.mjs <dist> [--only=node,sheet,zeev,prompt,harbour,build,face,storey]
+// שימוש: node tests/missions/r8_story.mjs <dist> [--only=node,cam,sheet,zeev,prompt,harbour,build,face,storey]
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './world_node.mjs';
@@ -24,13 +24,14 @@ if (want('node')) {
   const road = json('data/story/road.json'), beat = JSON.stringify(road).match(/\{[^{}]*"lines":\[\{"id":"m18\.r13".*?\],"if":\{"flag":"m18_mall"\}/);
   ok('m18: "נו? החניון?" — רק למי שעבר בחניון', !!beat);
   ok('m28: "נדליק?" מקבל תשובה בשורת שיחה', t('m28.12').length > 5);
+  { const m = json('data/story/missions_ch5.json').missions.find((q) => q.id === 'm22'); ok('m22: שמואל נפרד פנים אל פנים, לא בשיחת טלפון מהפתח', !JSON.stringify(m.done || []).includes('"call"') && m.steps[m.steps.length - 1].lines.some((l) => l.id === 'm22.15')); }
   // קוד שנבלע בתוך הערה באותה שורה (civic_build.js: כל דף בכל בניין נשאר שקוף)
   const eaten = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) fs.readFileSync(p, 'utf8').split('\n').forEach((s, i) => { const m = s.match(/;.*\s\/\/ [^`'"]*[֐-׿)] (?:void [^;]+|[a-zA-Z_$][\w$]*(?:\.[\w$]+)+(?: = [^;]+|\([^)]*\)));/); if (m) eaten.push(path.relative(ROOT, p) + ':' + (i + 1)); }); } };
   walk(path.join(ROOT, 'src'));
   ok('אין קוד שנבלע בתוך הערה בסוף שורה', !eaten.length, eaten.slice(0, 5));
 }
 
-const browser = ['sheet', 'zeev', 'prompt', 'harbour', 'build', 'face', 'storey'].filter(want);
+const browser = ['cam', 'sheet', 'zeev', 'prompt', 'harbour', 'build', 'face', 'storey'].filter(want);
 if (browser.length) {
   let h = null;
   const fresh = async (q = '&q=low') => { if (h) { ok('קונסול נקי', !h.errors.length, h.errors.slice(0, 2)); await h.close(); } h = await open(dist, q, { width: 320, height: 180 }); };
@@ -61,6 +62,13 @@ if (browser.length) {
     ok('m01.s9: התריס הישן כבר בנוי כשמגיעים למוסך', r.front);
     ok('m02.s1: זאב מדבר מחוץ לטנדר', r.gap > 0.2, r);
     ok('m02.s4: טנדר כחול אחד, לא שניים', r.trucks === 1, r);
+  }
+
+  // ---------- אחרי המעבר לבוקר ליד המוסך המצלמה לא צמודה לעורף ----------
+  if (want('cam')) {
+    await fresh('&flow&q=low');
+    const r = await h.ev(() => { const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), out = []; for (const id of ['m05', 'm08']) { if (M.active()) M.abort(); if (P.vehicle()) { P.exit(true); T.step(60); } P.teleport(1700, 1700, 0); T.step(20); M.start(id, { force: true }); T.step(150); T.render(); const c = T.api('render').camera().position, p = P.position(); out.push([id, (M.active() || {}).id, Math.round(p.x), Math.round(p.z), +Math.hypot(c.x - p.x, c.z - p.z).toFixed(1)]); } return out; });
+    ok('m05, m08: אחרי המעבר לבוקר יש מקום למצלמה מאחורי יוסף', r.every((q) => q[4] > 2.4), r);
   }
 
   // ---------- דף בתוך בניין נראה באמת ----------

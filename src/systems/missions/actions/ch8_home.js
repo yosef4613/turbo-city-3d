@@ -13,7 +13,7 @@ import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
   clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, hop, fit, stage, byTable, overlay,
-  room, roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
+  room, roomCam, setTod, eveSpan, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
 const EYE = 1.62;
@@ -26,7 +26,7 @@ function nav(st, E, tg, r = 1.5) {
   if (m.in && D(E.pos(), spot(E, 'door')) > 9) { homeApi(E).exit(); st.near = false; return false; }
   if (m.in && (hop(E, g.here ? tg : { ...g, f: m.f }))) { st.near = false; return false; }
   // רחוק מהבית (יצאו משם, או נטענה שמירה): קודם חוזרים, ורק אז "לך אל ארון החשמל"
-  if (!m.in) { const q = spot(E, 'park') || spot(E, 'door'); if (q && D(m, q) > 90) { st.nav = { x: q.x, z: q.z, y: q.y, here: false, label: 'הבית', text: m.vid ? 'סע אל הבית שעל הגבעה' : 'חזור אל הבית שעל הגבעה' }; st.d = D(m, q); st.near = false; st.req = null; REAL.setMark(c, null); return false; } }
+  if (!m.in) { const q = spot(E, 'park') || spot(E, 'door'); if (q && D(m, q) > 90 && D(tg, q) < 90) { /* יעד שלא בבית (h1.s1: הטנדר ליד המוסך) — ישר אליו */ st.nav = { x: q.x, z: q.z, y: q.y, here: false, label: 'הבית', text: m.vid ? 'סע אל הבית שעל הגבעה' : 'חזור אל הבית שעל הגבעה' }; st.d = D(m, q); st.near = false; st.req = null; REAL.setMark(c, null); return false; } }
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
   if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.mx ?? g.x, g.mz ?? g.z, g.here ? 1.0 : 1.7, true, g.y);
@@ -449,7 +449,7 @@ const home_film = {
       S.on('hidden', () => { try { player(E).setHidden(false); } catch { /* */ } });
       for (const p of REAL.rt(E).placed) p.group.visible = p.kind === 'fuse_box' ? false : p.group.visible;
       st.site = site(E, S, true); st.site.mute = false;
-      st.tod0 = s.tod ? s.tod[0] : C.time().tod; st.tod1 = s.tod ? s.tod[1] : st.tod0 + 0.4;
+      { const q = !s.tod ? [C.time().tod, C.time().tod + 0.4] : s.sameDay ? eveSpan(C.time(), s.tod) : s.tod; st.tod0 = q[0]; st.tod1 = q[1]; }
       if (s.tod) setTod(E, st.tod0);
       if (s.night) nightLamps(E, S);
       st.shot = 0; E.api('ui').fade(false, 420);

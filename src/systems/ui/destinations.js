@@ -22,6 +22,7 @@ const ROOM_LOOK = [
   [/^hotel$|^palmhotel$/, ['hotels'], 'bed', 'sand'],
   [/^station/, ['transport'], 'train', 'blue'],
   [/^ferry/, ['transport'], 'boat', 'teal'],
+  [/^cruise$/, ['fun', 'transport'], 'anchor', 'blue'],
   [/^summit$/, ['food', 'fun'], 'cablecar', 'orange'],
   [/^market$/, ['shops', 'food'], 'shop', 'orange'],
   [/^mega$/, ['fuel', 'shops'], 'car', 'red'],
@@ -57,7 +58,7 @@ const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
 const at = (d) => d && Number.isFinite(d.x) && Number.isFinite(d.z);
 const SPECIAL = [
   // חוות טורבו (r7-farm): פתח חנות התוצרת, שפונה אל החצר
-  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'שדות, מטע וחנות התוצרת', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
+  (A) => { if (!(A('farm', 'markets') || []).length) return null; const b = BUILD.shop, [x, z] = farmW(b.u, b.v + b.d / 2), [ox, oz] = farmW(b.u, b.v + b.d / 2 + 1); return { id: 'farm', name: 'החווה — חוות טורבו', note: 'חיות, רכיבה על סוסים, שדות וחנות התוצרת', tags: 'סוס פרה כבשה עז תרנגולת ברווז חמור עגלה טרקטור פינת חי', cat: ['fun', 'shops'], icon: 'flower', tone: 'green', x, z, nx: ox - x, nz: oz - z }; },
   // הבתים: קו הסף שלהם; אם עוד אין — נקודת הדלת שב-POI
   (A, U) => { const sill = A('home', 'sill'); const n = U.ctx.api('home')?.neighbor?.sill(0); return (A('home', 'pois') || []).map((q) => {
     const mine = q.id === 'player_home', s = mine ? sill : n, p = s || q.door;
@@ -80,7 +81,7 @@ const SPECIAL = [
 
 const look = (id) => ROOM_LOOK.find((r) => r[0].test(id));
 
-/** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, shut, note?, src, ref}] */
+/** כל המקומות: [{id, group, name, cat[], icon, tone, x, z, nx?, nz?, district, mine, sign?, shut, note?, src, ref}] */
 export function collect(U) {
   const A = (id, fn, ...a) => U.api(id, fn, ...a);
   const out = [];
@@ -91,6 +92,10 @@ export function collect(U) {
     try { for (const r of [].concat(f(A, U) || [])) push({ ...r, group: r.id, src: 'special', ref: r.id, mine: !!r.mine, shut: wanted ? 'המשטרה מחפשת אותך' : '' }); } catch { /* מקום שעוד לא נבנה */ }
   }
 
+  // נכסים שלך שנכנסים אליהם דרך מבנה (walkin ב-economy/assets.js): המבנה מסומן במפה
+  const own = (A('economy', 'businesses') || []).filter((b) => b.owned && b.walkin);
+  for (const [id, w] of [['terminal', 'terminal'], ['farm', 'farm']]) { const m = out.find((q) => q.id === id), b = own.find((q) => q.walkin === w); if (m && b) m.sign = b.name + ' — שלך'; }
+
   const rooms = A('city', 'rooms');
   if (rooms) {
     const props = (rooms.bizProps ? rooms.bizProps() : []) || [];
@@ -99,20 +104,28 @@ export function collect(U) {
       if (!d || p.secret) continue;
       const L = look(p.id) || [null, ['city'], 'door', 'steel'];
       push({ id: 'room_' + p.id, group: 'room_' + p.id, src: 'rooms', ref: p.id, name: p.name, cat: L[1], icon: L[2], tone: L[3],
-        x: d.sill[0], z: d.sill[1], nx: d.out[0], nz: d.out[1],
-        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)), shut: p.shut || '' });
+        x: p.at ? p.at.x : d.sill[0], z: p.at ? p.at.z : d.sill[1], nx: p.at ? p.at.nx : d.out[0], nz: p.at ? p.at.nz : d.out[1], // at — מקום שהדלת שלו לא על הקרקע (אונייה)
+        mine: props.some((q) => q.place === p.id && A('economy', 'own', q.econ || q.id)) || own.some((b) => b.walkin === p.id), shut: p.shut || '' });
     }
   }
 
   const inside = A('city', 'inside');
   if (inside && inside.open) {
-    const owned = new Set((A('economy', 'businesses') || []).filter((b) => b.owned).map((b) => b.id));
+    const mine = new Set(); let inMall = 0; // הבניינים של הסניפים שלך; ובתוך הקניון (bid 'mall') — כמה
+    for (const b of A('economy', 'businesses') || []) if (b.owned) for (const q of A('economy', 'branches', b.id) || []) if (q.mine) { mine.add(q.bid); if (q.bid === 'mall') inMall++; }
+    const M = out.find((r) => r.id === 'mall'); // sign — מה ששלך במקום שלא כולו שלך: גם הוא מסומן במפה
+    if (M) { M.mine = !!A('economy', 'own', 'mall'); M.sign = M.mine ? 'שלך' : inMall ? (inMall === 1 ? 'סניף אחד שלך' : inMall + ' סניפים שלך') : ''; }
     for (const d of inside.open()) {
       const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
       // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)
-      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
-        x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: !!(d.biz && owned.has(d.biz)), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
+      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, brand: d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
+        x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: mine.has(d.bid), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
     }
+  }
+  // מקומות שיש להם רק תווית במפה (מועדון הטיסה, חנות הסירות…): מופיעים בחיפוש בלבד — extra. מקום שכבר יש לו דלת ברשימה — לא פעמיים
+  for (const p of (U.map && U.map.pois) || []) {
+    if (!p.name || !at(p) || out.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 60 || r.name === p.name)) continue;
+    push({ id: 'poi_' + p.id, group: 'poi_' + p.id, src: 'poi', ref: p.id, name: p.name, cat: [], icon: p.icon || 'eye', tone: p.tone || 'steel', x: p.x, z: p.z, mine: false, shut: '', outdoor: 'על המפה', extra: true });
   }
   return out;
 }
@@ -139,7 +152,7 @@ export function matches(U, r, q) {
   if (!words.length) return 1;
   const name = norm(r.name);
   if (words.every((w) => name.includes(w))) return 2; // בשם — ראשון ברשימה
-  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note].join(' '));
+  const hay = name + ' ' + norm([districtOf(U, r), ...catsOf(r).map((c) => CAT_NAME[c]), r.note, r.tags].join(' '));
   return words.every((w) => hay.includes(w)) ? 1 : 0;
 }
 

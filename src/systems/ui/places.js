@@ -52,6 +52,7 @@ export function createPlaces(U, env) {
     const a = b.walkin;
     if (!a) return false;
     if (a === 'mall' || a === 'terminal') return !!safe('city', a);
+    if (a === 'farm') return !!safe('farm', 'info'); // חנות התוצרת: נכנסים בהליכה, וקונים בדלפק (farm/shop.js)
     if (!roomIds) { const R = safe('city', 'rooms'), L = R && R.places ? R.places() : []; if (!L.length) return false; roomIds = new Set(L.map((q) => q.id)); }
     return roomIds.has(a);
   }
@@ -73,7 +74,7 @@ export function createPlaces(U, env) {
     return {
       id: 'biz:' + b.id, name: b.group === 'apt' || b.group === 'office' ? b.name.split(' — ')[1] || b.name : b.name, sub: b.owned ? (b.group === 'biz' ? 'העסק שלך' : 'בבעלותך') : b.available ? 'למכירה' : b.type, x: b.x, z: b.z, r: BIZ_R,
       open: () => { env.phone.open('business'); env.phone.openApp('bizinfo', { id: b.id, title: b.name }); return true; },
-      app: ['business', 'bizinfo'],
+      app: ['business', 'bizinfo', 'bizbranches'],
     };
   }
   function extraPlace(p) {
@@ -83,6 +84,7 @@ export function createPlaces(U, env) {
       const r = d.r || 15;
       const q = (d.x - p.x) ** 2 + (d.z - p.z) ** 2;
       if (q > r * r || q >= bd) continue;
+      if (d.shy && missionHere()) continue; // shy: לא נפתח כשהמשימה קורית ממש כאן (דיג ליד המזח של m12 ו-m20) — ההנחיה מוסתרת, ו-F היה פותח בהפתעה
       if (d.when) { let ok = false; try { ok = !!d.when(); } catch { ok = false; } if (!ok) continue; }
       bd = q; best = d;
     }
@@ -96,6 +98,8 @@ export function createPlaces(U, env) {
     // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
     if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
+    // חפץ של המשימה בידיים ("סחוב אל…", התרופות של m23): F מיותר על המזח פתח דיג, והשחקן נעמד עם חכה באמצע ההצלה
+    if (/^(load|place|carry)$/.test(a.phase || '') || /^סחוב /.test(a.objective || '')) return true;
     const o = typeof a.objective === 'string' ? a.objective : '';
     if (/^F — /.test(o)) return true;
     // גם "גש לכל עמוד ובדוק אותו (F)" כשהמקום כאן, ובאמצע מיני־משחק (mini_*): בלי זה F ליד עמוד על המזח ב-m12 פתח דיג. שלב דיג — ה-F של המקום
@@ -128,6 +132,7 @@ export function createPlaces(U, env) {
     if (!p || !Number.isFinite(p.x)) return null;
     if (Math.abs(p.kmh || 0) > SHOW_KMH) return null;
     if (missionWantsF()) return null;
+    { const a = safe('vehicles', 'airState'); if (a) return null; } // r5-fly: במסוק / במטוס — F לא פותח תפריט של מקום שמתחתיו
     // בפנים של המוסך (growth — הליכה ברגל): ה-F שייך לפעולות שבפנים
     { const gi = safe('growth', 'interior'); if (gi && typeof gi.state === 'function' && gi.state() !== 'out') return null; }
     // בפנים של הקניון, של חנות או של מבנה אחר בעיר: אותו דבר — ה-F של מה שבפנים
@@ -136,8 +141,8 @@ export function createPlaces(U, env) {
   }
 
   function setHint(pl) {
-    const key = pl ? pl.id + '|' + pl.name : '';
-    const old = S.cur ? S.cur.id + '|' + S.cur.name : '', hush = !!pl && missionHere();
+    const key = pl ? pl.id + '|' + pl.name + '|' + (pl.sub || '') : '';
+    const old = S.cur ? S.cur.id + '|' + S.cur.name + '|' + (S.cur.sub || '') : '', hush = !!pl && missionHere();
     S.cur = pl;
     if (key === old && hush === S.hush) return;
     S.hush = hush;

@@ -9,7 +9,7 @@ const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) 
 // שמות הפתיחות (reward.unlock) — כמו ב-SCHEMA ("unlock")
 export const UNLOCK_NAMES = {
   phone_app: 'אפליקציית הצוות', garage: 'המוסך של טורבו', garage_save: 'השמירה במוסך', garage_upgrades: 'השדרוגים במוסך',
-  'jobs:delivery': 'עבודות משלוחים', 'jobs:taxi': 'עבודות מונית', 'jobs:tow': 'עבודות גרירה', 'jobs:ambulance': 'עבודות אמבולנס', 'jobs:ground': 'שירותי קרקע בשדה התעופה',
+  'jobs:delivery': 'עבודות משלוחים', 'jobs:taxi': 'עבודות מונית', 'jobs:tow': 'עבודות גרירה', 'jobs:ambulance': 'עבודות אמבולנס', 'jobs:ground': 'שירותי קרקע בשדה התעופה', 'jobs:air': 'עבודות אוויר', 'jobs:port': 'משמרות בנמל',
   'jobs:races': 'המירוצים של שוקי', 'jobs:photo': 'צילומים למרדכי', journal_pages: 'דפי היומן של "הנשר"', stunts: 'הקפיצות בעיר',
   'vehicle:tow_truck': 'הגרר', 'vehicle:boat_motor': 'הסירה "הדולפין"', 'vehicle:race_car': 'מכונית המירוץ', 'vehicle:classic_eagle': 'המכונית "הנשר"',
   'poi:marina_pier': 'המזח במרינה', lighthouse_on: 'המגדלור', free_roam_after_story: 'כל העיר — אחרי הסיפור',
@@ -22,6 +22,7 @@ const JOB_WHAT = {
   tow: 'גרירה: מגיעים לרכב התקוע וגוררים אותו.',
   ambulance: 'אמבולנס: אוספים מטופלים ומביאים אותם לבית החולים — מהר ובזהירות.',
   ground: 'שירותי קרקע: בשדה התעופה — מתדלקים מטוס, פורקים מזוודות לעגלות או דוחפים מטוס לאחור עם הגורר.',
+  port: 'משמרת בנמל: יעקב, מנהל המשמרת, מחכה בשער — הובלת מכולה אל העיר, ספירה, מלגזה או מנוף, לפי הדרגה.',
 };
 
 export function kindLabel(b) {
@@ -65,6 +66,7 @@ export function vehicleText(b) {
   const v = (b.vehicles || []).slice(0, 2);
   if (v.length) return v.join(' · ') + (b.onFoot ? ' (וחלק ברגל)' : '');
   if (b.boat) return 'סירה';
+  if (b.job === 'port') return 'הרכב של הנמל — הוא מחכה לך'; // משאית, מלגזה או מנוף, לפי המשמרת; ספירה היא ברגל, ואז כתוב זה למטה
   if (b.driving) return b.onFoot ? 'כל רכב (וחלק ברגל)' : 'כל רכב';
   if (b.onFoot) return 'ברגל';
   return 'כל רכב, או ברגל';

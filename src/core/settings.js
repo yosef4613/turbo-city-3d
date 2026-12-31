@@ -11,9 +11,12 @@ export const DEFAULT_SETTINGS = {
   showFps: false,
   speedUnit: 'kmh',
   minimapZoom: 1,
+  mapStyle: 'color', // r8-map: המפה — 'color' (העיר מלמעלה, צבעונית) | 'dark' (הכהה, כמו עד 2.3)
   timeScale: 1, // דקות משחק לשנייה אמיתית
   interiorCam: 'behind', // r3-interior-cam: בתוך מבנים — 'behind' (רואים את יוסף, מצלמה מאחור) | 'first' (גוף ראשון). C מחליף
   crewChatter: true, // "הצוות מדבר": ריבי, שמואל ושוקי מתקשרים גם בין המשימות (missions/crew_chatter.js)
+  flightMode: 'easy', // r5-fly: טיסה — 'easy' (ייצוב, נחיתה רכה) | 'real'. על הקרקע: F מחליף (vehicles/air)
+  flights: 0, // כמה טיסות הסתיימו בנחיתה — ההדרכה על המסך מופיעה בשלוש הראשונות
   settingsVersion: 3,
 };
 

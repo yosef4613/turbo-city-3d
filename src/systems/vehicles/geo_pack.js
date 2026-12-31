@@ -25,7 +25,7 @@ function ser(g, tr, copy = false) {
 }
 
 /** דגם שלם → { G, tr } (tr — המערכים להעברה), או null כשאין דגם כזה */
-export function packGeo(type, lod, style, custom = null) {
+export function packGeo(type, lod, style, custom = null) { // custom — סירה בצבע ובציוד שהשחקן בחר (r5-boats)
   const info = mkInfo(type);
   if (!info) return null;
   // סירות (r2-perf1): בלי גלגלים ובלי רמה רחוקה (index.js משתמש באותה גאומטריה) — buildBoat ‏11–20 מ"ש בחוט הראשי
@@ -35,7 +35,7 @@ export function packGeo(type, lod, style, custom = null) {
     const out = {
       shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
       flame: null, glowGeo: ser(buildGlow(G.glows, info), tr), wheelGeo: null,
-      glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: null, doorHx: null,
+      glows: G.glows.slice(), glowsMore: G.glows.ex || null, wheels: G.wheels, door: null, hinge: null,
       sail: G.sail ? { geo: ser(G.sail.geo, tr), pivot: G.sail.pivot } : null,
     };
     return { G: out, tr: [...tr] };
@@ -45,14 +45,12 @@ export function packGeo(type, lod, style, custom = null) {
   const G = buildCar(tuned, lod);
   const glow = buildGlow(G.glows, tuned);
   const wheel = buildWheel(info.r, info.tw, style, lod);
-  let doorHx = null;
-  if (G.door) { const sec = G.S.section(G.door[0]); doorHx = sec.pts[9][0]; }
   const tr = new Set();
   const out = {
     shell: ser(G.shell, tr), glass: ser(G.glass, tr), detail: ser(G.detail, tr), lights: ser(G.lights, tr),
     flame: ser(G.flame, tr), glowGeo: ser(glow, tr), wheelGeo: ser(wheel, tr, true),
     // glows — מערך עם שדה ex (נקודות הפליטה): שדה כזה לא עובר בהעתקה, אז בנפרד
-    glows: G.glows.slice(), glowsEx: G.glows.ex || null, wheels: G.wheels, door: G.door, doorHx,
+    glows: G.glows.slice(), glowsMore: G.glows.ex || null, wheels: G.wheels, door: G.door, hinge: G.hinge,
     look: lookOf(type), // r4-stall-drive: נתוני המראה לחומר הצבע — לאופנוע החישוב שלהם בונה דגם שלם (16 מ"ש בחוט הראשי)
   };
   return { G: out, tr: [...tr] };

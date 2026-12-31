@@ -84,6 +84,7 @@ function twoSided(mk, ry) { const g = new THREE.Group(), a = mk(), b = mk(); b.r
 
 // ---------- סט שנשאר בעולם (עד שמתרחקים) ----------
 const SETS = new Map();
+export function setsReset() { for (const S of [...SETS.values()]) S.dispose(); }
 function stay(E, name, center, R = 230) {
   let S = SETS.get(name);
   if (S) return S;
@@ -789,6 +790,9 @@ function m26Sign(k) {
       if (phase === 'leave') return 'האי נשאר של העיר! חזור לרכב';
       return hall ? 'ליד העירייה' : 'רחבת העירייה';
     },
+    // נטענו אחרי שהאי ניצל (או אחרי שהשטר על השולחן): לא מניחים אותו שוב
+    save: () => (/^(out|leave|gideon)$/.test(phase) ? { out: 1 } : /^(file|talk2)$/.test(phase) ? { file: 1 } : null),
+    restore(q) { if (q.out) { if (cas) cas.off(); if (IN) go('out'); else leave(); } else if (q.file && IN) go('file'); },
     exit() {
       if (!S || S.dead) return;
       if (phase !== 'end') { if (op) { op.dispose(); S.props = S.props.filter((x) => x !== op); } return; }
