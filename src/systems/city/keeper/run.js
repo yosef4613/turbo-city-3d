@@ -9,14 +9,18 @@ import { LEVELS } from './levels/index.js';
 import { AT } from './levels/l1_island.js';
 import { ARRIVE, STOREY, TOWER } from './plan.js';
 import { PEOPLE } from './people.js';
-import { finale } from './finale.js';
+import { finale, cleanup } from './finale.js';
+import { createSea } from './sea.js';
 
-const TOD = 22.2, HOME = [207, 2050], NATI = 'keeper_nati';
+const HOME = [207, 2050], NATI = 'keeper_nati';
 export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
+  const quick = !!ctx.test && !ctx.params.has('kslow'); // בבדיקות בלי המתנות; ‎&kslow — בקצב האמיתי
+  let TOD = 22.2, sea = null; const seaOwn = [];
   let G = null, out = null, over = false, faults = 0, R = null, where = 'none', back = null, wx = 'clear', wasFrozen = false, scene = null, free = 0, moving = false, objT = '';
-  const wait = (ms) => new Promise((r) => setTimeout(r, ctx.sync ?? ctx.test ? Math.min(ms, 30) : ms)), P = {}, pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, quick ? Math.min(ms, 30) : ms)), P = {}, pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
+  let near = 0;
   const host = {
-    fast: !!ctx.test, audio: { context: () => { try { return ctx.api('audio').context(); } catch { return null; } }, volume: () => (ctx.settings.get('volumeMaster') ?? 0.8) * (ctx.settings.get('volumeSfx') ?? 0.8) },
+    fast: quick, audio: { context: () => { try { return ctx.api('audio').context(); } catch { return null; } }, volume: () => (ctx.settings.get('volumeMaster') ?? 0.8) * (ctx.settings.get('volumeSfx') ?? 0.8) },
     free: () => !over && !scene && !moving && G && !G.busy && call('core', 'mode') === 'play' && !call('ui', 'isOpen'),
     save() { mem.S = G ? G.S : mem.S; }, fail: (e) => fault(e), toast: (t) => call('ui', 'toast', t, { icon: 'book', ms: 1800 }),
     objective(t) { if (hall()) t = 'לעלות במדרגות אל מגורי השומר'; if (t !== objT) { objT = t; call('ui', 'showObjective', t || ''); } },
@@ -36,7 +40,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
     G = createEngine({ S, LEVELS, host }); G.ui.shade(true, S.t > 1 ? 'חוזרים אל הסערה…' : 'ליל סערה מעל האי'); await wait(520); if (over) return;
     if (R0() !== 'out') { try { lm.rooms.exit(); } catch { /* */ } } if (back.vid) call('player', 'exit');
     wasFrozen = ctx.clock.frozen; ctx.clock.view(TOD); ctx.clock.frozen = true; wx = mem.wx = call('render', 'weather') || 'clear'; call('render', 'setWeather', 'storm', 0); host.save();
-    out = createOutside({ ctx, env, call, G, H: env.H }); const lv = S.lv; S.lv = lv === 0 ? 1 : lv; await out.mount(lv === 0 ? 1 : lv); if (over) return;
+    out = createOutside({ ctx, env, call, G, H: env.H }); sea = createSea({ THREE, call, env, own: seaOwn }); call('render', 'add', sea.root); const lv = S.lv; S.lv = lv === 0 ? 1 : lv; await out.mount(lv === 0 ? 1 : lv); if (over) return;
     call('player', 'teleport', AT.start[0], AT.start[1], Math.PI * 1.5); where = 'out'; nati(); await wait(700); if (over) return;
     if (S.t < 1 && !S.seen[1]) { await intro(); if (over) return; } else ESC.dark = true;
     if (S.lv === 1) { S.seen[1] ? G.enter(1) : G.enter(1); G.shown = true; G.hud(); call('player', 'setControlEnabled', true); G.ui.shade(false); if (lv === 0) go(0); } else { G.shown = true; await go(S.lv, true); }
@@ -44,14 +48,14 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   const R0 = () => (lm.rooms ? lm.rooms.state() : 'out');
   // הפתיחה: האור דולק, ברק, חושך. נתי בטלפון
   async function intro() {
-    ESC.dark = false; const y = env.H(196, 2050); scene = 'intro'; const cam = (t) => call('render', 'setCameraOverride', { x: 236 - t * 6, y: y + 9 + t * 2, z: 2078 - t * 3, lx: 197, ly: y + 21, lz: 2050, fov: 50 });
+    ESC.dark = false; const y = env.H(196, 2050); scene = 'intro'; ctx.emit('scene:cine', { on: true }); const cam = (t) => call('render', 'setCameraOverride', { x: 236 - t * 6, y: y + 9 + t * 2, z: 2078 - t * 3, lx: 197, ly: y + 21, lz: 2050, fov: 50 });
     let t = 0; out.live = (dt) => { t += dt; cam(Math.min(1, t / 14)); }; cam(0); await wait(300); G.ui.shade(false);
-    const line = async (who, text, ms) => { G.say(text, { who }); await skip(ms); }; await wait(1800); if (over) return; G.snd.sfx('thunder', 1.2); G.ui.shade(true); ESC.dark = true; await wait(150); G.ui.shade(false); await wait(900); if (over) return;
-    await line('נתי', 'יוסף? זה נתי, מהמגדלור. היה ברק, והאור כבה!', 4600); if (over) return; await line('נתי', 'סבא זלמן יצא בסירה לעזור לדייגים. וספינת הדואר באה ישר לסלעים.', 5200); if (over) return; await line('יוסף', 'אני בדרך. אל תזוז מהדלת.', 3400); if (over) return;
-    G.ui.shade(true); await wait(420); out.live = null; call('render', 'setCameraOverride', null); scene = null;
+    const line = async (who, text, ms, id) => { G.say(text, { who }); self.voice(id, who, text); await skip(ms); }; await wait(1800); if (over) return; G.snd.sfx('thunder', 1.2); G.ui.shade(true); ESC.dark = true; await wait(150); G.ui.shade(false); await wait(900); if (over) return;
+    await line('נתי', 'יוסף? זה נתי, מהמגדלור. היה ברק, והאור כבה!', 4600); if (over) return; await line('נתי', 'סבא זלמן יצא בסירה לעזור לדייגים. וספינת הדואר באה ישר לסלעים.', 5200); if (over) return; await line('יוסף', 'אני בדרך. אל תזוז מהדלת.', 3400, 'keeper.start.y1'); if (over) return;
+    G.ui.shade(true); await wait(420); out.live = null; call('render', 'setCameraOverride', null); scene = null; ctx.emit('scene:cine', { on: false });
   }
   /** מחכים או F */
-  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { if (over || performance.now() - t0 > (ctx.test ? 30 : ms) || (free && performance.now() - t0 > 350)) { free = 0; r(); } else setTimeout(f, 40); }; free = 0; f(); });
+  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { if (over || performance.now() - t0 > (quick ? 30 : ms) || (free && performance.now() - t0 > 350)) { free = 0; r(); } else setTimeout(f, 40); }; free = 0; f(); });
   function nati() { try { const N = ctx.api('npc'); N.spawn(NATI, { x: AT.nati[0], z: AT.nati[1], heading: 1.4, look: PEOPLE.boy }); } catch { /* */ } }
 
   // ---------- מעברים ----------
@@ -69,6 +73,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
     if (over || !G) return; if (ctx.input.pressed('action')) free = 1;
     if (Math.abs(ctx.clock.tod - TOD) > 0.01) ctx.clock.view(TOD); ctx.clock.frozen = true; const RM = lm.rooms, st = RM.state();
     if (R && (st !== 'in' || RM.R() !== R)) { R = null; where = 'out'; out.show(true); if (G.S.lv !== 1 && !moving) G.enter(1); nati(); }
+    if (sea) { const n = Math.max(1, ...Object.keys(G.S.seen).map(Number)); near += ((n - 1) / 4 - near) * Math.min(1, dt * 0.05); sea.at(near); sea.step(dt, ctx.clock.t); }
     if (out && out.live) out.live(dt); if (scene || moving) { call('ui', 'prompt', null); if (scene) call('player', 'setControlEnabled', false); }
     if (where === 'out' && st === 'out' && !scene && !moving) {
       if (G.ui.open) { call('player', 'setControlEnabled', false); call('ui', 'prompt', null); } else out.step(dt, pos());
@@ -81,7 +86,9 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
 
   // ---------- החדרים מודיעים ----------
   const self = {
-    get G() { return G; }, THREE, call, ctx, step, frame, fault, end, go, start, where: () => (R ? R.B.id + ':' + R.room() : where), out: () => out, hall, get R() { return R; }, scene: () => scene, skip, wait,
+    get G() { return G; }, THREE, call, ctx, step, frame, fault, end, go, start, where: () => (R ? R.B.id + ':' + R.room() : where), out: () => out, hall, get R() { return R; }, scene: () => scene, skip, wait, quick, sea: () => sea,
+    /** השורה בקול, אם כבר הוקלטה (data/voices/QUEUE.json · keeper.*). נתי ילד: כתובית בלבד */
+    voice(id, who, text) { if (id && call('audio', 'recorded', id)) call('audio', 'say', who, text, { lineId: id }); }, setLive: (f) => { if (out) out.live = f; }, setTod: (h) => { TOD = h; ctx.clock.view(h); },
     /** true או למה הדלת סגורה */
     door: () => (scene || moving ? 'רגע' : G && G.done(1) ? true : 'נעול במנעול מספרים'),
     entered(r) { R = r; where = 'in'; R.locked = false; if (out) out.show(false); call('ui', 'prompt', null); },
@@ -92,8 +99,8 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
 
   // ---------- הסוף: מכל מצב, פעם אחת, והכול חוזר ----------
   function end(why) {
-    if (over) return; over = true; host.save(); if (why === 'load') delete live.run; const inRoom = R || (cur() && /^keeper/.test(cur())); scene = null; const T = (f) => { try { f(); } catch (e) { ctx.warn('שומר האור, יציאה: ' + (e && e.message)); } };
-    T(() => { if (G) G.dispose(); host.hideMe(false); }); T(() => { ESC.on = ''; ESC.dark = false; ESC.gold = !!mem.gold; }); T(() => { if (inRoom && why !== 'load') lm.rooms.exit(); }); T(() => { if (lm.decks && lm.decks.active()) lm.decks.close(); }); T(() => { if (out) out.dispose(); }); T(() => { ctx.api('npc').despawn(NATI); });
+    if (over) return; over = true; host.save(); if (why === 'load') delete live.run; if (scene) ctx.emit('scene:cine', { on: false }); const inRoom = R || (cur() && /^keeper/.test(cur())); scene = null; const T = (f) => { try { f(); } catch (e) { ctx.warn('שומר האור, יציאה: ' + (e && e.message)); } };
+    T(() => { if (G) G.dispose(); host.hideMe(false); }); T(() => { ESC.on = ''; ESC.dark = false; ESC.gold = !!mem.gold; }); T(() => { if (inRoom && why !== 'load') lm.rooms.exit(); }); T(() => { if (lm.decks && lm.decks.active()) lm.decks.close(); }); T(() => { if (out) out.dispose(); }); T(() => { if (sea) { call('render', 'remove', sea.root); sea.dispose(); for (const o of seaOwn) if (o.dispose) o.dispose(); sea = null; } cleanup(ctx); }); T(() => { ctx.api('npc').despawn(NATI); });
     T(() => { ctx.clock.view(null); ctx.clock.frozen = wasFrozen; }); T(() => { if (mem.wx && why !== 'load') { call('render', 'setWeather', wx, 0); delete mem.wx; } if (why !== 'load') delete mem.back; }); T(() => { call('render', 'setCameraOverride', null); call('ui', 'prompt', null); if (objT) call('ui', 'showObjective', ''); });
     live.run = null; T(() => { call('player', 'setControlEnabled', true); if (back && why !== 'load') { const go2 = () => { call('player', 'teleport', back.x, back.z, back.h); }; go2(); if (inRoom) setTimeout(() => { if (!ESC.on) go2(); }, 120); } });
     if (why === 'quit' && G) call('ui', 'toast', 'הלילה נשמר. ממשיכים דרך "חדרי בריחה"', { icon: 'info', ms: 4200 }); if (why === 'fail') call('ui', 'toast', 'משהו השתבש, וחזרת לעיר. הלילה נשמר', { icon: 'info', ms: 4200 }); G = null; onEnd(why); ctx.emit('escape:end', { id: 'keeper', why });

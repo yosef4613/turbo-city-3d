@@ -1003,6 +1003,7 @@ export function* buildLandmarksSteps(world, env) {
     onBrands() { if (anim.mallSign) anim.mallSign.redraw(); },
     // (היה: הסתרת המסכים של האצטדיון — הוחלף בהיכל התערוכות; נשאר לתאימות)
     hideBoards() { let n = 0; for (const b of anim.boards || []) if (!b.hidden) { board.hide(b); n++; } return n; },
+    lightTint(c) { if (anim.beams) { anim.beams.mat.color.set(c); anim.beams.glow.material.color.set(c); } }, // אור זהוב ("שומר האור"): צבע בלבד
     frame(night, t, cam, lit = false) { // lit — מ-lighthouseLit (city/index.js); מי שעוטף את frame מעביר את כל הפרמטרים
       const tq = MK ? performance.now() : 0;
       const cx = cam ? cam.x : 2000, cz = cam ? cam.z : 2000;
