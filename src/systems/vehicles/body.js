@@ -233,7 +233,7 @@ export function makeShape(dm, ds, kind) {
     let y = ybase(d);
     for (const da of AX) {
       const q = Math.abs(d - da);
-      if (q < ra - (archN === 8 ? 1e-3 : 0)) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : archN === 8 ? Math.min(ra, 1.4142 * ra - q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
+      if (q < ra - (nu && nu.need != null ? 1e-3 : 0)) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : archN === 8 ? Math.min(ra, 1.4142 * ra - q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
     }
     return y;
   }

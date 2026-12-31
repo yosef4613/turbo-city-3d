@@ -97,17 +97,18 @@ export const LOOKS = {
   },
   // ---- מנוע מרכזי: כנפיים גבוהות מהמכסה, תא מאחור, גב נופל אל סיפון ושפה ----
   midengine: {
-    d: { hood: 1.34, ws: 0.86, roof: 0.5, rw: 1.15, nose: 0.55, belt: 0.85, tail: 0.98 },
+    d: { hood: 1.36, ws: 0.84, roof: 0.46, rw: 1.12, nose: 0.55, belt: 0.88, tail: 0.95 },
     ds: {
-      tumble: 0.25, feat: ['diffuser'], hl: 'slim', tl: 'line', rim: 'sport', qwin: 0,
+      tumble: 0.24, feat: [], hl: 'slim', tl: 'line', rim: 'trident', qwin: 0, noHead: 1, noTail: 1, noPipe: 1,
       nu: {
-        top: [[0, 0.46], [0.18, 0.55], [0.6, 0.7], [1.34, 0.86, 1], [1.8, 1.05], [2.2, 1.165], [2.5, 1.195], [2.85, 1.17], [3.85, 0.985, 1], [4.2, 0.96], [4.38, 0.975, 1], [4.54, 1.03]],
-        sh: [[0, 0.44], [0.18, 0.51], [0.6, 0.72], [1.02, 0.825], [1.34, 0.835], [2.6, 0.86], [3.3, 0.94], [3.85, 0.95], [4.54, 0.93]],
-        fr: [[0, 0.12], [0.4, 0], [0.75, 0.04], [1, 0.18]], bk: [[0, 0.14], [0.35, 0], [0.7, 0.04], [1, 0.02]], bumpF: 0.4, bumpR: 0.35,
-        need: 0.05, zf: 0.6, pf: 2.4, zr: 0.34, pr: 3, liftF: 0.02, liftR: 0.08, tuck: 0.09, waist: 0.05, side: { lo: [0.24, 0.34], hi: [0.72, 0.84], a: 0.045, haunch: 0.04 },
-        rC: 0.07, crown: [0.02, 0.02, 0.01], bow: 0.2, bowR: 0.05, ridge: 0.05,
+        top: [[0, 0.45], [0.2, 0.55], [0.6, 0.675], [1.02, 0.76], [1.36, 0.848], [1.8, 1.045], [2.2, 1.165], [2.46, 1.195], [2.8, 1.17], [3.3, 1.075], [3.78, 0.985, 1], [4.2, 0.965], [4.54, 0.94]],
+        sh: [[0, 0.43], [0.2, 0.51], [0.6, 0.71], [1.02, 0.825], [1.36, 0.835], [2.6, 0.87], [3.2, 0.95], [3.7, 0.97], [4.2, 0.945], [4.54, 0.91]],
+        fr: [[0, 0.12], [0.36, 0], [0.7, 0.05], [1, 0.2]], bk: [[0, 0.2], [0.3, 0.02], [0.4, 0], [0.7, 0.03], [1, 0.075]], bumpF: 0.36, bumpR: 0.4,
+        need: 0.05, zf: 0.64, pf: 2.1, zr: 0.3, pr: 3.2, liftF: 0.02, liftR: 0.08, tuck: 0.1, waist: 0.05, side: { lo: [0.22, 0.3], hi: [0.74, 0.86], a: 0.05, haunch: 0.03 },
+        rC: 0.065, crown: [0.02, 0.02, 0.01], bow: 0.2, bowR: 0.04, ridge: 0.3, less: [4, 6, 1],
       },
-      face: { plate: 0.2 }, back: {},
+      face: { low: { y: [0.1, 0.36], w: [0.26, 0.22], n: 1 }, plate: 0.2 }, back: { low: 0.05, bar: 'none' },
+      lamp: { ht: 0.56, hh: 0.1, hx0: 0.45, hx1: 0.9, hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], tt: 0.9, th: 0.12, tx0: 0.4, tx1: 0.88, bar: 0, pr: 0.6 },
     },
   },
   // ---- היפר חשמלית: טיפה חלקה, תא קדמי עגול ----
@@ -199,9 +200,64 @@ export const PARTS = {
     // כנפון פעיל, צמוד לסיפון
     if (lod < 2) { const y = (u) => 1.012 - 0.03 * Math.pow(Math.abs(u - 0.5) * 2, 4), hw = 0.6; for (const [m, v0, v1, w] of [['paint', 0, 1, h.UP]]) put(m, (u, v) => { const x = (u - 0.5) * 2 * hw, p = h.T(4.62, x); return [x, lerp(p[1] + 0.004, y(u), lerp(v0, v1, v)), h.z(lerp(4.62, 4.9, v))]; }, lod ? 2 : 8, 1, 0, w); put('gloss', (u, v) => { const x = (u - 0.5) * 2 * hw; return [x, y(u) - 0.045 * (1 - v), h.z(4.9)]; }, lod ? 2 : 8, 1, 0, h.RW); }
   },
+  midengine(h) {
+    const { put, lod } = h; liner(h);
+    for (const sx of SX) {
+      // פנס חד שנמשך לאחור על הכנף, ומתחתיו פתח משולש בפגוש
+      const P = [[0.44, 0.47, 0.5], [0.6, 0.46, 0.545], [0.78, 0.475, 0.6], [0.915, 0.53, 0.64]];
+      if (lod < 2) shape(h, 'gloss', P, sx, -1, 0.004 + far(h), lod ? 0.006 : 0.014, lod ? 1 : 2);
+      put('head', (u, v) => { const t = Math.min(2, Math.floor(u * 3)), k = u * 3 - t, a = P[t], b = P[t + 1]; return h.F(sx * lerp(a[0], b[0], k), lerp(lerp(a[1], b[1], k), lerp(a[2], b[2], k), v)); }, lod ? 3 : 12, lod ? 1 : 3, 0.008 + far(h), h.FW, (u, v) => [u, v]);
+      if (!lod) line(h, 'drl', [[0.45, 0.474], [0.6, 0.464], [0.78, 0.478], [0.9, 0.522]], 0.007, sx, -1, 0.013, 3);
+      if (!lod) put(sx < 0 ? 'indL' : 'indR', onF(h, [[0.66, 0.43], [0.8, 0.445], [0.66, 0.442], [0.8, 0.457]], sx), 3, 1, 0.006, h.FW);
+      if (lod < 2) put('grille', onF(h, [[0.55, 0.17], [0.86, 0.2], [0.6, 0.35], [0.9, 0.42]], sx), lod ? 4 : 7, lod ? 2 : 3, 0.005 + far(h), h.FW);
+      if (!lod) line(h, 'gloss', [[0.57, 0.27], [0.88, 0.31]], 0.008, sx, -1, 0.012, 5);
+      // כונס הצד, ולפניו בומרנג שחור מבריק מראש הדלת עד הסף
+      put('grille', onS(h, [[2.8, 0.36], [3.16, 0.38], [2.84, 0.84], [3.2, 0.86]], sx), lod ? 1 : 4, lod ? 3 - lod : 4, 0.005 + far(h), [sx, 0, 0]);
+    }
+    if (lod < 2) scoop(h, [[3.08, 0.36], [3.32, 0.4], [3.08, 0.9], [3.5, 0.92]], 0.07, { p: 1.2 });
+    panel(h, 'gloss', [[2.71, 0.9, 0.006], [2.86, 0.72, 0.012], [2.86, 0.6, 0.012], [2.71, 0.34, 0.006]], [[2.95, 0.92, 0.02], [3.03, 0.73, 0.05], [3.03, 0.58, 0.05], [2.88, 0.34, 0.025]]);
+    if (!lod) for (const sx of SX) put('gloss', onS(h, [[2.1, 0.868], [2.72, 0.878], [2.1, 0.876], [2.72, 0.905]], sx), 4, 1, 0.006, [sx, 0, 0]);
+    glowF(h, 0.7, 0.53);
+    // קפלי המכסה: במה מרכזית שנפתחת מהחרטום אל השמשה, בשני קווים חדים
+    if (!lod) put('paint', (u, v) => { const x = [-1, -0.82, -0.4, 0, 0.4, 0.82, 1][Math.round(u * 6)], q = u * 6 - Math.round(u * 6), d = lerp(0.36, 1.27, v), w = lerp(0.2, 0.56, v), e = Math.abs(x) === 1 ? 0 : 0.02 * Math.min(1, v * 5), p = h.T(d, x * w + q * 0.01); return p && [p[0], p[1] + e + 0.001, p[2]]; }, 6, 5, 0, h.UP);
+    // תמוכות צפות בצידי השמשה האחורית, ותריסים בסופה
+    for (const sx of SX) put('paint', (u, v) => { const d = lerp(2.62, 3.86, v), e = h.S.section(d).pts[18][0], x0 = lerp(0.52, 0.36, v), p = h.T(d, sx * lerp(x0, e, u)); return p && [p[0], p[1] + 0.02 * (1 - u) * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.1)) + 0.003, p[2]]; }, lod ? 1 : 3, lod ? 2 : 8, 0.002 + far(h, 0.006), h.UP);
+    if (lod < 2) for (let k = 0; k < (lod ? 2 : 4); k++) put('gloss', (u, v) => { const d = 3.42 + k * (lod ? 0.2 : 0.1) + v * 0.06, p = h.T(d, (u - 0.5) * 0.74); return p && [p[0], p[1] + 0.012 + 0.014 * v, p[2]]; }, lod ? 1 : 3, 1, 0.002 + far(h, 0.006), h.UP);
+    // האחור: שני פנסים מרובעים בכל צד בתוך חריץ שחור, פגוש כהה, ארבעה מפלטים במרכז
+    for (const sx of SX) {
+      if (lod < 2) put('gloss', onR(h, [[0.36, 0.715], [0.88, 0.735], [0.33, 0.875], [0.88, 0.893]], sx), lod ? 2 : 6, lod ? 1 : 3, 0.004 + far(h), h.RW);
+      for (const [k, x, y] of [[0, 0.5, 0.798], [1, 0.755, 0.812]]) {
+        const G = (q, e = 0) => [[x - 0.105 * q, y - 0.05 * q, y + 0.058 * q], [x - 0.06 * q, y - 0.056 * q - e, y + 0.062 * q], [x + 0.085 * q, y - 0.04 * q, y + 0.068 * q], [x + 0.105 * q, y - 0.015 * q, y + 0.055 * q]];
+        if (lod) { shape(h, 'tail', [G(1)[0], G(1)[3]], sx, 1, 0.012 + far(h)); continue; }
+        shape(h, 'tail', G(1), sx, 1, 0.012, 0, 2);
+      }
+      if (!lod) { put(sx < 0 ? 'indL' : 'indR', onR(h, [[0.66, 0.728], [0.86, 0.736], [0.66, 0.742], [0.86, 0.75]], sx), 3, 1, 0.014, h.RW); put('rev', onR(h, [[0.4, 0.722], [0.6, 0.727], [0.4, 0.736], [0.6, 0.741]], sx), 3, 1, 0.014, h.RW); }
+      put('grille', onR(h, [[0.3, 0.19], [0.74, 0.19], [0.33, 0.44], [0.86, 0.5]], sx), lod ? 1 : 4, lod ? 1 : 2, 0.005 + far(h), h.RW);
+    }
+    glowR(h, 0.63, 0.805);
+    put('grille', (u, v) => h.R((u - 0.5) * 2 * lerp(0.3, 0.33, v), lerp(0.19, 0.44, v)), lod ? 1 : 4, lod ? 1 : 2, 0.005 + far(h), h.RW);
+    if (lod < 2) for (const x of [-0.23, -0.115, 0.115, 0.23]) pipe(h, x, 0.36, 0.05, 8, { out: 0.02 });
+    if (!lod) for (const x of [-0.6, -0.42, 0.42, 0.6]) { const p = h.R(x, 0.27); h.box('trim', x, 0.265, p[2] - 0.06, 0.014, 0.15, 0.24); }
+    // שפת זנב: עולה מהסיפון, עם פס שחור מאחור
+    if (lod < 2) { const w = 0.7, y1 = (u) => 1.055 - 0.09 * Math.pow(Math.abs(u - 0.5) * 2, 6), at = (u, v) => { const x = (u - 0.5) * 2 * w, p = h.T(4.2, x); return p && [x, lerp(p[1] + 0.002, y1(u), v * v), h.z(lerp(4.2, 4.47, v))]; };
+      put('paint', at, lod ? 2 : 8, lod ? 1 : 3, 0, h.UP); put('gloss', (u, v) => { const p = at(u, 1); return p && [p[0], p[1] - 0.05 * (1 - v), p[2]]; }, lod ? 2 : 8, 1, 0, h.RW); }
+  },
 };
 // חישוקים
 export const RIMS = (M, FIN) => ({
+  // קלשון: חמישה חישורים שכל אחד נפתח לשלוש שיניים
+  trident: { ar: 0.77, lip: 0.9, tyre: 'sport', cover: 'trident', lipF: FIN.mach, lugs: 5, draw(k) {
+    const { B, rimR, rIn, xl, lv, sh, TAU, lathe, fan, brake, spoke, hub, r, h } = k, F = FIN.silver, D = FIN.graphD, xh = xl - rimR * 0.24, hr = rimR * 0.26;
+    if (lv === 2) { lathe(B, [[rIn, xl], [hr, xh + 0.01], [0, xh + 0.016]], 10, (i, j) => (i ? sh(F, 0.6) : j % 2 ? sh(D, 0.4) : F)); return; }
+    if (lv === 0) brake(B, rimR, r - rimR, 0.86, xh - 0.048, h, 16); else fan(B, xh - 0.03, rimR - 0.02, 10, M('#0c0d0e', 0, 0.8), 1);
+    const o = { face: F, side: D, bev: F, th: 0.034, k0: 0.7, topOnly: lv > 0 }, r0 = hr * 0.8, at = (p, t, w) => ({ phi: p, rho: r0 + (rIn - r0) * t, x: xh + (xl - 0.004 - xh) * Math.pow(t, 1.3), w: rimR * w });
+    for (let q = 0; q < 5; q++) {
+      const p = (q / 5) * TAU;
+      spoke(B, [at(p, 0, 0.13), at(p, 0.36, 0.1)], o);
+      for (const g of lv ? [-1, 1] : [-1, 0, 1]) { const rho = (t) => r0 + (rIn - r0) * t; spoke(B, [at(p + (g * rimR * 0.075) / rho(0.32), 0.32, 0.034), at(p + (g * rimR * 0.27) / rho(1), 1, g ? 0.05 : 0.032)], o); }
+    }
+    hub(B, hr, 0.034, xh, { cap: FIN.black, ring: FIN.mach, face: F }, lv ? 8 : 12, lv);
+  } },
   // כוכב: חמישה חישורי Y שהענפים שלהם נפגשים בשפה
   star5: { ar: 0.78, lip: 0.92, tyre: 'sport', sp: { n: 5, kind: 'y', wH: 0.1, wL: 0.055, gap: 0.5, dep: 0.26, th: 0.034, st: 1, pw: 1.3 }, face: M('#868d95', 0.8, 0.28), side: FIN.black, lipF: FIN.gun, cap: FIN.black, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.24, hubF: FIN.black },
   // חיוג טלפון: דיסק עם חמישה חורים עגולים
