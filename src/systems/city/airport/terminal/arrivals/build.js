@@ -385,7 +385,7 @@ export function buildArrivals(P, A, up) {
     for (let x = 97.5; x < 114; x += 4.2) {
       const tz = 13.0;
       F.roundTable(x, tz); B.cyl(x - 0.2, 0.75, tz + 0.1, 0.045, 0.09, '#efe7d6', S.tile, 8);
-      for (const [dx, yaw] of [[-0.95, -Math.PI / 2], [0.95, Math.PI / 2]]) { F.chair(x + dx, tz, -yaw, '#8a5a34'); spot('sit', x + dx * 0.98, tz, yaw, 'arrcafe', { table: true }); }
+      for (const [dx, yaw] of [[-0.95, -Math.PI / 2], [0.95, Math.PI / 2]]) { F.chair(x + dx, tz, -yaw, '#8a5a34'); spot('sit', x + dx * 0.98, tz, -yaw, 'arrcafe', { table: true }); }
       block(x - 1.3, tz - 0.6, x + 1.3, tz + 0.6);
     }
     lamp(xc, z - 2, 0.6, 5, { w: 12, d: 0.3, room: [68, LOW.z0, LOW.x1, ZB] });

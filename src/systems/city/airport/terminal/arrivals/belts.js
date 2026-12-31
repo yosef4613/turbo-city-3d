@@ -130,7 +130,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
   function prefill(now) {
     const fl = getFlights();
     for (const b of belts) {
-      b.list.length = 0;
+      b.list = b.list.filter((o) => o.own);
       for (const f of fl) {
         if (f.kind !== 'arr' || beltOfGate(f.gate) !== b.c.n) continue;
         const st = beltStatus(f, now);
@@ -238,7 +238,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
             o.s += dt * LOOP_V;
             if (tk.length) {
               loopAt(b, o.s, P);
-              for (const t of tk) {
+              if (!o.own) for (const t of tk) {
                 if (Math.hypot(P.x - t.x, P.z - t.z) < 1.25 && t.ready) { t.ready = false; t.take(BAG_COLORS[o.ci]); b.list.splice(k, 1); break; }
               }
             }
@@ -249,7 +249,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
           if (o.feed) { v.set(b.c.x, Y + b.fy0 + (b.fy1 - b.fy0) * o.f + 0.06 + lift, b.fz0 + (b.fz1 - b.fz0) * o.f + dy); e.set(tip - ang, o.up ? 0 : o.yaw, 0, 'YXZ'); }
           else { loopAt(b, o.s, P); const ya = -P.a + o.yaw; v.set(P.x + Math.sin(ya) * dy, Y + 0.41 + lift, P.z + Math.cos(ya) * dy); e.set(tip, ya, 0, 'YXZ'); }
           q.setFromEuler(e); e.order = 'XYZ'; sc.set(o.sc, o.sc, o.sc); m4.compose(v, q, sc); sc.set(1, 1, 1);
-          if (n < bagN) { bags.setMatrixAt(n, m4); col.set(o.k === 3 ? '#c79c66' : BAG_COLORS[o.ci]); bags.setColorAt(n, col); if (iVar.array[n] !== o.k) { iVar.array[n] = o.k; iVar.needsUpdate = true; } n++; }
+          if (n < bagN) { bags.setMatrixAt(n, m4); col.set(o.own ? '#ff5a24' : o.k === 3 ? '#c79c66' : BAG_COLORS[o.ci]); bags.setColorAt(n, col); if (iVar.array[n] !== o.k) { iVar.array[n] = o.k; iVar.needsUpdate = true; } n++; }
         }
       }
       slats.instanceMatrix.needsUpdate = true;
@@ -258,6 +258,10 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     // השער האוטומטי: נפתח כשמישהו בנתיב (x, z במפלס הנחיתות)
     near(x, z) { for (const g of gates) g.want = Math.abs(z - (g.zl + 0.5)) < 0.55 && Math.abs(x - XBC) < 1.8 ? 1 : 0; },
     flapBlocks(x, z) { for (const g of gates) if (g.open < 0.7 && Math.abs(z - (g.zl + 0.5)) < 0.5 && Math.abs(x - XBC) < 0.12) return true; return false; },
+    // המזוודה של יוסף (הטיול — trip.js): עולה על הסרט, נוסעים אחרים לא לוקחים אותה
+    addOwn(n) { const b = belts.find((x) => x.c.n === n); if (!b) return; if (b.list.length >= b.cap) b.list.pop(); b.list.push({ s: b.Ls * 0.4, feed: false, f: 0, ci: -1, sc: 1.12, yaw: 0, k: 0, up: false, fid: 'own', own: true }); },
+    ownAt() { for (const b of belts) for (const o of b.list) if (o.own) { loopAt(b, o.s, P); return { x: P.x, z: P.z, belt: b.c.n }; } return null; },
+    takeOwn() { for (const b of belts) { const i = b.list.findIndex((o) => o.own); if (i >= 0) { b.list.splice(i, 1); return true; } } return false; },
     stats: () => ({ bags: belts.map((b) => b.list.length), onFeed: belts.map((b) => b.list.filter((o) => o.feed).length), gates: gates.map((g) => Math.round(g.open * 100) / 100), pend: belts.map((b) => b.pend) }),
     rows: (n, now) => beltRows(getFlights(), n, now, 3).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, status: BELT_ST[r.st].he, st: r.st })),
     setLayer(l) { group.traverse((o) => o.layers.set(l)); },
