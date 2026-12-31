@@ -79,7 +79,7 @@ export function createHerd({ ctx, call, P, site, quality, fx, propMat, bag, good
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; if (e.choice >= 0) m.run(e.choice); });
   const PLACE = { hens: [12, 149.5], sheep: [31.4, 164], cows: [-34, 149], horses: [18, 169.4], ducks: [33.4, 189] }, WHAT = { eggs: 'ביצים לאסוף', milk: 'מחכות לחליבה', shear: 'מחכות לגז', food: 'האבוס כמעט ריק', water: 'המים כמעט נגמרו', brush: 'מחכים להברשה' };
   /** לאפליקציה: [{ id, title, sub, what, x, z }] */
-  const todo = () => rules.todo().map((q) => { const [x, z] = farmW(...PLACE[q.pen]), ring = q.pen === 'hens' || q.pen === 'ducks'; return { id: q.pen + ':' + q.what, what: q.what, pen: q.pen, title: PEN_NAME[q.pen], sub: q.what === 'food' && ring ? 'מחכים לגרגירים' : (q.what === 'food' || q.what === 'water' ? '' : q.n + ' ') + WHAT[q.what], x, z }; });
+  const todo = () => rules.todo().map((q) => { const [x, z] = farmW(...PLACE[q.pen]), ring = q.pen === 'hens' || q.pen === 'ducks', milk = q.what === 'milk' && [...new Set(rules.S.list.filter((a) => GIVES[a.kind] && GIVES[a.kind].act === 'milk' && rules.ready(a)).map((a) => a.kind))];  return { id: q.pen + ':' + q.what, what: q.what, pen: q.pen, title: !milk ? PEN_NAME[q.pen] : milk.length > 1 ? 'הפרות והעיזים' : milk[0] === 'goat' ? 'העיזים' : 'הפרות', sub: q.what === 'food' && ring ? 'מחכים לגרגירים' : (q.what === 'food' || q.what === 'water' ? '' : q.n + ' ') + WHAT[q.what], x, z }; });
 
   // ---------- מה יש ליד השחקן ----------
   let held = null; // החיה שההודעה מדברת עליה: לא מתחלפת כשחברה שלה מתקרבת בכמה סנטימטרים

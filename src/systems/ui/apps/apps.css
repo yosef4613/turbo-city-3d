@@ -32,7 +32,7 @@
 .tcui .bz-tx b { display: block; font-size: var(--tc-fs-md); font-weight: 700; overflow-wrap: anywhere; }
 .tcui .bz-tx small { display: block; font-size: var(--tc-fs-xs); color: var(--tc-mut); overflow-wrap: anywhere; margin-top: 1px; }
 .tcui .bz-row .pill { flex: none; font-family: var(--tc-font-num); font-weight: 600; }
-.tcui .bz-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; }
+.tcui .bz-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-top: 7px; font-size: var(--tc-fs-xs); color: var(--tc-mut); white-space: nowrap; }
 .tcui .bz-meta span { overflow: hidden; text-overflow: ellipsis; }
 .tcui .bz-meta .num { color: var(--tc-ink); font-weight: 600; }
 
