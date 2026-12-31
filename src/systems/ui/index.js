@@ -258,6 +258,7 @@ export default function create() {
     st.ringSub = null; clearTimeout(w.t); if (st.call) callSub(w.who, w.text, w.ms);
   }
   function callSub(who, text, ms) {
+    st.callNow = { who, text, end: performance.now() + ms };
     if (st.call && !st.call.hands && phone.isOpen) return;
     subtitle(who, text, ms, st.callSrc || 'בטלפון');
   }
@@ -268,6 +269,17 @@ export default function create() {
     c.hands = true;
     phone.dropCall(c.byPhone);
     hud.setHandsfree(c.caller, nameOf(c.caller), (performance.now() - c.t0) / 1000);
+    // באמצע משפט: הוא היה כתוב רק על הטלפון שירד — ממשיכים אותו בכתובית
+    const n = st.callNow, left = n ? n.end - performance.now() : 0;
+    if (left > 300 || (n && n.live)) subtitle(n.who, n.text, Math.max(left, 2500), st.callSrc || 'בטלפון'); // live — הקול עוד נשמע (גם אם המשחק מקרטע); סוף הקול מוריד אותה
+  }
+
+  // סצנה מתחילה על מסך נקי: כל מי שמדליק מצב סצנה (data-hud='cine' — מנוע הסצנות, הבמות של כל הפרקים, ui.cine) מגיע לכאן.
+  // שיחה שעוד נשמעת ממשיכה בכתובית בלבד, והטלפון יורד מיד: קודם, אחרי שיחה שנגמרה הוא נשאר עוד שנייה על הסצנה (m25.02)
+  const inScene = () => st.cine || st.scene || st.hudMode === 'cine' || (!!root && root.dataset.hud === 'cine');
+  function watchScene() {
+    let was = false;
+    new MutationObserver(() => { const now = root.dataset.hud === 'cine'; if (now && !was) { callToHands(); if (phone.isOpen) phone.close(); } was = now; }).observe(root, { attributes: true, attributeFilter: ['data-hud'] });
   }
 
   // ===== שיחות (קבוצת שורות call מהסיפור, או phoneMessage עם app:'call') =====
@@ -290,7 +302,7 @@ export default function create() {
       // הפתיחה: השיחה הראשונה של זאב בדיבורית, יוסף כבר הולך. והמשך של אותה שיחה (שורה שהגיעה אחרי הפסקה) — באותו מצב כמו קודם
       const same = recentRec && (!c ? !who || who === 'client' || who === recentRec.c.name : c.id === 'yosef' || c.id === recentRec.c.id);
       const prefer = performance.now() < (U.handsUntil || 0) || !!(same && recentRec.hands);
-      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || st.cine || st.scene || st.hudMode === 'cine' /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
+      st.call = { caller, t0: performance.now(), hands: fast || inCar || prefer || menus.isOpen || inScene() /* באמצע סצנה — כתובית בלבד, בלי טלפון על המסך */ || ctx.api('core') && safe('core', 'mode') !== 'play' && !ctx.test, endT: null, byPhone: false };
       if (st.call.hands) hud.setHandsfree(caller, nameOf(caller), 0);
       else { st.call.byPhone = !phone.isOpen; phone.open('call'); phone.startCall(caller, caller ? caller.name : 'מספר לא מזוהה', st.callOut); st.callOut = false; }
     } else if (!named(st.call.caller) && callerOf(c, who)) { st.call.caller = callerOf(c, who); if (st.call.hands) hud.setHandsfree(st.call.caller, nameOf(st.call.caller), (performance.now() - st.call.t0) / 1000); else phone.callName(st.call.caller, st.call.caller.name); }
@@ -646,10 +658,11 @@ export default function create() {
       if (kind === 'msg') { phoneMessage(e.who, e.text); return; }
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, 'ברדיו'); return; }
-      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; callLive(); return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callLive(); callSub(e.who, e.text, ms + 400); return; }
+      if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; callLive(); if (st.callNow) st.callNow.live = true; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callLive(); callSub(e.who, e.text, ms + 400); st.callNow.live = true; return; }
       subtitle(e.who, e.text, ms + 400);
     });
     on('audio:voice-end', (e) => {
+      if (e && e.id === st.subId) st.callNow = null;
       if (st.call) { clearTimeout(st.call.endT); st.call.endT = setTimeout(endCall, 1600); }
       if (e && e.id === st.subId) { clearTimeout(st.subTimer); st.subTimer = setTimeout(subOff, 500); }
     });
@@ -966,6 +979,7 @@ export default function create() {
       root.append(hud.root, h('div', { class: 'subs' }, subEl), menus.choiceEl, phone.root, fullmap.root, hall.root, tune.root, menus.root, help.root, h('div', { class: 'lbox t' }), h('div', { class: 'lbox b' }), fadeEl, fpsEl);
       if (ctx.params.has('nohud')) root.style.display = 'none';
       wire();
+      watchScene();
       setBlur(safe('render', 'quality'));
       hud.setMoney(safe('economy', 'money') || 0, 0, 'load');
       hud.status.reload();
