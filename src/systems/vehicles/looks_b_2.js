@@ -241,7 +241,7 @@ function g2priv(h, d0) {
   const G = h.B.glass, P = G._pos, N = G._nor, K = [['pos', 3], ['nor', 3], ['uv', 2], ['col', 3], ['msk', 1], ['mr', 2], ['grp', 1], ['ao', 1], ['tint', 1]], c = g2lin('#0c1118'); let k = 0;
   for (let i = 0; i + 2 < G.n; i += 3) {
     const priv = G._tint[i] > 0.5 && (P[i * 3 + 2] + P[i * 3 + 5] + P[i * 3 + 8]) / 3 + h.L / 2 > d0 && !(d0 < 0 && Math.abs(N[i * 3]) < 0.6), door = priv && G._grp[i] > 0;
-    if (priv) for (let j = i; j < i + 3; j++) { const o = j * 3, e = door ? -0.004 : 0; h.B.shell.vert(P[o] + N[o] * e, P[o + 1], P[o + 2] + N[o + 2] * e, N[o] * 0.8, Math.max(0.6, N[o + 1]), N[o + 2] * 0.8, { c, m: 0, g: G._grp[j] }); } // הנורמל נוטה למעלה: השתקפות של שמיים חלקים
+    if (priv) for (let j = i; j < i + 3; j++) { const o = j * 3, e = door ? -0.004 : 0; h.B.shell.vert(P[o] + N[o] * e, P[o + 1], P[o + 2] + N[o + 2] * e, N[o] * 0.92, Math.max(0.4, N[o + 1]), N[o + 2] * 0.92, { c, m: 0, g: G._grp[j] }); } // הנורמל נוטה למעלה: השתקפות של שמיים חלקים
     if (priv && !door) continue;
     if (door) G._tint[i] = G._tint[i + 1] = G._tint[i + 2] = 2;
     if (k !== i) for (const [n, w] of K) G['_' + n].copyWithin(k * w, i * w, (i + 3) * w);
