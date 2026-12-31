@@ -69,7 +69,7 @@ export function createHelp(U, env) {
   const isBoat = (t) => { const sp = api('vehicles', 'spec', t); return !!sp && sp.kind === 'boat'; };
   function barState() {
     const e = env();
-    if (S.screen) return null;
+    if (S.screen || (U.ctx && U.ctx.engine && U.ctx.engine.phoneCam)) return null; // המצלמה בטלפון: המקשים שלה כתובים מתחת למסך
     if (e.mode === 'cutscene' || e.hud === 'cine') return null;
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;

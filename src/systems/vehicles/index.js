@@ -680,6 +680,8 @@ export default function create() {
     },
     /** רכב תנועה רגיל: מותר לחשב אותו בקצב נמוך כשהוא רחוק (SLOW). תקף לשנייה וחצי; on=false — מיד לא; 'simple' — רק פיזיקה פשוטה, בכל צעד (ניידת: צעד גס מכניס אותה לקירות בפנייה) */
     easy(id, on = true) { const v = list.get(id); if (v) { v.easyT = on ? simT + 1.5 : -1; v._fine = on === 'simple'; } },
+    // (r8-bikes) רכב חירום רחוק באיכות נמוכה: false — מדלג על כל צעד שני כמו תנועה רגילה. בלי קריאה — לא מדלג. לא נשמר בשמירה
+    keen(id, on) { const v = list.get(id); if (v) v.keen = !!on; },
     slowStats() { let n = 0, full = 0; for (const v of list.values()) { if (v._slow) n++; if (v.tier === 'full' && !v.sleep) full++; } return { slow: n, full }; },
     setControls(id, c) {
       const v = list.get(id);
@@ -1429,7 +1431,7 @@ export default function create() {
       }
       // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות. לא ניידת: בצעד המדולג אין בלימה
       // ואין היגוי, כלומר חצי מהכוח של שניהם — ניידת במרדף נכנסה בכל פנייה חדה לפינת הבניין, ולא הגיעה אף פעם
-      if (lowQ && v.tier === 'simple' && !v._slow && v._d2 > halfR2 && !v.towing && !v.info.siren && ((stepNo + numOf(v)) & 1)) {
+      if (lowQ && v.tier === 'simple' && !v._slow && v._d2 > halfR2 && !v.towing && !(v.info.siren && v.keen !== false) && ((stepNo + numOf(v)) & 1)) {
         v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
         v._coast = true;
         continue;
