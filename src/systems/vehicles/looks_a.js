@@ -88,7 +88,7 @@ export function drawA(S, info, B, lod, h) {
 // קווי מכסה תא המטען: ציר, שני צדדים ושפה תחתונה
 function bootLines(S, info, B, h, yR) {
   const q = info.ds.boot, { R, T, patch, fixed } = h, W = S.W, ink = fixed('#0b0c0e'), e = 0.004, w = q.w * W;
-  const strip = (f, n, want) => patch(B.shell, f, n, 1, want === UP && S.nu.smooth ? 0.007 : 0.003, ink, want), y0 = yR(q.y), y1 = q.t != null ? yR(q.t) : Math.min(S.topR, S.tail) - 0.015;
+  const strip = (f, n, want) => patch(B.shell, f, n, 1, want === UP && S.nu.smooth ? 0.007 : 0.003, ink, want), y0 = yR(q.y), y1 = q.t != null ? yR(q.t) : q.y1 != null ? yR(q.y1) : Math.min(S.topR, S.tail) - 0.015;
   for (const s of [1, -1]) strip((u, v) => R(s * w + (v - 0.5) * 2 * e, y0 + (y1 - y0) * u), 4, RW);
   strip((u, v) => R((u - 0.5) * 2 * w, y0 + (v - 0.5) * 2 * e), 6, RW);
   if (q.gate) return;
