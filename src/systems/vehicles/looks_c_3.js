@@ -37,7 +37,7 @@ function frame(h, m) {
 // פס דק לאורך קו שבור על הפח: P — [[x, y]…], w — רוחב
 const line = (P, w) => (u, v) => { const p = on(P, u), a = on(P, Math.max(0, u - 0.02)), b = on(P, Math.min(1, u + 0.02)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = (v - 0.5) * w; return [p[0] - ((b[1] - a[1]) / l) * k, p[1] + ((b[0] - a[0]) / l) * k]; };
 export const LOOKS = {
-  superv8: { // Ferrari 296 GTB
+  superv8: {
     t: { doors: undefined },
     d: { hood: 1.2, ws: 0.92, roof: 0.66, rw: 0.22, nose: 0.55, belt: 0.86, tail: 0.98, gc: 0.105, H: 1.19, wd: 0.695 },
     ds: { frunk: { w: [0.42, 0.55] }, lid: 1,
@@ -54,7 +54,7 @@ export const LOOKS = {
       lamp: { ht: 0.69, hh: 0.15, hx0: 0.55, hx1: 0.86, hT: [[0, 0.42], [0.25, 0.72], [0.6, 0.94], [1, 1.12]], hB: [[0, 0.2], [0.2, 0], [0.5, 0.06], [0.8, 0.45], [1, 0.98]], tt: 0.83, th: 0.05, tx0: 0.44, tx1: 0.82, tT: [[0, 0.8], [0.06, 1], [0.94, 1], [1, 0.8]], tB: [[0, 0.2], [0.06, 0], [0.94, 0], [1, 0.2]], bar: 0, pr: 0.33 },
     },
   },
-  superspider: { // McLaren 750S Spider
+  superspider: {
     t: { doors: undefined },
     d: { hood: 1.12, ws: 0.94, roof: 0.52, rw: 0.22, nose: 0.46, belt: 0.8, tail: 0.9, gc: 0.1, H: 1.18, wd: 0.71 },
     ds: { frunk: { w: [0.36, 0.52] }, lid: 1,
@@ -71,7 +71,7 @@ export const LOOKS = {
       lamp: { ht: 0.62, hh: 0.16, hx0: 0.5, hx1: 0.88, tt: 0.82, th: 0.06, tx0: 0.3, tx1: 0.86, bar: 0, pr: 0.3 },
     },
   },
-  gt: { // Aston Martin DB12
+  gt: {
     t: { doors: undefined },
     d: { L: 4.8, W: 1.96, H: 1.305, hood: 1.7, ws: 0.72, roof: 0.74, rw: 1.12, nose: 0.74, belt: 0.905, tail: 0.985, wd: 0.727 },
     ds: {
@@ -88,7 +88,7 @@ export const LOOKS = {
       lamp: { ht: 0.735, hh: 0.135, hx0: 0.6, hx1: 0.885, hT: [[0, 0.6], [0.15, 0.86], [0.5, 1.02], [0.85, 1.12], [1, 1.02]], hB: [[0, 0.36], [0.15, 0.08], [0.5, 0], [0.85, 0.28], [1, 0.66]], tt: 0.86, th: 0.13, tx0: 0.52, tx1: 0.88, bar: 0, pr: 0.4 },
     },
   },
-  cabrio: { // Mercedes CLE Cabriolet
+  cabrio: {
     t: { doors: undefined },
     d: { L: 4.85, W: 1.9, H: 1.39, hood: 1.6, ws: 0.8, roof: 1.18, rw: 0.34, nose: 0.765, belt: 0.925, tail: 0.955, wd: 0.732 },
     ds: {

@@ -1294,10 +1294,10 @@ export default function create() {
     if (W.isWater) for (const k of [-1, 0, 1]) { const px = x + Math.sin(h) * hl * k, pz = z - Math.cos(h) * hl * k; if (W.isWater(px, pz) && !(W.deckAt && W.deckAt(px, pz) != null)) return false; }
     return true;
   }
-  // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן אף פעם לא יותר מאורך ההחלקה
+  // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן לא יותר מאורך ההחלקה (ועוד מה שרכב ארוך בולט מאחור)
   function towRoom(t, v) {
     const o = originOf(t, new THREE.Vector3()), h = t.heading, fx = Math.sin(h), fz = -Math.cos(h), half = t.info.len / 2, d = t.info.d;
-    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, max = end - (d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2);
+    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
     const back = (r) => { const m = (half + tail) / 2 - r; return boxFree(o.x - fx * m, o.z - fz * m, h, v.info.w / 2 + 0.15, (tail - half) / 2, o.y, t, v); };
     if (back(0)) return 0;
     for (let r = 0.5; r < max + 0.5; r += 0.5) {

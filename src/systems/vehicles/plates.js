@@ -5,11 +5,12 @@
 import * as THREE from 'three';
 import { turboMark, turboText } from '../../shared/turbo_mark.js';
 
-// 16 שורות של לוחיות וכיתובים, מתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו, ועוד 4 לשלטי האוטובוס העירוני
-export const PLATE_COLS = 4, PLATE_ROWS = 24, PLATE_N = PLATE_COLS * 16 - 12;
+// 16 שורות של לוחיות וכיתובים, מתחתיהן 4 שורות לשני שלטים גדולים (512×256) של צי טורבו, עוד 4 לשלטי האוטובוס העירוני, ו-8 לעסקי העיר
+const BRAND_ROWS = 8;
+export const PLATE_COLS = 4, PLATE_ROWS = 24 + BRAND_ROWS, PLATE_N = PLATE_COLS * 16 - 12;
 // 12 התאים האחרונים: כיתובים לרכבי השירות (r4-gfx) — [טקסט, רקע, צבע]
 export const DECALS = {
-  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#f1f1ee', '#c0151b'],
+  police: ['משטרה', '#1f4fa8', '#ffffff'], taxi: ['מונית', '#17181a', '#ffc81a'], ambulance: ['אמבולנס', '#d02a2a', '#ffffff'], fire: ['כבאות והצלה', '#C41E1E', '#ffffff'],
   deliv: ['משלוחים', '#E06A1A', '#ffffff'], svc: ['שירות דרך', '#f5c400', '#16181b'], maint: ['תחזוקה', '#f4f6f8', '#c65a10'], sign: ['מונית', '#ffcf2a', '#141414'],
   fuel: ['דלק טורבו', '#0b2f63', '#ffffff'], flam: ['חומר דליק', '#d5201f', '#ffffff'], haul: ['הובלת רכב', '#15171b', '#ffc21a'], long: ['רכב ארוך', '#f2c21b', '#c0151b'], // משאיות כבדות (trim_trucks.js)
 };
@@ -20,11 +21,30 @@ const DECAL_KEYS = Object.keys(DECALS);
 // UV בתוך האטלס של כיתוב: u משמאל לימין (כמו שקוראים), v מלמטה למעלה
 export function decalUV(name, u, v) {
   const bs = BUS_SIGN[name];
-  if (bs) return [(bs[0] + 3 + u * (bs[1] - 6)) / (CW * PLATE_COLS), (0.012 + v * 0.976) * 4 / PLATE_ROWS];
+  if (bs) return [(bs[0] + 3 + u * (bs[1] - 6)) / (CW * PLATE_COLS), (BRAND_ROWS + (0.012 + v * 0.976) * 4) / PLATE_ROWS];
   const b = BIG.indexOf(name);
-  if (b >= 0) return [(b + 0.006 + u * 0.988) / 2, (4 + (0.012 + v * 0.976) * 4) / PLATE_ROWS];
+  if (b >= 0) return [(b + 0.006 + u * 0.988) / 2, (BRAND_ROWS + 4 + (0.012 + v * 0.976) * 4) / PLATE_ROWS];
   const i = PLATE_N + DECAL_KEYS.indexOf(name), col = i % PLATE_COLS, row = Math.floor(i / PLATE_COLS), e = 0.03;
   return [(col + e * 0.4 + u * (1 - e * 0.8)) / PLATE_COLS, 1 - (row + 1 - (e + v * (1 - 2 * e))) / PLATE_ROWS];
+}
+// ---- עסקים של העיר על ארגזי המשאיות (truck) ----
+// שישה שלטים (512×170) בתחתית האטלס. בגאומטריה — קבוצה 11 עם ה-UV של השלט הראשון (brandUV), והחומר של כל רכב מזיז אותו לשלט
+// שלו (brandShift, לפי אותו מספר שקובע את הלוחית). השמות — עסקים שקיימים בעיר. [שם, שורה שנייה, רקע, הדגשה, בהיר, ציור]
+export const BRANDS = [
+  ['מאפיית הגחלת', 'לחם וחלות, כל בוקר', '#4a1f10', '#ffb868', '#ffe6b8', 'loaf'],
+  ['נגריית האלון', 'רהיטים בעבודת יד', '#23402c', '#d9a35c', '#f6ead2', 'chair'],
+  ['תוצרת החווה', 'ירקות ופירות מהשדה', '#2f6b1f', '#ff9a3d', '#fbf6df', 'carrot'],
+  ['ארגז הכלים', 'כלי עבודה וחומרי בניין', '#1e2d37', '#f0a40a', '#ffffff', 'bricks'],
+  ['שיבולת', 'סופרמרקט · טרי מהשדה', '#f2b705', '#0f3a14', '#0f3a14', 'wheat'],
+  ['גלידת הכפר', 'גלידה מחלב טרי', '#8f1e30', '#f4c7a0', '#fbeccf', 'cone'],
+];
+const BW = 512, BH = 170;
+export const brandUV = (u, v) => [(3 + u * (BW - 6)) / (CW * PLATE_COLS), 1 - (24 * CH + 3 + (1 - v) * (BH - 6)) / (CH * PLATE_ROWS)];
+export function brandShift(seed, out = new THREE.Vector2()) {
+  const s = 'b' + String(seed == null ? '' : seed); let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 15; const k = (h >>> 0) % BRANDS.length;
+  return out.set((k % 2) / 2, -Math.floor(k / 2) * BH / (CH * PLATE_ROWS));
 }
 const CW = 256, CH = 64; // תא אחד בפיקסלים (יחס ~4:1; הלוחית האמיתית 52×11 ס"מ — מתוח מעט לגובה כדי שיהיה קריא)
 
@@ -169,6 +189,49 @@ function drawTurbo(g, ox, oy, rear) {
   g.restore();
 }
 
+// הציורים של העסקים: סביב (0, 0), בתוך עיגול ברדיוס ~60. c — הדגשה, l — בהיר, b — הרקע
+const ICONS = {
+  loaf(g, c, l, b) { // כיכר לחם עם שלושה חריצים, ואדים מעליה
+    g.fillStyle = c; g.beginPath(); g.ellipse(0, 18, 58, 34, 0, 0, 7); g.fill();
+    g.strokeStyle = b; g.lineWidth = 8; for (const x of [-26, 0, 26]) { g.beginPath(); g.moveTo(x - 8, 36); g.lineTo(x + 8, 0); g.stroke(); }
+    g.strokeStyle = l; g.lineWidth = 6; for (const x of [-22, 4, 30]) { g.beginPath(); g.moveTo(x, -24); g.bezierCurveTo(x - 14, -36, x + 12, -44, x - 2, -58); g.stroke(); }
+  },
+  chair(g, c, l) { // כיסא עץ
+    g.fillStyle = c; g.fillRect(-34, -58, 11, 116); g.fillRect(-34, 6, 68, 13); g.fillRect(24, 12, 11, 46);
+    g.fillStyle = l; for (const y of [-52, -32, -12]) g.fillRect(-23, y, 30, 9);
+  },
+  carrot(g, c, l) { // גזר עם עלים
+    g.save(); g.rotate(0.6); g.fillStyle = l; for (const a of [-0.5, 0, 0.5]) { g.save(); g.translate(0, -22); g.rotate(a); g.beginPath(); g.ellipse(0, -20, 8, 22, 0, 0, 7); g.fill(); g.restore(); }
+    g.fillStyle = c; g.beginPath(); g.moveTo(-22, -20); g.quadraticCurveTo(0, -32, 22, -20); g.quadraticCurveTo(16, 24, 0, 62); g.quadraticCurveTo(-16, 24, -22, -20); g.fill();
+    g.strokeStyle = 'rgba(80,40,0,0.45)'; g.lineWidth = 4; for (const [x, y, w] of [[-18, -4, 16], [2, 12, 12], [-10, 28, 10]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + 3); g.stroke(); } g.restore();
+  },
+  bricks(g, c, l) { // קיר לבנים בשורות מוסטות, וגג מעליו
+    g.fillStyle = c; for (let r = 0; r < 3; r++) for (let k = -2; k < 3; k++) { const x0 = Math.max(-50, k * 36 + (r % 2 ? 0 : -18)), x1 = Math.min(50, k * 36 + (r % 2 ? 0 : -18) + 31); if (x1 - x0 > 6) g.fillRect(x0, -2 + r * 20, x1 - x0, 16); }
+    g.strokeStyle = l; g.lineWidth = 10; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-58, -12); g.lineTo(0, -52); g.lineTo(58, -12); g.stroke();
+  },
+  wheat(g, c) { // שיבולת
+    g.save(); g.rotate(0.25); g.strokeStyle = c; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 60); g.lineTo(0, -34); g.stroke(); g.fillStyle = c;
+    for (let r = 0; r < 4; r++) for (const s of [-1, 1]) { g.save(); g.translate(s * 13, 14 - r * 20); g.rotate(s * 0.55); g.beginPath(); g.ellipse(0, 0, 8, 17, 0, 0, 7); g.fill(); g.restore(); }
+    g.beginPath(); g.ellipse(0, -56, 8, 17, 0, 0, 7); g.fill(); g.restore();
+  },
+  cone(g, c, l, b) { // גביע ושני כדורים
+    g.fillStyle = c; g.beginPath(); g.moveTo(-26, 4); g.lineTo(26, 4); g.lineTo(0, 62); g.fill();
+    g.strokeStyle = b; g.lineWidth = 3; for (const x of [-12, 4]) { g.beginPath(); g.moveTo(x, 6); g.lineTo(x + 14, 30); g.stroke(); }
+    g.fillStyle = l; g.beginPath(); g.arc(-13, -14, 23, 0, 7); g.arc(15, -14, 21, 0, 7); g.fill(); g.fillStyle = '#ff9fb0'; g.beginPath(); g.arc(1, -38, 21, 0, 7); g.fill();
+  },
+};
+function drawBrand(g, ox, oy, [name, sub, bg, accent, light, icon]) {
+  g.save(); g.beginPath(); g.rect(ox, oy, BW, BH); g.clip();
+  g.fillStyle = bg; g.fillRect(ox, oy, BW, BH); // הרקע אחיד עד הקצה: הלוח על הארגז אלכסוני
+  g.translate(ox, oy); g.scale(1, BH / 196); // הלוח על הארגז ביחס 2.6:1 — מכווצים מראש לגובה
+  g.fillStyle = accent; g.fillRect(0, 184, BW, 12);
+  g.save(); g.translate(414, 90); ICONS[icon](g, accent, light, bg); g.restore();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  const put = (t, y, px, w, c, f) => { g.font = f + ' ' + px + 'px "Arial Black", Heebo, Arial, "Liberation Sans", "DejaVu Sans", sans-serif'; const k = Math.min(1.1, w / g.measureText(t).width); g.save(); g.translate(203, y); g.scale(k, 1); g.fillStyle = c; g.fillText(t, 0, 0); g.restore(); };
+  put(name, 74, 78, 276, light, '900'); put(sub, 142, 36, 268, accent === light ? light : accent, '700');
+  g.restore();
+}
+
 // האוטובוס העירוני: שחור עם פסי מהירות צהובים, הסמל ו"טורבו" ענק — נקרא גם מהצד השני של השדרה
 function drawBusSign(g, ox, oy, w, rear) {
   const h = 256;
@@ -200,6 +263,7 @@ export function plateAtlas() {
   drawTurbo(g, 0, CH * 16, false);
   drawTurbo(g, 512, CH * 16, true);
   for (const k in BUS_SIGN) drawBusSign(g, BUS_SIGN[k][0], CH * 20, BUS_SIGN[k][1], k === 'turboBusRear');
+  BRANDS.forEach((b, k) => drawBrand(g, (k % 2) * BW, CH * 24 + Math.floor(k / 2) * BH, b));
   atlas = new THREE.CanvasTexture(cv);
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 4;

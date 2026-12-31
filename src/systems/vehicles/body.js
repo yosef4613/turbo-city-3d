@@ -178,7 +178,9 @@ export function makeShape(dm, ds, kind) {
   const beltAt = (d) => (nu && nu.bl ? curve(nu.bl, d) : belt + kick * smooth(k0, boxy ? L : k3, d)); // bl — קו חלונות חופשי [[d, y], …] (looks_b.js)
   function ySh(d) {
     let y;
-    if (shP) y = shP(d);
+    if (shP) { // fit: צד המכסה עוקב אחרי קו האמצע במרחק שמתאים בדיוק לעיגול השפה — מכסה חלק, בלי גלים והברקות שבורות
+      y = shP(d); if (nu.fit && topP && d < k0) y = lerp(topP(d) - 0.012 - (rC * 0.72 + 0.014) * lipQ(d), y, smooth(k0 - 0.35, k0, d));
+    }
     else if (d < k0) {
       const u = nu ? clamp01((d - recTopF) / Math.max(0.1, k0 - recTopF)) : clamp01(d / Math.max(0.1, k0));
       // הכנף עולה מהפנס אל בסיס העמוד הקדמי — כמעט ישר, מעט קמור
@@ -193,7 +195,7 @@ export function makeShape(dm, ds, kind) {
     if (isCar) for (const da of AX) {
       const q = Math.abs(d - da), w = ra * 1.6;
       if (q < w) {
-        const need = r + ra + (nu && nu.need != null ? nu.need : 0.06), hip = nu ? (da === dA ? nu.fend : nu.hip) || 0 : 0; // כנף / ירך שעולה מעל הגלגל
+        const need = r + ra + (nu && nu.need != null ? nu.need : 0.06), hip = nu ? (da === dA ? (nu.fit ? 0 : nu.fend) : nu.hip) || 0 : 0; // כנף / ירך שעולה מעל הגלגל
         if (hip) y += hip * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
         if (need > y) y += (need - y) * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
       }
