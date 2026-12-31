@@ -296,9 +296,10 @@ function buildLevel(info, level) {
     const sub = builders(Math.max(1, level));
     const g0 = glows.length;
     const lay = level ? null : doorPlan(Sc, cab);
-    skin(Sc, cab, sub, level, [...(dm.cabWin ? [dm.cabWin] : []), ...(lay ? lay.list.flatMap((q) => [q.c0, q.c1]) : [])]);
+    const hull = hullB(Sc, cab, sub, glows, level); // ds.hull — קבינה שלמה משלה
+    if (!hull) skin(Sc, cab, sub, level, [...(dm.cabWin ? [dm.cabWin] : []), ...(lay ? lay.list.flatMap((q) => [q.c0, q.c1]) : [])]);
     if (ds.cab) heavyCab(Sc, cab, sub, glows, surf(Sc), level);
-    if (level === 0) { carTrim(Sc, cab, sub, glows, surf(Sc), 0); extraB('cab', Sc, cab, sub, glows, 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else { lodTrim(Sc, cab, sub, glows, level); extraB('cab', Sc, cab, sub, glows, level); }
+    if (level === 0) { if (!hull) carTrim(Sc, cab, sub, glows, surf(Sc), 0); extraB('cab', Sc, cab, sub, glows, 0); const nTrim = nowAt(sub), K = buildCabin(Sc, cab, sub); tuneParts(Sc, cab, sub, glows, surf(Sc), TRIM); finishDoors(Sc, cab, sub, nTrim, K); } else if (!hull) { lodTrim(Sc, cab, sub, glows, level); extraB('cab', Sc, cab, sub, glows, level); }
     for (const k of Object.keys(sub)) sub[k].translate(0, 0, offZ);
     for (let i = g0; i < glows.length; i++) glows[i].p[2] += offZ;
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;

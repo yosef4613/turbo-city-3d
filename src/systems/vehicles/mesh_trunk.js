@@ -19,7 +19,8 @@ function regions(q, h) {
   if (q.yTop != null) F.push((r) => q.yTop - r[1]);
   const s = q.slant && q.slant.m ? q.slant : null;
   const side = (k) => { const l = [(r) => q.xb - k * r[0]]; if (s) l.push((r) => q.xb + (r[1] - s.y) * s.m - k * r[0]); return l; };
-  if (q.kind === 'wings') return [-1, 1].map((k) => ({ code: k < 0 ? 7 : 8, F: [...F, (r) => k * r[0], ...side(k)] }));
+  const xm = q.xm || 0;
+  if (q.kind === 'wings') return [-1, 1].map((k) => ({ code: k < 0 ? 7 : 8, F: [...F, (r) => k * (r[0] - xm), ...side(k)] }));
   return [{ code: TRUNK, F: [...F, ...side(1), ...side(-1)] }];
 }
 // חותך את from..to; free(g) — האם הקודקוד שייך לגוף; mark(code, g). מחזיר את הטווחים שסומנו (לצד הפנימי)
@@ -95,7 +96,7 @@ export function finishTrunk(S, info, B, K) {
   }
 
   // ---------- קו הפתח (צד ימין): מהשפה התחתונה, במעלה הדופן האחורית, ולאורך המשטח העליון עד הציר ----------
-  const line = [];
+  const line = [], xm = q.xm || 0; // xm — הקו שבין הכנפיים
   if (q.truck) for (const y of [q.yL, q.yTop]) line.push([edgeX(q, y), y, q.L - 0.02]);
   else {
     const sf = surf(S), dT = q.L - Math.max(S.recTopR, 0.03) - 0.06, yT = q.yTop != null ? q.yTop : q.kind === 'down' && q.back ? S.section(q.L - 0.1).yShoulder - 0.012 : sf.topY(dT, edgeX(q, dm.belt)) - 0.02;
@@ -128,7 +129,7 @@ export function finishTrunk(S, info, B, K) {
     rows.sort((a, b) => (a[2] == null) !== (b[2] == null) ? (a[2] == null ? -1 : 1) : a[2] == null ? a[1] - b[1] : b[2] - a[2]);
     const at = (x, r) => (r[2] == null ? [x, r[1], z((sf ? Math.max(sf.rearD(Math.abs(x), r[1]) ?? q.L - 0.05, q.kind === 'wings' ? q.d0 + E : 0) : q.L - 0.02) - E)] : [x, sf.topY(r[2], Math.abs(x)) - E, z(r[2])]);
     for (let i = 1; i < rows.length; i++) {
-      const a = rows[i - 1], b = rows[i], xs = (r) => (boxG ? [-r[0], -Math.min(gx, r[0] - 0.02), 0, Math.min(gx, r[0] - 0.02), r[0]] : gd ? [-r[0], -r[0] + 0.07, 0, r[0] - 0.07, r[0]] : [-r[0], -r[0] / 2, 0, r[0] / 2, r[0]]), xa = xs(a), xb = xs(b);
+      const a = rows[i - 1], b = rows[i], xs = (r) => (boxG ? [-r[0], -Math.min(gx, r[0] - 0.02), 0, Math.min(gx, r[0] - 0.02), r[0]] : gd ? [-r[0], -r[0] + 0.07, 0, r[0] - 0.07, r[0]] : [-r[0], (xm - r[0]) / 2, xm, (xm + r[0]) / 2, r[0]]), xa = xs(a), xb = xs(b);
       const glass = gd && a[2] != null && b[2] != null && a[2] <= gd[1] + 1e-6 && b[2] >= gd[0] - 1e-6, window = boxG && a[2] == null && b[2] == null && a[1] >= gy[0] - 1e-6 && b[1] <= gy[1] + 1e-6;
       for (let k = 1; k < 5; k++) if (!((glass || window) && (k === 2 || k === 3))) face(M, at(xa[k - 1], a), at(xa[k], a), at(xb[k], b), at(xb[k - 1], b), glass || window ? DARK : q.truck ? WHITE : PAINT, b[2] != null && a[2] != null ? [0, -1, 0] : [0, -0.2, -1], q.kind === 'wings' ? (k < 3 ? 7 : 8) : TRUNK, 0.62, q.kind === 'wings' ? [0, 0, -1] : null);
     }
@@ -142,12 +143,12 @@ export function finishTrunk(S, info, B, K) {
       for (const t of [0.12, 0.5, 0.86]) { const y = q.yL + H0 * t, x = edgeX(q, y); D.box(s * (x + 0.012), y, z(Math.min(hz, dAt(x, y)) - 0.034), 0.13, 0.07, 0.03, { ...RUB, g: 100 * g }); }
       // הפנל: מהקצה הפנימי עד הציר, שתי שורות (נוטה עם הדופן)
       const ya = q.yL + 0.09, yc = q.yL + H0 * 0.48, yb = yT - 0.24, X = (y) => edgeX(q, y) - 0.09, e = 0.036;
-      for (const [y0, y1] of [[ya, yc - 0.02], [yc + 0.02, yb]]) face(D, P(0.09, y0, e), P(X(y0), y0, e), P(X(y1), y1, e), P(0.09, y1, e), q.truck ? { ...BOX, g: 0 } : { ...WALL, c: lin('#4a4742'), g: 0 }, n, g, 1, n);
-      D.box(s * 0.15, yc + 0.09, z(dAt(0.15, yc + 0.09) - e - 0.016), 0.05, 0.15, 0.028, { ...RUB, g: 100 * g });
+      for (const [y0, y1] of [[ya, yc - 0.02], [yc + 0.02, yb]]) face(D, P(s * xm + 0.09, y0, e), P(X(y0), y0, e), P(X(y1), y1, e), P(s * xm + 0.09, y1, e), q.truck ? { ...BOX, g: 0 } : { ...WALL, c: lin('#4a4742'), g: 0 }, n, g, 1, n);
+      D.box(xm + s * 0.15, yc + 0.09, z(dAt(Math.abs(xm + s * 0.15), yc + 0.09) - e - 0.016), 0.05, 0.15, 0.028, { ...RUB, g: 100 * g });
     }
   }
   // השפה התחתונה: של המכסה, ושל הגוף עם אטם
-  const e0 = line[0], ends = q.kind === 'wings' ? [[-e0[0], 0, 7], [0, e0[0], 8]] : [[-e0[0], e0[0], TRUNK]], sf2 = q.truck ? null : surf(S);
+  const e0 = line[0], ends = q.kind === 'wings' ? [[-e0[0], xm, 7], [xm, e0[0], 8]] : [[-e0[0], e0[0], TRUNK]], sf2 = q.truck ? null : surf(S);
   const rearAt = (x, y) => { if (!sf2) return q.L - 0.02; const d = sf2.rearD(Math.abs(x), y); return d == null ? e0[2] : d; };
   const across = (x0, x1, y, fn) => { const n = q.truck ? 1 : Math.max(2, Math.ceil((x1 - x0) / 0.32)); for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n; fn(a, b, rearAt(a, y), rearAt(b, y)); } };
   const inn = Math.min(e0[2] - 0.03, q.L - 0.09); // כאן מתחילה הרצפה
@@ -155,8 +156,8 @@ export function finishTrunk(S, info, B, K) {
     if (q.kind !== 'roll') across(x0, x1, q.yL, (a, b, da, db) => face(M, [a, q.yL, z(da)], [b, q.yL, z(db)], [b, q.yL, z(db - 0.024)], [a, q.yL, z(da - 0.024)], PAINT, [0, -1, 0], g, 0.5));
     if (q.kind === 'wings') { // השפה שבין הכנפיים, וראש הכנף
       const s = g === 7 ? 1 : -1, ys = [q.yL, (q.yL + q.yTop) / 2, q.yTop];
-      for (let i = 1; i < 3; i++) face(M, [0, ys[i - 1], z(rearAt(0, ys[i - 1]))], [0, ys[i], z(rearAt(0, ys[i]))], [0, ys[i], z(rearAt(0, ys[i]) - 0.024)], [0, ys[i - 1], z(rearAt(0, ys[i - 1]) - 0.024)], PAINT, [s, 0, 0], g, 0.6);
-      let xt = edgeX(q, q.yTop); while (!q.truck && xt > 0.3 && rearAt(xt, q.yTop) < q.d0 + 0.01) xt -= 0.02; across(g === 7 ? -xt : 0, g === 7 ? 0 : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
+      for (let i = 1; i < 3; i++) face(M, [xm, ys[i - 1], z(rearAt(xm, ys[i - 1]))], [xm, ys[i], z(rearAt(xm, ys[i]))], [xm, ys[i], z(rearAt(xm, ys[i]) - 0.024)], [xm, ys[i - 1], z(rearAt(xm, ys[i - 1]) - 0.024)], PAINT, [s, 0, 0], g, 0.6);
+      let xt = edgeX(q, q.yTop); while (!q.truck && xt > 0.3 && rearAt(xt, q.yTop) < q.d0 + 0.01) xt -= 0.02; across(g === 7 ? -xt : xm, g === 7 ? xm : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
     }
   }
   across(-e0[0], e0[0], q.yL, (a, b, da, db) => {
