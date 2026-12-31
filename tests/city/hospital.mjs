@@ -49,14 +49,17 @@ if (on('roof')) {
 }
 if (on('outside')) { // הפיתוח שבחוץ: נוסעים מסוף הרחוב אל המיון ואל החניון, לוקחים אמבולנס, והולכים על הקרקע
   const { page, errors } = await boot(12), O = [2585, 1275];
-  const drive = (from, h, pts) => page.evaluate(([O, from, h, pts]) => {
-    const V = T.api('vehicles'), id = V.spawn('sedan', { x: O[0] + from[0], z: O[1] + from[1], heading: h }, { driver: 'none' }); P.teleport(O[0] + from[0] - 2, O[1] + from[1], h); T.stepOnly(20); P.enter(id); T.stepOnly(90);
+  const drive = (from, h, pts, R = 3.2, type = 'ambulance') => page.evaluate(([O, from, h, pts, R, type]) => {
+    const V = T.api('vehicles'), id = V.spawn(type, { x: O[0] + from[0], z: O[1] + from[1], heading: h }, { driver: 'none' }); P.teleport(O[0] + from[0] - 2, O[1] + from[1], h); T.stepOnly(20); P.enter(id); T.stepOnly(90);
     const send = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { code: k, bubbles: true })), held = new Set(), set = (ks) => { for (const k of [...held]) if (!ks.includes(k)) { send('keyup', k); held.delete(k); } for (const k of ks) if (!held.has(k)) { send('keydown', k); held.add(k); } }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    let i = 0, n = 0; for (; n < 700 && i < pts.length; n++) { const v = V.get(id), dx = O[0] + pts[i][0] - v.x, dz = O[1] + pts[i][1] - v.z; if (Math.hypot(dx, dz) < 3.2) { i++; continue; } const a = wrap(Math.atan2(dx, -dz) - v.heading), k = []; if (Math.abs(v.speed) < (Math.abs(a) > 0.4 ? 3.5 : 6)) k.push('KeyW'); else if (Math.abs(v.speed) > 7) k.push('KeyS'); if (a > 0.08) k.push('KeyD'); else if (a < -0.08) k.push('KeyA'); set(k); T.stepOnly(6); }
+    let i = 0, n = 0; for (; n < 700 && i < pts.length; n++) { const v = V.get(id), dx = O[0] + pts[i][0] - v.x, dz = O[1] + pts[i][1] - v.z; if (Math.hypot(dx, dz) < R) { i++; continue; } const a = wrap(Math.atan2(dx, -dz) - v.heading), k = []; if (Math.abs(v.speed) < (Math.abs(a) > 0.4 ? 3.5 : 6)) k.push('KeyW'); else if (Math.abs(v.speed) > 7) k.push('KeyS'); if (a > 0.08) k.push('KeyD'); else if (a < -0.08) k.push('KeyA'); set(k); T.stepOnly(6); }
     set([]); const v = V.get(id), r = { i, of: pts.length, n, x: Math.round(v.x - O[0]), z: Math.round(v.z - O[1]), dmg: v.damage }; P.exit(true); T.stepOnly(60); V.despawn(id); return r;
-  }, [O, from, h, pts]);
+  }, [O, from, h, pts, R, type]);
   const a = await drive([90, -50], Math.PI, [[88.6, -30], [86.4, -20], [78, -16], [62, -16], [50, -14], [44, -7]]); ok('מרחוב המנגו עד דלת המיון', a.i === a.of && a.dmg < 0.02, JSON.stringify(a));
   const b = await drive([15, -36], Math.PI + 0.72, [[4, -23], [-2, -16.5], [-10.3, -12], [-10.3, 6], [-10.3, 34]]); ok('מרחוב הלימון עד סוף החניון', b.i === b.of && b.dmg < 0.02, JSON.stringify(b));
+  const u = await drive([87.5, -24], Math.PI, [[90, -14], [98, -7.6], [107, -10], [104, -18], [94, -20], [91, -46]], 5); ok('מהכניסה מסתובבים ברחבה וחוזרים לרחוב', u.i === u.of && u.dmg < 0.02, JSON.stringify(u));
+  const e = await drive([26.6, -10], 0, [[32, -15], [50, -16.4], [74, -16.4], [84, -19], [88, -27], [91, -46]]); ok('מהמפרץ של המיון מזרחה, אל רחוב המנגו', e.i === e.of && e.dmg < 0.02, JSON.stringify(e));
+  const g = await drive([26.6, -10], 0, [[20, -15], [8, -17], [2, -23], [11, -34], [18, -42]]); ok('מהמפרץ של המיון מערבה, אל רחוב הלימון', g.i === g.of && g.dmg < 0.02, JSON.stringify(g));
   const amb = await page.evaluate(async (O) => { P.teleport(O[0] + 24.6, O[1] - 7.4, -Math.PI / 2); for (let k = 0; k < 40; k++) { T.stepOnly(10); await new Promise((r) => setTimeout(r, 60)); } const n = T.api('vehicles').list().filter((v) => v.type === 'ambulance' && Math.hypot(v.x - O[0] - 24, v.z - O[1] + 7) < 12); return { n: n.length, slots: C.parkedSlots().filter((s) => s.type === 'ambulance' && s.z > 1200 && s.z < 1290).length, lot: C.parkedSlots().filter((s) => s.x > 2565 && s.x < 2584 && s.z > 1260 && s.z < 1325).length }; }, O);
   await page.keyboard.press('KeyE'); const inn = await page.evaluate(() => { T.stepOnly(120); const id = P.vehicle(), v = id && T.api('vehicles').get(id); return v ? v.type : P.mode(); }); ok('שלושה אמבולנסים חונים, ו-E מכניס לאחד', amb.slots === 3 && inn === 'ambulance', JSON.stringify({ ...amb, inn })); ok('החניון מלא ברכבים', amb.lot >= 12, String(amb.lot));
   await page.evaluate(() => { P.exit(true); T.stepOnly(90); });
