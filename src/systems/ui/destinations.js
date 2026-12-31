@@ -6,6 +6,7 @@
 import { nearestRoad } from './mapdata.js';
 import { HOTEL } from '../city/rooms/hotel_plan.js';
 import { BUILD, farmW } from '../../shared/farm.js';
+import { groupOf } from '../city/shop_groups.js';
 
 export const CATS = [
   ['all', 'הכול'], ['shops', 'חנויות'], ['food', 'אוכל'], ['homes', 'בתים ווילות'], ['hotels', 'מלונות'],
@@ -62,9 +63,11 @@ const SHOP_LOOK = {
   bakery: [['food', 'shops'], 'shop', 'orange'], grocery: [['food', 'shops'], 'shop', 'green'], fish: [['food', 'shops'], 'fish', 'teal'], cellar: [['food', 'shops'], 'shop', 'sand'],
   cafe: [['food'], 'shop', 'orange'], restaurant: [['food'], 'shop', 'red'], icecream: [['food'], 'shop', 'pink'],
   hotel: [['hotels'], 'bed', 'sand'], garage: [['fuel'], 'wrench', 'gold'], fuelshop: [['fuel'], 'fuel', 'gold'],
-  bank: [['city'], 'coin', 'green'], post: [['city'], 'msg', 'red'], taxi: [['transport'], 'car', 'gold'],
+  greengrocer: [['food', 'shops'], 'shop', 'green'], bank: [['city'], 'coin', 'green'], post: [['city'], 'msg', 'red'], taxi: [['transport'], 'car', 'gold'],
 };
 const SHOP_DEFAULT = [['shops'], 'shop', 'pink'];
+// ולפי הקבוצה (city/shop_groups.js), כשלחדר אין שורה למעלה
+const GROUP_CAT = { market: ['food', 'shops'], fresh: ['food', 'shops'], fish: ['food', 'shops'], spice: ['food', 'shops'], bakery: ['food', 'shops'], cafe: ['food'], rest: ['food'], fast: ['food'], ice: ['food'], auto: ['fuel', 'shops'], hotel: ['hotels'], office: ['city'], bank: ['city'], post: ['city'] };
 
 // ===== מקומות עם דלת משלהם (לא בשני הרישומים למעלה) =====
 // כל פונקציה מחזירה רשומה, רשימה, או כלום (המקום לא קיים במשחק הזה / עוד לא נבנה)
@@ -146,9 +149,9 @@ export function collect(U) {
     const M = out.find((r) => r.id === 'mall'); // sign — מה ששלך במקום שלא כולו שלך: גם הוא מסומן במפה
     if (M) { M.mine = !!A('economy', 'own', 'mall'); M.sign = M.mine ? 'שלך' : inMall ? (inMall === 1 ? 'סניף אחד שלך' : inMall + ' סניפים שלך') : ''; }
     for (const d of inside.open()) {
-      const L = SHOP_LOOK[d.room] || SHOP_DEFAULT;
+      const G = groupOf(d.brand), L = SHOP_LOOK[d.room] || (G ? [GROUP_CAT[G.id] || ['shops'], G.icon, G.tone] : SHOP_DEFAULT);
       // הסף: כמו ב-city/inside (0.35 מ' לפני השלט)
-      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, brand: d.brand, src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
+      push({ id: 'shop_' + d.bid, group: 'shop_' + d.brand, brand: d.brand, kind: G, tags: G ? G.name + ' ' + (d.kind || '') : '', src: 'shop', ref: d.bid, name: d.name, cat: L[0], icon: L[1], tone: L[2],
         x: d.x - d.nx * 0.35, z: d.z - d.nz * 0.35, nx: d.nx, nz: d.nz, mine: mine.has(d.bid), shut: wanted ? 'המשטרה מחפשת אותך' : '' });
     }
   }

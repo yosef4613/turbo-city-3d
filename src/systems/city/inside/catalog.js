@@ -5,6 +5,9 @@
 // room — קובץ ב-rooms/. do: פעולות מיוחדות (index.js · ACTS). say — מה המוכר אומר בכניסה (טקסט).
 import { SHOPS, FOODS, DEPT_SHOP, SUPER_SHOP } from '../mall/plan.js';
 import { BAGS, HOME } from '../../../shared/belongings.js';
+import { MORE } from '../shops_more.js';
+import { ROOMS } from './rooms/index.js';
+import { LIKES, skinned } from './likes.js';
 const priced = (L) => L.map((x) => [x.name, x.price]);
 const mallItems = (id) => { const s = SHOPS.concat(FOODS).find((x) => x.id === id); return s ? s.items : []; };
 
@@ -60,8 +63,18 @@ export const CATALOG = {
 CATALOG.hotel2 = CATALOG.hotel; CATALOG.seahotel = { ...CATALOG.hotel, room: 'seahotel', say: 'ברוך הבא למלון הים! חדר מול הגלים?' }; CATALOG.hostel = { ...CATALOG.hotel, room: 'hostel', items: [['ארוחת בוקר', 35], ['מפת שבילים', 18], ['תה חם', 10]], say: 'תיכנס, האח דולקת. יש מיטה פנויה.' };
 CATALOG.marina = CATALOG.boatrental;
 void COFFEE;
+// ---- r9-shops: רשתות נוספות מאותו סוג (likes.js), והחנויות החדשות — עד שהקובץ שלהן נטען (more/) יש כאן רק שם וחדר ----
+for (const b of Object.values(MORE)) if (b.like) { const { wear, items, say } = LIKES[b.id]; CATALOG[b.id] = { ...CATALOG[b.like], name: b.name, like: b.like, ...(items ? { items } : {}), ...(say ? { say } : {}), ...(wear === null ? { wear: undefined } : {}) }; } else CATALOG[b.id] = { room: 'm_' + b.id, name: b.name, more: true, win: b.win, items: [] };
+let moreP = null;
+/** טוען את הפנים של החנויות החדשות (פעם אחת) ורושם אותם בקטלוג וב-ROOMS */
+export const loadMore = () => moreP || (moreP = import('./more/index.js').then(({ SHOPS }) => { for (const id in SHOPS) { const { room, ...e } = SHOPS[id]; Object.assign(CATALOG[id], e, { more: false }); ROOMS[room.id] = room; } return true; }).catch((e) => { moreP = null; throw e; }));
+export const needsMore = (brand) => !!(CATALOG[brand] && CATALOG[brand].more);
+/** יש חדר (או שהוא בקובץ שעוד לא נטען) */
+export const hasRoom = (e) => !!e && (e.more || !!ROOMS[e.room]);
+/** תיאור החדר של מותג: משותף, או במראה משלו */
+export const roomOf = (brand) => { const e = CATALOG[brand]; return e ? skinned(ROOMS[e.room], brand) : null; };
 export const entryOf = (brand) => CATALOG[brand] || null;
 
 // בחנות לבוש: מה עוד נמכר חוץ ממה שלובשים
-const KEEP_ITEMS = { eyes: ['נרתיק קשיח', 'ערכת ניקוי עדשות'], dept: DEPT_SHOP.counters.home.items.concat(GENERAL).map((i) => i[0]), judaica: null, hats: null };
+const KEEP_ITEMS = { eyes: ['נרתיק קשיח', 'ערכת ניקוי עדשות'], dept: DEPT_SHOP.counters.home.items.concat(GENERAL).map((i) => i[0]), judaica: null, hats: null, halifa: null, hultza: null };
 export const restItems = (E) => (!E.wear ? E.items : KEEP_ITEMS[E.wear] === null ? E.items : E.items.filter((i) => (KEEP_ITEMS[E.wear] || []).includes(i[0])));

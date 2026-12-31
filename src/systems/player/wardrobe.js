@@ -86,7 +86,8 @@ export const SETS = [
     return { id, name, shirt: 'home-' + id + '-s', trousers: 'home-' + id + '-t' };
   }),
 ];
-const SOLD_ALSO = { hats: new Set(['hat-black', 'hat-grey', 'cap-blue', 'kippah-black', 'kippah-navy', 'kippah-large']) };
+const SOLD_ALSO = { hats: new Set(['hat-black', 'hat-grey', 'cap-blue', 'kippah-black', 'kippah-navy', 'kippah-large']),
+  halifa: new Set(['suit-black', 'suit-navy', 'suit-grey', 'vest-black', 'vest-wine', 'coat-blue', 'coat-olive', 'tr-dark', 'tr-black', 'tr-navy', 'tie-blue', 'tie-wine', 'tie-silver']), hultza: new Set(['shirt-white', 'shirt-sky', 'shirt-cream', 'shirt-blue', 'shirt-grey', 'shirt-green', 'tie-blue', 'tie-wine', 'tie-silver']) }; // r9-shops: חליפות וחולצות
 const SERVICE = new Set(['haircut', 'steam']); // נעשה במקום: לא נכנס לארון
 export const BY_ID = new Map(ITEMS.map((x) => [x.id, x]));
 export const BASE = { shirt: 'shirt-white', trousers: 'tr-dark', kippah: 'kippah-black', shoes: 'shoes-black', hair: 'hair-short', beard: 'beard-short' };

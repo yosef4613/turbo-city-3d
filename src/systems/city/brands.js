@@ -2,7 +2,7 @@
 // המקור: quarry/brands (meta + המפענח tcb) ו-quarry/teams. קובצי הנתונים נטענים בייבוא דינמי מפורש (רק מה שצריך):
 // הלוגואים (city_0..2) לשלטי החנויות, הפוסטרים (city_3..5) לשלטי החוצות, ושני סמלי קבוצות לאצטדיון.
 import * as THREE from 'three';
-import { BRANDS } from '../../../quarry/brands/meta.js';
+import { BRANDS, Q89 } from '../../../quarry/brands/meta.js';
 import { drawFine } from '../../../quarry/brands/tcb.js';
 import { texture as rectTexture } from '../../../quarry/brands/rects.js';
 import { TEAMS } from '../../../quarry/teams/meta.js';
@@ -22,6 +22,7 @@ const FILES = {
   'city_3.js': () => import('../../../quarry/brands/data/city_3.js'),
   'city_4.js': () => import('../../../quarry/brands/data/city_4.js'),
   'city_5.js': () => import('../../../quarry/brands/data/city_5.js'),
+  'street.js': () => import('../../../quarry/brands/data/street.js'), // r9-shops: 12 לוגואים מלאים של הטרמינל, בגודל של שלט
 };
 const CRESTS = {
   TRB: () => import('../../../quarry/teams/data/crest_TRB.js'),
@@ -29,9 +30,22 @@ const CRESTS = {
 };
 const PARTS = new Map(); // "id/part" → נתונים
 const loaded = new Set();
+// הלוגואים המלאים (quarry/brands/data/street.js): 120×96, 44 צבעים, רצפים. מפוענחים פעם אחת לקנבס קטן בזיכרון הרגיל
+const FULL = new Map(), FULL_CV = new Map();
+function fullLogo(id) {
+  let c = FULL_CV.get(id); if (c) return c; const q = FULL.get(id); if (!q) return null;
+  const [pal, s] = q, C = []; for (let i = 0; i < pal.length; i += 6) C.push([0, 2, 4].map((k) => parseInt(pal.substr(i + k, 2), 16)));
+  c = mk(120, 96); const g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(120, 96), D = im.data; let o = 0;
+  for (let i = 0; i < s.length && o < D.length; i++) { let k = Q89.indexOf(s[i]), n = 1; if (k > 43) { k -= 44; n = Q89.indexOf(s[++i]) + 2; } const v = C[k] || C[0]; while (n-- && o < D.length) { D[o] = v[0]; D[o + 1] = v[1]; D[o + 2] = v[2]; D[o + 3] = 255; o += 4; } }
+  g.putImageData(im, 0, 0); FULL_CV.set(id, c); return c;
+}
+export const hasFull = (id) => FULL.has(id);
+export const hasMore = (id) => !!EXTRA[id] && EXTRA[id].src === 'r9';
+function drawFull(g, id, x, y, w, h) { const c = fullLogo(id); if (!c) return false; const s = Math.min(w / 120, h / 96); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, x + (w - 120 * s) / 2, y + (h - 96 * s) / 2, 120 * s, 96 * s); g.restore(); return true; }
 export async function loadFiles(names) {
   await Promise.all(names.filter((n) => !loaded.has(n) && FILES[n]).map(async (n) => {
     const m = await FILES[n]();
+    if (n === 'street.js') { for (const k in m.default) FULL.set(k, m.default[k]); loaded.add(n); return; }
     for (const k in m.default) PARTS.set(k, m.default[k]);
     loaded.add(n);
   }));
@@ -84,7 +98,7 @@ export const brandFor = (bid) => { const r = SHOPS.get(bid); return r ? r.brand 
 export const shopFor = (bid) => SHOPS.get(bid) || null;
 // הלוגו של מותג על קנבס: לוגו וקטורי מ-quarry (אחרי loadFiles) או הסימן הישן (marks.js). → true כשצויר
 export function drawLogo(g, id, x, y, w, h, fit = 'contain') {
-  if (drawBrand(g, id, 'logo', x, y, w, h, fit)) return true;
+  if (drawBrand(g, id, 'logo', x, y, w, h, fit) || drawFull(g, id, x, y, w, h)) return true;
   if (EXTRA[id]) { const s = Math.min(w, h); return drawExtraLogo(g, id, x + (w - s) / 2, y + (h - s) / 2, s); }
   return false;
 }
@@ -202,6 +216,8 @@ export function drawShopSign(g, id, x, y, w, h) {
     drawBrand(g, id, 'logo', lx, ly, lw, lh, 'contain');
     g.restore();
     textRight = x + w - 26 - lw;
+  } else if (hasFull(id)) { // הלוגו המלא של הטרמינל, ברוחב 5:4
+    const lw = lh * 1.25; g.save(); roundRect(g, x + w - 14 - lw, y + 8, lw, lh, 5); g.clip(); drawFull(g, id, x + w - 14 - lw, y + 8, lw, lh); g.restore(); textRight = x + w - 26 - lw;
   } else if (EXTRA[id]) {
     drawExtraLogo(g, id, x + w - 14 - lh, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
     textRight = x + w - 26 - lh;

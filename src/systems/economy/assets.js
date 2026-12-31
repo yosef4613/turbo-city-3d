@@ -4,6 +4,8 @@
 // id — קבוע לתמיד (נשמר בשמירות) · group — biz / apt / office / company · brand — הלוגו · chapter — הפרק שפותח את הקנייה
 // income — ₪ לשעת משחק (= דקה אמיתית). המחיר לא כתוב כאן: income × דקות ההחזר לפי kind (econ.json · businesses.payback) — model.js priceOf
 // bid — הבניין ב-world.json · door — [x, z, nx, nz]: הנקודה שלפני הדלת והכיוון החוצה · post — אין קיר ליד הדלת: שלט הבעלות עומד על עמוד בצד (כפולות של 3.2 מ') · story — הסיפור עצמו מציג את המקום: נפתח רק לפי הפרק, לא לפי דרגת הנהג · r — מרחק הקנייה מהדלת (ברירת מחדל: businesses.buyRadius)
+import { MORE_BIZ } from '../city/shops_more.js';
+import { MAIN } from '../city/shops_plan.js';
 export const ASSETS = [
   // ---- 35 עסקים (שני האחרונים — חנות התוצרת של החווה והספארי: אין להם בניין בעיר, bid: null) ----
   { id: 'corner', src: 'NEW', group: 'biz', brand: 'corner', name: 'מכולת הפינה', kind: 'קטן', type: 'מכולת', chapter: 1, income: 9, bid: 2201, door: [1450.89, 2180.16, -0.15, -0.99], colors: { deep: '#b8322a', accent: '#f6ecd4', light: '#fff8ea' }, slogan: 'הכול במרחק של פינה', note: 'ממש ליד המוסך של טורבו' },
@@ -41,6 +43,8 @@ export const ASSETS = [
   { id: 'mall', src: 'C2-MALL', group: 'biz', brand: 'mall', name: 'קניון טורבו', kind: 'גדול', type: 'קניון', chapter: 5, income: 85, bid: 8, door: [2261.67, 1170.1, -0.06, -1], post: 2, colors: { deep: '#25083f', accent: '#f2c230', light: '#ffffff' }, slogan: 'כל העיר תחת גג אחד', note: 'העסק הגדול ביותר' },
   { id: 'farmshop', src: 'A6-MARKET', group: 'biz', brand: 'farmmarket', name: 'חנות התוצרת של החווה', kind: 'בינוני', type: 'חנות תוצרת', chapter: 1, income: 15, bid: null, door: [1904.05, 121.25, 0.07, 1], post: 1.6, colors: { deep: '#263e17', accent: '#c0a422', light: '#eddfcc' }, slogan: 'ישר מהשדה', note: 'ליד השער של חוות טורבו. הבעלים מוכר תוצרת ב-10% יותר' },
   { id: 'safari', src: 'NEW', group: 'biz', brand: 'safari', name: 'ספארי טורבו', kind: 'גדול', type: 'פארק חיות', chapter: 1, income: 44, bid: null, door: [3918.2, 2638.6, 0, 1], post: -0.4, r: 16, colors: { deep: '#4a2e12', accent: '#f4b52c', light: '#f6e9c8' }, slogan: 'נוסעים בין החיות', note: 'בסוף דרך הכרמים. הבעלים נכנס בחינם ויכול להוסיף חיות, בקיוסק' }, // r8-safari
+  // ---- 85 עסקים חדשים (r9-shops): השם, הצבעים וההכנסה — city/shops_more.js; הסניף הראשי — city/shops_plan.js ----
+  ...MORE_BIZ.filter((b) => MAIN[b.id]).map((b) => ({ id: b.id, src: 'R9', group: 'biz', brand: b.id, name: b.name, kind: b.size, type: b.kind, chapter: b.chapter, income: b.income, bid: MAIN[b.id][0], door: MAIN[b.id].slice(1), colors: b.colors, slogan: b.slogan, note: b.note })),
   // ---- 8 דירות להשכרה: שתיים בכל בניין ----
   { id: 'apt_w12a', src: 'B4-N0-A', group: 'apt', brand: 'apt', name: 'דירת 3 חדרים — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 2, income: 8, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },
   { id: 'apt_w12b', src: 'B4-N0-B', group: 'apt', brand: 'apt', name: 'דירת גג — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 3, income: 13, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },

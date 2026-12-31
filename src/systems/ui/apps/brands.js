@@ -26,7 +26,7 @@ export function loadLogos(onReady) {
   return loading;
 }
 async function cityBrands() {
-  try { const m = await import('../../city/brands.js'); await m.loadFiles(['city_0.js', 'city_1.js', 'city_2.js']); CITY = m; } catch { CITY = null; }
+  try { const m = await import('../../city/brands.js'); await m.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'street.js']); CITY = m; } catch { CITY = null; }
 }
 export const logosReady = () => !!DATA;
 
@@ -160,6 +160,7 @@ function plate(c, w, h, colors, name) {
 function painter(id) {
   if (DATA && DATA.LOGOS[id]) return (g, b, w, h) => drawFine(g, b, 0, 0, w, h);
   if (GLYPH[id]) return drawGlyph;
+  if (CITY && CITY.hasMore(id)) return (g, b, w, h, c) => { g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); const m = CITY.hasFull(id) ? 0 : 0.07; CITY.drawLogo(g, b, w * m, h * m, w * (1 - 2 * m), h * (1 - 2 * m)); }; // r9-shops
   if (CITY && CITY.hasPart(id, 'logo')) return (g, b, w, h, c) => { g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawBrand(g, b, 'logo', 0, 0, w, h); };
   if (CITY && CITY.hasExtra(id)) return (g, b, w, h, c) => { const s = Math.min(w, h) * 0.86; g.fillStyle = c.deep || '#222'; g.fillRect(0, 0, w, h); CITY.drawExtraLogo(g, b, (w - s) / 2, (h - s) / 2, s); };
   return null;

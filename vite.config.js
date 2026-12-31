@@ -272,6 +272,10 @@ export default defineConfig({
             { name: 'port-sim', test: /src[\\/]shared[\\/](ferry|portstate)\.js$/, priority: 7 }, // נקראים באתחול של sizes.js
             // איחוד גרסה 3: גם התנועה והציור של הנמל (אוניות, משאיות, מעבורת), מאותה סיבה
             { name: 'port-mesh', test: /src[\\/]systems[\\/]port[\\/](fleet|road|view|ferry)\.js$/, priority: 7 },
+            // r9-shops: הטבלאות והסימנים של החנויות החדשות — בלי תלות באף מערכת, נקראים מהעיר, מהכלכלה ומהטלפון; והפנים שלהן — רק כשמתקרבים לדלת
+            { name: 'places', test: /src[\\/]systems[\\/]city[\\/](?:shops_more|shops_plan|shop_groups)\.js$/, priority: 9 },
+            { name: 'shop-marks', test: /src[\\/]systems[\\/]city[\\/]shops_marks\.js$/, priority: 9 },
+            { name: 'shops-more', test: /src[\\/]systems[\\/]city[\\/]inside[\\/]more[\\/]/, priority: 8 },
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל

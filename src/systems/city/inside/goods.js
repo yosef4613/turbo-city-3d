@@ -4,7 +4,8 @@
 // הוספת מוצר: row('שם', draw) — draw(g, w, h, rnd) מצייר ב-0..w, ‏h למטה. בלי נשים, בלי ספורט, בלי דתות אחרות.
 import * as THREE from 'three';
 
-export const GW = 2048, GH = 2944;
+export const GW = 2048;
+export let GH = 2944; // הגובה נקבע באריזה, לפי מה שנרשם (pack)
 export const ROW_W = 512, ROW_H = 96, ROW_LEN = 2.0; // מטרים
 const CELLS = [], IDX = new Map();
 export function cell(name, w, h, draw) { const c = { name, w, h, draw }; const old = IDX.get(name); if (old) { Object.assign(old, c); return; } CELLS.push(c); IDX.set(name, c); }
@@ -234,8 +235,8 @@ function pack() {
   for (const c of CELLS.slice().sort((a, b) => b.h - a.h || b.w - a.w)) {
     if (x + c.w > GW) { x = 0; y += hh + 4; hh = 0; }
     c.x = x; c.y = y; x += c.w; hh = Math.max(hh, c.h);
-    if (y + c.h > GH) console.warn('[inside] אטלס הסחורה מלא: ' + c.name);
   }
+  GH = Math.max(256, Math.ceil((y + hh) / 64) * 64); if (GH > 4096) console.warn('[inside] אטלס הסחורה גבוה מ-4096: ' + GH);
 }
 export const goodsUsed = () => { pack(); return Math.max(...CELLS.map((c) => c.y + c.h)); };
 /** uv של תא (או חלק ממנו: מ-u0 עד u1 לאורך) → [uL, vB, uR, vT] */
