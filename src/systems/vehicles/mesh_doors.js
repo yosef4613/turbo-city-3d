@@ -127,10 +127,12 @@ export function finishDoors(S, info, B, nTrim, K) {
   for (s of [-1, 1]) for (const q of list) {
     if (q.only && q.only !== s) continue;
     const right = s > 0 ? 1 : 0, o = q.arc ? q.arc.out : [[q.c1, q.y0]], yB = o[o.length - 1][1], a = q.c0, b = q.c1, k0 = o[0][0];
+    // own.flange (רכבים א׳): רצועת הסף ישרה והפח מעוגל — מכניסים אותה עד שהיא לא מבצבצת (קו מקווקו בתחתית הדלת)
+    let fl = 0.004; if (info.ds.own && info.ds.own.flange) { const x0 = sf.sideX(a, q.y0), x1 = sf.sideX(k0, q.y0); for (let i = 1; i < 12; i++) fl = Math.max(fl, x0 + ((x1 - x0) * i) / 12 - sf.sideX(a + ((k0 - a) * i) / 12, q.y0) + 0.006); }
     // ---- הדלת ----
     code = q.code + right; ao = 0.8;
     band(line(a, q.y0, top(a)), paint, [0, 0, -1]); band(line(b, yB, top(b)), paint, [0, 0, 1]);
-    ao = 0.55; band([[a, q.y0], [k0, q.y0]], paint, [0, -1, 0]); band(o, paint, [0, -1, 1]);
+    ao = 0.55; band([[a, q.y0], [k0, q.y0]], paint, [0, -1, 0], fl); band(o, paint, [0, -1, 1]);
     // המנעול על השפה האחורית, ואטם שחור לאורכה
     ao = 1;
     { const y = yB + (top(b) - yB) * 0.62, x0 = sf.sideX(b, y), x1 = card(b, y), w = x0 - x1; if (w > 0.03) q4(V(x1 + w * 0.2, y - 0.045, b + 0.0015), V(x1 + w * 0.72, y - 0.045, b + 0.0015), V(x1 + w * 0.72, y + 0.045, b + 0.0015), V(x1 + w * 0.2, y + 0.045, b + 0.0015), STEEL, [0, 0, 1]); }
@@ -158,7 +160,7 @@ export function finishDoors(S, info, B, nTrim, K) {
     code = 0; ao = 0.72;
     const e = 0.0015;
     band(line(a - e, q.y0, top(a)), paint, [0, 0, 1]); band(line(b + e, yB, top(b)), paint, [0, 0, -1]);
-    ao = 0.62; band([[a, q.y0], [k0, q.y0]], paint, [0, 1, 0]); band(o, paint, [0, 1, -1]);
+    ao = 0.62; band([[a, q.y0], [k0, q.y0]], paint, [0, 1, 0], fl); band(o, paint, [0, 1, -1]);
     // אטם הסף: פס גומי בולט לאורך הקצה הפנימי
     ao = 0.9;
     { const c = (d) => card(d, q.y0) + 0.004, y = q.y0; q4(V(c(a), y + 0.014, a), V(c(k0), y + 0.014, k0), V(c(k0) + 0.014, y + 0.001, k0), V(c(a) + 0.014, y + 0.001, a), RUB, [s, 1, 0]); }
