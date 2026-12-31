@@ -1178,7 +1178,6 @@ export function buildCabin(S, info, B) {
   for (const [a, b] of K.noAO) for (let i = a * 3; i < b * 3; i++) D._col[i] = Math.min(2.5, D._col[i] * (open ? 1 : 1.6));
   // הנהג
   driver(B.shell, rig, info, S);
-  K.to = D.n;
   CABIN_RIG.set(info.id, {
     hip: [rig.xs, rig.hipY, rig.hipD - L / 2], rec: rig.rec, floor: rig.ySeat,
     wheel: [rig.xs, rig.wY, rig.wD - L / 2], wheelR: rig.R, wheelTilt: rig.tilt,
