@@ -699,6 +699,7 @@ function gripRing(B, r, rimR, h, g, seg) {
 }
 function makeCar(B, r, tw, sty, lv) {
   const st = specOf(sty), T = TY[st.tyre];
+  const r1 = r; if (st.rk && lv === 0) r *= st.rk; // rk — הצמיג נמוך יותר, וגושים גבוהים מגיעים עד הרדיוס (st.add)
   const h = tw / 2;
   const rimR = r * st.ar;
   const xl = h * st.lip; // פני השפה
@@ -707,7 +708,7 @@ function makeCar(B, r, tw, sty, lv) {
   const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 22;
   const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
   tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
-  if (st.add) st.add(B, { r, rimR, h, xl, lv, quadF, P3, sh, RUB, lathe, hex }); // תוספת של הדגם לגלגל (looks_c)
+  if (st.add) st.add(B, { r, r1, rimR, h, xl, lv, quadF, P3, sh, RUB, lathe, hex }); // תוספת של הדגם לגלגל (looks_c)
   if (st.grip > 1 && lv < 2) gripRing(B, r, rimR, h, st.grip, lv === 0 ? 24 : 12);
   rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);
   if (st.cover) { if (lv === 0) backPlate(B, rimR, r - rimR, h); cover(B, st, r, rimR, xl, h, lv === 0 ? seg0 : 12, lv); return; }

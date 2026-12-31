@@ -53,18 +53,18 @@ export const NEW = {
   // משאית מפלצת: גוף של טנדר גדול גבוה מעל צמיגי ענק, על שלדת צינורות
   monster: {
     q: 'VH-MT-61', name: 'מפלצת גלגלים "גוליית"', cat: 'pickup', kind: 'car', seats: 2, mass: 4500, power: 900, vmax: 32, drive: 'awd', mu: 1.08, gears: 3, com: 1.0, colors: ['#1B3FA0', '#15181C', '#5FA02C', '#6A34C4', '#C8262B', '#E06A1A'],
-    d: { L: 5.3, W: 3.1, H: 3.05, wb: 3.25, of: 1.0, hood: 1.5, ws: 0.56, roof: 0.86, rw: 0.1, trunk: 2.28, nose: 2.28, belt: 2.42, tail: 2.4, gc: 0.9, wd: 1.64, floor: 2.0 }, tyre: 0.7,
+    d: { L: 5.3, W: 3.1, H: 3.0, wb: 3.25, of: 1.0, hood: 1.5, ws: 0.56, roof: 0.86, rw: 0.1, trunk: 2.28, nose: 2.28, belt: 2.42, tail: 2.4, gc: 0.9, wd: 1.64, floor: 2.0 }, tyre: 0.7,
     doors: [[2.42, 3.4, 1.6, 3.0]],
     ds: {
-      zf: 0.06, pf: 5, zr: 0.03, pr: 8, fl: 1, hl: 'rect', gr: 'big', tl: 'vert', doors: 2, tumble: 0.1, rim: 'monster', feat: ['bed'],
+      zf: 0.06, pf: 5, zr: 0.03, pr: 8, fl: 1, hl: 'rect', gr: 'big', tl: 'vert', doors: 2, tumble: 0.1, rim: 'monster', noThird: 1, feat: ['bed'],
       nu: {
-        y0: 1.56, zf: 0.34, pf: 3.4, zr: 0.1, pr: 7, liftF: 0, liftR: 0, tuck: 0.05, waist: 0.01, side: { lo: [0.3, 0.3], hi: [0.8, 0.8], a: 0.02, haunch: 0 }, rC: 0.07, bow: 0.08, ridge: 0.3, sill: 0.7,
+        y0: 1.56, less: [0, 2, 0], zf: 0.34, pf: 3.4, zr: 0.1, pr: 7, liftF: 0, liftR: 0, tuck: 0.05, waist: 0.01, side: { lo: [0.3, 0.3], hi: [0.8, 0.8], a: 0.02, haunch: 0 }, rC: 0.07, bow: 0.08, ridge: 0.3, sill: 0.7,
         rE: 0.08, rake: 0.02, crown: [0.03, 0.02, 0.01], wid: [[0, 0.68], [5.3, 0.68]],
-        top: [[0, 2.24], [0.12, 2.32], [0.6, 2.4], [1.5, 2.48, 1], [2.06, 2.97], [2.4, 3.02], [2.92, 2.98, 1], [3.02, 2.46, 1], [5.3, 2.44]],
+        top: [[0, 2.24], [0.12, 2.32], [0.6, 2.4], [1.5, 2.48, 1], [2.06, 2.9], [2.4, 2.95], [2.92, 2.92, 1], [3.02, 2.46, 1], [5.3, 2.44]],
         sh: [[0, 2.22], [0.6, 2.34], [1.5, 2.42], [3.02, 2.42], [5.3, 2.4]],
       },
       face: { g: { w: 0.2, y: [0.7, 0.92], pts: [[0, 0.86], [1, 1]], frame: 'chrome', fill: 'mesh' }, plate: 0.53 }, back: {},
-      lamp: { ht: 2.12, hh: 0.15, hx0: 0.7, hx1: 0.98, tt: 2.32, th: 0.46, tx0: 0.86 },
+      lamp: { ht: 2.15, hh: 0.2, hx0: 0.68, hx1: 1.0, tt: 2.32, th: 0.46, tx0: 0.86, pr: 1.68 },
     },
   },
 };
@@ -123,7 +123,7 @@ function work(h, x, y, zz, w, t, n = -1, round = 0) {
   const a = { c: h.lin('#e9eef2'), mr: [0, 0.2], g: h.LG.aux };
   if (round) h.cyl('black', x, y, zz, w / 2, w / 2, 0.09, 'z', h.lod ? 6 : 12); else h.box('black', x, y, zz, w, t, 0.08);
   const zf = zz + n * 0.047;
-  if (round) { h.disc('chrome', [x, y, zf - n * 0.002], [0, 0, n], w / 2, h.lod ? 6 : 12, w * 0.42); for (let k = 0; k < (h.lod ? 1 : 4); k++) h.patch(h.B.lights, (u, v) => { const q = h.lod ? w * 0.32 : w * 0.2, s = h.lod ? [0, 0] : [[-1, -1], [1, -1], [-1, 1], [1, 1]][k]; return [x + s[0] * w * 0.21 + (u - 0.5) * 2 * q, y + s[1] * w * 0.21 + (v - 0.5) * 2 * q, zf]; }, 1, 1, 0.001, a, [0, 0, n]); }
+  if (round) { h.disc('chrome', [x, y, zf - n * 0.002], [0, 0, n], w / 2, h.lod ? 6 : 12, w * 0.42); h.disc('drl', [x, y, zf], [0, 0, n], w * 0.42, h.lod ? 6 : 12); }
   else h.patch(h.B.lights, (u, v) => [x + (u - 0.5) * w * 0.88, y + (v - 0.5) * t * 0.7, zf], 1, 1, 0.001, a, [0, 0, n]);
 }
 
@@ -175,8 +175,97 @@ function sixsix(h) {
     tube(h, 'steel', [[0.1, 0.5, z(ax[0] + 0.1)], [0.1, 0.47, z(ax[2])]], 0.035, 8);
   }
 }
-export const PARTS = { celest, sixsix };
+
+const CAGE = '#f2b21a', FIRE = ['#f2590c', '#ffc21f'];
+/** להבות: לשונות מחודדות שיוצאות מהחרטום לאחור. at(d, y) → נקודה; Q — [התחלה, סוף, גובה, עלייה, חצי עובי, גל] */
+function flames(h, at, Q, want, near) {
+  for (const [k, col] of FIRE.entries()) for (const [i, [d0, d1, y, up, w, a]] of Q.entries()) {
+    const s = k ? 0.5 : 1, b = k ? d0 + (d1 - d0) * 0.06 : d0, e = lerp(d0, d1, k ? 0.8 : 1);
+    const f = (u, v) => { const t = (lerp(b, e, u) - d0) / (d1 - d0), W0 = Math.max(0.004, w * s * Math.pow(1 - u, 0.75) * (1 + 0.35 * Math.sin(u * 5.5 + i)) * (k || d0 > 0.4 ? Math.min(1, 0.25 + u * 5) : lerp(1.5, 1, Math.min(1, u * 5)))); return at(lerp(b, e, u), y + up * t + a * Math.sin(t * 6.3 + i * 1.7) * t + (v - 0.5) * 2 * W0); };
+    h.put({ c: h.lin(col), mr: [0, 0.25], m: 0 }, f, near ? 12 : 4, near ? 2 : 1, near ? 0.004 + k * 0.006 : 0.012 + k * 0.01, want);
+  }
+}
+/** בולם עם קפיץ בין שתי נקודות */
+function coilover(h, a, b, near) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), at = (t) => [0, 1, 2].map((i) => lerp(a[i], b[i], t)), ax = [0, 1, 2].map((i) => (b[i] - a[i]) / L);
+  tube(h, near ? 'chrome' : '#c9ced3', [a, at(0.5)], 0.028, near ? 6 : 3); tube(h, '#1a1c1f', [at(0.48), b], 0.052, near ? 8 : 4);
+  if (!near) return;
+  const u = [1 - ax[0] * ax[0], -ax[0] * ax[1], -ax[0] * ax[2]], l = Math.hypot(...u), U = u.map((x) => x / l), V = [ax[1] * U[2] - ax[2] * U[1], ax[2] * U[0] - ax[0] * U[2], ax[0] * U[1] - ax[1] * U[0]], n = 34, P = [];
+  for (let k = 0; k <= n; k++) { const t = (k / n) * 5.2 * Math.PI * 2, p = at(0.1 + 0.68 * (k / n)); P.push([0, 1, 2].map((i) => p[i] + (U[i] * Math.cos(t) + V[i] * Math.sin(t)) * 0.078)); }
+  h.sweep('#d3202a', P, P.map(() => 0.013), { seg: 4 });
+  for (const t of [0.09, 0.79]) { const p = at(t); tube(h, 'silver', [p, p.map((x, i) => x + ax[i] * 0.02)], 0.096, 10); }
+}
+
+function monster(h) {
+  const { S, F, R, SD, T, z, L, FW, RW, UP, lod } = h, near = !lod, far = lod === 2, ax = S.AX, r = S.r, sg = near ? 7 : 4;
+  const pipe = (P, q = 0.042, m = CAGE) => tube(h, m, P.map(([x, y, d]) => [x, y, z(d)]), q, sg);
+  // סרנים, תיבות הילוכים וגל הינע
+  for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 14 : 6, near ? 8 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 14); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 14); } }
+  tube(h, near ? 'steel' : '#8d9499', [[0, 0.86, z(ax[0] + 0.2)], [0, 1.08, z(2.15)], [0, 1.08, z(2.95)], [0, 0.86, z(ax[1] - 0.2)]], 0.05, sg);
+  if (!far) h.box('black', 0, 1.2, z(2.5), 0.46, 0.34, 0.8);
+  // שלדת צינורות: קורה תחתונה ועליונה בכל צד, עמודים ואלכסונים
+  const D = [0.35, 1.0, 1.75, 2.62, 3.5, 4.25, 4.95], lo = (d) => (d < 0.5 || d > 4.8 ? 1.3 : 1.06), xl = 0.4, xu = 0.55, yu = 1.53;
+  for (const sx of SX) {
+    pipe([[sx * xl, 1.34, 0.12], [sx * xl, 1.06, 0.6], [sx * xl, 1.06, 4.7], [sx * xl, 1.34, 5.18]], 0.05);
+    if (!far) pipe([[sx * xu, yu, 0.12], [sx * xu, yu, 5.18]], 0.045);
+    if (near) for (let k = 0; k < D.length; k++) { pipe([[sx * xl, lo(D[k]), D[k]], [sx * xu, yu, D[k]]], 0.034); if (k) pipe(k % 2 ? [[sx * xl, lo(D[k - 1]), D[k - 1]], [sx * xu, yu, D[k]]] : [[sx * xu, yu, D[k - 1]], [sx * xl, lo(D[k]), D[k]]], 0.028); }
+    else if (!far) for (const [a, b] of [[1.0, 1.75], [2.62, 1.75], [2.62, 3.5], [4.25, 3.5]]) pipe([[sx * xl, 1.06, a], [sx * xu, yu, b]], 0.036);
+    // זרועות מתלה ובולמים: ארבעה בכל צד
+    for (const da of ax) for (const q of [-1, 1]) {
+      const m = da < 2 ? 1 : -1;
+      if (q > 0 && !far) pipe([[sx * 0.52, r - 0.12, da + m * 0.06], [sx * 0.32, 1.0, da + m * 1.2]], 0.04, near ? 'silver' : '#aab0b6');
+      if (!far || q === m) coilover(h, [sx * 0.7, r + 0.08, z(da + q * 0.13)], [sx * 0.6, 1.62, z(da + q * 0.5)], near);
+    }
+  }
+  if (near) for (const d of D) for (const [x, y] of [[xl, lo(d)], [xu, yu]]) pipe([[-x, y, d], [x, y, d]], 0.032);
+  // פגושי צינור
+  for (const [d, e] of far ? [] : [[0.12, 0.02], [5.18, 5.28]]) { pipe([[-0.86, 1.62, d], [-0.8, 1.36, e], [0.8, 1.36, e], [0.86, 1.62, d]], 0.05); if (near) for (const sx of SX) pipe([[sx * 0.3, 1.36, e], [sx * 0.3, 1.6, d]], 0.035); }
+  if (!far) h.box('silver', 0, 1.24, z(0.2), 0.8, 0.3, 0.02, 0, 0.75);
+  // מגדש ופתח אוויר דרך מכסה המנוע, וצינורות פליטה גלויים בשני הצדדים
+  const yh = T(0.95, 0)[1];
+  h.box(near ? 'chrome' : '#c3c9ce', 0, yh + 0.06, z(0.98), 0.4, 0.16, 0.52); if (near) for (let k = 0; k < 7; k++) h.box('metalD', 0, yh + 0.06, z(0.76 + k * 0.073), 0.43, 0.17, 0.018);
+  if (!far) { h.box('#c8262b', 0, yh + 0.21, z(0.94), 0.36, 0.15, 0.36); h.box('black', 0, yh + 0.215, z(0.755), 0.31, 0.1, 0.012); if (near) for (const x of [-0.1, 0, 0.1]) h.cyl('chrome', x, yh + 0.215, z(0.747), 0.036, 0.036, 0.01, 'z', 12); }
+  if (near) h.cyl('steel', 0, yh + 0.02, z(0.68), 0.12, 0.12, 0.05, 'z', 16);
+  for (const sx of SX) for (let k = 0; k < (near ? 4 : far ? 0 : 2); k++) {
+    const d = 0.74 + k * (near ? 0.17 : 0.34), x0 = Math.abs(SD(d, 2.12, 1)[0]) - 0.03, P = [[sx * x0, 2.1, d], [sx * (x0 + 0.1), 2.1, d + 0.02], [sx * (x0 + 0.17), 2.2, d + 0.08], [sx * (x0 + 0.2), 2.5, d + 0.2]];
+    pipe(P, 0.042, near ? 'chrome' : '#c9ced3');
+    if (near) { h.put('gloss', (u, v) => SD(d + (u - 0.5) * 0.13, 2.1 + (v - 0.5) * 0.14, sx), 1, 1, 0.006, [sx, 0, 0]); h.disc('black', [P[3][0], P[3][1] + 0.002, z(P[3][2] + 0.001)], [0, 0.93, 0.37], 0.036, 8); }
+  }
+  // להבות על הדפנות ועל מכסה המנוע
+  if (!far) {
+    for (const sx of SX) flames(h, (d, y) => SD(d, y, sx), near ? [[0.24, 1.9, 2.22, 0.07, 0.05, 0.03], [0.24, 2.75, 2.09, 0.09, 0.07, 0.05], [0.24, 2.2, 1.95, 0.02, 0.06, -0.05], [0.24, 3.5, 1.82, 0.1, 0.065, 0.06], [1.35, 2.7, 1.74, 0.0, 0.055, 0.03], [2.5, 3.9, 2.18, 0.05, 0.045, 0.05], [2.9, 4.5, 1.98, 0.0, 0.05, -0.05]] : [[0.24, 2.75, 2.1, 0.08, 0.11, 0.05], [0.24, 3.5, 1.84, 0.09, 0.1, 0.06]], [sx, 0, 0], near);
+    if (near) for (const sx of SX) flames(h, (d, x) => T(d, sx * x), [[0.2, 1.4, 0.76, -0.02, 0.06, 0.03], [0.17, 1.2, 0.58, 0.02, 0.06, -0.04], [0.15, 0.72, 0.42, 0.0, 0.055, 0.02]], UP, true);
+  }
+  // כלוב: קשת מאחורי התא ותמוכות אל סוף הארגז
+  const xh = Math.abs(SD(3.3, 2.38, 1)[0]) - 0.1, yt = 2.96;
+  pipe([[-xh, 2.3, 3.2], [-xh + 0.03, yt - 0.16, 3.2], [-xh + 0.16, yt, 3.2], [xh - 0.16, yt, 3.2], [xh - 0.03, yt - 0.16, 3.2], [xh, 2.3, 3.2]], 0.05);
+  for (const sx of SX) { pipe([[sx * (xh - 0.06), yt - 0.06, 3.2], [sx * xh, 2.4, 4.55]], 0.045); if (near) { pipe([[sx * xh, 2.42, 3.2], [-sx * (xh - 0.12), yt - 0.04, 3.2]], 0.03); pipe([[sx * (xh - 0.04), 2.7, 3.8], [sx * xh, 2.4, 3.3]], 0.03); } }
+  // חמישה פנסים עגולים על הגג
+  const dg = S.k1 + 0.16, yg = T(dg, 0)[1];
+  if (!far) { pipe([[-0.62, yg + 0.03, dg + 0.06], [0.62, yg + 0.03, dg + 0.06]], 0.025, 'black'); for (let k = 0; k < 5; k++) work(h, (k - 2) * 0.27, yg + 0.12, z(dg), 0.2, 0.2, -1, 1); } else h.box('black', 0, yg + 0.1, z(dg), 1.25, 0.16, 0.08);
+  void F; void R; void L; void FW; void RW;
+}
+export const PARTS = { celest, sixsix, monster };
 export const RIMS = (M, FIN) => ({
   celest: { ar: 0.79, lip: 0.88, tyre: 'road', sp: { n: 11, kind: 'twin', wH: 0.022, wL: 0.036, gap: 0.05, dep: 0.13, th: 0.03, st: 1, pw: 1.6 }, face: FIN.mach, side: FIN.black, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.2 },
   six6: { ar: 0.54, lip: 0.74, tyre: 'at', sp: { n: 6, kind: 'y', wH: 0.13, wL: 0.085, gap: 0.2, dep: 0.16, th: 0.045, st: 1, pw: 1 }, face: FIN.silver, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.78, lugs: 6, hub: 0.36, lock: 16 },
+  // צמיג ענק: גושי שברון גבוהים מאמצע הסוליה אל הכתף, וטבור פלנטרי בולט
+  monster: {
+    ar: 0.5, lip: 0.62, tyre: 'at', rk: 0.945, sp: { n: 8, kind: 'single', wH: 0.12, wL: 0.15, dep: 0.34, th: 0.06, st: 1, pw: 0.8 }, face: FIN.chrome, side: FIN.graphD, lipF: FIN.chrome, cap: FIN.black, ring: FIN.mach, disc: 0.7, lugs: 6, hub: 0.44, lock: 20,
+    add: (B, k) => {
+      const { r, r1, rimR, h, xl, lv, quadF, P3, sh, RUB, lathe } = k, xh = xl - rimR * 0.34, Y = M('#f2b21a', 0.1, 0.35);
+      lathe(B, [[rimR * 0.36, xh], [rimR * 0.36, xh + 0.11], [rimR * 0.26, xh + 0.15], [0, xh + 0.155]], lv ? 6 : 14, [sh(Y, 0.7), Y, FIN.gunD], new Set([1, 2]));
+      if (lv) return;
+      const n = 17, w = 0.105, top = sh(RUB.lug, 1.15), side = sh(RUB.lug, 0.45), end = sh(RUB.lug, 0.9);
+      for (let i = 0; i < n * 2; i++) {
+        const s = i % 2 ? 1 : -1, a = (i / (n * 2)) * Math.PI * 2, X = [0.03 * h, 0.55 * h, 0.99 * h], G = [0, 0.13, 0.17], q = (j, g, rr) => P3(s * X[j], rr, a + G[j] + g * w * (j ? 1 : 0.7)), mid = P3(0, 1, a + 0.1);
+        for (let j = 0; j < 2; j++) {
+          const R1 = [r1, r1, r1 - 0.03], R0 = r - 0.01;
+          quadF(B, [q(j, -1, R1[j]), q(j, 1, R1[j]), q(j + 1, 1, R1[j + 1]), q(j + 1, -1, R1[j + 1])], top, mid);
+          for (const g of [-1, 1]) { const m = P3(0, g, a + 0.1 + Math.PI / 2); quadF(B, [q(j, g, R1[j]), q(j + 1, g, R1[j + 1]), q(j + 1, g, R0), q(j, g, R0)], side, m); }
+        }
+        quadF(B, [q(2, -1, r1 - 0.03), q(2, 1, r1 - 0.03), q(2, 1, r1 - 0.16), q(2, -1, r1 - 0.16)], end, [s, 0, 0]);
+      }
+    },
+  },
 });
