@@ -59,11 +59,11 @@ function own(h) {
   const LAMP = { head: { c: lin('#f7f2e6'), mr: [0.2, 0.22], g: LG.head }, tail: { c: lin('#7a070d'), mr: [0, 0.1], g: LG.tail }, stop: { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev } };
   const amber = (sx) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR });
   const FAR = { gloss: '#0a0b0d', black: '#101214', trim: '#17191b', grille: '#08090a', chrome: '#c9ced3', silver: '#c9ced3', lens: '#aeb4b8', reflector: '#aeb4b8' };
-  const REF = { c: lin('#141517'), mr: [0, 0.4] }, CLEAR = { c: lin('#6f6e6b'), mr: [0.1, 0.2] };
+  const REF = { c: lin('#38393a'), mr: [0.1, 0.35] }, RIM = { c: lin('#d9dad8'), mr: [0, 0.35] }, CLEAR = '#c2c4c4';
   const SEAM = { ...paint, c: [0.42, 0.43, 0.44] }, CUP = { ...paint, c: [0.74, 0.75, 0.76] }, PLASTIC = { c: lin('#25272a'), mr: [0, 0.92] }; // חריץ ושקע: גוון כהה של צבע הרכב, בכל צבע; פגוש: פלסטיק מט
   const MATTE = { c: lin('#070809'), mr: [0, 1] };
   const SLAT = { c: lin('#34373b'), mr: [0.1, 0.6] };
-  const LENS = fixed('#484c50'), BAR = { c: lin('#b2b3b5'), mr: [0.1, 0.3] }; // LENS על הפח: אותה לכה מבריקה וניטרלית
+  const LENS = fixed('#74787a'), BAR = { c: lin('#b2b3b5'), mr: [0.1, 0.3] }; // LENS על הפח: אותה לכה מבריקה וניטרלית
   const mat = (m) => { if (typeof m !== 'string') return [m.m ? B.shell : near && m.g == null ? B.detail : B.lights, m]; if (m === 'paint') return [B.shell, paint]; if (m === 'glass') return [B.glass, { t: 2 }]; if (LAMP[m]) return [B.lights, LAMP[m]]; if (m[0] === '#') return [B.shell, fixed(m)]; return near ? m === 'lens' ? [B.shell, LENS] : [B.detail, A[m]] : [B.shell, fixed(FAR[m] || '#101214')]; };
   const up = lod === 2 ? 0.03 : lod ? 0.014 : 0; // מרחוק הרשת גסה: מעט יותר החוצה
   // הנקודה הכי קרובה על הפח: מהצד, מלפנים או מאחור
@@ -78,6 +78,15 @@ function own(h) {
   const front = (m, f, nu, nv, off) => { const [t, at] = mat(m); patch(t, (u, v) => { const [x, y] = f(u, v); return F(x, y); }, nu, nv, off + up, at, nF); };
   const rear = (m, f, nu, nv, off, uvf) => { const [t, at] = mat(m); patch(t, (u, v) => { const [x, y] = f(u, v); return R(x, y); }, nu, nv, off + up, at, nR, uvf); };
 
+  if (near) { // הדופן שמתחת לפנסים האחוריים: נורמלים חלקים, כדי שההשתקפות לא תישבר על הרשת
+    const M = B.shell, P = M._pos, N = M._nor, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < M.n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1] / kh, d = (P[i * 3 + 2] + hL) / kl, a = Math.abs(x);
+      if (!M._msk[i] || d < 4.2 || y < 0.42 || y > 0.94 || N[i * 3 + 2] < 0.2) continue;
+      const w = (1 - ss(0.88, 0.94, y)) * (1 - ss(0.64, 0.72, a)), n = [x * 0.85, 0.3, 0.92], l = Math.hypot(...n), q = n.map((v, k) => lerp(N[i * 3 + k], v / l, w)), m = Math.hypot(...q) || 1;
+      for (let k = 0; k < 3; k++) N[i * 3 + k] = q[k] / m;
+    }
+  }
   // ---------- חזית ----------
   // סבכה עליונה: חריץ שחור דק לכל רוחב החזית, ובו פס כרום אחד; סמל — אליפסה כהה עם שפת כרום, בלי שם
   const gT = (x) => lerp(0.742, 0.724, Math.abs(x) / 0.385), gB = (x) => lerp(0.69, 0.668, Math.min(1, Math.abs(x) / 0.34)), gx = (u, v) => (u - 0.5) * 2 * lerp(0.35, 0.385, v);
@@ -95,7 +104,7 @@ function own(h) {
     front('gloss', q(0), near ? 7 : 2, near ? 3 : 1, 0.004);
     if (near) for (const k of [0.16, 0.32, 0.48, 0.64, 0.8]) front(SLAT, (u, v) => { const y = lerp(0.31, 0.545, k), xi = lerp(0.305, 0.335, k), xo = lerp(0.556, 0.36, k); return [sx * lerp(xi, xo, u), y + (v - 0.5) * 0.009]; }, 4, 1, 0.011);
     // פנס ערפל עגול בתוך שקע כהה
-    if (lod < 2) { const f = (rx, ry, m, off, n) => { const [t, a] = mat(m); patch(t, (u, v) => { const q = -Math.cos(u * Math.PI), y = (v * 2 - 1) * Math.sqrt(Math.max(0.004, 1 - q * q)); return snap([0.752 + q * rx * 0.62, 0.411 + y * ry, 0.272 + q * rx * 0.78], sx); }, n, 1, off + up, a, n1(sx)); }; f(0.07, 0.049, 'gloss', 0.004, near ? 10 : 4); if (near) { f(0.036, 0.034, '#4a5056', 0.01, 8); f(0.02, 0.019, '#8b9094', 0.014, 6); } }
+    if (lod < 2) { const f = (rx, ry, m, off, n) => { const [t, a] = mat(m); patch(t, (u, v) => { const q = -Math.cos(u * Math.PI), y = (v * 2 - 1) * Math.sqrt(Math.max(0.004, 1 - q * q)); return snap([0.752 + q * rx * 0.62, 0.411 + y * ry, 0.272 + q * rx * 0.78], sx); }, n, 1, off + up, a, n1(sx)); }; f(0.07, 0.049, near ? '#050505' : 'gloss', 0.004, near ? 10 : 4); if (near) { f(0.036, 0.034, '#141517', 0.01, 8); f(0.018, 0.017, '#5a5f64', 0.014, 6); } }
     // חריץ דק בשפה התחתונה
   }
   if (near) { // שפה לבנה בולטת בתחתית ומעליה חריץ, ושני עמודים מעוגלים בין הפתחים; תפר מכסה המנוע מהסבכה אל הפנס
@@ -111,14 +120,14 @@ function own(h) {
   for (const sx of SX) {
     const n = n1(sx), lo = run(K.headLo), hi = run(K.headHi), at = (u, v) => { const p = lo(u), q = hi(u); return [0, 1, 2].map((k) => lerp(p[k], q[k], v)); };
     if (!near) { ruled({ c: lin('#4d5257'), mr: [0.3, 0.1], g: LG.head }, K.headLo, K.headHi, lod === 2 ? 2 : 5, 1, 0.004, sx, n); continue; }
-    { const [t, a] = mat('gloss'), P = run(K.headLo); patch(t, (u, v) => { const p = P(u); return snap([p[0], p[1] - lerp(0.003 * Math.min(1, 6 * u, 6 * (1 - u)) + 0.001, -0.003, v), p[2]], sx); }, 11, 1, 0.007, a, n); } ruled('lens', K.headLo, K.headHi, 14, 3, 0.004, sx, n);
+    { const [t, a] = mat('gloss'), P = run(K.headLo); patch(t, (u, v) => { const p = P(u); return snap([p[0], p[1] - lerp(0.006 * Math.min(1, 6 * u, 6 * (1 - u)) + 0.001, -0.003, v), p[2]], sx); }, 11, 1, 0.007, a, n); } ruled('lens', K.headLo, K.headHi, 14, 2, 0.009, sx, n); line(RIM, K.headHi.map(([x, y, d]) => [x, y - 0.008, d]), 0.005, 8, 0.015, sx, n); line(RIM, K.headLo.map(([x, y, d]) => [x, y + 0.007, d]), 0.005, 8, 0.015, sx, n); line('#060606', K.headHi, 0.007, 8, 0.013, sx, n);
     
     // שכבות, מלמטה למעלה: בית כהה לנורה הראשית ולאיתות, שפה בהירה מעליהם, להב כרום ביניהם, ונורות
-    ruled(REF, K.hMainLo, K.hMainHi, 6, 2, 0.018, sx, n); ruled(REF, K.hDipLo, K.hDipHi, 3, 1, 0.016, sx, n);
-    ruled(BAR, K.hWedLo, K.hWedHi, 5, 1, 0.02, sx, n);
-    ruled({ ...amber(sx), c: lin('#7d5a35') }, K.hAmbLo, K.hAmbHi, 3, 1, 0.013, sx, n); line('#34373a', [[0.798, 0.815, 0.41], [0.815, 0.78, 0.365], [0.811, 0.742, 0.338]], 0.005, 3, 0.02, sx, n);
+    ruled(REF, K.hMainLo, K.hMainHi, 6, 2, 0.022, sx, n); ruled(REF, K.hDipLo, K.hDipHi, 3, 1, 0.022, sx, n);
+    ruled(BAR, K.hWedLo, K.hWedHi, 5, 1, 0.025, sx, n);
+    ruled({ ...amber(sx), c: lin('#7d5a35') }, K.hAmbLo, K.hAmbHi, 3, 1, 0.018, sx, n); line('#34373a', [[0.798, 0.815, 0.41], [0.815, 0.78, 0.365], [0.811, 0.742, 0.338]], 0.009, 3, 0.026, sx, n);
     const lampAt = (c, r, m, off, seg) => { const p = snap(c, sx), [t, a] = mat(m), q = [n[0], 0.05, n[2]], l = Math.hypot(...q); disc(t, p.map((x, i) => x + (q[i] / l) * off), q, r, a, seg); };
-    lampAt(K_MAIN, 0.05, BAR, 0.034, 12); lampAt(K_MAIN, 0.04, '#2b2d30', 0.036, 12); lampAt(K_MAIN, 0.033, 'head', 0.039, 12);
+    lampAt(K_MAIN, 0.05, BAR, 0.038, 12); lampAt(K_MAIN, 0.04, '#2b2d30', 0.04, 12); lampAt(K_MAIN, 0.033, 'head', 0.043, 12);
     const p = snap(K_MAIN, sx); h.glows.push({ p: [p[0] + n[0] * 0.03, p[1], p[2] + n[2] * 0.03], n: nF, size: 0.4, g: LG.head, col: '#fff3dc' });
   }
   if (near) for (const sx of SX) line('gloss', [[0.852, 0.752, 0.46], [0.88, 0.677, 0.565], [0.886, 0.6, 0.65]], 0.005, 5, 0.003, sx, side(sx)); // תפר הפגוש אל הקשת
@@ -145,6 +154,7 @@ function own(h) {
   // עמודים שחורים בין החלונות (נחתכים בקו הדלתות ונפתחים איתן)
   if (lod < 2) for (const sx of SX) { const [t, a] = mat(near ? MATTE : 'trim'); for (const [b0, b1, t0, t1, y0, yT] of [[2.395, 2.495, 2.4, 2.49, 0.985, 1.372], [3.4, 3.475, 3.545, 3.6, 1.064, 1.345]]) patch(t, (u, v) => SD(lerp(lerp(b0, t0, v), lerp(b1, t1, v), u), lerp(y0, yT, v), sx), 1, near ? 3 : 1, 0.011 + up, a, side(sx)); }
   // ---------- אחור ----------
+  if (near) { const y = topAt(3.8), P = [[0, y - 0.005, z(3.79)], [0, y + 0.014, z(3.805)], [0, y + 0.165, z(3.905)]]; B.detail.sweep(P, [[0.014, 0.018, 3], [0.005, 0.005, 3], [0.0035, 0.0035, 3]], A.black, { seg: 5, ref: [0, 0, 1] }); } // אנטנת מוט קצרה
   const lid = h.onLid || ((f) => f());
   lid(() => {
     // השמשה הרחבה: זכוכית כהה עד הצדדים, ומסגרת
@@ -163,7 +173,6 @@ function own(h) {
     patch(B.detail, (u, v) => { const x = sp(u) * lerp(0.178, 0.168, v), y = lerp(1.35, 1.402, v); return [x, y + 0.006 * (1 - (2 * u - 1) ** 6), z(zE(x)) + 0.006 - v * 0.004]; }, 6, 1, 0, A.gloss, nR);
     patch(B.lights, (u, v) => { const x = sp(u) * 0.14, y = lerp(1.37, 1.396, v); return [x, y, z(zE(x)) + 0.0085]; }, 6, 1, 0, LAMP.stop, nR);
     // אנטנה קטנה בקצה הגג, ומגב
-    { const c = [0, topAt(3.92) + 0.022, z(3.93)]; B.detail.sweep([[0, c[1] - 0.028, c[2] - 0.03], [0, c[1] - 0.004, c[2] + 0.02], [0, c[1] + 0.028, c[2] + 0.045]], [[0.02, 0.045, 3], [0.014, 0.028, 3], [0.004, 0.006, 3]], A.black, { seg: 6, ref: [0, 0, 1] }); }
     const w0 = R(0.01, 1.08), w1 = R(0.35, 1.098); B.detail.sweep([[w0[0], w0[1], w0[2] + 0.03], [0.14, 1.103, R(0.14, 1.103)[2] + 0.03], [w1[0], w1[1], w1[2] + 0.02]], [[0.018, 0.012, 3], [0.013, 0.01, 3], [0.006, 0.006, 3]], A.black, { seg: 6 });
     // סמל וקו עדין מעליה
     { const P = (x, y) => [x, y * kh, z(4.442 - (y - 0.765) * 0.041)], q = (x0, x1, y0, y1) => patch(B.detail, (u, v) => P(lerp(x0, x1, u), lerp(y0, y1, v)), 1, 1, 0, A.black, nR); q(-0.276, 0.276, 0.752, 0.766); q(-0.276, 0.276, 0.874, 0.888); q(-0.276, -0.259, 0.766, 0.874); q(0.259, 0.276, 0.766, 0.874); }
@@ -185,7 +194,7 @@ function own(h) {
     ruled('tail', K.tailLo, K.tailHi, near ? 12 : lod === 1 ? 6 : 3, near ? 2 : 1, 0.014, sx, n);
     if (lod < 2) { ruled(near ? CLEAR : 'rev', WIb, WI, near ? 5 : 1, 1, 0.02, sx, n); ruled(near ? CLEAR : 'rev', WOb, WO, near ? 5 : 1, 1, 0.02, sx, n); }
     if (near) {
-      const bulb = (c0, r, m, n, o = 0.036) => { const c = snap(c0, sx), [t, a] = mat(m); disc(t, [c[0] + n[0] * o, c[1], c[2] + n[2] * o], n, r, a, 8); }; bulb([0.735, 0.992, 4.17], 0.024, amber(sx), [sx * 0.85, 0.1, 0.5], 0.027); bulb([0.55, 0.975, 4.33], 0.026, 'rev', n);
+      const bulb = (c0, r, m, n, o = 0.036) => { const c = snap(c0, sx), [t, a] = mat(m); disc(t, [c[0] + n[0] * o, c[1], c[2] + n[2] * o], n, r, a, 8); }; bulb([0.55, 0.975, 4.33], 0.02, 'rev', n);
       ruled({ c: lin('#8e0a11'), mr: [0, 0.1], g: LG.tail }, TLb, TLa, 10, 1, 0.026, sx, n); // החדר התחתון, כהה יותר
       line('gloss', K.seamR.slice(0, 2), 0.008, 3, 0.031, sx, n);
       { const Q = run(K.seamR.slice(1)); rear(SEAM, (u, v) => { const p = Q(u); return [sx * (p[0] + (v - 0.5) * 0.006), p[1]]; }, 6, 1, 0.006); } line(SEAM, K.bs, 0.005, 7, 0.004, sx, side(sx));
@@ -234,19 +243,20 @@ const K_MAIN = [0.758, 0.77, 0.306], K_DIP = [0.575, 0.692, 0.128];
 // כמו run, אבל לפי מספר הנקודה — לשני קווים שמתאימים נקודה לנקודה
 function run2(P) { const n = P.length - 1; return (u) => { const q = Math.min(n - 1e-6, u * n), i = Math.floor(q), t = q - i; return [0, 1, 2].map((k) => lerp(P[i][k], P[i + 1][k], t)); }; }
 
-// צלחת גלגל כסופה: שמונה חישורים רחבים שנוטים לסיבוב, חריצים כהים ביניהם, וארבעה חורים קטנים בשפה
-const sh8 = (m) => ({ c: m.c.map((x) => x * 0.72), mr: m.mr });
-export const OWN_RIMS = (FIN) => ({
-  a_wagon: { dark: 0.42, ar: 0.69, lip: 0.8, tyre: 'road', cover: 'plate8', lipF: sh8(FIN.silver), lugs: 5, draw(k) {
-    const { B, rIn, xl, seg, lv, lathe, quadF, P3, sh, ao, MET, TAU } = k, X = (r) => xl - 0.004 + 0.018 * (1 - (r / rIn) ** 2), s = sh(FIN.silver, 0.78);
-    lathe(B, [[rIn, X(rIn) - 0.004], [rIn * 0.93, X(rIn * 0.93)], [rIn * 0.6, X(rIn * 0.6)], [rIn * 0.24, X(rIn * 0.24)], [rIn * 0.2, X(0) - 0.004], [0, X(0) - 0.002]], lv ? 12 : seg, [ao(s, 0.7, 1), s, s, sh(s, 0.7), sh(s, 0.55)]);
+// צלחת גלגל כסופה: שמונה עלי כותרת רחבים, חריצים צרים וכהים ביניהם, מרכז קטן וכהה וחורים קטנים בשפה
+const SILVER = { c: [0.62, 0.6, 0.565], mr: [0.3, 0.36] }, sh8 = (m) => ({ c: m.c.map((x) => x * 0.72), mr: m.mr }); // כסוף ניטרלי, מעט חם
+export const OWN_RIMS = () => ({
+  a_wagon: { dark: 0.42, ar: 0.69, lip: 0.8, tyre: 'road', cover: 'plate8', lipF: sh8(SILVER), lugs: 5, draw(k) {
+    const { B, rIn, xl, seg, lv, lathe, quadF, P3, sh, ao, MET, TAU } = k, X = (r) => xl - 0.004 + 0.018 * (1 - (r / rIn) ** 2), s = sh(SILVER, 0.8);
+    lathe(B, [[rIn, X(rIn) - 0.004], [rIn * 0.95, X(rIn * 0.95)], [rIn * 0.6, X(rIn * 0.6)], [rIn * 0.15, X(rIn * 0.15)], [rIn * 0.12, X(0) - 0.003], [0, X(0) - 0.002]], lv ? 12 : seg, [ao(s, 0.75, 1.05), s, sh(s, 1.05), MET.hole, sh(MET.hole, 2)]);
     if (lv === 2) return;
-    const slot = (a, r0, r1, w0, w1, tw, m, e) => { const c = (r, w, t) => P3(X(r) + e, r, a + tw * t + w / r); quadF(B, [c(r0, -w0, 0), c(r0, w0, 0), c(r1, w1, 1), c(r1, -w1, 1)], m, [1, 0, 0]); };
+    const q4 = (P, m, e) => quadF(B, P.map(([r, w, a]) => P3(X(r * rIn) + e, r * rIn, a + w / r)), m, [1, 0, 0]);
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU, big = i % 2;
-      if (!lv) { slot(a + 0.13, rIn * 0.36, rIn * 0.6, 0.004, 0.02, 0.1, sh(s, 1.12), 0.002); slot(a + 0.23, rIn * 0.6, rIn * 0.93, 0.02, 0.008, 0.08, sh(s, 1.12), 0.002); slot(a - 0.16, rIn * 0.42, rIn * 0.9, 0.006, 0.014, 0.12, sh(s, 0.6), 0.0015); }
-      slot(a, rIn * (big ? 0.36 : 0.42), rIn * 0.7, 0.003, big ? 0.02 : 0.016, 0.1, MET.hole, 0.003); slot(a + 0.1, rIn * 0.7, rIn * 0.93, big ? 0.02 : 0.016, big ? 0.026 : 0.02, 0.05, MET.hole, 0.003);
-      if (big && !lv) slot(a + TAU / 16 + 0.1, rIn * 0.84, rIn * 0.91, 0.013, 0.013, 0, MET.hole, 0.003);
+      const a = ((i + 0.5) / 8) * TAU;
+      // חריץ צר בין שני עלים: שפה בהירה בצד אחד, מוצלת בשני, ובאמצע שחור
+      if (!lv) { q4([[0.31, 0, a], [0.66, 0.1, a], [0.66, 0.185, a], [0.31, 0.055, a]], sh(s, 1.3), 0.0045); q4([[0.66, 0.1, a], [0.955, 0.08, a], [0.955, 0.15, a], [0.66, 0.185, a]], sh(s, 1.3), 0.0045); q4([[0.33, -0.045, a], [0.94, -0.13, a], [0.95, -0.07, a], [0.33, 0, a]], sh(s, 0.5), 0.0045); }
+      q4([[0.34, -0.026, a], [0.34, 0.026, a], [0.68, 0.112, a], [0.68, -0.112, a]], MET.hole, 0.007); q4([[0.68, -0.112, a], [0.68, 0.112, a], [0.955, 0.085, a], [0.955, -0.085, a]], MET.hole, 0.007);
+      if (!lv) q4([[0.885, -0.045, a + TAU / 16], [0.885, 0.045, a + TAU / 16], [0.925, 0.035, a + TAU / 16], [0.925, -0.035, a + TAU / 16]], MET.hole, 0.007); // חור קטן בראש העלה
     }
   } },
 });

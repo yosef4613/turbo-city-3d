@@ -750,7 +750,7 @@ export function carTrim(S, info, B, glows, sf) {
       const x = sx * (W / 2 - info.tw - 0.07);
       let top = Math.min(S.r * 2 + 0.06, S.ytop(da) - 0.08);
       for (let q = -1; q <= 1; q += 0.25) top = Math.min(top, sf.topY(Math.max(0.01, Math.min(L - 0.01, da + q * S.ra)), Math.abs(x) + 0.02) - 0.05);
-      const bot = S.nu && S.nu.liner ? S.nu.liner : S.gap ? S.gc - 0.02 : S.r * 0.3; // liner — תחתית הציפוי, כשהסרנים גלויים מתחת
+      const bot = S.nu && S.nu.liner ? S.nu.liner : S.gap ? S.gc - 0.02 : Math.max(S.r * 0.3, S.gc - 0.01); // לא נמוך מתחתית הגוף; liner — תחתית הציפוי, כשהסרנים גלויים מתחת
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
