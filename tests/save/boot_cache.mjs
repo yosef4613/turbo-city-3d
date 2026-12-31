@@ -28,7 +28,7 @@ const open = async (ctx) => {
     const trains = tr.trains ? tr.trains() : null, fleet = tr.fleet ? tr.fleet().map((f) => [f.name, +f.x.toFixed(2), +f.z.toFixed(2)].join(' ')) : null;
     return { jobs, out, cars, trains: JSON.stringify(trains), fleet, st: T.statuses(), errs: Object.keys(T.errors ? T.errors() : {}) };
   });
-  await p.waitForTimeout(2500); await p.close(); return { ...r, page: errs };
+  await p.waitForTimeout(5000); await p.close(); return { ...r, page: errs };
 };
 const PRE = /^(world\.|city\.|water\.|vehicle\.near|airport\.fleet)/, preOf = (r) => r.jobs.filter((j) => PRE.test(j));
 const same = (a, b, m) => {
