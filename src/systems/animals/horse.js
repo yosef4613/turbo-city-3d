@@ -4,7 +4,7 @@
 // חתך הגב מתחת לאוכף (BACK) משמש גם את הציוד ב-vehicles/mesh_moto.js — לשנות את שניהם יחד.
 import { RIG, FIX, COAT, ss, hash, hex } from './kit.js';
 import { quad, ear } from './beasts.js';
-import { remap } from './sculpt.js';
+import { remap, comb } from './sculpt.js';
 import { headOf, face, EQUINE, EQ_FACE, eqMuscles } from './heads.js';
 
 const low = (T, dy, dz) => T.map((s) => [s[0] + dz, s[1] - dy, s[2], s[3], s[4] || 0]);
@@ -25,10 +25,10 @@ const make = (H) => {
   let hind = [[-0.55, 1.16, 0.235, 0.085, 0.13], [-0.55, 1.02, 0.215, 0.098, 0.14], [-0.545, 0.88, 0.165, 0.088, 0.145], [-0.565, 0.76, 0.114, 0.069, 0.148], [-0.605, 0.66, 0.079, 0.055, 0.148], [-0.648, 0.58, 0.064, 0.049, 0.148], [-0.674, 0.525, 0.065, 0.051, 0.148], [-0.667, 0.46, 0.053, 0.045, 0.148], [-0.653, 0.39, 0.043, 0.037, 0.148], [-0.646, 0.28, 0.039, 0.034, 0.148], [-0.636, 0.165, 0.053, 0.045, 0.148], [-0.615, 0.115, 0.041, 0.038, 0.148], [-0.6, 0.083, 0.051, 0.049, 0.148], [-0.58, 0.002, 0.069, 0.064, 0.148]];
   if (H) { body = fat(body, 1.13, 1.2); neck = fat(neck, 1.2, 1.32); fore = fat(fore, 1.2, 1.34, 1.16); hind = fat(hind, 1.2, 1.3, 1.16); }
   const tz = H ? -0.035 : 0, tail = low([[-0.77, 1.4, 0.04, 0.04], [-0.83, 1.37, 0.045, 0.045], [-0.88, 1.27, 0.047, 0.05], [-0.9, 1.12, 0.05, 0.055], [-0.9, 0.95, 0.03, 0.04], [-0.9, 0.86, 0.003, 0.003]], 0, tz);
-  const lock = (i) => 0.82 + 0.36 * hash(i * 3.7); // כל קווצה בגוון קצת אחר
+  const lock = (i) => 0.93 + 0.13 * hash(i * 3.7); // כל קווצה בגוון קצת אחר
   return quad({
-    body, bodyB: same(body), nBody: H ? 14 : 16, neck, neckB: same(neck), nNeck: H ? 12 : 14, head: HEAD, headShape: HD.shape, nHead: H ? 12 : 13, dHead: O, piv: [1.32, 0.42, 1.32, 0.42], fore, foreB: remap(fore, F0, FJ), hind, hindB: remap(hind, H0, HJ), hoof: hex('#322a24'), hoofN: 2, lift: 0.55, nLeg: 6,
-    tail, tailB: same(tail), wag: 1.4, nTail: H ? 4 : 5,
+    body, bodyB: same(body), nBody: H ? 13 : 15, neck, neckB: same(neck), nNeck: H ? 11 : 13, head: HEAD, headShape: HD.shape, nHead: H ? 11 : 13, dHead: O, piv: [1.32, 0.42, 1.32, 0.42], fore, foreB: remap(fore, F0, FJ), hind, hindB: remap(hind, H0, HJ), hoof: hex('#322a24'), hoofN: 2, lift: 0.55, nLeg: 6,
+    tail, tailB: same(tail), wag: 1.4, nTail: 4,
     coat: (u, d, p, part) => [0, part === 'tail' ? 1 : part === 'head' ? (H ? ss(0.42, 0.2, Math.abs(d[0])) * ss(0.12, 0.3, d[1] + d[2] * 0.6) * ss(0.12, 0.26, u) : 0.62 * ss(0.56, 0.68, HD.along(p) / HD.k)) : part === 'fore' || part === 'hind' ? (H ? ss(0.42, 0.33, p[1]) : ss(0.62, 0.44, p[1]) * (p[1] < 0.6 ? 1 : 0)) : 0, soft(d) * (part === 'tail' ? 0.9 : 1)],
     sculpt: { k: 0.11, ao: 0.42, aoR: 0.12, part: { head: { k: 0.05 }, fore: { k: 0.09 }, hind: { k: 0.1 } }, muscles: [
       [0.23, 1.13, 0.4, 0.2, 0.25, 0.15, 0.0299, 0.29], [0.15, 1.15, 0.62, 0.13, 0.15, 0.12, 0.0276, 0.26], [0.2, 0.96, 0.36, 0.12, 0.13, 0.13, 0.0207, 0.23], // כתף, חזה, זרוע
@@ -48,10 +48,12 @@ const make = (H) => {
       top[5][1] += 0.012; top[6] = [0.905, 2.06, 0.06];
       const at = (t) => { const q = 0.75 + 5.2 * t, i = Math.min(5, Math.floor(q)), f = q - i; return [0, 1, 2].map((k) => top[i][k] + (top[i + 1][k] - top[i][k]) * f); }, rigAt = (t) => () => [RIG.head, ss(-0.1, 0.9, (0.75 + 5.2 * t) / 6), 0, 0];
       m.loft([0, 0.2, 0.4, 0.6, 0.8, 1].map((t, i) => { const q = at(t); return [q[0], q[1] - 0.012, i % 5 ? 0.034 : 0.004, i % 5 ? 0.022 : 0.004]; }), { n: 5, piv: hd.piv, rig: (u) => rigAt(u)(), col: () => [0, 1, 0.8, COAT] });
-      for (let i = 0; i < (H ? 8 : 10); i++) {
-        const t = (i + 0.45) / (H ? 8.4 : 10.4), [z, y, hw] = at(t), h = hash(i * 7.3), L = (H ? 0.31 : 0.27) + 0.07 * h, w = H ? 0.088 : 0.068, x = hw + 0.034, k = lock(i);
-        m.loft([[z + 0.02, y + 0.018, w * 1.06, 0.016, 0.01], [z + 0.025, y - 0.025, w, 0.02, hw * 0.75 + 0.012 + 0.02 * t], [z + 0.03, y - L * 0.55, w * 0.95, 0.018, x], [z + 0.015 - 0.03 * h, y - L, 0.006, 0.004, x + 0.012]], { n: 4, piv: hd.piv, rig: rigAt(t), col: (u, d) => [0, 1, k * (0.72 + 0.3 * u) * (0.86 + 0.18 * Math.abs(d[2])), COAT] });
+      const m0 = m.n;
+      for (let i = 0; i < (H ? 8 : 10); i++) { // אורך, רוחב ונטייה קצת אחרים לכל קווצה
+        const t = (i + 0.45) / (H ? 8.4 : 10.4), [z, y, hw] = at(t), h = hash(i * 7.3), g = hash(i * 3.1 + 5), L = (H ? 0.29 : 0.24) + 0.15 * h, w = (H ? 0.09 : 0.071) * (0.92 + 0.2 * g), x = hw + 0.03 + 0.008 * (i % 2), k = lock(i), b = 0.045 * (g - 0.6);
+        m.loft([[z + 0.02, y + 0.018, w * 1.04, 0.014, 0.01], [z + 0.026, y - 0.025, w, 0.018, hw * 0.75 + 0.012 + 0.02 * t], [z + 0.03 + b * 0.5, y - L * 0.5, w * 0.9, 0.015, x], [z + 0.022 + b * 1.2, y - L * 0.8, w * 0.5, 0.01, x + 0.012], [z + 0.008 + b * 2.2, y - L, 0.004, 0.003, x + 0.008]], { n: 4, piv: hd.piv, rig: rigAt(t), col: (u) => [0, 1, k * (0.9 + 0.12 * u), COAT] });
       }
+      comb(m, m0, m.n, 0.8, (x) => [0.9, x < 0.06 ? 1.1 : 0.25, -0.15]);
       for (const [x, L, i] of [[-0.014, 0.17, 21], [0.018, 0.22, 22]]) { const q = (a, t) => HD.at(a * HD.k, t * HD.k), S = [[...q(-0.005, 0.1), 0.02, 0.024, x * 0.4], [...q(0.05, 0.118), 0.014, 0.032, x], [...q(0.11, 0.115), 0.011, 0.026, x * 1.5], [...q(L, 0.107), 0.002, 0.003, x * 2]]; m.loft(S, { n: 4, piv: hd.piv, rig: hd.rig, col: () => [0, 1, lock(i), COAT] }); } // הציצית שעל המצח
       // הזנב: קווצות סביב השורש, באורכים שונים
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.4, cx = Math.cos(a) * 0.034, cz = Math.sin(a) * 0.028, L = 0.86 + 0.12 * hash(i * 5.1), k = lock(i + 40);
