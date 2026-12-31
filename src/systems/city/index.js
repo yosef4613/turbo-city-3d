@@ -685,7 +685,7 @@ export default function create() {
     // (r7-roads) לבדיקות: כל שכבת הפרטים של העיר (במשחק היא נבנית רק ליד המצלמה) — [{ p, count }] לכל תא
     detailScan: () => [...dsets[500].values()].map((c) => { const g = new Geo(); for (const fn of c.jobs) fn(g); return { p: g.p, count: g.count }; }),
     bladeSpots: () => (props ? props.bladeSpots : []), // tools/shop_blades.mjs
-    artLogos: () => (artNear ? artNear.stats() : null), // לוגואים עשירים: כמה נטענו (בדיקות)
+    artLogos: (rush) => (artNear ? (rush && artNear.rush(), artNear.stats()) : null), // לוגואים עשירים: כמה נטענו; rush — בלי מנוחות (בדיקות)
     shops() {
       const face = new Map();
       for (const s of signs) {

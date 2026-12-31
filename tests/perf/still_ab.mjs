@@ -14,7 +14,7 @@ for (const [name, dir0] of B) {
   const [dir, own = ''] = dir0.split('@'); // תיקייה@off=sky — פרמטרים לכתובת של הבנייה הזאת בלבד
   const srv = await serve(dir, 0), c = await br.newContext({ viewport: { width: 640, height: 360 } }), page = await c.newPage(), errs = []; page.setDefaultTimeout(400000); page.on('pageerror', (e) => errs.push(e.message));
   await page.addInitScript(() => { const G = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) G[k] = function () {}; const ge = G.getExtension; G.getExtension = function (n) { const e = ge.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__off) { e.__off = 1; for (const k in Object.getPrototypeOf(e)) if (/^multiDraw/.test(k)) e[k] = function () {}; } return e; }; });
-  await page.goto(`${srv.url}?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=7${QS}${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready'); P.push({ name, page, errs });
+  await page.goto(`${srv.url}?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=${arg('--seed', 7)}${QS}${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready'); P.push({ name, page, errs });
 }
 const pct = (v, f) => v.slice().sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * f))], med = (v) => pct(v, 0.5);
 // --warm 360 — שניות משחק לפני המדידה, בנקודה הראשונה (תופס מה שמצטבר עם הזמן)

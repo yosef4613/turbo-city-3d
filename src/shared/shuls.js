@@ -34,7 +34,7 @@ export const doorAt = (s, x = 0, d = 0, yaw = 0, out = 2.1) => { const nx0 = -Ma
 /** רצפת הבית (גובה עולם): מעט מעל הקרקע שליד הדלת. gh(x, z) — גובה הקרקע */
 export const floorY = (s, gh) => Math.max(gh(...toWorld(s, -1.3, -0.6)), gh(...toWorld(s, 1.3, -0.6)), gh(...toWorld(s, 0, 0))) + 0.17;
 
-// ---------- לוח הזמנים (לפי השעון והשבת של המשחק) ----------
+// ---------- לוח הזמנים (לפי השעון של המשחק) ----------
 const T = (h, m = 0) => h + m / 60;
 const NAMES = { shacharit: 'שחרית', mincha: 'מנחה', maariv: 'מעריב' };
 const WEEK = {
@@ -46,11 +46,7 @@ const WEEK = {
 const LEN = { shacharit: 0.75, mincha: 0.35, maariv: 0.35 };
 /** התפילות של היום: [{id, name, at, len}] */
 export function prayers(key, day) {
-  const w = ((Math.floor(day || 1) - 1) % 7 + 7) % 7;
-  let L = WEEK[key] || WEEK.old;
-  if (w === 5) L = L.filter((p) => p[1] < 14 && p[0] !== 'maariv').concat([['mincha', T(17, 40)]]);                // ערב שבת: מנחה סמוך לשבת
-  if (w === 6) L = [['shacharit', T(8, 30)], ['mincha', T(17, 45)], ['maariv', T(19, 40)]];                         // שבת ומוצאי שבת
-  return L.map(([id, at]) => ({ id, name: NAMES[id], at, len: w === 6 && id === 'shacharit' ? 2 : LEN[id] }));
+  return (WEEK[key] || WEEK.old).map(([id, at]) => ({ id, name: NAMES[id], at, len: LEN[id] }));
 }
 /** מה קורה עכשיו: 'pray' (באמצע תפילה) · 'gather' (מתאספים) · 'meal' (הישיבה — חדר האוכל מלא) · 'learn' · 'quiet' (לילה) */
 export function phase(key, day, tod) {

@@ -112,7 +112,7 @@ try {
       for (let i = 0; i < 30 && (await h.ev(() => window.__TC3D.api('audio').showPlayer().state)) !== 'failed'; i++) await W8(200);
       await h.ev(async () => { const C = Date.now(); while (Date.now() - C < 9000 && !window.__choirOk) { window.__TC3D.simOnly(1); await new Promise((r) => setTimeout(r, 300)); window.__choirOk = Date.now() - C > 5000; } }); // המקהלה מתרנדרת ברקע
       const s = await toSong(h); await h.ev(async () => { const A = window.__TC3D.api('audio'); for (let i = 0; i < 200 && !(A.bufferTime('fest-choir') > 0); i++) { window.__TC3D.simOnly(6); await new Promise((r) => setTimeout(r, 100)); } }); okay('m29, ' + yt, 'synth', s, await sound(h), MAX[yt] || 0);
-      await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); M.abort(); window.__run(120); M._doneForTest(['m29', 'm30']); T.api('player').teleport(1950, 1703, 0); T.api('core').setTime(20.3, 7); window.__TC3D.api('audio').showPlayer().stop(); window.__w.t0 = window.__w.dead = window.__w.seen = window.__w.s0 = 0; });
+      await h.ev(() => { const T = window.__TC3D, M = T.api('missions'); M.abort(); window.__run(120); M._doneForTest(['m29', 'm30']); T.api('player').teleport(1950, 1703, 0); T.api('core').setTime(20.3, 5); window.__TC3D.api('audio').showPlayer().stop(); window.__w.t0 = window.__w.dead = window.__w.seen = window.__w.s0 = 0; });
       const w = await h.ev(async () => { for (let i = 0; i < 700; i++) { window.__TC3D.simOnly(2); await new Promise((r) => setTimeout(r, 25)); const s = window.__show(); if (s && s.on) return s; } return null; });
       okay('שבועית, ' + yt, 'synth', w, await sound(h), MAX[yt] || 0);
       const er = h.errors.filter((e) => !/Failed to load|ERR_|Unexpected token '<'/.test(e)); ok(yt + ': בלי שגיאות', !er.length, er.slice(0, 2).join(' | ')); await h.page.close();
@@ -168,7 +168,7 @@ try {
     ok('בלי שגיאות', !h.errors.length, h.errors.slice(0, 3).join(' | ')); await h.page.close();
   }
   if (PART === 'week' || PART === 'all') {
-    // ההופעה החוזרת: כרזות והזמנה לפני m29, מוצאי שבת אחרי m29, שיר אחר בכל שבוע, לא בשבת ולא בערב שבת, ידיעה למחרת
+    // ההופעה החוזרת: כרזות והזמנה לפני m29, יום חמישי בערב אחרי m29, שיר אחר בכל שבוע, לא בימים אחרים ולא ביום, ידיעה למחרת
     const h = await open('&yt=1', 'stub', { width: 1280, height: 720 });
     const go = (day, tod, x = 1950, z = 1703) => h.ev(([d, t, x, z]) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) P.exit(true); T.api('core').setTime(t, d); P.teleport(x, z, 0); window.__run(20); }, [day, tod, x, z]);
     const wait = (cond, n = 200) => h.ev(async ([c, n]) => { const f = new Function('s', 'return ' + c); for (let i = 0; i < n; i++) { window.__run(20); await new Promise((r) => setTimeout(r, 15)); const s = window.__show(); if (s && f(s)) return s; } return null; }, [cond, n]);
@@ -178,16 +178,16 @@ try {
     ok('לפני הפתיחה: כרזות בעיר והזמנה בטלפון', a && a.week.invited && (await h.ev(() => window.__msg.some((m) => /פרחי שמיים בכיכר העיר/.test(m[1])))), a && JSON.stringify(a.posters));
     if (a) { await h.ev((p) => { const T = window.__TC3D; T.api('player').cameraCut({ x: p.x + 2.4, y: 8.4, z: p.z + 3.2, lx: p.x, ly: 7.6, lz: p.z, fov: 50, duration: 99, then: 'hold' }); T.api('player').teleport(p.x + 6, p.z + 6, 0); T.step(6); T.render(); }, a.posters[0]); await h.page.screenshot({ path: path.join(OUT, 'poster.jpg'), type: 'jpeg', quality: 82 }); await h.ev(() => window.__TC3D.api('player').cameraCut(null)); }
     await h.ev(() => { const M = window.__TC3D.api('missions'); M._doneForTest(['m29', 'm30']); });
-    for (const [n, d, t] of [['בערב שבת', 6, 17.2], ['ביום חול', 4, 20.5]]) { await go(d, t); const s = await wait('s.on', 25); ok('אין הופעה ' + n, !s); }
+    for (const [n, d, t] of [['ביום חמישי אחר הצהריים', 5, 17.2], ['ביום אחר', 4, 20.5]]) { await go(d, t); const s = await wait('s.on', 25); ok('אין הופעה ' + n, !s); }
     const titles = [];
-    for (const day of [7, 14, 21]) {
-      await go(day, 20.3); await h.ev(() => { window.__run(40); }); if (day === 7) { const g = await h.ev(() => window.__TC3D.api('missions').festival().guide); const ar = await h.ev(() => (document.querySelector('.tc-show-arrow') || {}).textContent || ''); ok('סימון וחץ אל הבמה כשמגיעים לכיכר', /הבמה/.test(ar) && g && /הבמה/.test(g.title), JSON.stringify(g)); } const s = await wait('s.on', 260); titles.push(s && s.title);
-      ok(`מוצאי שבת, יום ${day}: ההופעה מתחילה, ומרדכי מנצח`, !!s && s.src === 'yt', s && JSON.stringify([s.src, s.title, s.crowd]));
-      if (day === 7) { await h.ev(() => { window.__run(500); window.__TC3D.step(2); window.__TC3D.render(); }); await h.page.screenshot({ path: path.join(OUT, 'week.jpg'), type: 'jpeg', quality: 82 }); const c = await h.ev(() => window.__TC3D.api('player').controlEnabled()); ok('השחקן חופשי ללכת בזמן ההופעה', c); await h.ev(() => { const T = window.__TC3D, P = T.api('player'); P.teleport(1948.5, 1719.4, -Math.PI / 2); window.__run(60); T.step(2); T.render(); }); await h.page.screenshot({ path: path.join(OUT, 'week_stage.jpg'), type: 'jpeg', quality: 82 }); }
+    for (const day of [5, 10, 15]) {
+      await go(day, 20.3); await h.ev(() => { window.__run(40); }); if (day === 5) { const g = await h.ev(() => window.__TC3D.api('missions').festival().guide); const ar = await h.ev(() => (document.querySelector('.tc-show-arrow') || {}).textContent || ''); ok('סימון וחץ אל הבמה כשמגיעים לכיכר', /הבמה/.test(ar) && g && /הבמה/.test(g.title), JSON.stringify(g)); } const s = await wait('s.on', 260); titles.push(s && s.title);
+      ok(`יום חמישי, יום ${day}: ההופעה מתחילה, ומרדכי מנצח`, !!s && s.src === 'yt', s && JSON.stringify([s.src, s.title, s.crowd]));
+      if (day === 5) { await h.ev(() => { window.__run(500); window.__TC3D.step(2); window.__TC3D.render(); }); await h.page.screenshot({ path: path.join(OUT, 'week.jpg'), type: 'jpeg', quality: 82 }); const c = await h.ev(() => window.__TC3D.api('player').controlEnabled()); ok('השחקן חופשי ללכת בזמן ההופעה', c); await h.ev(() => { const T = window.__TC3D, P = T.api('player'); P.teleport(1948.5, 1719.4, -Math.PI / 2); window.__run(60); T.step(2); T.render(); }); await h.page.screenshot({ path: path.join(OUT, 'week_stage.jpg'), type: 'jpeg', quality: 82 }); }
       const e = await wait("!s.on && s.week.ph === 'end'", 420); ok(`יום ${day}: ההופעה נגמרת ולא חוזרת באותו ערב`, !!e && !(await wait('s.on', 20)));
     }
     ok('בכל שבוע שיר אחר', new Set(titles).size === 3, titles.join(' · '));
-    await go(22, 10); const nw = await h.ev(async () => { window.__run(60); await new Promise((r) => setTimeout(r, 50)); const T = window.__TC3D; await T.save('wk'); return T.events(200).some((e) => e.type === 'choir:concert'); }); ok('למחרת: ידיעה ב"חדשות טורבו"', nw);
+    await go(16, 10); const nw = await h.ev(async () => { window.__run(60); await new Promise((r) => setTimeout(r, 50)); const T = window.__TC3D; await T.save('wk'); return T.events(200).some((e) => e.type === 'choir:concert'); }); ok('למחרת: ידיעה ב"חדשות טורבו"', nw);
     const er = h.errors.filter((e) => !/Failed to load|ERR_/.test(e)); ok('בלי שגיאות', !er.length, er.slice(0, 3).join(' | ')); await h.page.close();
   }
 } catch (e) { console.error(e); fails++; }

@@ -1,6 +1,6 @@
 // השלבים של צילומי הבית החי. כל שלב: [שם, פונקציה (T, arg) שרצה בדף, arg]
 const home = (T, o) => {
-  const H = T.api('home'); if (H.inside()) H.exit(); H.setLevels(o.e || o.l, o.l); T.step(2); if (o.day != null) T.setTime(o.tod, o.day, true); else if (o.tod != null) T.setTime(o.tod, 2);
+  const H = T.api('home'); if (H.inside()) H.exit(); H.setLevels(o.e || o.l, o.l); T.step(2); if (o.day != null) T.setTime(o.tod, o.day); else if (o.tod != null) T.setTime(o.tod, 2);
   if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); }
   const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); T.step(20); H.enter(); T.step(3);
   if (o.at) { const a = H.interior().actions.filter((q) => q.k === o.at || q.act === o.at)[o.i || 0]; H.walkTo(a.x, a.z, (o.deg || 0) * Math.PI / 180, a.f); H.viewSettle(1.5); T.step(3); H.viewSettle(0.3); }
@@ -35,7 +35,7 @@ export const SHOTS = [
   ['d2_fab', S((T, o) => { const H = T.api('home'); H.setDeco({ fab: '#7a2a35', wall: '#c3cba4', rug: '#34496b', acc: '#e0b03a' }); run(T, 0.3); return H.life().deco; })],
   ['d3_plan', S((T, o) => { const H = T.api('home'); H.setDeco({ fab: '#2f8288', wall: '#f0cdb0', plan: 2, unit: 'books', floor: '#7d5233' }); run(T, 0.3); return H.life().deco; })],
   ['d4_l1', S((T, o) => { home(T, o); const H = T.api('home'); H.setDeco({ plan: 1, unit: 'vitrine' }); H.lifeMenu(); run(T, 0.4); H.setDeco(null); return 1; }), { l: 1 }],
-  ['y1_plot', S((T, o) => { const H = T.api('home'); if (H.inside()) H.exit(); H.setLevels(o.l, 1); T.setTime(o.tod || 10.5, o.day || 13, true); T.engine.loop.step(4, false); if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); } const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); T.step(70); T.goYard = (k) => { const t = H.life().yard.targets.filter((q) => q.kind === k && q.label)[0]; if (!t) return null; T.api('player').teleport(t.x + 0.1, t.z + t.hd + 0.75, 0); T.api('player').view(0.35, -0.25); T.step(10); return t.label; }; const a = T.goYard('water'); T.api('render').snap && T.api('render').snap(); T.step(30); return [a, H.life().yard]; }), { l: 1 }],
+  ['y1_plot', S((T, o) => { const H = T.api('home'); if (H.inside()) H.exit(); H.setLevels(o.l, 1); T.setTime(o.tod || 10.5, o.day || 13); T.engine.loop.step(4, false); if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); } const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); T.step(70); T.goYard = (k) => { const t = H.life().yard.targets.filter((q) => q.kind === k && q.label)[0]; if (!t) return null; T.api('player').teleport(t.x + 0.1, t.z + t.hd + 0.75, 0); T.api('player').view(0.35, -0.25); T.step(10); return t.label; }; const a = T.goYard('water'); T.api('render').snap && T.api('render').snap(); T.step(30); return [a, H.life().yard]; }), { l: 1 }],
   ['y2_water', S((T, o) => { T.input.tap('action'); T.step(20); T.step(40); T.step(50); T.step(10); return T.api('home').life().yard.busy; })],
   ['y3_bloom', S((T, o) => { T.step(150); T.step(10); return T.api('home').life().yard.wet; })],
   ['y4_tree', S((T, o) => { const a = T.goYard('pick'); T.step(30); return [a, T.api('home').life().yard.key]; })],
