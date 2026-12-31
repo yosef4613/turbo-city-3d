@@ -11,7 +11,7 @@ export const JELLY = [['תכלת', '#5cecff'], ['ורודה', '#ff7ae0'], ['כח
 // איפה כל דבר. x ימינה, z — מהכניסה פנימה (שלילי). ‏[x, z, איפה עומדים x, z, הרמז]
 export const SHELL_AT = [[-2.9, -2.9, -2.5, -2.4, 'משמאל לכניסה, לפני הבריכה הגדולה'], [-7.2, -8.4, -6.6, -8.3, 'מאחורי הבריכה הגדולה, ליד הקיר'], [3.6, -4.0, 3.1, -4.1, 'על החול שליד הפנס הישן'], [-2.2, -10.5, -2.3, -9.9, 'לרגלי הקריסטלים המזמרים'], [5.9, -2.9, 5.3, -3.1, 'בפינה שמימין לכניסה']];
 export const STAR_AT = [[-6.6, -3.0, -5.5, -3.1, 'על הסלע שמשמאל לכניסה'], [2.2, -9.2, 1.0, -8.7, 'בתוך הבריכה הקטנה'], [4.0, -1.8, 3.1, -1.9, 'מאחורי הפנס הישן'], [-7.9, -9.9, -7.3, -9.4, 'על המדף הגבוה שמאחורי קרן הצדף'], [1.8, -1.35, 1.25, -1.7, 'ליד קשת הכניסה'], [-2.7, -13.2, -2.7, -12.6, 'מאחורי הקריסטלים המזמרים'], [-4.3, -1.7, -4.1, -2.3, 'בין השושנות הזוהרות, משמאל לכניסה']];
-export const AT = { horn: [-5.3, -9.3], crystals: [0, -10.3], crack: [-0.1, -6.3], table: [1.4, -3.8], disc: [4.2, -11.6], rock: [3.6, -7.4], wheel: [5.5, -6.3], chest: [5.5, -7.8], pool: [-1.9, -5.6], lantern: [2.75, -2.9], carve: [2.7, -10.8] };
+export const AT = { horn: [-5.3, -9.3], crystals: [0, -10.3], cleft: [-0.1, -6.3], table: [1.4, -3.8], disc: [4.2, -11.6], rock: [3.6, -7.4], wheel: [5.5, -6.3], chest: [5.5, -7.8], lagoon: [-1.9, -5.6], lantern: [2.75, -2.9], carve: [2.7, -10.8] };
 
 const DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1], FS = [1, 0, 3, 2], BS = [3, 2, 1, 0]; // הכיוונים: 0 למעלה, 1 ימינה, 2 למטה, 3 שמאלה. FS — מראה '/', BS — מראה '\'
 export const orderOf = (m) => SH[m].slice().sort((a, b) => SZ[a] - SZ[b]);
@@ -49,14 +49,14 @@ export default {
     const s = c.st, m = c.mode, L = [], add = (id, p, r, text, run, when) => L.push({ id: 'cv_' + id, at: [p[0], p[1]], r, text, run, when });
     add('horn', AT.horn, 1.0, 'לתקוע בקרן הצדף', () => playEcho(c));
     add('crystals', AT.crystals, 1.5, () => (c.solved('echo') ? 'לנגן בקריסטלים' : 'הקריסטלים המזמרים'), () => { if (!s.heard) { ring(c, 2, 0.05); return c.say('הקריסטל מצלצל חלש ושותק. הוא מחכה למנגינה. קרן הצדף הגדולה שמשמאל מנגנת אותה.'); } crystals(c); });
-    add('crack', AT.crack, 0.9, 'להביט בסדק שבתקרה', () => { s.crack = true; c.progress('beam', 'שלב 2 מתוך 3: לסובב את המראות על השולחן'); c.note('קרן הירח יורדת מהסדק אל שולחן האבן. מראות הצדפים שעל השולחן מכוונות אותה.'); c.say('סדק צר, ודרכו יורדת קרן ירח בדיוק אל שולחן האבן. על השולחן יש מראות צדפים שמסתובבות.'); }, () => !c.solved('beam'));
+    add('cleft', AT.cleft, 0.9, 'להביט בסדק שבתקרה', () => { s.cleft = true; c.progress('beam', 'שלב 2 מתוך 3: לסובב את המראות על השולחן'); c.note('קרן הירח יורדת מהסדק אל שולחן האבן. מראות הצדפים שעל השולחן מכוונות אותה.'); c.say('סדק צר, ודרכו יורדת קרן ירח בדיוק אל שולחן האבן. על השולחן יש מראות צדפים שמסתובבות.'); }, () => !c.solved('beam'));
     add('table', AT.table, 1.05, () => (c.solved('beam') ? 'שולחן המראות' : 'לכוון את מראות הצדפים'), () => table(c));
     add('disc', AT.disc, 1.0, 'להסתכל על הדיסק', () => { if (c.solved('beam')) return c.say('הדיסק זוהר בזהב. הקרן פתחה את הסלע.'); s.disc = true; c.progress('beam', 'שלב 2 מתוך 3: לסובב את המראות על השולחן'); c.note('על דיסק האבן חרוט: "קרן שמגיעה אל הלב פותחת את הסלע".'); c.say('דיסק אבן עגול, ועליו חרוט: "קרן שמגיעה אל הלב פותחת את הסלע".'); });
     add('rock', AT.rock, 1.1, 'סלע גדול חוסם', () => { c.sfx('locked'); c.say('סלע ענק, בלי ידית ובלי חור מנעול. חרוטה עליו שמש. אולי אור פותח אותו.'); }, () => !c.solved('beam'));
     add('wheel', AT.wheel, 0.8, 'לסובב את הגלגל האדום', () => wheel(c), () => c.solved('beam') && (s.wheel || 0) < WHEEL[m]);
     add('chest', AT.chest, 0.95, () => (c.solved('chest') ? 'לקרוא את המכתב' : s.open ? 'לקחת את המכתב מהתיבה' : 'התיבה של זלמן'), () => chest(c), () => c.solved('beam'));
     SHELL_AT.forEach((q, i) => add('shell' + i, [q[2], q[3]], 0.85, 'להרים את הצדף', () => { c.give('cshell' + i, false); c.note(`צדף ${SHELL[i]} היה ${q[4]}.`); const k = have(c).length, n = SH[m].length; if (c.solved('beam')) c.progress('chest', `שלב 3 מתוך 4: צדפים (${k} מתוך ${n})`); c.say(k < n ? `צדף ${SHELL[i]}. הוא בתיק (${k} מתוך ${n}).` : `צדף ${SHELL[i]}. כל הצדפים אצלך! מקומם בתיבה של זלמן.`); }, () => SH[m].includes(i) && !c.has('cshell' + i) && !c.solved('chest') && !s.open));
-    add('jelly', AT.pool, 1.2, () => (c.solved('jelly') ? 'הבריכה הזוהרת' : 'לאסוף אור מהמדוזות'), () => { if (c.solved('jelly')) return c.say('האורות של המדוזות זוהרים בתקרה, כמו כוכבים.'); jelly(c); });
+    add('jelly', AT.lagoon, 1.2, () => (c.solved('jelly') ? 'הבריכה הזוהרת' : 'לאסוף אור מהמדוזות'), () => { if (c.solved('jelly')) return c.say('האורות של המדוזות זוהרים בתקרה, כמו כוכבים.'); jelly(c); });
     STAR_AT.forEach((q, i) => add('star' + i, [q[2], q[3]], 0.75, 'לגעת בכוכב ים', () => { const n = SN[m]; (s.stars ||= []).push(i); c.sfx('chime'); c.note(`כוכב ים: ${q[4]}.`); c.progress('starfish', `נמצאו ${s.stars.length} מתוך ${n}`); if (s.stars.length >= n) c.solve('starfish'); else c.say(`כוכב ים! הוא נדלק (${s.stars.length} מתוך ${n}).`); }, () => i < SN[m] && !(s.stars || []).includes(i)));
     add('lantern', AT.lantern, 0.85, 'הפנס הישן', () => c.say('הפנס של זלמן, ועדיין דולק. הוא השאיר אותו כאן כדי שמי שיבוא אחריו לא ילך בחושך.'));
     add('carve', AT.carve, 0.9, 'לקרוא את החריטה', () => { c.note(`חרוט על קיר המערה: "${CARVE}"`); c.say(`"${CARVE}"`); });
@@ -68,7 +68,7 @@ export default {
       const r = round(c); return [`לחץ "לשמוע שוב" ושים לב לסדר. זה סיבוב ${r + 1} מתוך ${MEL[c.mode].length}.`, 'המנגינה כתובה גם בפנקס, במספרים. לכל קריסטל יש מספר.', `הסדר, מימין לשמאל: ${RTL(MEL[c.mode][r])}.`]; },
       onSolve(c) { c.say('כל הקריסטלים שרים יחד, והמערה מהדהדת. עכשיו רואים היטב את קרן הירח שיורדת אל השולחן.'); } },
     beam: { kind: 'main', title: 'קרן הירח', hints(c) {
-      const s = c.st; if (!s.crack && !s.disc && !s.table) return ['הסתכל על התקרה: יש שם סדק, ונכנס בו אור.', 'קרן הירח יורדת אל שולחן האבן. על השולחן מראות צדפים שמסתובבות.', 'גש אל שולחן האבן, וסובב את המראות עד שהקרן מגיעה אל הדיסק הזהוב.'];
+      const s = c.st; if (!s.cleft && !s.disc && !s.table) return ['הסתכל על התקרה: יש שם סדק, ונכנס בו אור.', 'קרן הירח יורדת אל שולחן האבן. על השולחן מראות צדפים שמסתובבות.', 'גש אל שולחן האבן, וסובב את המראות עד שהקרן מגיעה אל הדיסק הזהוב.'];
       return ['הקרן נכנסת משמאל, והולכת ימינה עד המראה הראשונה.', 'כל מראה מחזירה את הקרן הצדה, וסלעים עוצרים אותה. עקוב אחרי הקרן מהכניסה, וסובב רק את המראה שבה היא טועה.', 'הכיוון הנכון: ' + SOL[c.mode].map((b, i) => `מראה ${i + 1} ${b ? 'יורדת ימינה' : 'עולה ימינה'}`).join(', ') + '.']; },
       onSolve(c) { c.say('הקרן פגעה בדיסק, והסלע הענק שקע באדמה! מאחוריו בריכת אבן וגלגל אדום.'); c.note('הקרן פתחה את הסלע. מאחוריו תיבה במים, וגלגל אדום שמוריד אותם.'); c.progress('chest', `שלב 2 מתוך 4: לסובב את הגלגל (0 מתוך ${WHEEL[c.mode]})`); } },
     chest: { kind: 'main', title: 'התיבה של סבא', hints(c) {
@@ -128,18 +128,18 @@ function chest(c) {
   const s = c.st, m = c.mode, ids = SH[m], n = ids.length; if (c.solved('chest')) return c.view(letter()); if (s.open) return finish(c);
   if ((s.wheel || 0) < WHEEL[m]) { c.sfx('locked'); return c.say('התיבה מתחת למים עמוקים. הגלגל האדום שליד הבריכה מוריד אותם.'); }
   const own = have(c); c.note(`בתיבה ${n} חריצי צדף, וחרוט עליה "מהקטן אל הגדול".`); if (!own.length) { c.sfx('locked'); return c.say(`חרוט כאן "מהקטן אל הגדול", ויש ${n} חריצים בצורת צדף. הצדפים פזורים על החול במערה.`); }
-  if (!s.slots || s.slots.length !== n) s.slots = Array(n).fill(-1); c.progress('chest', 'שלב 4 מתוך 4: מהקטן אל הגדול');
-  near(c, { title: 'התיבה של סבא', puzzle: 'chest', ...c.h.pose.chest, status: () => (s.open ? 'התיבה נפתחת!' : s.slots.every((v) => v >= 0) ? 'כל החריצים מלאים. לפתוח?' : `"מהקטן אל הגדול", מימין לשמאל · ${own.length < n ? `חסרים צדפים: ${n - own.length}` : 'לבחור את הצדף הבא'}`),
-    buttons: () => own.map((i) => ({ id: String(i), label: SHELL[i], on: s.slots.includes(i), off: !!s.open })).concat([{ id: 'open', label: 'לפתוח', off: !!s.open || s.slots.some((v) => v < 0) }]),
+  if (!s.nooks || s.nooks.length !== n) s.nooks = Array(n).fill(-1); c.progress('chest', 'שלב 4 מתוך 4: מהקטן אל הגדול');
+  near(c, { title: 'התיבה של סבא', puzzle: 'chest', ...c.h.pose.chest, status: () => (s.open ? 'התיבה נפתחת!' : s.nooks.every((v) => v >= 0) ? 'כל החריצים מלאים. לפתוח?' : `"מהקטן אל הגדול", מימין לשמאל · ${own.length < n ? `חסרים צדפים: ${n - own.length}` : 'לבחור את הצדף הבא'}`),
+    buttons: () => own.map((i) => ({ id: String(i), label: SHELL[i], on: s.nooks.includes(i), off: !!s.open })).concat([{ id: 'open', label: 'לפתוח', off: !!s.open || s.nooks.some((v) => v < 0) }]),
     press(id) {
-      if (s.open) return; if (id !== 'open') { const i = +id, k = s.slots.indexOf(i); if (k >= 0) s.slots[k] = -1; else { const f = s.slots.indexOf(-1); if (f < 0) return; s.slots[f] = i; } c.sfx('glass'); c.save(); c.sync(); return; }
-      if (!s.slots.every((v, i) => v === orderOf(m)[i])) { c.wrong('הצדפים לא מתאימים לחריצים. מהקטן אל הגדול, מימין לשמאל.'); s.slots = Array(n).fill(-1); c.sync(); return; }
+      if (s.open) return; if (id !== 'open') { const i = +id, k = s.nooks.indexOf(i); if (k >= 0) s.nooks[k] = -1; else { const f = s.nooks.indexOf(-1); if (f < 0) return; s.nooks[f] = i; } c.sfx('glass'); c.save(); c.sync(); return; }
+      if (!s.nooks.every((v, i) => v === orderOf(m)[i])) { c.wrong('הצדפים לא מתאימים לחריצים. מהקטן אל הגדול, מימין לשמאל.'); s.nooks = Array(n).fill(-1); c.sync(); return; }
       s.open = true; c.sfx('unlock'); c.save(); c.sync(); c.sleep(700).then(() => { c.sfx('gold'); }); c.sleep(3000).then(() => finish(c)); } });
 }
 function finish(c) { if (c.solved('chest')) return; c.give('letter0', false); c.view(letter(() => { for (const i of SH[c.mode]) c.take('cshell' + i); c.solve('chest'); })); }
 // ---------- המדוזות ----------
 function jelly(c) {
   const s = c.st, n = JN[c.mode]; s.jelly ||= [];
-  near(c, { title: 'המדוזות הזוהרות', puzzle: 'jelly', ...c.h.pose.pool, status: () => `נאספו ${s.jelly.length} מתוך ${n}`, buttons: () => [3, 0, 5, 1, 6, 4, 2, 7].filter((i) => i < n).map((i) => ({ id: String(i), label: JELLY[i][0], on: s.jelly.includes(i), off: s.jelly.includes(i) })),
+  near(c, { title: 'המדוזות הזוהרות', puzzle: 'jelly', ...c.h.pose.lagoon, status: () => `נאספו ${s.jelly.length} מתוך ${n}`, buttons: () => [3, 0, 5, 1, 6, 4, 2, 7].filter((i) => i < n).map((i) => ({ id: String(i), label: JELLY[i][0], on: s.jelly.includes(i), off: s.jelly.includes(i) })),
     press(id) { const i = +id; if (s.jelly.includes(i)) return; s.jelly.push(i); c.sfx('chime'); c.tone(freq(70 + i * 2), 0.5, { vol: 0.1 }); c.save(); c.progress('jelly', `נאספו ${s.jelly.length} מתוך ${n}`); if (s.jelly.length >= n) c.sleep(1300).then(() => c.solve('jelly')); } });
 }
