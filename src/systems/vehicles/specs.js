@@ -5,6 +5,7 @@
 
 import { luxTypes } from './specs_lux.js';
 
+import { applyBodies } from './specs_body.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -517,6 +518,7 @@ const X3 = {
   },
 };
 Object.assign(T, X, W2, X3, luxTypes(P)); // luxTypes — דגמי היוקרה והעל (r6-luxury)
+applyBodies(T); // r9-cars: הגוף, החזית והאחור החדשים — מראה בלבד
 
 // ---- r4-gfx: צי טורבו (בקשת הבעלים: "משאיות עם הלוגו — זו ההצלחה של השחקן") — גופים קיימים, בצהוב ושחור של טורבו ועם הלוגו
 // (trim.js liveryBands / decals, השלטים באטלס של plates.js). אותן מידות ואותה פיזיקה של דגם הבסיס. מי שמציב אותם: growth/fleet.js
@@ -600,7 +602,7 @@ export const LAMP = {
 export const ALIAS = { van: 'minivan', hatchback: 'hatch', sports: 'sport', fire: 'firetruck', boat: 'motorboat', fishing: 'fishboat', oldtruck: 'oldpickup', truck_turbo: 'turbo_truck', tractor: 'semi',
   // תפקידי הסיפור (missions): הטנדר של זאב, הגרר, מכונית המרוץ, סירת המנוע, הקופה של שוקי
   pickup_old: 'oldpickup', tow_truck: 'tow', race_car: 'wedge', boat_motor: 'motorboat', shuki_coupe: 'sport' };
-for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = LAMP[k];
+for (const k of Object.keys(LAMP)) if (T[k] && T[k].ds) T[k].ds.lamp = T[k].ds.nu ? { ...LAMP[k], ...T[k].ds.lamp } : LAMP[k];
 T.turbo_citybus.ds.lamp = LAMP.bus;
 export const TYPES = Object.keys(T);
 export const PRIVATE_BASE = ['hatch', 'sedan', 'jeep', 'pickup', 'sport', 'wedge', 'comet', 'suv', 'minivan', 'luxury', 'ev', 'oldpickup'];

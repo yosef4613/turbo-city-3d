@@ -92,7 +92,7 @@ function makeClassifier(S, info, lod) {
     }
     // הפינה (15..17): אטם שחור דק מעל החלון, ועמודים / מסילת הגג
     if (i < 18) {
-      if (Z.any && i === 15 && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
+      if (Z.any && i === 15 && !(S.nu && S.nu.winTop && ym > S.nu.winTop + 0.03) && (inSide(d) || (kind === 'car' && inBlack(d)))) return { to: 'shell', a: GLOSS };
       if (livery === 'bus') return { to: 'shell', a: fixed(C.white) };
       if (kind === 'bus' && i >= 16) return { to: 'shell', a: paint }; // האוטובוס של טורבו: עמודים שחורים ושפת גג צהובה
       if (i >= 16 && d > S.k1 && (d < S.k2 || S.boxy) && roofCol !== paint) return { to: 'shell', a: roofCol };
@@ -152,7 +152,7 @@ function skin(S, info, B, lod, extraSt) {
     if (c.skip) return;
     const tgt = c.to === 'glass' ? B.glass : c.to === 'detail' ? B.detail : B.shell;
     let a = c.a || {};
-    if (fd && i0 >= 2 && i0 <= 15 && tgt !== B.detail && inDoor(d)) {
+    if (fd && i0 >= 2 && i0 <= (S.nu && S.nu.winTop ? 14 : 15) && tgt !== B.detail && inDoor(d)) {
       // מטמון של עותק עם g (הדלת) — בלי הקצאה לכל פאה
       let m = doorA.get(a); if (!m) { m = { ...a, g: 8 }; doorA.set(a, m); }
       a = m;
@@ -339,7 +339,7 @@ function lookData(S, info, door) {
   const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
-  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
+  const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab && !((info.ds.doors || 2) >= 4) ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
   return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: [[S.dA - L / 2, S.ra], [S.dB - L / 2, S.ra]], L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
 }
 

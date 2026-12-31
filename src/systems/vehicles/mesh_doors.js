@@ -95,7 +95,7 @@ export function finishDoors(S, info, B, nTrim, K) {
   if (!P) return;
   const sf = surf(S), h = S.L / 2, dm = info.d, list = P.list;
   const row = (d, i) => { const [a, b, t] = S.tableAt(d); return [a.pts[i][0] + (b.pts[i][0] - a.pts[i][0]) * t, a.pts[i][1] + (b.pts[i][1] - a.pts[i][1]) * t]; };
-  const onSide = (x, y, d) => d > P.front.c0 - 0.5 && d < S.L - 0.2 && y > P.y0 - 0.1 && y < row(d, 16)[1] - 0.004 && x > sf.sideX(d, y) - 0.03 && x < sf.sideX(d, y) + 0.05;
+  const onSide = (x, y, d) => d > P.front.c0 - 0.5 && d < S.L - 0.2 && y > P.y0 - 0.1 && y < row(d, S.nu && S.nu.winTop ? 15 : 16)[1] - 0.004 && x > sf.sideX(d, y) - 0.03 && x < sf.sideX(d, y) + 0.05;
   const far = (code, g) => g + 100 * code, own = (code) => code, all = () => true;
   const nD = B.detail.n;
   cutRange(B.shell, 0, nTrim.shell, list, h, onSide, own, 8);

@@ -5,6 +5,9 @@
 // ומהנתונים המדויקים של הדגמים שעוצבו ביד במשחק הישן (הטנדר של סבא — GVAN_DETAIL, מכוניות־העל — TC_SP05 / TC_SP06).
 // lampPlan(S, info, sf) → מספרים במטרים (x מהציר החוצה, y מהקרקע) — אותה תוכנית לכל רמות הפירוט (L0 / L1 / L2).
 
+import { curve } from './body.js';
+import { grillePlan } from './trim_face.js';
+
 // פנס ראשי לפי סגנון: xi — הקצה הפנימי (חלק מהרוחב W), h — הגובה (מ׳, מכונית), k — הקצה החיצוני: חלק מהרוחב של הגוף
 // באותו גובה (עטיפה סביב הפינה), c / r — פנסים עגולים: המרכזים (חלק מ-W) והרדיוס
 export const HEAD = {
@@ -55,13 +58,14 @@ export function lampPlan(S, info, sf) {
     const k = ov.hk || st.k;
     const x1 = ov.hx1 || Math.min(W / 2 - 0.035, Math.min(wAtF(yb), wAtF(yt)) * k);
     const x0 = Math.max(W * 0.14, ov.hx0 || Math.min(x1 - 0.22, st.xi * W));
-    P.head = { s: hs, yb, yt, x0, x1, h, bar: !!st.bar || !!ov.bar };
+    P.head = { s: hs, yb, yt, x0, x1, h, bar: !!st.bar || !!ov.bar, T: ov.hT, B: ov.hB }; // hT / hB — קו עליון ותחתון חופשיים [[u, חלק מהגובה], …]
   }
   // איתות קדמי: בקצה החיצוני של הפנס (סגנונות פס), מתחת לפנסים העגולים, או נקודה נפרדת (ov.ind: [x, y, r])
   P.indF = ov.ind ? { round: ov.ind } : null;
   // ---------------- הגריל ----------------
   const gr = ov.gr || ds.gr || 'wide';
-  if (gr !== 'none' && gr !== 'intakes') {
+  if (S.nu && ds.face) P.grille = grillePlan(S, info);
+  else if (gr !== 'none' && gr !== 'intakes') {
     const gwk = { wide: 0.98, big: 0.92, slit: 0.95, oval: 0.55, ribs: 1.0, vslits: 0.8, temple: 1 }[gr] || 0.9;
     const gw = ov.gw || Math.max(0.2, (P.head.x0 - 0.035) * gwk);
     const gy1 = ov.gy1 || Math.min(P.head.yt - 0.01, nose - 0.04);
@@ -94,11 +98,11 @@ export function lampPlan(S, info, sf) {
       const k = ov.tk || tt.k;
       const x1 = ov.tx1 || Math.min(W / 2 - 0.025, Math.min(wAtR(ty0), wAtR(ty1)) * k);
       const x0 = Math.max(0.12, ov.tx0 || Math.min(x1 - (ts === 'vert' ? 0.14 : 0.24), tt.xi * W));
-      P.tail = { s: ts, yb: ty0, yt: ty1, x0, x1, h, bar: (!!tt.bar && ov.bar !== 0) || !!ov.bar };
+      P.tail = { s: ts, yb: ty0, yt: ty1, x0, x1, h, bar: (!!tt.bar && ov.bar !== 0) || !!ov.bar, T: ov.tT, B: ov.tB };
     }
     // הלוחית האחורית: באמצע בין הפגוש לפנסים (מכונית), או במכסה / בדלת
     const ybR = S.section(Math.max(L - 0.12, S.dB + (L - S.dB) * 0.7)).yb;
-    P.plateR = ov.pr != null ? ov.pr : Math.max(ybR + 0.12, Math.min(P.tail.yb - 0.16, gc + (tail - gc) * (S.boxy ? 0.42 : 0.47)));
+    P.plateR = ov.pr != null ? ov.pr : Math.max(ybR + 0.12, Math.min(P.tail.yb - 0.16, gc + (tail - gc) * (S.nu ? 0.44 : S.boxy ? 0.42 : 0.47)));
   }
   P.plateF = ov.pf;
   P.fog = ov.fog !== 0;
@@ -109,6 +113,7 @@ export function lampPlan(S, info, sf) {
 export function headShape(H, u, v) {
   let yb = H.yb, yt = H.yt;
   const h = yt - yb;
+  if (H.T) return yb + h * (curve(H.B, u) * (1 - v) + curve(H.T, u) * v);
   if (H.s === 'slim' || H.s === 'line') { yb = yt - h * (0.55 + 0.45 * Math.pow(u, 0.8)); yt += 0.01 * u; }
   else if (H.s === 'wrap') { yb = yb + h * 0.22 * (1 - u); yt += 0.008 * u; }
   else if (H.s === 'rect') { yb = yb + h * 0.1 * (1 - u); }
@@ -116,6 +121,7 @@ export function headShape(H, u, v) {
 }
 export function tailShape(T, u, v) {
   const h = T.yt - T.yb;
+  if (T.T) return T.yb + h * (curve(T.B, u) * (1 - v) + curve(T.T, u) * v);
   if (T.s === 'L') { const k = u < 0.7 ? 0 : (u - 0.7) / 0.3; const yb = T.yb + h * 0.45 + (T.yb - 0.05 - (T.yb + h * 0.45)) * k; return yb + (T.yt - yb) * v; }
   if (T.s === 'line') { const yb = T.yb + h * 0.15 * (1 - u); return yb + (T.yt - yb) * v; }
   return T.yb + h * v;

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { lin, LG } from './geo.js';
 import { decalUV } from './plates.js';
 import { mkInfo } from './specs.js';
+import { makeShape, surf as surfOf } from './body.js';
 import { patch, sideQuad, backQuad, truckPlan, truckChassis, axlesOf, TK, SIDES } from './trim.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -92,7 +93,7 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
       }
       B.lights.cbox(xm + sx * 0.02, y1 + h1 * 0.32, zm - 0.062, 0.13, 0.03, 0.02, 0.006, { c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR });
     } else if (level === 1) { P.box(xm, (yt + yb) / 2 + 0.03, zm, 0.22, (yt - yb) * 0.92, 0.12, F.black); P.box(sx * (xb + 0.03), yt - 0.03, zm + 0.05, 0.2, 0.04, 0.04, F.black); }
-    else P.box(xm, (yt + yb) / 2 + 0.03, zm, 0.22, (yt - yb) * 0.9, 0.1, F.black);
+    else if (!cab.fire) P.box(xm, (yt + yb) / 2 + 0.03, zm, 0.22, (yt - yb) * 0.9, 0.1, F.black);
     // מדרגות לפני הגלגל: שקע כהה ושני מדרכים
     const a = 0.24, b = Sc.dA - Sc.ra - 0.045, y0 = Sc.gc + 0.07, y1 = Sc.r * 2 + 0.06;
     if (b - a > 0.25 && level < 2) {
@@ -126,6 +127,10 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
       for (const [d0, w, c] of [[win + 0.2, 0.2, cab.sleeper[0]], [win + 0.46, 0.07, cab.sleeper[1]]]) patch(T, (u, v) => sf.S(Math.min(L - 0.06, d0 + u * w + v * 0.24), lerp(y0, y1, v), sx), nu, nv, off, fixed(c), [sx, 0, 0]);
     }
   }
+  if (cab.fire && level < 2) { // כבאית: פגוש פלדה לבן ורחב
+    const e = sf.F(0, Sc.gc + 0.2), zb = e ? e[2] : -L / 2;
+    if (full) P.cbox(0, Sc.gc + 0.13, zb + 0.02, W * 1.0, 0.24, 0.2, 0.03, fixed('#eceeef'), { bot: fixed('#8d9296') }); else P.box(0, Sc.gc + 0.13, zb + 0.02, W, 0.24, 0.2, fixed('#eceeef'));
+  }
   if (!full) return;
   // פגוש תחתון כהה ופנסי ערפל
   for (const sx of SIDES) {
@@ -134,6 +139,11 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
   }
   // מגבים קצרים כבר ב-carTrim; כאן — פס כהה מתחת לשמשה עם סמל
   const yn = dm.nose - 0.03;
+  if (cab.fire) { // השלט "כבאות והצלה" מתחת לשמשה, ושני הבזקים בגריל
+    patch(B.lights, (u, v) => sf.F((u - 0.5) * 1.36, yn - 0.19 + v * 0.3), 6, 2, 0.012, SIGN, FW, (u, v) => decalUV('fire', 1 - u, v));
+    for (const sx of SIDES) { const p = sf.F(sx * W * 0.2, Sc.gc + 0.62); if (!p) continue; B.lights.cbox(p[0], Sc.gc + 0.62, p[2] - 0.03, 0.2, 0.07, 0.05, 0.014, { c: lin(sx < 0 ? '#a01010' : '#1030a8'), mr: [0, 0.1], g: sx < 0 ? LG.sirA : LG.sirB }); glows.push({ p: [p[0], Sc.gc + 0.62, p[2] - 0.08], n: FW, size: 0.45, g: sx < 0 ? LG.sirA : LG.sirB, col: sx < 0 ? '#ff1010' : '#1a50ff' }); }
+    return;
+  }
   patch(D, (u, v) => sf.F((u - 0.5) * W * 0.68, yn - 0.1 + v * 0.12), 8, 2, 0.008, M.black, FW);
   const e = sf.F(0, yn - 0.04); if (e) { D.cyl(0, yn - 0.04, e[2] - 0.016, 0.052, 0.046, 0.016, 'z', M.chrome, 14); D.cyl(0, yn - 0.04, e[2] - 0.026, 0.03, 0.03, 0.006, 'z', M.black, 12); }
 }
@@ -384,6 +394,35 @@ function cargoCar(P, type, x0, y0, zc, pitch, color, level, back, k = 1) { // k 
     if (level === 0) for (let k = 0; k < 5; k++) { const t = (k / 5) * Math.PI * 2, w = 0.32, v = (R, u) => at(s * (hw + 0.018), r + Math.sin(u) * R, d + Math.cos(u) * R); quad(v(r * 0.18, t - 0.6), v(r * 0.56, t - w * 0.5), v(r * 0.56, t + w * 0.5), v(r * 0.18, t + 0.6), F.dark, O); }
   }
 }
+// r9-cars: המכוניות על המוביל הן הדגמים האמיתיים — אותה צורה של body.js (makeShape), בפחות חתכים ובהצללה רציפה: קשתות גלגלים, שמשות,
+// עמודים ופנסים במקום של הדגם. L0 ו-L1; ברמה הרחוקה — הצללית הפשוטה (cargoCar)
+function realCar(P, type, y0, zc, color, level, k) {
+  const info = mkInfo(type), q = info.d, S = makeShape(q, info.ds, info.kind), L = q.L, body = fixed(color), low = { ...body, ao: 0.45 }, near = level === 0;
+  const J = near ? [4, 9, 11, 15, 18, 25] : [4, 11, 15, 18, 25], ra = S.ra;
+  const raw = near ? [0, 0.018, S.recF(q.nose) + 0.02, S.dA - ra, S.dA - ra * 0.6, S.dA, S.dA + ra * 0.6, S.dA + ra, S.k0, S.k1, (S.k1 + S.k2) / 2, S.k2, S.k3, S.dB - ra, S.dB, S.dB + ra, L - S.recR(S.topR) - 0.012, L - 0.018, L]
+    : [0, 0.08, S.dA, S.k0, S.k1, S.k2, S.k3, S.dB, L - 0.03];
+  const st = raw.sort((a, b) => a - b).filter((d, i, l) => d >= 0 && d <= L && (!i || d - l[i - 1] > 0.014 || d === L)), n = st.length, m = J.length;
+  const z = (d) => zc + (d - L / 2) * k, G = st.map((d) => { const p = S.section(d).pts; return J.map((j) => [p[j][0], p[j][1] + y0, z(d) + (S.shift ? S.shift(j, d, p[j][0], p[18][0]) : 0)]); });
+  const N = G.map((r, i) => r.map((_, j) => {
+    const a = G[Math.max(0, i - 1)][j], b = G[Math.min(n - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(m - 1, j + 1)], u = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w);
+    if (l < 1e-6) return i < n / 2 ? [0, 0, -1] : [0, 0, 1];
+    const s = (w[0] * Math.max(0.01, r[j][0]) + w[1] * (r[j][1] - y0 - q.gc - 0.2)) < 0 ? -1 : 1; return w.map((x) => (x * s) / l);
+  }));
+  for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < m; j++) {
+    const d = (st[i] + st[i + 1]) / 2, a = J[j], g = d > S.k0 && (d < S.k3 || S.boxy), win = a === 11 ? g && d < (S.boxy ? L - 0.3 : S.k3 - 0.02) : a === 18 && ((d > S.k0 && d < S.k1) || (!S.boxy && d > S.k2 && d < S.k3));
+    const mt = win ? F.glass : body, e = [G[i][j], G[i][j + 1], G[i + 1][j], G[i + 1][j + 1]], ne = [N[i][j], N[i][j + 1], N[i + 1][j], N[i + 1][j + 1]];
+    if (Math.hypot(e[0][0] - e[1][0], e[0][1] - e[1][1]) + Math.hypot(e[2][0] - e[3][0], e[2][1] - e[3][1]) < 1e-4) continue;
+    for (const s of SIDES) for (const o of s > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(s * e[o][0], e[o][1], e[o][2], s * ne[o][0], ne[o][1], ne[o][2], a === 4 && !(o & 1) ? low : mt);
+  }
+  const r = q.wd / 2, nw = 8, x0 = q.W / 2 - 0.012;
+  for (const d of [q.of, q.of + q.wb]) for (const s of SIDES) for (const [R, x, a] of near ? [[S.ra, x0 - 0.01, F.black], [r * 0.68, x0 + 0.004, F.hub]] : [[S.ra, x0 - 0.01, F.black]]) for (let t = 0; t < nw; t++) {
+    const at = (h) => [s * x, y0 + r + Math.sin((h / nw) * Math.PI * 2) * R, z(d) + Math.cos((h / nw) * Math.PI * 2) * R * k], c = [s * x, y0 + r, z(d)]; if (s > 0) P.tri(c, at(t + 1), at(t), a); else P.tri(c, at(t), at(t + 1), a);
+  }
+  if (!near) return;
+  const sf = surfOf(S), ht = q.nose - 0.05, rt = Math.min(q.tail, S.topR) - 0.03;
+  for (const s of SIDES) for (const [f, x1, x2, ya, yb, dz, a, w] of [[sf.F, 0.24, 0.4, ht - 0.12, ht, -0.02, F.lampW, [0, 0, -1]], [sf.R, 0.26, 0.42, rt - 0.14, rt, 0.02, F.lampR, [0, 0, 1]]]) patch(P, (u, v) => { const p = f(s * lerp(x1, x2, u) * q.W, lerp(ya, yb, v)); return p && [p[0], p[1] + y0, zc + (p[2] + dz) * k]; }, 1, 1, 0, a, w);
+}
 // הפריסה: הקומה התחתונה (מעל השלדה), העליונה (מעל הקבינה) והמכוניות — [דגם, קומה, מרכז z, צבע, הפוכה]
 function carrierPlan(info) {
   const p = truckPlan(info), L = info.d.L, a = p.z0 + 0.12, b = L / 2 - 0.12;
@@ -394,7 +433,7 @@ function carrierPlan(info) {
 }
 function carrierCars(info, P, level) {
   const q = carrierPlan(info);
-  for (const [t, up, z, c, back] of q.cars) cargoCar(P, t, 0, up ? q.hi + 0.02 : q.lo + 0.02, z, 0, c, level, back, up ? 1 : 0.965);
+  for (const [t, up, z, c, back] of q.cars) if (level < 2) realCar(P, t, up ? q.hi + 0.02 : q.lo + 0.02, z, c, level, up ? 1 : 0.965); else cargoCar(P, t, 0, up ? q.hi + 0.02 : q.lo + 0.02, z, 0, c, level, back, up ? 1 : 0.965);
 }
 export function carrierBody(info, B, glows, tailLight, cars) {
   const q = carrierPlan(info), { z0, z1, W, r, a, b, lo, hi } = q, D = B.detail, P = B.shell, len = b - a, zm = (a + b) / 2, ax = axlesOf(info);
@@ -407,7 +446,7 @@ export function carrierBody(info, B, glows, tailLight, cars) {
       P.cbox(sx * (W / 2 - 0.05), y - 0.05, c, 0.1, 0.17, l, 0.018, paint, { bot: paintD });
       D.cbox(sx * 0.7, y - 0.012, c, 0.56, 0.03, l - 0.04, 0.006, M.checker, { bot: M.checkerD });
       for (const e of SIDES) D.box(sx * 0.7 + e * 0.27, y + 0.015, c, 0.025, 0.05, l - 0.04, TK.aluD);
-      for (let k = 0, n = Math.round(l / 0.5); k < n; k++) D.box(sx * 0.7, y + 0.0045, za + 0.2 + (k * (l - 0.4)) / (n - 1), 0.36, 0.004, 0.13, M.void);
+      for (let k = 0, n = Math.round(l / 0.5); k < n; k++) { const zq = za + 0.2 + (k * (l - 0.4)) / (n - 1), xq = sx * 0.7, yq = y + 0.0065; D.quad([xq - 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq + 0.065], [xq + 0.18, yq, zq - 0.065], [xq - 0.18, yq, zq - 0.065], M.void); } // חור — רק הפאה שרואים
     }
     for (let k = 0, n = Math.max(3, Math.round(l / 1.35)); k <= n; k++) D.box(0, y - 0.07, lerp(za + 0.08, zb - 0.08, k / n), W - 0.2, 0.08, 0.08, TK.frame);
   };
