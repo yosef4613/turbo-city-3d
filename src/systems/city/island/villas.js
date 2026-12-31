@@ -527,6 +527,12 @@ function registerDock(v, d, boats) {
   for (const b of boats) addMooring(b);
 }
 
+/** וילה אחת עם החצר והמזח, לצילום (still.js) */
+export function oneVilla(g, plan, id) {
+  const p = new Pen(g), v = plan.lots.find((q) => q.id === id), L = villaLooks()[id], dk = plan.docks.find((d) => d.lot === id);
+  p.id = id; p.k = 0; p.at(lotFrame(v, L.flip)); MODELS[L.type](p, L); yard(p, v, L, !!dk, v.tip); if (dk) { p.at(lotFrame(v, 1)); dock(p, dockLine(v, dk), v.tip); }
+}
+
 /** ה-jobs של הווילות: אחד לכל ענף (וילות, חצרות, מזחים וסירות) */
 export function villaJobs({ env, plan, mats, ctx, draw }) {
   const looks = villaLooks(), docks = new Map(plan.docks.map((d) => [d.lot, d])), by = new Map(), boats = new Map();

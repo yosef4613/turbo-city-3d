@@ -66,12 +66,15 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     if (A) { const dx = B.x - A.x, dz = B.z - A.z; let t = ((x - A.x) * dx + (z - A.z) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(x - A.x - dx * t, z - A.z - dz * t) - 30); }
     return Math.max(0, d);
   };
+  let still = null; ctx.on('inside:exited', () => { const s = still; still = null; if (s) s.then((q) => q.dispose(), () => {}); });
   const api = {
     info: () => ({ near: near ? near.stats() : null, lots: pl.lots.length, docks: pl.docks.length, deck: D ? Math.round(D.at(D.L / 2).y * 10) / 10 : null, bridge: D ? Math.round(D.L) : 0 }),
     dist: distTo, plan: pl, deck: D, onIsland: (x, z) => palmDist(x, z) > 0,
     ramp: PALM_RAMP,
     light: () => (light ? light.api : null), hotelDoor: HOTEL_DOOR, // light: { on, angle, x, y, z, climb(), descend(), up }
     ready: () => !!(near && near.ready()),
+    // צילום של וילה כשהאי לא טעון (still.js): { objs, before, after } ל-render.bake; null — האי כבר כאן
+    async still(lot) { if (near) return null; still ||= import('./still.js').then((m) => m.createStill(env.mats, pl)); const objs = (await still).get(lot); let was = false; return { objs, before: () => { was = far && far.visible; if (far) far.visible = true; }, after: () => { if (far) far.visible = was; } }; },
   };
   const f0 = lm.frame, s0 = lm.step;
   let tick = 0;
