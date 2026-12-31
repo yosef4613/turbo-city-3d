@@ -2,7 +2,7 @@
 // הצפון נבנה רק כשמתקרבים (north/late.js, ?realidle): בטעינה — כלום, וההתנגשות והדקים כבר שם; קו הרקיע מהעיר זהה; נסיעה או קפיצה אליו — נבנה.
 // --shot=<קידומת> — תמונות של הרכס מהעיר, הכפר, האגם והראלי (להשוואה עם בנייה אחרת: --base מדלג על הבדיקות) · --q=high
 import { arg, ok, start } from '../safari/lib.mjs';
-const T = await start({ query: 'realidle' + (arg('q') ? `&rq=${arg('q')}` : ''), viewport: { width: 640, height: 360 } }), { E, page } = T, base = arg('base');
+const T = await start({ query: 'realidle', viewport: { width: 640, height: 360 } }), { E, page } = T, base = arg('base');
 const reg = () => E(() => (__TC3D.regions ? __TC3D.regions().north : null)), shot = async (n, cam) => { if (!arg('shot')) return; await E((c) => { __S.A('render').setCameraOverride(c); __S.draw(20); }, cam); await page.addStyleTag({ content: '#hud,#ui{display:none!important}' }).catch(() => {}); await page.screenshot({ path: `${arg('shot')}_${n}.png` }); };
 let r = await reg(); if (!base) ok('בטעינה: לא נבנה', r.state === 'none', r);
 if (!base) { const w = await E(() => { const C = __S.A('city'), i = C.north ? C.north() : null; return i && i.info ? i.info() : i; }).catch((e) => String(e)); ok('בטעינה: קופסאות ודקים', w && w.boxes > 200 && w.decks >= 3, w && { boxes: w.boxes, decks: w.decks }); }
