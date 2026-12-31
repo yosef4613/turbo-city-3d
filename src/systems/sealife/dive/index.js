@@ -41,6 +41,7 @@ export function createDive(ctx, store) {
   function spot() {
     const p = P().position(), vid = P().vehicle(); if (!p || S || P().puppetOn()) return null; if (P().crewed && P().crewed()) return null;
     const m = call('missions', 'active'); if (m && (m.scene || m.timeLeft != null || (m.target && Math.hypot(m.target.x - p.x, m.target.z - p.z) < 140) || /dive|boat|sea|wreck/.test(m.type || ''))) return null; // המשימה קורית כאן ועכשיו
+    if (vid && call('boats', 'helmPlace')) return null; // נגמר הדלק (F — סירת הגרירה) או עמדת הדלק: ה-F הזה קודם לצלילה
     if (vid) { const tm = call('vehicles', 'telemetry', vid); if (!tm || tm.kind !== 'boat' || Math.abs(p.kmh || 0) > 9 || depth(p.x, p.z) < 2.8 || (p.x > 812 && p.x < 945 && p.z > 1006 && p.z < 1226)) return null; // לא בין המזחים של המרינה
       return { from: 'boat', x: p.x + fx(p.heading + 1.57) * 3, z: p.z + fz(p.heading + 1.57) * 3, heading: p.heading + 1.2, vid }; }
     if (P().mode() !== 'foot' || p.x < 540 || p.x > 660 || p.z < 1770 || p.z > 2260 || p.y > 2.6) return null; // חוף האי, בצד של השונית
