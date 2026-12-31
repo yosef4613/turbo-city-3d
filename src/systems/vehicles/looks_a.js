@@ -10,13 +10,14 @@
 //          sh  [d, y]  קו הכתף: כנף, קו החלונות, צד תא המטען.
 //          fr  [y, נסיגה]  פרופיל החזית מלמטה עד nose; 0 = הנקודה הכי בולטת. ממנה והלאה הנסיגה רק גדלה, לשני הכיוונים.
 //          rr  [y, נסיגה]  פרופיל הזנב, אותו כלל.
+//          mid 1 — הצללה נקייה בקו האמצע של קצה החרטום והזנב (body.js · loft).
 //          dlo         המרחק מהחרטום שבו נגמר החלון הצדדי האחרון.
 //  side / front / rear / top — צורות על הפח: { lo: [נקודות], hi: [נקודות], m, n: [לאורך, לגובה], off, lod, one }
 //          side: [d, y] במטרים · top: [x, d] במטרים · front / rear: [x חלק מהרוחב, y חלק מהגובה (0 תחתית, 1 שפת המכסה / קו הזנב)]
 //          או טבעת / עיגול: { at: [x, y], r, r0, m }.  one: 1 — רק פעם אחת (באמצע), בלי שיקוף. lod — הרמה הרחוקה ביותר שבה זה מצויר (0–2).
 //          m: paint · gloss · black · trim · chrome · silver · grille · head · drl · tail · led · amber · glass · '#rrggbb'
 //  boot — מכסה תא המטען, משטח נפרד עם קו ציר (ברירת מחדל אוטומטית): d — הציר (מ' מהחרטום), w — חצי רוחב מאחור (חלק מהרוחב), y — השפה התחתונה
-//          (0–1), gate: 1 — דלת ארגז של טנדר (ציר למטה, בגובה y). נשמר ב-info.ds.boot, כדי שמי שמניע את המכסה ידע איפה הציר.
+//          (0–1), t — הראש של קווי הצד (0–1; למשל שפת הפנס התחתונה), gate: 1 — דלת ארגז של טנדר (ציר למטה, בגובה y). נשמר ב-info.ds.boot, כדי שמי שמניע את המכסה ידע איפה הציר.
 //  draw(h) — ציור מיוחד בקוד (קופסאות, מסילות, כנפיים): h = כל הכלים של trim.js ובנוסף z(d), put(kind, shape), lod.
 import { curve } from './body.js';
 import { lin, LG } from './geo.js';
@@ -81,11 +82,12 @@ export function drawA(S, info, B, lod, h) {
 // קווי מכסה תא המטען: ציר, שני צדדים ושפה תחתונה
 function bootLines(S, info, B, h, yR) {
   const q = info.ds.boot, { R, T, patch, fixed } = h, W = S.W, ink = fixed('#0b0c0e'), e = 0.004, w = q.w * W;
-  const strip = (f, n, want) => patch(B.shell, f, n, 1, 0.003, ink, want), y0 = yR(q.y), y1 = Math.min(S.topR, S.tail) - 0.015;
+  const strip = (f, n, want) => patch(B.shell, f, n, 1, 0.003, ink, want), y0 = yR(q.y), y1 = q.t != null ? yR(q.t) : Math.min(S.topR, S.tail) - 0.015;
   for (const s of [1, -1]) strip((u, v) => R(s * w + (v - 0.5) * 2 * e, y0 + (y1 - y0) * u), 4, RW);
   strip((u, v) => R((u - 0.5) * 2 * w, y0 + (v - 0.5) * 2 * e), 6, RW);
   if (q.gate) return;
-  const d1 = S.L - S.recR(S.topR) - 0.02, xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
+  let d1 = S.L - S.recR(S.topR) - 0.02; if (S.nu.mid) while (d1 > q.d && S.section(d1).pts[18][0] < w * 0.7) d1 -= 0.02; // לא נכנס אל קו האמצע בקצה הזנב
+  const xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
   strip((u, v) => T(q.d + (v - 0.5) * 2 * e, (u - 0.5) * 2 * xAt(q.d)), 6, UP);
   if (d1 > q.d + 0.05) for (const s of [1, -1]) strip((u, v) => { const d = q.d + (d1 - q.d) * u; return T(d, s * xAt(d) + (v - 0.5) * 2 * e); }, 5, UP);
 }

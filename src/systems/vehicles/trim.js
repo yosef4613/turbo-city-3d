@@ -1087,10 +1087,10 @@ export function lodTrim(S, info, B, glows, level) {
       const a = (u - 0.5) * 2, b = (v - 0.5) * 2, k = round ? 1.05 : 0.85;
       return F(sx * (x + a * k * r * (round ? Math.sqrt(1 - b * b / 2) : 1)), cy + b * k * r * (round ? Math.sqrt(1 - a * a / 2) : 1));
     }, round ? 3 : 1, round ? 3 : 1, S.nu ? 0.03 : round ? 0.022 : 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
-    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
+    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, S.nu && S.nu.mid ? 0.045 : round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
-      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);
+      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? 0.035 : 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];

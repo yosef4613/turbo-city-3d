@@ -478,6 +478,15 @@ export function loft(S, st, lod, emit) {
     for (let m = j; m <= k; m++) { const o = (s * M + m) * 3; for (const g2 of [gN, LOW, UPP]) { g2[o] = x; g2[o + 1] = y; g2[o + 2] = w; } }
     j = k;
   }
+  // r9-cars-a (nu.mid): קצה החרטום / הזנב — כל השורות מתכנסות שם לקו האמצע, ופאות זעירות הפוכות השאירו כתם כהה: נורמל משותף לשכנות
+  if (S.nu && S.nu.mid) for (let s = 0; s < nSt; s++) if (st[s] < S.zfL || st[s] > S.L - S.zrL) for (const gN of NN) for (let j = 0; j < M; j++) {
+    if (P[(s * M + j) * 2] > 0.03) continue;
+    let k = j, x = 0, y = 0, w = 0; while (k + 1 < M && P[(s * M + k + 1) * 2] <= 0.03 && Math.abs(P[(s * M + k + 1) * 2 + 1] - P[(s * M + j) * 2 + 1]) < 0.02) k++;
+    for (let m = j; m <= k; m++) { const o = (s * M + m) * 3; x += gN[o]; y += gN[o + 1]; w += gN[o + 2]; }
+    if (w * (st[s] - S.L / 2) <= 0) { x = 0; y = 0; w = st[s] - S.L / 2; } // הפוך לגמרי: פונה קדימה / אחורה
+    if (k > j || !x) for (let m = j; m <= k; m++) { const o = (s * M + m) * 3; for (const g2 of gN === NN[1] ? [gN, LOW, UPP] : [gN]) { g2[o] = x; g2[o + 1] = y; g2[o + 2] = w; } }
+    j = k;
+  }
   const nrm = (gN) => { for (let k = 0; k < nSt * M; k++) { const o = k * 3, l = Math.hypot(gN[o], gN[o + 1], gN[o + 2]); if (l > 1e-12) { gN[o] /= l; gN[o + 1] /= l; gN[o + 2] /= l; } } };
   for (const gN of NN) nrm(gN);
   nrm(LOW); nrm(UPP);
