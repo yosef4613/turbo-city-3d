@@ -143,7 +143,7 @@ export function* build(K, opt = {}) { // yield — נשימה בין חלק לח
   yield;
   // תא 1: מתקן + רכב מורם (קדימה מהמעבר — כדי שהכניסה לאולם תהיה פנויה) ומכונאי · תא 2: רכב עם מכסה פתוח ויוני · תא 3: קבלת רכב גרור
   const b1 = AX0 + bw * 0.5 + 0.3, b2 = AX0 + bw * 1.5, b3 = AX0 + bw * 2.5, bz = (AZ0 + AZB) / 2 + 0.3, lz = 3.9;
-  if (!opt.noLift) K.lift(b1, lz, 0, '#2f6fb0', 1.6, 22, 'oldpickup'); K.stain(b1, lz + 0.6, 0.9, 0.4); K.stain(b1 - 1.2, 8.8, 0.7, 0.35);
+  if (!opt.noLift) K.lift(b1, lz, 0, '#2f6fb0', 1.6, 22, 'pickup_old'); K.stain(b1, lz + 0.6, 0.9, 0.4); K.stain(b1 - 1.2, 8.8, 0.7, 0.35);
   K.mechanic(b1 + 0.9, lz + 3.0, 2.6, '#2d5f8a'); Q.trolley(K, 14.15, 9.75, -HP); 
   K.car(b2, bz, 0, '#f5b700', { hood: true, type: 'hatch' });
   K.mechanic(b2, bz - 3.0, 0, '#3f5a78');

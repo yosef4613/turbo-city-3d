@@ -72,7 +72,7 @@ function insideTex() {
     for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { g.fillStyle = cs[(i * 2 + r) % 5]; const hh = 14 + ((i * 7 + r * 5) % 10); g.fillRect(274 + i * 17, 128 + r * 36 - hh, 12, hh); }
     // הטנדר הכחול של סבא: הדגם האמיתי, באור המנורה
     const V = (x, y, z) => { const q = 5.2 / (5.2 + z); return [w / 2 + x * q * 111, 153 + (2.37 - y) * q * 111, q]; };
-    carShade(g, V, [0.1, 0, 2.7], 1.7, 4.4, 0.7); paintCar(g, 'oldpickup', '#2f6fb0', V, { at: [0.1, 0, 2.7], yaw: 0.3, eye: [0, 2.37, -5.2], warm: [1.05, 0.82, 0.55], dim: 0.8 });
+    carShade(g, V, [0.1, 0, 2.7], 1.7, 4.4, 0.7); paintCar(g, 'pickup_old', '#2f6fb0', V, { at: [0.1, 0, 2.7], yaw: 0.3, eye: [0, 2.37, -5.2], warm: [1.05, 0.82, 0.55], dim: 0.8 });
     // מנורה
     g.strokeStyle = '#1b1510'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, 62); g.stroke();
     g.fillStyle = '#24402f'; g.beginPath(); g.moveTo(w / 2 - 26, 82); g.lineTo(w / 2 + 26, 82); g.lineTo(w / 2 + 8, 60); g.lineTo(w / 2 - 8, 60); g.fill();

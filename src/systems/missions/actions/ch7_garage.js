@@ -509,7 +509,7 @@ function solidPosts(E, W, q, h, y) {
 // המתקן שהורכב, עם הטנדר של זאב. כשהטנדר נעלם (יוסף התרחק) — המתקן של העולם חוזר מיד, ולא נשארות זרועות ריקות באוויר
 let LIFT = null; // ההחלפה למתקן הקבוע: גם מיד כשהמשימה הושלמה (WORLD), כדי ששמירה, טעינה והליכה בתא יפגשו מתקן אחד
 function standLift(W, E, b, q, h, y) {
-  const vid = (W.mem.old = W.car('oldpickup', { x: q.x, z: q.z, heading: h }, { plain: true, color: 0x2f6fb0 })); solidPosts(E, W, q, h, y); raise(W, E, vid, b.arms);
+  const vid = (W.mem.old = W.car('pickup_old', { x: q.x, z: q.z, heading: h }, { plain: true, color: 0x2f6fb0 })); solidPosts(E, W, q, h, y); raise(W, E, vid, b.arms);
   if (!vid) return; const swap = () => { if (LIFT !== swap) return; LIFT = null; off(); if (W.mem.postsOff) W.mem.postsOff(); disposeTree(b.group); quiet(() => E.api('growth').holdLift(false)); };
   LIFT = swap; swap.car = () => W.drop(vid); W.onDispose(() => { if (LIFT === swap) LIFT = null; }); const off = W.frame(() => { if (!V(E).get(vid)) swap(); });
 }

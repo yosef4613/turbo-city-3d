@@ -138,7 +138,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;
-  for (const t of FLEET) kindFor(t); // הצי של טורבו — הסוגים חייבים להירשם לפני finish; הרכבים עצמם מגיעים עם שלבי המוסך
+  for (const t of [...FLEET, 'pickup_old']) kindFor(t); // הצי של טורבו והטנדר של זאב — הסוגים חייבים להירשם לפני finish; הרכבים עצמם מגיעים עם שלבי המוסך
   set.spare = 1500;
   // (r9-depots) הנגררים שמאחורי ראשי התורן בחניון המשאיות: תפאורה עם אותן רמות פירוט, צבע הארגז מהמופע
   for (const q of (world.spawns && world.spawns.trailers) || []) {
