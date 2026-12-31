@@ -345,7 +345,7 @@ export function makeShape(dm, ds, kind) {
     const ycen = Math.max(yc, yTop1 - 0.06);
     for (let k = 0; k < 7; k++) {
       const u = UU[k];
-      pts[19 + k] = [P2[0] * (1 - u), yTop1 + (ycen - yTop1) * (nu && d < k0 && nu.ridge ? smooth(nu.ridge, nu.ridge + 0.34, u) : 1 - (1 - u) * (1 - u))];
+      pts[19 + k] = [P2[0] * (1 - u), yTop1 + (ycen - yTop1) * (nu && d < k0 && nu.ridge ? smooth(nu.ridge, nu.ridge + (nu.ridgeW || 0.34), u) : 1 - (1 - u) * (1 - u))];
     }
     pts[25][0] = 0;
     // החזית והאחור: חיתוך הגובה לפי הנסיגה, ואז עיגול במבט מלמעלה — לפי הגובה
@@ -528,7 +528,8 @@ export function loft(S, st, lod, emit) {
   // עוצמת הקו: מלאה לאורך הצד, דועכת אל החרטום והזנב
   const crease = new Map();
   if (S.isCar) for (const r of CREASE) { const j = idx.indexOf(r); if (j > 0) crease.set(j, true); }
-  const cK = (s) => smooth(S.zfL * 0.1, S.zfL * 0.6, st[s]) * smooth(S.zrL * 0.1, S.zrL * 0.6, S.L - st[s]);
+  const cKn = S.nu && S.nu.crease != null ? S.nu.crease : 1; // crease — חדות קווי הצד (0 — עגול לגמרי)
+  const cK = (s) => cKn * smooth(S.zfL * 0.1, S.zfL * 0.6, st[s]) * smooth(S.zrL * 0.1, S.zrL * 0.6, S.L - st[s]);
   for (const j of crease.keys()) for (let s = 0; s < nSt; s++) {
     const k = cK(s), o = (s * M + j) * 3, gN = NN[1];
     for (const H of [LOW, UPP]) {

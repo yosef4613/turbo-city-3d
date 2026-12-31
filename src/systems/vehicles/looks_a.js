@@ -33,10 +33,11 @@ import { CITY_A } from './looks_a_city.js';
 import { SEDAN_A } from './looks_a_sedan.js';
 import { CAB_A } from './looks_a_cab.js';
 import { WAGON_A } from './looks_a_wagon.js';
+import { OWN_A } from './looks_a_own.js';
 import { MPV_A } from './looks_a_mpv.js';
 import { PICK_A } from './looks_a_pick.js';
 
-export const LOOKS_A = { ...CITY_A, ...SEDAN_A, ...CAB_A, ...WAGON_A, ...MPV_A, ...PICK_A };
+export const LOOKS_A = { ...CITY_A, ...SEDAN_A, ...CAB_A, ...WAGON_A, ...OWN_A, ...MPV_A, ...PICK_A };
 
 const lerp = (a, b, t) => a + (b - a) * t, r3 = (x) => Math.round(x * 1000) / 1000;
 // בקבצי הדגמים פס הגריל / פס האור נקרא rib; ב-trim_face.js וב-lamps.js שמו bar
@@ -85,7 +86,7 @@ export function drawA(S, info, B, lod, h) {
     }
   };
   for (const k of ['side', 'front', 'rear', 'top']) for (const q of a[k] || []) put(k, q);
-  if (!lod && info.ds.boot) bootLines(S, info, B, h, yR);
+  if (!lod && info.ds.boot && !(info.ds.own && info.ds.own.seams)) bootLines(S, info, B, h, yR);
   if (S.gap && lod) { const g = S.gap, y0 = S.yb(g[0]) + 0.02, y1 = S.ySh(g[0]) - 0.01; put('side', { lo: [[g[0], y0], [g[1] + 0.01, y0]], hi: [[g[0], y1], [g[1] + 0.01, y1]], m: '#060708', n: [1, 1], lod: 2, off: 0.022 }); } // החריץ שבין הקבינה לארגז, מרחוק
   if (a.draw) a.draw({ ...h, S, info, B, lod, put, W, L: S.L, z: (d) => d - S.L / 2, yF, yR, lin, LG, lerp, FW, RW, UP });
 }

@@ -203,7 +203,7 @@ export function finishTrunk(S, info, B, K) {
     }
     if (H) { for (const [d, n] of [[H.d0, -1], [H.d1, 1]]) if (d > dW + 0.02 && d < inn - 0.02) face(D, [s * H.x, fl, z(d)], [s * q.xb, fl, z(d)], [s * q.xb, H.y, z(d)], [s * H.x, H.y, z(d)], shadeOf(wall, 0.9), [0, 0, n]); }
     // מהדופן עד הציפוי של התא (רכב "קופסה": התא והנוסעים — חלל אחד)
-    if (q.side != null) { const o = S.W / 2 - 0.07; face(D, [s * q.xb, top, z(dW)], [s * q.xb, top, z(inn)], [s * o, top, z(inn)], [s * o, top, z(dW)], wall, [0, 1, 0]); }
+    if (q.side != null) { const o = (d) => Math.max(q.xb, Math.min(S.W / 2 - 0.07, surf(S).sideX(d, top) - 0.03)); face(D, [s * q.xb, top, z(dW)], [s * q.xb, top, z(inn)], [s * o(inn), top, z(inn)], [s * o(dW), top, z(dW)], wall, [0, 1, 0]); } // לא מעבר לפח, כשהזנב צר
   }
   const mid = (dW + inn) / 2;
   for (const [a, b] of [[dW, mid], [mid, inn]]) face(D, [-q.xb, fl, z(a)], [q.xb, fl, z(a)], [q.xb, fl, z(b)], [-q.xb, fl, z(b)], shadeOf(floorA, ao((a + b) / 2)), [0, 1, 0]);
