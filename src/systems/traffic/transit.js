@@ -829,6 +829,8 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   yield; try { wakes = createWakes(group); } catch (e) { ctx.warn('השובל לא נבנה: ' + e.message); }
 
   // ---------- הנמל (systems/port): פנקס המכולות, הגוררים, מנופי החצר, משאיות הכביש והרכבת ----------
+  // אונייה עד 200 מ' מהשחקן — הצי כל צעד שני; אחרת כל חמישי (12 בשנייה), והציור ממשיך אותן לפי המהירות (r8-light)
+  const shipNear = () => { for (const sh of PORT.fleet || []) if ((sh.x - focus.x) ** 2 + (sh.z - focus.z) ** 2 < 200 * 200) return true; return false; };
   let port = null, fleetN = 23, fleetT = 0; // fleetN 23 (הקצב הנמוך ביותר פחות 1) — הצעד הראשון מחשב מיד איזו אונייה ברציף
   const portFail = (e) => { ctx.warn('הנמל: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); port = null; };
   yield; try { port = createPort(E, group, trains2 ? trains2.freight : null); } catch (e) { portFail(e); }
@@ -844,7 +846,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
       // הצי: צעד אחד מכל 2 ליד הנמל, ומכל 24 מעל 750 מ'. הציור ממשיך את האוניות לפי המהירות (fleetN).
       // כל צעד — רק כשהשחקן על המעבורת או בסירה (האונייה היא קיר שזז)
       fleetN++; fleetT += dt;
-      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 750 * 750 ? 24 : 2) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
+      const f2 = (focus.x - 950) ** 2 + (focus.z - 2750) ** 2; if (fleetN >= (f2 > 750 * 750 ? 24 : fleetN >= 2 && shipNear() ? 2 : 5) || PORT.ferry || pb.on) { fleet.update(fleetT, f2 > 750 * 750); fleetN = 0; fleetT = 0; }
       if (port) { try { port.update(dt, focus); } catch (e) { portFail(e); } }
     },
     frame(alpha, real) {
@@ -906,7 +908,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         const R = r + sh.L / 2; if (Math.abs(sh.x - x) > R || Math.abs(sh.z - z) > R) continue;
         const e = sh.near || (sh.near = { x: 0, z: 0, heading: 0, len: sh.L, w: sh.obj.userData.info.B, v: 0 });
         const v = (ph.astern ? -1 : 1) * (sh.vs || 0), go = v * fleetT; // הצי מתקדם פעם בכמה צעדים כשהוא רחוק
-        e.x = sh.x + Math.sin(sh.h) * go; e.z = sh.z - Math.cos(sh.h) * go; e.heading = sh.h; e.v = v; out.push(e);
+        e.kind = sh.kind; e.x = sh.x + Math.sin(sh.h) * go; e.z = sh.z - Math.cos(sh.h) * go; e.heading = sh.h; e.v = v; out.push(e);
       }
       return out;
     },

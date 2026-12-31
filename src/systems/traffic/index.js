@@ -17,6 +17,8 @@ import { createFire } from './fire.js';
 import { createFarCars } from './farcars.js';
 import { takePrebuilt } from '../../core/prebuild.js';
 import { takeEarly } from '../../core/early.js';
+import { cached } from '../../core/boot_cache.js';
+import { primeTrainAtlas } from './train_mesh.js';
 import { sliced, breathe } from '../../shared/slice.js';
 
 const DEF_CFG = {
@@ -41,7 +43,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const SIREN_TYPES = new Set(['police', 'ambulance', 'firetruck', 'turbo_ambulance']); // r4-gfx-inside2: הצי של טורבו
 // דרגות עדכון לפי מרחק מהשחקן (מהירות שלב 3; r6-cpu: 60/15/4Hz): עד near — כל צעד; עד mid — כל midK צעדים;
 // מעבר — כל far (באיכות נמוכה farLow). בין העדכונים הרכב נוסע בפקודות האחרונות (הפיזיקה של vehicles רצה בכל צעד)
-const TIER = { near: 80, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };
+const TIER = { near: 80, out: 45, mid: 170, hyst: 10, midK: 4, far: 15, farLow: 15 };
 
 export default function create() {
   let ctx = null;
@@ -370,7 +372,7 @@ export default function create() {
   function addObstacle(ref, x, z, h, v, len, w, cache) {
     if (cache && cache.n >= 0 && Math.abs(cache.x - x) + Math.abs(cache.z - z) < 0.15 && Math.abs(v) < 0.2) {
       const E = cache.ents;
-      for (let k = 0; k < cache.n; k += 5) pushPseudo(ref, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], 0, 0);
+      for (let k = 0; k < cache.n; k += 6) pushPseudo(ref, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], 0, 0);
       return;
     }
     // המטמון (רכב חונה): רשימה שטוחה [נתיב, s, d, אורך, רוחב …] שנשמרת בין הצעדים — בלי מערכים חדשים
@@ -418,7 +420,7 @@ export default function create() {
           const wL = w * ac + len * as, lL = len * ac + w * as;
           if (Math.abs(po.d) > (gi ? 1.0 : 1.35) + wL / 2) continue; // (בצומת — רק מי שבאמת במסלול)
           pushPseudo(ref, ln, po.s, po.d, lL, wL, v, v * c);
-          if (ents) { ents[n] = ln; ents[n + 1] = po.s; ents[n + 2] = po.d; ents[n + 3] = lL; ents[n + 4] = wL; n += 5; }
+          if (ents) { ents[n] = ln; ents[n + 1] = po.s; ents[n + 2] = po.d; ents[n + 3] = lL; ents[n + 4] = wL; ents[n + 5] = c; n += 6; }
         }
       }
     }
@@ -533,9 +535,16 @@ export default function create() {
       policeCars.push(pc);
     }
   }
-  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => addObstacle(ref, x, z, h, v, len, w, cache);
+  // מכשול נוסע שמעל 90 מ' מהשחקן: נמדד 10 פעמים בשנייה (vehicles מחשב רכבים כאלה באותו קצב), ובין לבין — אותן רשומות. true — טופל
+  let obN = 0;
+  function farObstacle(ref, o, v) {
+    if (!o || !(o.n >= 0) || (stepNo + obN++) % 6 === 0 || (o.x - focus.x) ** 2 + (o.z - focus.z) ** 2 < 8100) return false;
+    const E = o.ents; for (let k = 0; k < o.n; k += 6) pushPseudo(ref, E[k], E[k + 1], E[k + 2], E[k + 3], E[k + 4], v, v * E[k + 5]);
+    return true;
+  }
+  const portObstacle = (ref, x, z, h, v, len, w, cache = null) => { if (!cache || (cache.x - x) ** 2 + (cache.z - z) ** 2 > 16 || !farObstacle(ref, cache, v)) addObstacle(ref, x, z, h, v, len, w, cache); };
   function buildObstacles() {
-    clearPseudos();
+    clearPseudos(); obN = 0;
     if (transit && transit.port) transit.port.obstacles(portObstacle); // גוררי הנמל שחוצים את רחוב הרציף, ונגררים של משאיות (systems/port/trailer.js)
     if (!focus.ok || focus.mode === 'view') return;
     if (FV.on && FV.alt > 6) { /* r5-fly: השחקן באוויר — לא מכשול בכביש (הרכבים מתחתיו עצרו וצפרו) */ } else if (focus.mode === 'drive' && focus.vid) {
@@ -574,8 +583,10 @@ export default function create() {
     const Vo = V();
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
+      if (farObstacle(o.id, o, o.v || 0)) continue;
       const g = Vo.getInto ? Vo.getInto(o.id, _g) : Vo.get(o.id);
-      if (!g) continue;
+      if (!g) { o.n = -1; continue; }
+      o.v = g.speed;
       addObstacle(o.id, g.x, g.z, g.heading, g.speed, o.len, o.w, o);
     }
   }
@@ -820,6 +831,7 @@ export default function create() {
     const R = ctx.api('render');
     return !!(R && R.quality && R.quality() === 'low');
   }
+  const VC = { on: false, x: 0, z: 0 }; // כיוון המבט, במישור הרחוב
   function update(dt) {
     if (!net) return;
     const t0 = performance.now();
@@ -843,6 +855,7 @@ export default function create() {
     //    הפקודות האחרונות (setControls) נשארות ב-vehicles, ו-s/x/z מתקדמים בקירוב לפי המהירות (לרכבים שמאחור).
     //    דטרמיניסטי: לפי stepNo + id והמרחק מהשחקן.
     const farK = lowQ() ? TIER.farLow : TIER.far;
+    { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; VC.on = false; if (c && c.matrixWorld) { const e = c.matrixWorld.elements, l = Math.sqrt(e[8] * e[8] + e[10] * e[10]); if (l > 0.3) { VC.on = true; VC.x = -e[8] / l; VC.z = -e[10] / l; } } }
     for (let i = agents.length - 1; i >= 0; i--) {
       const a = agents[i];
       a.udt += dt;
@@ -851,7 +864,8 @@ export default function create() {
       let k = 1;
       if ((a.owner === 'traffic' || a.owner === 'port') && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && a.lostT === 0) {
         const hn = a.tierK === 1 ? TIER.hyst : -TIER.hyst, hm = a.tierK <= TIER.midK ? TIER.hyst : -TIER.hyst;
-        const n = TIER.near + hn, m = TIER.mid + hm;
+        const out = VC.on && dx * VC.x + dz * VC.z < 0.34 * Math.sqrt(d2); // מחוץ לתמונה: מ-45 מ'
+        const n = (out ? TIER.out : TIER.near) + hn, m = TIER.mid + hm;
         k = d2 < n * n ? 1 : d2 < m * m ? TIER.midK : farK;
       }
       a.tierK = k;
@@ -926,6 +940,8 @@ export default function create() {
         }
       }
       drv.control(a, Vv);
+      // רכב תנועה שנוסע רגיל — מותר לחשב בקצב נמוך כשהוא רחוק (vehicles: easy). עוקף, נסוג, נדחף או מפנה דרך — לא
+      if (Vv.easy && cadence(a, 30)) Vv.easy(a.vid, (a.owner === 'traffic' || a.owner === 'port' || a.owner === 'bus') && !SIREN_TYPES.has(a.type) && !a.overtake && !(a.revT > 0) && !(a.shakenT > 0) && !(a.yieldT > 0) && !(a.pushT2 > 0) && a.lostT === 0);
       // הרכב של השחקן עומד באלכסון בפינה, מולי, ואנחנו מחכים זה לזה: אחרי 5 שנ' נצמד ימינה ועובר לידו אם יש מקום (drive: sqzT).
       // בלי זה הנהג צפר ועמד לנצח (רכב שחוסם אותו השחקן לא נעלם מול העיניים)
       // וגם כשהוא עומד מיד אחרי צומת, ואנחנו לפניו: "אין מקום ביציאה" (space) — המתנה בלי סוף (pc2: 45 שנ' בסמטאות ליד המוסך)
@@ -1257,6 +1273,7 @@ export default function create() {
       // השורות עוד לא מוכנות (מחשב עמוס) — לא עומדים ומחכים: הצי עולה בלי הלוגואים, ו-fleet.preload מחכה להן ב-prewarm
       const finals = rowsP ? await Promise.race([rowsP, new Promise((r) => { setTimeout(r, 30, null); })]) : null;
       farCars = createFarCars({ ctx, root, isSiren: (t) => SIREN_TYPES.has(t) });
+      primeTrainAtlas(await cached('train.atlas'));
       transit = await sliced(createTransitSteps({ ctx, cfg, net, world, root, drv, spawnAt, dropAgent, nearestLane, clearAt, dijkstra, adopt: (vid, type, lane, s, opts) => newAgent(vid, type, specOf(type) || FALLBACK_DIMS, lane, s, opts), agents, byVid, visible, now: () => simT, idm, far: farCars, co: co_, field: airport.hasField(world) }));
       await breathe();
       transit = airport.withAirport(transit, { ctx, world, root, pre: preFleet, finals, rowsP, co: co_ }); // שדה התעופה החי (סבב 3)

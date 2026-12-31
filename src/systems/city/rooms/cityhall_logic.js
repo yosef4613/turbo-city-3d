@@ -279,6 +279,7 @@ const sharp = (P) => P.some((p, i) => { const a = P[(i + P.length - 1) % P.lengt
 function* cityBoxes(world, cell, tol) {
   const byBlock = new Map(), loose = [], boxes = [];
   for (const b of world.buildings) {
+    if (b.north) continue; // הצפון (r8-north) — מחוץ לשולחן הדגם
     if (b.style === 'lighthouse') continue;
     if (b.block == null) loose.push(b); else { if (!byBlock.has(b.block)) byBlock.set(b.block, []); byBlock.get(b.block).push(b); }
   }
@@ -364,6 +365,7 @@ export function* cityModelSteps(world) {
   yield;
   part = 'roads';
   for (const e of world.roads.edges) {
+    if (e.north) continue;
     const w = e.cls === 'highway' ? 0.055 : e.cls === 'avenue' ? 0.042 : e.cls === 'street' && e.bridge ? 0.03 : 0;
     if (w) ribbon(simplifyLine(e.pts, 9), w, e.bridge ? 0.03 : 0.022, C.road);
   }

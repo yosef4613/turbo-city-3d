@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { GW, GH, drawGoods } from './goods.js';
 import { TYPE_COUNT } from './types.js';
 import { drain } from '../../../shared/slice.js';
+import { keepCached } from '../../../core/boot_cache.js';
 
 export const buildGoodsTex = () => drain(goodsTexSteps());
 // שכבה בכל פעם: city מקדים את זה בזמן ההמתנה לכבישים (core/early.js)
-export function* goodsTexSteps() {
-  const n = TYPE_COUNT * 2, D = new Uint8Array(GW * GH * 4 * n);
+export function* goodsTexSteps(old = null) {
+  const n = TYPE_COUNT * 2, size = GW * GH * 4 * n;
+  if (old && old.length === size) return texOf(old, n); // הפיקסלים מהפתיחה הקודמת (core/boot_cache.js)
+  const D = new Uint8Array(size);
   const c = document.createElement('canvas'); c.width = GW; c.height = GH;
   const g = c.getContext('2d', { willReadFrequently: true });
   for (let i = 0; i < n; i++) {
@@ -22,6 +25,10 @@ export function* goodsTexSteps() {
     D.set(d, i * GW * GH * 4);
     yield;
   }
+  keepCached('city.goods', D);
+  return texOf(D, n);
+}
+function texOf(D, n) {
   const t = new THREE.DataArrayTexture(D, GW, GH, n);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.colorSpace = THREE.SRGBColorSpace;

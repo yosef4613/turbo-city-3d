@@ -27,7 +27,7 @@ import { paintRow, loadLogos, logosLoaded } from './livery_q.js';
 import { canvas as makeCanvas } from '../../../../quarry/brands/rects.js';
 import { loadRows } from './fleet_rows.js';
 import { createPatcher } from './tex_patch.js';
-import { setFast } from './logo_decode.js';
+import { setFast, setBusy, drivingFast } from './logo_decode.js';
 import { paintTurboRow } from './turbo_livery.js';
 
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
@@ -117,7 +117,7 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   group.name = 'airport-fleet';
   root.add(group);
   const test = !!(ctx && (ctx.sync ?? ctx.test)); // ?test&budget — כמו במשחק
-  const born = performance.now(); let since = 0;
+  const born = performance.now(); let since = 0; if (ctx && ctx.api) setBusy(drivingFast(ctx));
   // 5 שנ׳ אחרי שהמשחק התחיל (לא אחרי הבנייה: במחשב חלש הן עוברות עוד במסך הטעינה)
   const playing = () => { const E = ctx && ctx.engine, t = performance.now(); if (!E || E.ready === undefined) return t - born > 5000; if (!E.ready) return false; if (!since) since = t; return t - since > 5000; };
   let frameNo = 0;

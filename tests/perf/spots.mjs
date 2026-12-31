@@ -9,7 +9,7 @@ import fs from 'node:fs';
 const [mode, ...a] = process.argv.slice(2);
 const arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 // [x, z, heading]: ברגל, במקום שרואים ממנו את מה שבודקים. home — הדלת של הבית הנוכחי
-const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
+const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], funroad: [905, 1486, -1.57], funpark: [868, 1478, -0.6], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
 const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5] }; // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
 const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
 if (mode === 'run') {

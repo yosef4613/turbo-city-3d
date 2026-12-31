@@ -574,7 +574,7 @@ export function createEngine(ctx, story, acts) {
     emit: (type, e) => ctx.emit(type, e),
     scene: (spec, lines, o = {}) => scenes.play(M, spec, lines, o),
     camPath: (points, o) => scenes.camPath(points, o),
-    busy: (m) => comms.busy(m.id),
+    busy: (m) => comms.busy(m.id), inScene: () => !!npcConv || scenes.active(),
     // שורות דרך של ch1_road.js: מתפזרות כמו say של השלב, נקטעות במכה, ונזרקות בהגעה
     roadSay: (m, g) => { const group = asGroup(g); if (group && M === m) comms.playTravel(group, { ...travelOf(m), owner: m.id, noRing: g.noRing }); },
     voiceDur: (id) => (acts.voiceDur || {})[id],
@@ -1755,9 +1755,9 @@ export function createEngine(ctx, story, acts) {
     if (!M || !M.step || M.introWait) return comms.skip();
     const s = M.step;
     const H = HANDLERS[s.type] || {};
-    if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact && H.interact(M, s, M.st, E)) return true;
+    if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact && H.interact(M, s, M.st, E)) { late.acted = true; return true; }
     if (s.interact && H.manual && H.manual(M, s, M.st, E, s.trigger)) return true;
-    if (s.type === 'talk' || comms.busy(M.id)) return comms.skip();
+    if (s.type === 'talk' || comms.busy(M.id)) { if (s.type === 'talk') late.dead = true; else late.acted = true; return comms.skip(); }
     return askNear();
   }
   // F ליד דמות של הסיפור באמצע שלב: היא אומרת מה עושים עכשיו, ולא שותקת (r8-clear)
@@ -1817,6 +1817,7 @@ export function createEngine(ctx, story, acts) {
     scenes.tick(dt); // לפני F: הסצנה קוראת את F בעצמה
     try {
       if (gPressed) pressG();
+      lateMark();
       if (ctx.input.pressed('action') && pressE()) ctx.input.consume('action');
       guard.tick(dt);
       if (M) {
@@ -1829,6 +1830,7 @@ export function createEngine(ctx, story, acts) {
         if (askErr) { const err = askErr; askErr = null; throw err; }
         if (testBreak > 0) { testBreak--; throw new Error('בדיקה: שלב שבור'); }
         tickMission(dt);
+        lateHold(dt);
       }
     } catch (err) { stepCrash(err); }
     // כל חלק לבד (part): שגיאה באחד לא עוצרת את השאר, ובוודאי לא מעבירה את כל המשימות לגיבוי (core/systems.js: שגיאה אחת ב-update = גיבוי לתמיד)
@@ -1996,6 +1998,26 @@ export function createEngine(ctx, story, acts) {
   }
   function roleOf(m, vid) { for (const [r, v] of Object.entries(m.vehicles || {})) if (v === vid) return r; return null; }
 
+  // "F — החזק: …" כשהמקש כבר לחוץ (לחצו בזמן שמרכיבים את המנוף, או בדרך למקום): הלחיצה כבר עברה, ולכן שום דבר לא זז עד
+  // ששחררו ולחצו שוב. כאן, במקום אחד לכל הפעולות והעבודות: רבע שנייה של החזקה מול ההוראה = לחיצה. פעם אחת לכל הוראה עד שמשחררים.
+  // dead — ה-F הזה שייך לשיחה או לתפריט (פתח, קידם שורה, סגר): הוא לא מתחיל פעולה. acted — הוא כבר עשה פעולה אחת: את הבאה
+  // רואים 0.6 שנ' לפני שהיא מתחילה. פעולה שדורשת לשחרר בזמן ("שחרר על 40") מחכה תמיד ללחיצה חדשה
+  const HOLD = /^\S{1,8} — החזק(?!.*שחרר)/, late = { t: 0, key: '', dead: false, acted: false };
+  function lateMark() { // בכל צעד, גם באמצע סצנה או תפריט
+    if (!E.actionDown()) { late.t = 0; late.key = ''; late.dead = late.acted = false; return; }
+    if (late.dead) return;
+    const U = api('ui'), u = U.isOpen && U.isOpen(), call = u === 'phone' && U.inCall && U.inCall(); // שיחת טלפון על המסך בזמן שמשחקים — לא תפריט
+    if (call) late.acted = true;
+    late.dead = !!(director() || npcConv || (M && M.introWait) || (u && !call));
+  }
+  function lateHold(dt) {
+    if (!M || !M.step || late.dead || !E.actionDown() || !HOLD.test(M.obj || '')) { late.t = 0; return; }
+    const k = M.index + M.obj.replace(/[\d.%/()]+/g, '');
+    if (k === late.key || (late.t += dt) < (late.acted ? 0.6 : 0.25)) return;
+    late.key = k; late.t = 0; late.acted = true;
+    const s = M.step, H = HANDLERS[s.type] || {};
+    if ((s.interact || (H.wantsInteract && H.wantsInteract(M, s, M.st, E))) && H.interact) H.interact(M, s, M.st, E);
+  }
   function tickMission(dt) {
     if (M.introWait) return;
     if (wreckCheck(dt)) return finish(false, 'wrecked');
@@ -2113,6 +2135,7 @@ export function createEngine(ctx, story, acts) {
     advance() { if (!M || !M.step) return false; if (M.introWait) { comms.cancel(M.id); M.introWait = false; enterStep(M.index < 0 ? 0 : M.index); return true; } completeStep(); return true; },
     complete() { if (!M) return; exitStep(true); finish(true); },
     fail: (reason) => finish(false, reason || 'fail'),
+    inScene: () => !!(scenes && scenes.active()), // סצנה של מנוע הסצנות פעילה (player/rescue.js)
     speaking: () => comms.current(), // השורה שנשמעת או כתובה עכשיו (גם בלי הקלטה) — לבודקים
     abort: () => abort(false),
     trigger(name, payload) {

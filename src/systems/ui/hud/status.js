@@ -26,7 +26,7 @@ export function createStatus(U) {
   const rkLvl = h('span', { class: 'rk-lvl', text: '' });
   const rkXp = h('span', { class: 'rk-xp num', dir: 'ltr', text: '' });
   const rkFill = h('i');
-  const rkBar = h('div', { class: 'rk-bar' }, rkFill);
+  const rkBar = h('div', { class: 'rk-ln' }, rkFill);
   const rankRow = h('div', { class: 'w-rank' }, rkRing, h('div', { class: 'rk-body' }, h('div', { class: 'rk-top' }, rkName, rkLvl, rkXp), rkBar));
 
   // ---- הנכסים (לחיצה — הרחבה; כשהטלפון פתוח — מורחב מעצמו)
@@ -151,11 +151,11 @@ export function createStatus(U) {
       asRate.replaceChildren(...(rate ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
       assetsRow.classList.toggle('empty', !n && !mine);
     }
-    if (S.expanded) renderList(H.list);
+    if (S.expanded) renderList(H.list.concat(H.extra || []));
   }
   function renderList(all) {
     S.listAge = 0;
-    const own = all || (safe('economy', 'holdings') || { list: [] }).list;
+    const H = all ? null : safe('economy', 'holdings') || { list: [] }, own = all || H.list.concat(H.extra || []);
     const mine = garage();
     const key = (mine ? 'g|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;

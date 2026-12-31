@@ -17,6 +17,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {}; });
 const cdp = await page.context().newCDPSession(page);
+if (argv.includes('--warm')) { await page.goto(server.url + '?nosave&nomenu'); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000, polling: 100 }); await page.waitForTimeout(3000); } // ‎--warm: פתיחה שנייה, אחרי שהמטמון התמלא (core/boot_cache.js)
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 if (argv.includes('--net')) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 20 * 125000, uploadThroughput: 625000 }); }
 await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
@@ -27,6 +28,7 @@ const wall = await page.evaluate(() => performance.now());
 const sysMs = await page.evaluate(() => { const T = window.__TC3D; try { return { q: T.api('render').quality(), init: T.initTimes && T.initTimes(), pre: T.prewarmTimes && T.prewarmTimes() }; } catch { return null; } });
 const { profile: P } = await cdp.send('Profiler.stop');
 await browser.close(); await server.close();
+if (arg('--raw', '')) { for (const n of P.nodes) n.s = src(n.callFrame); fs.writeFileSync(arg('--raw', ''), JSON.stringify(P)); }
 const by = new Map(P.nodes.map((n) => [n.id, n])), self = new Map(); P.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + P.timeDeltas[i] / 1000));
 for (const n of P.nodes) { n.k = (n.callFrame.functionName || '(בלי שם)').replace(/\$\d+$/, '') + ' @ ' + src(n.callFrame); for (const c of n.children || []) by.get(c).p = n; }
 const inc = {}, slf = {}; let idle = 0;

@@ -9,8 +9,9 @@ import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
+import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
-import { heightAt, isWater, inSea, WORLD_SIZE } from '../../shared/terrain.js';
+import { heightAt, heightFast, fastTick, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 import { buildMasksSteps } from './masks.js';
 import { loadMasks, MASKS_FILE } from './baked.js';
@@ -19,7 +20,8 @@ import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile } from '../../core/early.js';
-import { buildNetSteps } from '../traffic/lanes.js';
+import { buildNetSteps, bareNet, relinkLanes } from '../traffic/lanes.js';
+import { cached, keepCached } from '../../core/boot_cache.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
@@ -28,17 +30,21 @@ import { createAreas3d } from './areas3d.js';
 import { planCableBridge } from '../../shared/cablebridge.js';
 import { airportKeepOut, homeKeepOut, growthKeepOut, railKeepOut, lotKeepOut, museumKeepOut, cruiseKeepOut, quayKeepOut, missionKeepOut, fuelKeepOut, shopKeepOut, depotKeepOut, licenseKeepOut } from './keepout.js';
 import { CRUISE_QUAY } from '../port/routes.js';
+import { parkPoi } from '../city/funpark/plan.js'; // פארק הטיילת (r8-park)
 import { planCablecar } from '../../shared/cablecar.js';
 import { extendWorld } from '../../shared/bigbridges.js';
 import { towerPoi } from '../../shared/clocktower.js'; // r4-fortress
 import { fortPois, fortKeepOut } from '../../shared/fortress.js';
 import { farmPoi, farmKeepOut } from '../../shared/farm.js';
+import { safariPoi, safariKeepOut, safariDry } from '../../shared/safari.js';
 import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { PORT } from '../../shared/portstate.js';
 import { addFerry, ferryDeck } from '../../shared/ferry.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
 import { planParks } from '../../shared/parks.js';
+import { addEdge } from '../../shared/world_edge.js'; // r8-north: קצות העולם
+import { addNorth, inNorth, northKind } from '../../shared/north.js'; // r8-north
 
 const SIZE = WORLD_SIZE;
 // מרחקי רמות הפירוט של השטח לפי האיכות (סבב 3 — GPU משולב: פחות משולשים בכל מעבר)
@@ -124,6 +130,7 @@ export default function create() {
     lastCam.set(1e9, 0, 1e9);
   }
 
+  const plP = {};
   // רענון לפי המצלמה (נקרא מתוך renderer.render, ומ-frame)
   function refresh() {
     const r = ctx.api('render');
@@ -140,7 +147,11 @@ export default function create() {
     const t0 = M ? performance.now() : 0;
     if (terrain) terrain.update(camPos, sync, (LOD_K[q] || 1) * hk, q === 'low', cam);
     const t1 = M ? performance.now() : 0;
-    if (veg) veg.refresh(camPos, sync, q, cam, jump);
+    if (veg) {
+      const pl = ctx.api('player'), pp = pl && pl.positionInto ? pl.positionInto(plP) : null; // plP — בלי הקצאה בפריים
+      veg.setNear(pp ? Math.hypot(pp.x - camPos.x, pp.y + 1 - camPos.y, pp.z - camPos.z) : 1e9);
+      veg.refresh(camPos, sync, q, cam, jump);
+    }
     if (M) { M.add('world.terrain', t1 - t0); M.add('world.veg', performance.now() - t1); }
     lastCam.copy(camPos);
   }
@@ -159,10 +170,11 @@ export default function create() {
   const HC = 4096, HM = HC - 1;
   const hcX = new Float64Array(HC).fill(NaN), hcZ = new Float64Array(HC), hcH = new Float64Array(HC), hcW = new Int8Array(HC);
   const hslot = (x, z) => (Math.imul(Math.floor(x * 8), 73856093) ^ Math.imul(Math.floor(z * 8), 19349663)) & HM;
+  let running = false; // מהצעד הראשון: מה שנבנה בטעינה מקבל את החישוב המלא
   function hAt(x, z) {
     const i = hslot(x, z);
     if (hcX[i] === x && hcZ[i] === z) return hcH[i];
-    const h = heightAt(x, z);
+    const h = running ? heightFast(x, z) : heightAt(x, z);
     hcX[i] = x; hcZ[i] = z; hcH[i] = h; hcW[i] = -1;
     return h;
   }
@@ -187,6 +199,7 @@ export default function create() {
     if (waterAt(x, z)) return 'water';
     { const pd = palmDist(x, z); if (pd > 0) return pd < PALM.BEACH ? 'sand' : 'grass'; } // אי הדקל
     const n = normalAt(x, z);
+    if (z < 0 && inNorth(x, z)) { const k = northKind(x, z); if (k === 1 || k === 4) return 'ground'; if (k === 2 || k === 3) return 'dirt'; } // כביש סלול, ודרך עפר
     if (Math.sqrt(n.x * n.x + n.z * n.z) / n.y > 0.55) return 'rock';
     if (masks && x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
       if (masks.at(masks.sand, x, z) > 0.5) return 'sand';
@@ -212,7 +225,7 @@ export default function create() {
     heightFn: () => hAt, // הפונקציה עצמה, לקריאות בתוך לולאות (vehicles/ground.js: ‎~130 בצעד) — בלי העטיפה של ctx.api
     normalAt,
     isWater: waterAt,
-    waterLevel: () => 0,
+    waterLevel: (x, z) => (z < 0 ? waterLevelAt(x, z) : 0), // בלי נקודה — הים; עם נקודה — גם אגם הצפון
     surfaceAt,
     district,
     pois: () => pois,
@@ -231,7 +244,7 @@ export default function create() {
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
     raycastGround(x, z) {
-      let h = heightAt(x, z);
+      let h = hAt(x, z);
       const dk = api.deckAt(x, z);
       if (dk != null && dk > h) h = dk;
       if (inRaycast) return h;
@@ -278,13 +291,14 @@ export default function create() {
       ctx = c;
       const t0 = performance.now();
       ctx.data.json(MASKS_FILE); // יורד במקביל
-      world = applyShuls(applyDealer(applySite(await ctx.data.parts('world/world')))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyAquarium(applyShuls(applyDealer(applySite(await ctx.data.parts('world/world'))))); // סוכנות הרכב (r7-dealer) + + המגרש של בית הכנסת הגדול (r4-synagogue)
       validateWorld(world);
       clearSignViews(world); // עצים שהסתירו שלט ודלת של מקום שנכנסים אליו — זזים הצידה (shared/signview.js)
       try { addPalm(world); } catch (e) { ctx.warn('world: אי הדקל לא נוסף — ' + (e && e.message)); } // r4-island
       try { addMallTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
+      try { addNorth(world); addEdge(world, isWater); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];
       try {
@@ -297,7 +311,7 @@ export default function create() {
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       addFerry(world); // המעבורת לאי (r5-port)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
-      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi(), safariPoi(), parkPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
       if (world && Array.isArray(world.poi) && (world.areas || []).some((a) => a.id === 'pier_0') && !world.poi.some((p) => p.id === 'boat_shop')) world.poi.push({ id: 'boat_shop', kind: 'place', name: 'חנות הסירות', x: 940, z: 1050, heading: -1.571, radius: 14, building: null });
       // r6-cruise: מסוף הנוסעים — הכניסה מהטיילת (city/cruisequay.js)
@@ -320,9 +334,12 @@ export default function create() {
         for (const poly of licenseKeepOut()) masks.addKeepOut(poly); // מרכז הרישוי (r5c-d)
         for (const poly of shopKeepOut()) masks.addKeepOut(poly); // (r4-gfx-inside1) הריצוף ליד חנות הצעצועים
         for (const poly of farmKeepOut()) masks.addKeepOut(poly); // חוות טורבו (r5-farm)
+        for (const poly of safariKeepOut()) masks.addKeepOut(poly); // ספארי טורבו (r8-safari)
+        for (const q of safariDry()) masks.addDry(q.poly, q.dry);
         for (const poly of depotKeepOut()) masks.addKeepOut(poly); // (r5-careers) חצר המחסן
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
+        { const pk = await cached('world.parks'), p = planParks(world, pk); if (!pk) keepCached('world.parks', { ...p, near: null }); }
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
           for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
@@ -339,7 +356,15 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      if (world && world.roads && world.roads.edges && world.roads.edges.length) early('traffic.net', buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } })); // traffic ייקח אותו
+      if (world && world.roads && world.roads.edges && world.roads.edges.length) { // traffic ייקח אותו
+        const old = relinkLanes(await cached('traffic.net'), world);
+        early('traffic.net', (function* () {
+          if (old) return old;
+          const net = yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } });
+          keepCached('traffic.net', bareNet(net, world));
+          return net;
+        })());
+      }
       material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
@@ -365,6 +390,7 @@ export default function create() {
       ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
     },
     update() {
+      running = true; fastTick();
       // ה-POI של הבית — עד שנמצא (כל 30 צעדים; עלות זניחה)
       if (!homePoi && (homeTry++ % 30) === 0) syncHomePoi();
     },

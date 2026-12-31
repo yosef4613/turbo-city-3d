@@ -170,44 +170,51 @@ export function buildExtras({ world, env, ctx, safe }) {
     }
     const [a1x, a1z] = L(-5.4, 0), [a2x, a2z] = L(5.4, 0);
     g.beam(a1x, hy, a1z, a2x, hy, a2z, 1.4, steel, [K.PLAIN, 0, 3, 0]);
-    env.addCollider({ ...bbox(normRing(b.poly)), h: 3, id: b.id, y0: y0 - 1.2, y1: y0 + 0.3 }, normRing(b.poly));
+    // בלי התנגשות לבסיס: פארק הטיילת (funpark/grounds.js) רושם לבד את הרגליים, המנוע והמעקות, והקופסה הישנה (14×22 מ') חסמה את הדרך ברגל אל המדרגות
     // החלק המסתובב (רשת משלנו, מקומית סביב הרכזת): שני חישוקים, חישורים, אורות
+    const IN = Rr - 3.7; // החישוק הפנימי: בשיא הגובה עובר מתחת לרצפת התא ולא מול החלון
     const R = new Geo(8192), N = 48, rimC = col('#F4F4F2');
     const loc = (u, ang, r) => [u, Math.sin(ang) * r, Math.cos(ang) * r]; // x=u, y/z במישור הגלגל (z לאורך החוף)
     for (const u of [-1.7, 1.7]) {
       for (let k = 0; k < N; k++) {
         const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
         const p0 = loc(u, a0, Rr), p1 = loc(u, a1, Rr);
-        R.beam(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.55, rimC, [K.PLAIN, 0, 3, 0]);
-        const q0 = loc(u, a0, Rr - 2.2), q1 = loc(u, a1, Rr - 2.2);
+        R.beam(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.62, rimC, [K.PLAIN, 0, 3, 0]);
+        const q0 = loc(u, a0, IN), q1 = loc(u, a1, IN);
         R.beam(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0.3, rimC, [K.PLAIN, 0, 3, 0]);
         if (k % 2 === 0) R.beam(p0[0], p0[1], p0[2], q1[0], q1[1], q1[2], 0.18, rimC, [K.PLAIN, 0, 3, 0]);
       }
-      for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, p = loc(u, a, Rr - 2.2); R.beam(u * 0.6, 0, 0, p[0], p[1], p[2], 0.16, steel, [K.PLAIN, 0, 3, 0]); }
+      for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, p = loc(u, a, IN); R.beam(Math.sign(u) * 2.5, Math.sin(a) * 1.9, Math.cos(a) * 1.9, p[0], p[1], p[2], 0.27, steel, [K.PLAIN, 0, 3, 0.12]); }
     }
+    // צירי התאים: מוט בין שני החישוקים, ותושבת בכל צד
+    for (let k = 0; k < 24; k++) { const p = loc(0, (k / 24) * Math.PI * 2, Rr); R.beam(-1.95, p[1], p[2], 1.95, p[1], p[2], 0.2, steel, [K.PLAIN, 0, 3, 0]); }
+    // הרכזת: תוף אופקי, שני אוגנים עבים וכיפות
+    const drum = (x0, x1, r0, r1, c, w = 0) => { for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2, b = ((k + 1) / 20) * Math.PI * 2, P = (x, q, r) => [x, Math.sin(q) * r, Math.cos(q) * r]; R.quadAuto(P(x0, a, r0), P(x0, b, r0), P(x1, b, r1), P(x1, a, r1), c, [K.PLAIN, 0, 3, w]); } };
+    drum(2.3, -2.3, 1.45, 1.45, col('#E9EDEF'), 0.2); for (const q of [-1, 1]) { const o = (a, b) => (q > 0 ? [b, a] : [a, b]); drum(...o(2.25 * q, 2.85 * q), 2.25, 2.25, col('#EF7A1C'), 0.4); const d = o(2.85 * q, 3.1 * q); drum(d[0], d[1], q > 0 ? 1.1 : 2.25, q > 0 ? 2.25 : 1.1, col('#1E3A70'), 0.4); const f = o(3.1 * q, 3.5 * q); drum(f[0], f[1], q > 0 ? 0.1 : 1.1, q > 0 ? 1.1 : 0.1, col('#F5B51E'), 0.5); const b0 = o(2.24 * q, 2.25 * q); drum(b0[0], b0[1], q > 0 ? 2.25 : 1.4, q > 0 ? 1.4 : 2.25, col('#EF7A1C'), 0.4); }
+    const nBase = R.count; // האורות הקבועים — אחרונים: מקרוב מחליפה אותם התאורה הרצה של הפארק (funpark/rides.js)
     // אורות צבעוניים על החישוק (K.LAMP — בלילה בלבד)
     const LC = ['#FF5A5A', '#FFC23D', '#5AE0FF', '#7DFF8A', '#D07BFF', '#FFFFFF'].map((h) => col(h));
     for (let k = 0; k < 96; k++) {
       const a = (k / 96) * Math.PI * 2;
       for (const u of [-2.1, 2.1]) { const p = loc(u, a, Rr + 0.1); R.box(p[0], p[1] - 0.22, p[2], 0.4, 0.4, 0.44, 0, LC[Math.floor(k / 4) % LC.length], [K.LAMP, 0, 3, 0]); }
     }
-    R.cyl(0, -1.6, 0, 1.6, 1.6, 3.2, 12, steel, [K.PLAIN, 0, 3, 0]); // רכזת (מסובבת כך שהציר לאורך x — לא חשוב לצורה)
     const rg = R.build();
     const rim = new THREE.Mesh(rg, env.mats.facade);
     rim.name = 'beach-wheel'; rim.matrixAutoUpdate = false; rim.castShadow = true; rim.receiveShadow = false; rim.userData.tcShadowSet = true;
     // התאים (24, instanced) — תלויים מתחת לנקודה על החישוק, תמיד זקופים
-    const C = new Geo(1024);
-    C.box(0, -3.1, 0, 2.4, 2.6, 2.5, 0, col('#E8F0F6'), [K.CURTAIN, 7401, 2.5, 1], { topCol: col('#F05A4A'), bottom: true, bays: 1.2 });
+    const mkCab = (hue) => { const C = new Geo(1024);
+    C.box(0, -3.1, 0, 2.4, 2.6, 2.5, 0, col('#E8F0F6'), [K.CURTAIN, 7401, 2.5, 1], { topCol: hue, bottom: true, bays: 1.2 }); C.box(0, -3.3, 0, 2.5, 2.9, 0.62, 0, hue, [K.PLAIN, 0, 3, 0.3], { bottom: true });
     C.box(0, -0.6, 0, 0.25, 0.25, 0.6, 0, steel, [K.PLAIN, 0, 3, 0]);
     C.box(0, -3.25, 0, 2.2, 2.3, 0.12, 0, col('#FFF0C8'), [K.LAMP, 0, 3, 0], { noTop: true });
+    return C; };
     // רשת אחת רגילה (לא instanced — בלי תוכנית שיידר נוספת): 24 עותקים של התא; בכל פריים רק המיקומים זזים (התאים זקופים)
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Wd.ang);
-    const tpl = C.build(); tpl.applyQuaternion(q);
+    const tpls = ['#EF7A1C', '#1E3A70', '#F5B51E', '#129A94'].map((h) => { const g2 = mkCab(col(h)).build(); g2.applyQuaternion(q); return g2; }), tpl = tpls[0]; // הצבעים כמו בקפסולות הקרובות (funpark/parts.js)
     const NC = 24, nv = tpl.attributes.position.count;
     const cg = new THREE.BufferGeometry();
     for (const name of Object.keys(tpl.attributes)) {
       const a = tpl.attributes[name], arr = new a.array.constructor(a.array.length * NC);
-      for (let k = 0; k < NC; k++) arr.set(a.array, k * a.array.length);
+      for (let k = 0; k < NC; k++) arr.set(tpls[k % 4].attributes[name].array, k * a.array.length);
       cg.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
     }
     const cpos = cg.attributes.position, base = tpl.attributes.position.array;
@@ -232,7 +239,7 @@ export function buildExtras({ world, env, ctx, safe }) {
       cpos.needsUpdate = true;
     };
     set(0);
-    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN };
+    parts.wheel = { rim, cabins, set, x: cx, z: cz, r: Rr, drawn: NaN, nBase, ride: { th: 0, y: hy, own: false, near: false, lights: false } }; // ride — הפארק מסובב (r8-park)
     return true;
   });
 
@@ -249,14 +256,16 @@ export function buildExtras({ world, env, ctx, safe }) {
   if (parts.hotel) for (const m of parts.hotel.meshes) group.add(m);
   return {
     group,
+    wheel: () => (parts.wheel ? parts.wheel.ride : null),
     frame(night, t, cam) {
       const px = cam ? cam.x : 0, pz = cam ? cam.z : 0;
       if (parts.wheel) {
         const W = parts.wheel, d = Math.hypot(px - W.x, pz - W.z);
         const on = d < 1800;
-        W.rim.visible = on; W.cabins.visible = on && d < 1200;
+        W.rim.visible = on; W.cabins.visible = on && d < 1200 && !W.ride.near; // near — הקפסולות המפורטות מצוירות בפארק
+        if (W.lit !== W.ride.lights) { W.lit = W.ride.lights; W.rim.geometry.setDrawRange(0, W.lit ? W.nBase : Infinity); }
         // סיבוב אחד ב-5 דקות. מרחוק — רק כשהשפה זזה יותר משליש פיקסל בערך
-        if (on) { W.th = (t / 300) * Math.PI * 2; if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
+        if (on) { const base = (t / 300) * Math.PI * 2; if (W.ride.own) { W.th = W.ride.show ?? W.ride.th; W.off = W.th - base; } else W.ride.th = W.th = base + (W.off || 0); if (!(Math.abs(W.th - W.drawn) * W.r < d * 3e-4)) { W.drawn = W.th; W.set(W.th); } }
       }
       if (parts.hotel) parts.hotel.frame(night, t, cam);
     },

@@ -10,7 +10,7 @@ export default function create(K) {
   const on = () => { const v = K.view(); return K.isOpen() && v && v.app === 'goals'; };
   const G = (fn, ...a) => U.api('goals', fn, ...a);
   const unit = (g, v) => (/M$/.test(g.stat) ? nf1.format(v / 1000) : /Sec$/.test(g.stat) && g.n > 30 ? nf1.format(v / 60) : nf.format(Math.floor(v)));
-  const suffix = (g) => (/M$/.test(g.stat) ? ' ק"מ' : /Sec$/.test(g.stat) && g.n > 30 ? ' דק\'' : '');
+  const suffix = (g) => (/^album_/.test(g.stat) ? '%' : /M$/.test(g.stat) ? ' ק"מ' : /Sec$/.test(g.stat) && g.n > 30 ? ' דק\'' : '');
   const bar = (k, cls = '') => h('div', { class: 'meter ' + cls }, h('i', { style: { width: Math.max(k > 0 ? 3 : 0, Math.round(k * 100)) + '%' } }));
   const prog = (g) => (g.n > 1 ? h('div', { class: 'gl-prog' }, bar(g.k), h('span', { class: 'gl-n' }, num(unit(g, g.have) + ' / ' + unit(g, g.n)), suffix(g))) : null);
   const art = (g, cls = '') => (g.hidden && !g.on ? pic('ask', {}, 'gl-pic t0 ' + cls) : pic(g.art.kind, { ...g.art }, `gl-pic t${g.tier} ${g.on ? 'on' : 'off'} ${cls}`));

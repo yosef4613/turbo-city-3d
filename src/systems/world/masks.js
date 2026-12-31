@@ -8,6 +8,7 @@
 // masks.sand / lawn / paved / asphalt — "סמנים" לערוץ ב-texA, כך ש-masks.at(masks.sand, x, z) עובד כמו קודם. road — מערך
 // כמו קודם (terrain_tiles וכלי הכבישים קוראים אותו ישירות). חיסכון: ~20 מ"ב.
 // הטקסטורות עצמן (DataTexture) נוצרות ב-ground_material.js מהמערכים האלה.
+import { inNorth, northOccupied, northDry, northReeds } from '../../shared/north.js'; // הצפון (r8-north): מעבר לקצה המפה — לפי ההגדרה, בלי רסטר
 import { SITE, LANE } from '../../shared/homesite.js';
 import { coastSigned, riverInfo, onIsland } from '../../shared/terrain.js';
 import { drain } from '../../shared/slice.js';
@@ -343,7 +344,8 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
     },
     // תפוס (כביש, בניין, ריצוף/אספלט, או שטח בלי צמחייה) ברדיוס קטן — לשיחים ולדשא
     // כולל הריצוף שצויר בפועל (addPaving)
-    occupied(x, z, pad = 1) { return anyIn(x, z, pad, occTest) || (pave !== null && paved1(x, z, Math.min(3, pad * 1.2))); },
+    occupied(x, z, pad = 1) { if (z < 0) return !inNorth(x, z) || northOccupied(x, z, pad);
+      return anyIn(x, z, pad, occTest) || (pave !== null && paved1(x, z, Math.min(3, pad * 1.2))); },
     addPaving,
     // רק השטחים שנוספו (keep) — לעצים של world.json (שכבר מוקמו הרחק מכבישים ובניינים)
     keptOut(x, z, pad = 1) { return anyIn(x, z, pad, keepTest); },
@@ -360,6 +362,11 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
         texA[o] = Math.min(255, texA[o] + v * 255);
       }
     },
+    // (r8-safari) עשב יבש במלבן (עולם): dry 0..1 במקום הגוון של הרובע, ובלי שדות. בלי ציור נוסף — אותה מסכה
+    addDry(poly, dry) {
+      const cs = MAP / NB, X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]), i0 = Math.max(0, Math.floor(Math.min(...X) / cs)), i1 = Math.min(NB - 1, Math.floor(Math.max(...X) / cs)), j0 = Math.max(0, Math.floor(Math.min(...Z) / cs)), j1 = Math.min(NB - 1, Math.floor(Math.max(...Z) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * NB + i) * 4; texB[o] = Math.round(dry * 255); texB[o + 1] = 0; }
+    },
     addKeepOut(poly) { if (Array.isArray(poly) && poly.length >= 3) keepPoly(poly); },
     style(x, z) {
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
@@ -368,6 +375,7 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
       return d === 255 ? RURAL : STYLE[dists[d].style] || RURAL;
     },
     dryness(x, z) {
+      if (z < 0 && inNorth(x, z)) return northDry(x, z);
       const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB);
       if (i < 0 || j < 0 || i >= NB || j >= NB) return RURAL[0];
       return texB[(j * NB + i) * 4] / 255;
@@ -387,6 +395,7 @@ function masksOf(world, { road, blk, dIdx, texA, texB, texC }) {
       return c <= 0 ? 1 : 1 - smooth(0, 95, c);
     },
     river(x, z) {
+      if (z < 0 && inNorth(x, z)) return northReeds(x, z);
       const i = Math.floor((x / MAP) * NC), j = Math.floor((z / MAP) * NC);
       if (i < 0 || j < 0 || i >= NC || j >= NC) return 0;
       return texC[(j * NC + i) * 4 + 1] / 255;

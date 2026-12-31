@@ -40,6 +40,8 @@ export default function create() {
   let lastSeen = null; // {x,z,t,heading,speed}
   let search = null; // {x,z,r}
   let evade = 0, bust = 0;
+  let stoodT = 0; // כמה זמן השחקן עומד בזמן מרדף
+  let hush = 0; // צעדים עד שמוחקים הנחיה שנשארה מהמקום שבו נעצר
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
   let lastBustWarn = -99;
@@ -920,6 +922,8 @@ export default function create() {
       V().teleport(id, at);
     }
     A('player').teleport(r.x, r.z, r.heading);
+    // ההנחיה מהמקום שבו נעצר ("סגור — המשטרה מחפשת אותך" ליד דלת) לא באה איתו: הדלת כבר רחוקה, ולא תמחק אותה. כמה צעדים אחרי: באותו צעד היא עוד כותבת אותה שוב
+    hush = 4;
     if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
     A('ui').fade(false, 600);
     // הניידות שהיו במקום — כבר מאחור; מוחקים את אלה שהשחקן לא יראה שוב
@@ -1204,6 +1208,7 @@ export default function create() {
       if (scenario) { const a = performance.now(); scenario.update(dt, P); scMs = performance.now() - a; }
       if (!P) return;
       recentKmh = Math.max(Math.abs(P.kmh || 0), recentKmh - 60 * dt);
+      if (hush > 0 && --hush === 0) { A('ui').prompt(null); A('ui').promptLow(null); }
       if (release) {
         for (const u of units.values()) V().setControls(u.vid, { handbrake: 1 });
         if (t >= release.t) finishRelease();
@@ -1297,7 +1302,15 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      // השחקן עומד כבר שנייה: ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת נתקעה בפנייה ולא הגיעה אליו אף פעם). ברגע שהוא
+      // נוסע — כמו בגרסה 3.2: בכוח מלא הניידות נצמדו אליו, ומ-5 כוכבים כמעט אי אפשר היה לברוח
+      stoodT = level > 0 && Math.abs(P.speed) < 3 ? stoodT + dt : 0;
+      const keen = stoodT > 1;
+      for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
+        if (u.keen !== keen) { u.keen = keen; if (V().keen) V().keen(u.vid, keen); }
+        const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
+        driveUnit(u, u.v, P, dt);
+      }
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
       if (scenario) {

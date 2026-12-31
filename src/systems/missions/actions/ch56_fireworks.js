@@ -182,7 +182,7 @@ export function createFireworks(kOrE, o = {}) {
       let fl = 0;
       for (let i = shells.length - 1; i >= 0; i--) {
         const s = shells[i], a = t - s.t0 - s.rise;
-        if (a >= 0 && !s.burst) { s.burst = true; sound(s, s.kind === 'jet' ? 'rise' : 'boom'); if (s.on) s.on(s); }
+        if (a >= 0 && !s.burst) { s.burst = true; sound(s, s.kind === 'jet' ? 'rise' : 'boom'); if (s.kind !== 'jet') { try { E.emit('sky:firework', { x: s.x, y: s.y, z: s.z }); } catch { /* בלי אלבום */ } } if (s.on) s.on(s); }
         if (a > 0 && a < 1.6 && s.kind !== 'jet') fl += Math.exp(-a * 3.2) * s.s;
         if (s.kind === 'crackle' && a > 1 && !s.cr) { s.cr = true; sound(s, 'crackle'); }
         if (a > s.K.life) shells.splice(i, 1);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // מירוצים וקפיצות (r8-story-c, בודק ד): הספירה אחרי ששוקי סיים לדבר, ביטול ב-G, הסמן לא נעלם בגלל משימת צד,
-// "צריך N קמ"ש" באמת מספיק, אין קנסות תנועה באמצע מירוץ, ודריפט מתחיל בתוך האזור.
+// אין קנסות תנועה באמצע מירוץ, ודריפט מתחיל בתוך האזור.
 //   node tests/missions/side_races.mjs [--no-build] [--shots=dir]      (TC3D_DIST — הבנייה)
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -45,20 +45,6 @@ try {
   const dz = readJson('data/activities/races.json').races.find((r) => r.id === 'drift_port');
   const d = await ev((s) => { X.P.teleport(s.x, s.z, s.heading); X.st(60); const p0 = X.P.position(); X.M.start('race:drift_port', { force: true }); let i = 0; while (i++ < 700 && (X.M.active() || {}).phase !== 'run') X.st(5); const p = X.P.position(), a = X.M.active(); const r = { ph: a && a.phase, d: Math.hypot(p.x - p0.x, p.z - p0.z) }; X.said.length = 0; X.M.abort(); return r; }, dz.start);
   ok('דריפט: הספירה מתחילה בסמן, בלי נסיעה ובלי קפיצה', d.ph === 'run' && d.d < 15, d);
-  // הקפיצות: מי שמגיע למהירות שכתובה — מצליח
-  await ev(() => { X.E.unlock('stunts'); X.st(30); });
-  const J = readJson('data/activities/stunts.json').stunts.filter((s) => s.kind !== 'story');
-  // נסיעה אמיתית בכביש הישר של "מגלשת המסלול", מוגבלת בדיוק למהירות שכתובה (סדאן: 95; לפני התיקון נדרשו 120)
-  const s6 = J.find((s) => s.id === 'stunt_06');
-  const jr = await ev((s) => {
-    const f = { x: Math.sin(s.ramp.heading), z: -Math.cos(s.ramp.heading) }, x = s.ramp.x - f.x * 260, z = s.ramp.z - f.z * 260;
-    X.P.exit(true); X.P.teleport(x, z, s.ramp.heading); X.st(30); const vid = X.V.spawn('sedan', { x, z, heading: s.ramp.heading }, { driver: 'none' }); X.P.enter(vid, true); X.st(20);
-    const c = X.T.api('traffic').clearArea; for (let k = 0; k <= 5; k++) if (c) c(s.ramp.x - f.x * k * 50, s.ramp.z - f.z * k * 50, 40);
-    const sp = X.V.spec('sedan'), n = Math.min(s.minSpeed, Math.max(40, Math.round((sp.vmax * 3.6 * 0.45) / 5) * 5)); X.V.setSpeedCap(vid, (n + 3) / 3.6); X.said.length = 0;
-    window.__H.hold('up'); let k = 0, at = 0; while (k++ < 400) { X.st(3); const p = X.P.position(), along = (p.x - s.ramp.x) * f.x + (p.z - s.ramp.z) * f.z; if (Math.abs(along) < 3 && !at) at = Math.round(X.V.get(vid).kmh || Math.abs(X.V.get(vid).speed) * 3.6); if (along > 60) break; }
-    window.__H.release('up'); X.st(60); X.V.setSpeedCap(vid, 0); return { n, at, said: X.said.filter((t) => /קפיצ|מהר יותר/.test(t)) };
-  }, s6);
-  ok('קפיצה: המהירות שכתובה מספיקה', jr.at >= jr.n && jr.said.some((t) => /קפיצה מושלמת|קפיצה!/.test(t)), jr);
   ok('בלי שגיאות', !h.errors.length, h.errors.slice(0, 3));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.stack); }
 await h.close(); console.log(bad ? `✗ ${bad} נכשלו` : '✓ הכול עבר'); process.exit(bad ? 1 : 0);

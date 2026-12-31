@@ -9,7 +9,7 @@ const TEAL = '#5e9d99', TEALD = '#2f6f74', RED = '#c8372d', OAK = '#c79a63', WHI
 const KIDS = m('vinyl', '#e9c46a'), SKY = m('plaster', '#cfe6ef');
 const PI = Math.PI;
 const LIFT = { x: -26, z: -14 };
-const STOPS = [{ storey: 0, label: 'קומת כניסה — מודיעין, מיון, בית מרקחת' }, { storey: 1, label: 'קומה 1 — אשפוז וילדים' }, { storey: 2, label: 'הגג — מנחת המסוק' }].map((s) => ({ ...s, at: { x: LIFT.x, z: LIFT.z, yaw: PI / 2 } }));
+const STOPS = [{ storey: 0, label: 'קומת כניסה — מודיעין, מיון, בית מרקחת', view: { room: 'lobby' } }, { storey: 1, label: 'קומה 1 — אשפוז וילדים', view: { room: 'kids' } }, { storey: 2, label: 'הגג — מנחת המסוק', view: { room: 'pad' } }].map((s) => ({ ...s, at: { x: LIFT.x, z: LIFT.z, yaw: PI / 2 } }));
 
 // ---------- חלקים שחוזרים ----------
 function liftWall(K, floor) {
@@ -290,7 +290,7 @@ export default {
     const sick = (id, text, fn) => (R) => { const P = R.people.get(id); if (P) R.say(P, text); if (fn) fn(R); };
     return [
       // ---- קומת כניסה ----
-      { id: 'info', room: 'lobby', at: [0, -7.1], r: 1.7, text: 'מודיעין וקבלה', run: (R) => R.menu('מודיעין — במה אפשר לעזור?', [{ label: 'איפה המיון?', run: () => { R.people.get('reception').anim.point(true); R.after(2.5, () => R.people.get('reception') && R.people.get('reception').anim.point(false)); return 'ימינה, אחרי ההמתנה, או לאורך הפס האדום שבמסדרון'; } }, { label: 'את מי מבקרים היום?', run: () => 'חדר 101 מחכה לפרחים, ובמחלקת הילדים מחכים לרכבת. קומה 1, במעלית' }, { label: 'לשאול אם צריך עזרה', run: () => (M.water ? 'היום כבר עזרת. אבל האמבולנס תמיד מחפש נהג עם ידיים שקטות' : 'חדר 103 ביקש כוס מים. קומה 1') }]) },
+      { id: 'info', room: 'lobby', at: [0, -7.1], r: 1.7, text: 'מודיעין וקבלה', run: (R) => R.menu('מודיעין — במה אפשר לעזור?', [{ label: 'איפה המיון?', item: { verb: 'לשאול', art: { view: { room: 'er' } } }, run: () => { R.people.get('reception').anim.point(true); R.after(2.5, () => R.people.get('reception') && R.people.get('reception').anim.point(false)); return 'ימינה, אחרי ההמתנה, או לאורך הפס האדום שבמסדרון'; } }, { label: 'את מי מבקרים היום?', item: { verb: 'לשאול', art: { view: { room: 'kids' } } }, run: () => 'חדר 101 מחכה לפרחים, ובמחלקת הילדים מחכים לרכבת. קומה 1, במעלית' }, { label: 'לשאול אם צריך עזרה', item: { verb: 'לשאול', art: { view: { room: 'station' } } }, run: () => (M.water ? 'היום כבר עזרת. אבל האמבולנס תמיד מחפש נהג עם ידיים שקטות' : 'חדר 103 ביקש כוס מים. קומה 1') }]) },
       { id: 'flowers', room: 'lobby', at: [3.9, -9.6], r: 1.3, text: 'לקנות זר פרחים', sub: '₪25', when: (R) => !R.carrying(), run: (R) => { if (!R.pay(25, 'flowers')) return; M.flowers = 1; R.sfx('pop'); R.carry('bouquet'); R.props.bouquet.always = true; return 'זר יפה. חדר 101 בקומה 1 ישמח'; } },
       { id: 'snack', room: 'lobby', at: [-8.6, -8.6], r: 1.2, text: 'מכונת שתייה', sub: '₪6', run: (R) => { if (R.pay(6, 'drink')) R.work(1.6, 'הפחית בדרך…', () => { R.sfx('pop'); R.toast('מיץ תפוזים קר. כמעט כמו מרשם', 'shop'); }, { sfx: 'clank' }); } },
       { id: 'sofa', room: 'lobby', at: [-7.2, -3], r: 1.2, text: 'לשבת רגע', run: (R) => R.sit({ x: -7.2, z: -2.25, yaw: 0, outX: -5.6, outZ: -2.6 }) },

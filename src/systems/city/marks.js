@@ -15,6 +15,7 @@ export const EXTRA = {
   hats: { id: 'hats', name: 'כובעי הדר', kind: 'חנות כובעים', type: 'hats', group: 'city', src: 'r5', mark: 'hat', colors: { deep: '#3d2347', accent: '#f0cf8e', light: '#fff3d8' }, parts: {} },
   bags: { id: 'bags', name: 'ארוז ומוכן', kind: 'תיקים ומזוודות', type: 'bags', group: 'city', src: 'r5', mark: 'case', colors: { deep: '#b04a12', accent: '#ffe9c4', light: '#fff8ea' }, parts: {} },
   homeware: { id: 'homeware', name: 'בית יפה', kind: 'כלי בית', type: 'homeware', group: 'city', src: 'r5', mark: 'potheart', colors: { deep: '#2c4a52', accent: '#f2d9a8', light: '#fff6e0' }, parts: {} },
+  safari: { id: 'safari', name: 'ספארי טורבו', kind: 'פארק חיות', type: 'park', group: 'city', src: 'r8', mark: 'paw', colors: { deep: '#4a2e12', accent: '#f4b52c', light: '#f6e9c8' }, parts: {} }, // r8-safari
 };
 
 function rr(g, x, y, w, h, r) {
@@ -33,6 +34,8 @@ function mark(g, m, col) {
     g.lineWidth = 2.1;
     for (const y of [-1.5, 5]) { B(); g.moveTo(-10, y); g.bezierCurveTo(-7, y - 3, -4, y - 3, -2, y); g.bezierCurveTo(0, y + 3, 3, y + 3, 5, y); g.bezierCurveTo(7, y - 3, 9, y - 3, 10, y - 1); g.stroke(); }
     B(); g.arc(5.5, -8.5, 2.6, 0, 2 * PI); g.fill();
+  } else if (m === 'paw') {
+    B(); g.ellipse(0, 4.6, 6.2, 5, 0, 0, 2 * PI); g.fill(); for (const [x, y, a] of [[-8, -1.6, -0.35], [-3.1, -6.2, -0.1], [3.1, -6.2, 0.1], [8, -1.6, 0.35]]) { B(); g.ellipse(x, y, 2.3, 3.3, a, 0, 2 * PI); g.fill(); }
   } else if (m === 'towers') {
     B(); g.rect(-8, -5, 6, 14); g.rect(1, -10, 6.5, 19); g.fill();
     B(); g.moveTo(-5, -5); g.lineTo(-5, -8); g.moveTo(4.25, -10); g.lineTo(4.25, -12); g.lineWidth = 1.4; g.stroke();

@@ -1,0 +1,368 @@
+{
+ "id": "park_high",
+ "name": "הבית הראשון של סבא",
+ "giver": "ss_park_tzvi",
+ "summary": "סבא צבי בנה פעם בית בעיר, ורק מראש הגלגל רואים אותו. הנכד שלו מפחד לעלות.",
+ "cast": {
+  "ss_park_tzvi": {
+   "name": "צבי",
+   "short": "צבי",
+   "role": "סבא של אבי",
+   "color": "#5b6f86",
+   "voice": "Algenib",
+   "style": "a gentle grandfather in his seventies, slow and amused, a retired bricklayer",
+   "gameVoice": {
+    "pitch": 104,
+    "range": 7,
+    "rate": 3.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "זקן, עדין",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.68,
+    "age": 73,
+    "build": {
+     "width": 1.08,
+     "belly": 0.5,
+     "shoulders": 1.02
+    },
+    "skin": "#d3a17e",
+    "hair": {
+     "style": "receding",
+     "color": "#d8d5cf"
+    },
+    "brows": {
+     "thick": 0.6,
+     "color": "#cfcac2"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#e4e1da",
+     "length": 1.1
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "round",
+     "cheeks": 0.6,
+     "wrinkles": 0.4
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f1f0eb",
+     "main": "#3c4a5e",
+     "trousers": "#23272e",
+     "trim": "#c9a25a",
+     "shoes": "#1a1a1c",
+     "kippah": "#101216"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.7,
+     "energy": 0.7,
+     "gesture": "storyteller"
+    }
+   }
+  },
+  "ss_park_avi": {
+   "name": "אבי",
+   "short": "אבי",
+   "role": "הנכד של צבי",
+   "color": "#f08a3c",
+   "voice": "Leda",
+   "style": "a six year old boy, scared and curious at once, whispers when afraid",
+   "gameVoice": {
+    "pitch": 265,
+    "range": 9,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "ילד",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.14,
+    "age": 6,
+    "build": {
+     "width": 0.95,
+     "belly": 0.1,
+     "shoulders": 0.9
+    },
+    "skin": "#e6c0a0",
+    "hair": {
+     "style": "short",
+     "color": "#6a4a2e"
+    },
+    "brows": {
+     "thick": 0.4,
+     "color": "#5a3f28"
+    },
+    "beard": null,
+    "glasses": null,
+    "face": {
+     "jaw": 0.9,
+     "nose": "small",
+     "cheeks": 0.8,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#f08a3c",
+     "trousers": "#28324a",
+     "shoes": "#1f2024",
+     "kippah": "#1f2a44"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.9,
+     "energy": 0.9,
+     "gesture": "plain"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m04"
+  ],
+  "at": {
+   "x": 874.5,
+   "z": 1463.5,
+   "h": 1.2
+  },
+  "hours": [
+   9,
+   22
+  ],
+  "hook": {
+   "char": "ss_park_tzvi",
+   "shout": {
+    "id": "ss_park_high.00",
+    "char": "ss_park_tzvi",
+    "text": "בחור! יש לך רגע? חסר לי אדם אמיץ. אחד מאיתנו לא מספיק."
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_park_high.01",
+    "char": "ss_park_tzvi",
+    "text": "זה אבי, הנכד שלי. הבטחתי להראות לו משהו מלמעלה."
+   },
+   {
+    "id": "ss_park_high.02",
+    "char": "ss_park_avi",
+    "text": "אני לא מפחד. רק הרגליים שלי."
+   },
+   {
+    "id": "ss_park_high.03",
+    "char": "yosef",
+    "text": "גם שלי, קצת. נעלה שלושתנו, ואף אחד לא מסתכל למטה בלי רשות."
+   },
+   {
+    "id": "ss_park_high.04",
+    "char": "ss_park_avi",
+    "text": "ומי נותן רשות?"
+   },
+   {
+    "id": "ss_park_high.05",
+    "char": "yosef",
+    "text": "אתה."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "park_top",
+   "guests": true,
+   "objective": "עלה על הגלגל עם צבי ואבי",
+   "hint": "עלה על הגלגל הענק עם צבי ואבי",
+   "riding": "עולים יחד אל ראש הגלגל",
+   "lines": [
+    {
+     "id": "ss_park_high.06",
+     "char": "ss_park_avi",
+     "text": "עצרנו. למה עצרנו?"
+    },
+    {
+     "id": "ss_park_high.07",
+     "char": "ss_park_tzvi",
+     "text": "ביקשתי מהם. שתי דקות, בראש. תראו, כל העיר."
+    },
+    {
+     "id": "ss_park_high.08",
+     "char": "ss_park_tzvi",
+     "text": "רואים שם, מאחורי הדקלים? הגג האדום הקטן. את הבית הזה בניתי בידיים, לפני ארבעים ושמונה שנה."
+    },
+    {
+     "id": "ss_park_high.09",
+     "char": "ss_park_avi",
+     "text": "איזה? יש שם מאה גגות אדומים!"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "choice",
+   "flag": "how",
+   "q": "אבי עוצם עיניים. איך עוזרים לו?",
+   "objective": "עזור לאבי להסתכל",
+   "options": [
+    {
+     "id": "count",
+     "label": "לספור יחד גגות, מהקרוב לרחוק",
+     "lines": [
+      {
+       "id": "ss_park_high.10",
+       "char": "yosef",
+       "text": "תתחיל מהקרוב. אחד. רק אחד."
+      },
+      {
+       "id": "ss_park_high.11",
+       "char": "ss_park_avi",
+       "text": "אחד... שניים... שבעה. השביעי עקום!"
+      },
+      {
+       "id": "ss_park_high.12",
+       "char": "ss_park_tzvi",
+       "text": "זה הוא! עקום, כי ביום שבניתי אותו היה רוח. עומד עד היום."
+      }
+     ]
+    },
+    {
+     "id": "sit",
+     "label": "לשבת לידו ולחכות איתו",
+     "lines": [
+      {
+       "id": "ss_park_high.13",
+       "char": "yosef",
+       "text": "אין מה למהר. גם אני יושב."
+      },
+      {
+       "id": "ss_park_high.14",
+       "char": "ss_park_avi",
+       "text": "...סבא, יש שם גג עקום."
+      },
+      {
+       "id": "ss_park_high.15",
+       "char": "ss_park_tzvi",
+       "text": "ארבעים ושמונה שנה אף אחד לא שם לב. והוא, בעין אחת."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "park_down",
+   "objective": "רדו יחד בחזרה",
+   "lines": [
+    {
+     "id": "ss_park_high.16",
+     "char": "ss_park_avi",
+     "text": "אפשר עוד סיבוב? הרגליים שלי כבר בסדר."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "talk",
+   "hint": "דבר עם צבי",
+   "lines": [
+    {
+     "id": "ss_park_high.17",
+     "char": "ss_park_tzvi",
+     "text": "תודה לך. חמישים פעם סיפרתי לו על הבית. פעם אחת הוא ראה."
+    },
+    {
+     "id": "ss_park_high.18",
+     "char": "yosef",
+     "text": "ועכשיו?"
+    },
+    {
+     "id": "ss_park_high.19",
+     "char": "ss_park_tzvi",
+     "text": "עכשיו הוא רוצה ללמוד לבנות. ישר, הוא אומר. לא כמו סבא."
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 250
+ },
+ "world": [
+  {
+   "npc": "ss_park_tzvi",
+   "at": {
+    "x": 874.5,
+    "z": 1463.5,
+    "h": 1.2
+   },
+   "steps": [
+    "s4",
+    "s4"
+   ]
+  },
+  {
+   "npc": "ss_park_avi",
+   "at": {
+    "x": 875.6,
+    "z": 1463.9,
+    "h": 1.2
+   },
+   "steps": [
+    "s4",
+    "s4"
+   ]
+  },
+  {
+   "npc": "ss_park_tzvi",
+   "at": {
+    "x": 874.5,
+    "z": 1463.5,
+    "h": 1.2
+   },
+   "if": [
+    "done",
+    "how=count"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_high.20",
+     "char": "ss_park_tzvi",
+     "text": "הוא סופר עכשיו הכול. גגות, מדרגות, סוסים בקרוסלה."
+    }
+   ]
+  },
+  {
+   "npc": "ss_park_tzvi",
+   "at": {
+    "x": 874.5,
+    "z": 1463.5,
+    "h": 1.2
+   },
+   "if": [
+    "done",
+    "how=sit"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_high.21",
+     "char": "ss_park_tzvi",
+     "text": "הוא למעלה, לבד. ביקש שאחכה כאן ואנופף."
+    }
+   ]
+  }
+ ]
+}

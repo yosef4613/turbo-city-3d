@@ -69,7 +69,7 @@ export function createHelp(U, env) {
   const isBoat = (t) => { const sp = api('vehicles', 'spec', t); return !!sp && sp.kind === 'boat'; };
   function barState() {
     const e = env();
-    if (S.screen) return null;
+    if (S.screen || (U.ctx && U.ctx.engine && U.ctx.engine.phoneCam)) return null; // המצלמה בטלפון: המקשים שלה כתובים מתחת למסך
     if (e.mode === 'cutscene' || e.hud === 'cine') return null;
     const p = U.playerPose ? U.playerPose() : null;
     const kmh = p ? Math.abs(p.kmh || 0) : 0;
@@ -83,6 +83,7 @@ export function createHelp(U, env) {
     else if (e.open === 'phone') { s.ctx = 'phone'; s.place = !!e.placeOpen || e.wide; }
     else if (e.choice) s.ctx = 'choice';
     else if (api('home', 'inside')) s.ctx = 'home';
+    else if (api('city', 'funpark')?.riding()) { s.ctx = 'ride'; s.ride = api('city', 'funpark').keys(); } // על מתקן בפארק הטיילת: אין הליכה ואין רכב
     else if (api('farm', 'riding')) s.ctx = 'cart'; // העגלה של החווה (r8-herd)
     else if (inRoom()) { s.ctx = 'room'; s.place = U.placeNear ? U.placeNear() : null; } // r4-inside-civic: בתוך מבנה אין רכב להיכנס אליו
     else {
@@ -145,7 +146,8 @@ export function createHelp(U, env) {
     S.cardsShown++;
     return true;
   }
-  function closeCard(why = 'api') {
+  function closeCard(why = 'api', pending = false) {
+    if (pending) S.pending = null;
     if (!S.card) return false;
     S.lastClosed.set(S.card.id, performance.now());
     S.card = null;
@@ -317,7 +319,7 @@ export function createHelp(U, env) {
     },
     missionStarted, missionEnded, missionStep() { S.briefCache = null; S.rowT = BAR_EVERY; },
     openScreen, closeScreen, toggleScreen: () => (S.screen ? closeScreen() : openScreen()),
-    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard,
+    showCard: (id, o) => showCard(id || (api('missions', 'active') || {}).id, o), closeCard, cardOpen: () => !!(S.card || S.pending),
     get pausing() { return S.pauseOwned; },
     get screenOpen() { return S.screen; },
     get cardVisible() { return !!(S.card && S.card.visible); },
