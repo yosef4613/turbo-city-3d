@@ -633,6 +633,10 @@ export function catOf(k) {
   if (t.cat === 'heavy') return 'work';
   return t.cat || CAT0[k] || (t.kind === 'car' ? 'family' : 'work');
 }
+// הצבע ברחוב (r9-cars): רכב יומיומי מקבל צבע מהתמהיל של הרחוב (data/traffic/config.json · colors — רוב לבן, כסוף, אפור ושחור);
+// ספורט, יוקרה, דו־גלגלי, משאיות, רכבי שירות ודגמים מיוחדים — מהצבעים שלהם
+const OWN_PAINT = new Set(['cyber', 'sixsix', 'monster', 'buggy', 'camper', 'jeepopen', 'oldpickup', 'offpickup', 'tractor']);
+export const ownPaint = (k) => { const t = T[baseOf(k)] || T[k]; return !t || t.colors.length < 2 || t.kind === 'truck' || t.kind === 'bus' || OWN_PAINT.has(baseOf(k)) || ['sport', 'lux', 'moto', 'service'].includes(catOf(k)); };
 export const FISHING_BOATS = ['seagull', 'albatross', 'schoolboat']; // להשכרה בלבד (systems/fishing/sea)
 export const BOATS = Object.keys(T).filter((k) => T[k].kind === 'boat' && !FISHING_BOATS.includes(k)); // 3 של הסיפור ו-12 של חנות הסירות (r5-boats)
 

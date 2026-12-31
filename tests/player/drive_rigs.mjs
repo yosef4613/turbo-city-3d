@@ -51,6 +51,7 @@ for (const t of TYPES) {
   rows[t] = { car: [r3(c.hip[1] - y), r3(c.hip[2] + oz - z), r3(c.rec), r3(c.wheel[0] - x), r3(c.wheel[1] - y), r3(c.wheel[2] + oz - z), r3(c.wheelR), r3(c.wheelTilt)] };
 }
 fs.rmSync(D, { recursive: true, force: true });
+rows.horse = { bar: [0.085, 0.72, -0.4, 0.37, -0.28, -0.14, 0.05] }; // הסוס אינו רכב ואינו נמדד: מושכות, וכפות הרגליים בארכופים (animator.js · horsePose)
 const text = `// נוצר על ידי tests/player/drive_rigs.mjs --write (לא לערוך ביד). לכל דגם, יחסית למושב (vehicles.seat):
 // car — [ירך y, ירך z, הטיית המשענת, הגה x, y, z, רדיוס, נטייה] · bar (דו־גלגלי) — [חצי רוחב הכידון, y, z, כף רגל x, y, z, הטיית הגוף]
 export const DRIVE_RIGS = {
