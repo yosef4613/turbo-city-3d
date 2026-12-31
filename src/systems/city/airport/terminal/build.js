@@ -419,17 +419,16 @@ function buildTerminal(P, L, holes = []) {
       // מגשים: ערמה בתחילת המסוע, ומגשים עם חפצים בדרך
       const tray = (z, y, it) => { box(X - 0.3, y, z - 0.21, X + 0.3, y + 0.03, z + 0.21, '#5d6b78', S.paint, { ao: 0 }); for (const e of [-1, 1]) { box(X + e * 0.29 - 0.012, y, z - 0.21, X + e * 0.29 + 0.012, y + 0.1, z + 0.21, '#6d7b88', S.paint, { ao: 0 }); box(X - 0.3, y, z + e * 0.2 - 0.012, X + 0.3, y + 0.1, z + e * 0.2 + 0.012, '#6d7b88', S.paint, { ao: 0 }); }
         if (it === 1) { bx(X - 0.05, y + 0.03, z, 0.34, 0.02, 0.24, '#8d959b', S.metal, { ao: 0 }); bx(X + 0.2, y + 0.03, z, 0.09, 0.02, 0.16, '#17181a', S.glass, { ao: 0 }); } else if (it === 2) { bx(X, y + 0.03, z, 0.36, 0.2, 0.22, BAGS[(li + 2) % 8], S.leather, { ao: 0 }); bx(X, y + 0.23, z, 0.12, 0.05, 0.03, '#17181a', S.leather, { ao: 0 }); } else if (it === 3) { bx(X - 0.1, y + 0.03, z, 0.32, 0.09, 0.3, '#33404e', S.fabric, { ao: 0 }); bx(X + 0.17, y + 0.03, z, 0.09, 0.08, 0.26, '#3a2a1e', S.leather, { ao: 0 }); } };
-      B.fine(() => { for (let k = 0; k < 7; k++) tray(19.6, 0.77 + k * 0.045, 0); tray(20.6, 0.77, 1 + li % 3); tray(21.5, 0.77, 1 + (li + 1) % 3); tray(22.4, 0.77, 1 + (li + 2) % 3); tray(26.8, 0.77, 1 + (li + 1) % 3); tray(27.8, 0.77, 1 + li % 3); });
-      F.suitcase(X, 0.77, 28.7, Math.PI / 2, BAGS[(li * 3 + 1) % 8], 0.8, true);
+      B.fine(() => { for (let k = 0; k < 7; k++) tray(19.45, 0.77 + k * 0.045, 0); }); // המגשים שנוסעים — props.js · createSecurity
       const ax = ln.arch;                                                                       // גלאי המתכות
-      for (const e of [-1, 1]) { box(ax + e * 0.55 - 0.08, 0, 24.2, ax + e * 0.55 + 0.08, 2.2, 24.9, '#cfccc3', S.carpaint, { ao: 0.8 }); box(ax + e * 0.46 - 0.005, 0.25, 24.5, ax + e * 0.46 + 0.005, 2.05, 24.58, '#57d27a', S.glow, { ao: 0 }); box(ax + e * 0.55 - 0.1, 0, 24.16, ax + e * 0.55 + 0.1, 0.12, 24.94, '#33383d', S.metal); }
+      for (const e of [-1, 1]) { box(ax + e * 0.55 - 0.08, 0, 24.2, ax + e * 0.55 + 0.08, 2.2, 24.9, '#cfccc3', S.carpaint, { ao: 0.8 });  box(ax + e * 0.55 - 0.1, 0, 24.16, ax + e * 0.55 + 0.1, 0.12, 24.94, '#33383d', S.metal); }
       box(ax - 0.63, 2.2, 24.2, ax + 0.63, 2.42, 24.9, '#cfccc3', S.carpaint, { bot: true }); box(ax - 0.4, 2.26, 24.18, ax + 0.4, 2.36, 24.2, '#57d27a', S.glow);
       box(ax - 0.45, 0.004, 22.9, ax + 0.45, 0.016, 24.1, '#2d2f31', S.rubber, { ao: 0 });
       block(X - 0.75, 19.2, X + 0.5, 29.4);
       block(ax - 0.64, 24.25, ax - 0.46, 24.85); block(ax + 0.46, 24.25, ax + 0.64, 24.85);
       const dx = ln.x + 2.5;                                                                    // מחיצת מסלול
       if (dx < 21) { for (const z of [21.5, 24.5, 27.5]) box(dx - 0.04, 0, z - 0.04, dx + 0.04, 1.05, z + 0.04, C.steel, S.chrome); box(dx - 0.05, 1.02, 21.5, dx + 0.05, 1.07, 27.5, C.steel, S.chrome, { ao: 0 }); box(dx - 0.03, 0.05, 21.5, dx + 0.03, 0.11, 27.5, C.steel, S.chrome); gz(21.5, 27.5, 0.11, 1.02, dx); block(dx - 0.1, 21.5, dx + 0.1, 27.5); }
-      spots.push({ kind: 'worker', x: X + 1.6, z: 21.2, yaw: Math.PI / 2, tag: 'sec' }, { kind: 'worker', x: ax + 0.1, z: 26.0, yaw: Math.PI, tag: 'sec' });
+      spots.push({ kind: 'worker', x: X + 1.6, z: 21.2, yaw: Math.PI / 2, tag: 'sec' }, { kind: 'worker', x: ax + 0.75, z: 26.0, yaw: 0, tag: 'sec', act: 'beckon' });
       for (let q = 0; q < 3; q++) spots.push({ kind: 'queue', x: ax + 0.1, z: 22.6 - q * 1.1, yaw: Math.PI, tag: 'sec' });
       box(ln.x - 3, 4.06, 23.2, ln.x + 3, 4.1, 23.4, '#fff0d4', S.glow, { bot: true }); lamp(ln.x, 23.4, 0.5, 5.5, { w: 6, d: 0.3 });
     });
@@ -459,7 +458,7 @@ function buildTerminal(P, L, holes = []) {
       wallSeg(a, z1, b, z1, 0.15); void e;
     }
     for (const e of [-1, 1]) { box(s.x + e * dg - 0.1, 0, z1 - 0.14, s.x + e * dg + 0.1, hgt - 0.1, z1 + 0.12, C.dark, S.metal); box(s.x + e * (dg - 0.25) - 0.05, 0, z1 - 0.1, s.x + e * (dg - 0.25) + 0.05, 1.5, z1 + 0.3, '#d5d2ca', S.carpaint, { ao: 0.5 }); }
-    for (const zz of [z0 + 1.6, z0 + 4.7, z0 + 7.8]) downlights(x0 + 0.8, x1 - 0.8, zz, hgt, 0.62, 5, RM, 4.6, 1.3, 0.2);
+    for (const zz of [z0 + 1.6, z0 + 4.7, z0 + 7.8]) downlights(x0 + 0.8, x1 - 0.8, zz, hgt, 0.78, 5, RM, 4.6, 1.3, 0.2);
     shopInterior(s, x0, x1, z0, z1, D);
     lamp(s.x, z1 + 0.7, 0.4, 3.5, { w: 16, d: 0.2, h: 3 });
   }
@@ -475,11 +474,11 @@ function buildTerminal(P, L, holes = []) {
     const W = x1 - x0, zm = (z0 + 1.2 + z1 - 1.5) / 2, dl = z1 - 1.5 - z0 - 1.2, wz = z0 + 0.5, id = s.id, tz = z0 + 4.4;
     const CFG = {
       'apt-books': { kind: S.books, pal: ['#5a2b26', '#26415f', '#2f4a33', '#6d5a2a', '#43304f'], frame: '#5d3f28', back: '#33241a', lv: 6, h: 2.7, seg: 1.0, ph: 0.8 },
-      'apt-toys': { pal: ['#b03a30', '#2f6fa5', '#d0a22c', '#3f8a4a', '#c2672a'], frame: '#e0d3b8', back: '#c9a24a', lv: 4, h: 2.4, pw: 0.34 },
-      'apt-pharmacy': { pal: ['#dfe4df', '#4f9a68', '#7fb0c4', '#e6dcc8'], frame: '#e3e6e2', back: '#c9d6cd', lv: 5, h: 2.4, pw: 0.11, k: S.paint },
-      'apt-gifts': { pal: ['#a5752f', '#7d2f35', '#2a5f7a', '#d8c7a4'], frame: '#4a3022', back: '#8a4a42', lv: 4, h: 2.4, pw: 0.22 },
-      'apt-electronics': { pal: ['#2b2f34', '#d9dbdc', '#1f3f5f', '#5c646b'], frame: '#1f2225', back: '#2b2f33', lv: 4, h: 2.4, pw: 0.28, k: S.metal },
-      'apt-bakery': { pal: ['#c98a45', '#8a5a2b', '#d8b06a', '#6b3b1e'], frame: '#6b4a2e', back: '#4a3526', lv: 3, h: 2.2, pw: 0.3 },
+      'apt-toys': { kind: S.goods, pal: ['#b03a30', '#2f6fa5', '#d0a22c', '#3f8a4a', '#c2672a'], frame: '#e0d3b8', back: '#c9a24a', lv: 4, h: 2.5, pw: 2.36, ph: 0.86 },
+      'apt-pharmacy': { pal: ['#dfe4df', '#4f9a68', '#7fb0c4', '#e6dcc8'], frame: '#e3e6e2', back: '#c9d6cd', lv: 5, h: 2.4, kind: S.goods, pw: 4.13, k: S.paint },
+      'apt-gifts': { pal: ['#a5752f', '#7d2f35', '#2a5f7a', '#d8c7a4'], frame: '#4a3022', back: '#8a4a42', lv: 4, h: 2.4, kind: S.goods, pw: 5.26, ph: 0.82 },
+      'apt-electronics': { pal: ['#2b2f34', '#d9dbdc', '#1f3f5f', '#5c646b'], frame: '#1f2225', back: '#2b2f33', lv: 4, h: 2.4, kind: S.goods, pw: 3.3, k: S.metal },
+      'apt-bakery': { pal: ['#c98a45', '#8a5a2b', '#d8b06a', '#6b3b1e'], frame: '#6b4a2e', back: '#4a3526', lv: 4, h: 2.2, kind: S.goods, pw: 6.26 },
     }[id];
     F.rack(s.x, wz, W - 1.2, 0, CFG);
     F.rack(x0 + 0.42, zm, dl, Math.PI / 2, CFG); F.rack(x1 - 0.42, zm, dl, -Math.PI / 2, CFG);
@@ -505,7 +504,17 @@ function buildTerminal(P, L, holes = []) {
       lamp(s.x, tz, 0.35, 3, { w: 3, h: 3 });
     }
     // תצוגת הראווה מאחורי הזכוכית
-    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { const px = s.x + e * (3.6 + i * 1.55); if (e < 0 && i < 0) continue; bx(px, 0, z1 - 0.62, 0.62, 0.42 + (i % 2) * 0.22, 0.62, i % 2 ? '#d8cdb8' : D.fascia, S.wood); B.fine(() => B.quiet(() => hero(id, px, 0.42 + (i % 2) * 0.22, z1 - 0.62, i + (e > 0 ? 2 : 0), 1.7))); }
+    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { const px = s.x + e * (3.6 + i * 1.55); if (e < 0 && i < 0) continue; bx(px, 0, z1 - 0.62, 0.62, 0.42 + (i % 2) * 0.22, 0.62, i % 2 ? '#d8cdb8' : D.fascia, S.wood); B.fine(() => B.quiet(() => hero(id, px, 0.42 + (i % 2) * 0.22, z1 - 0.62, i + (e > 0 ? 2 : 0), 2.5))); }
+    // כוכב החלון: מה שמזהים מרחוק — מטוסי צעצוע ודובי ענק, ספר פתוח ענק, גלובוס, אוזניות ענק, לחמים
+    B.fine(() => B.quiet(() => {
+      for (const e of [-1, 1]) { const px = s.x + e * 6.1, pz = z1 - 1.5;
+        if (id === 'apt-toys') { at(px, 2.7, pz, e * 0.7, () => hero(id, 0, 0, 0, e > 0 ? 0 : 4, 3.6)); B.beam([px, 3.3, pz], [px, 4.6, pz], 0.01, C.steel, S.metal); hero(id, px + e * 1.4, 0, pz - 0.2, 1, 3.4); block(px + e * 1.4 - 0.5, pz - 0.7, px + e * 1.4 + 0.5, pz + 0.3); }
+        else if (id === 'apt-books') { box(px - 0.5, 0, pz - 0.3, px + 0.5, 1.0, pz + 0.3, '#5d3f28', S.wood); for (const q of [-1, 1]) { B.quad([px, 1.02, pz + 0.3], [px + q * 0.85, 1.28, pz + 0.3], [px + q * 0.85, 1.6, pz - 0.35], [px, 1.34, pz - 0.35], [-q * 0.3, 0.8, 0.5], '#f2ead6', S.paint, { both: true, flat: true }); for (let l = 0; l < 6; l++) { const t = 0.12 + l * 0.14, y0 = 1.05 + 0.32 * t, z0b = pz + 0.3 - 0.65 * t; B.quad([px + q * 0.12, y0 + 0.045, z0b], [px + q * 0.72, y0 + 0.23, z0b], [px + q * 0.72, y0 + 0.25, z0b - 0.03], [px + q * 0.12, y0 + 0.065, z0b - 0.03], [0, 0.8, 0.5], '#5a5248', S.paint, { both: true, flat: true }); } } block(px - 0.6, pz - 0.4, px + 0.6, pz + 0.4); }
+        else if (id === 'apt-gifts') { B.lathe(px, 0, pz, [[0.34, 0, '#4a3022', S.wood], [0.3, 0.06, '#4a3022', S.wood], [0.06, 0.12, '#c9a24a', S.gold], [0.06, 0.8, '#c9a24a', S.gold], [0.03, 0.86, '#c9a24a', S.gold]], 12, '#c9a24a', S.gold); B.ball(px, 1.32, pz, 0.46, '#2f6f9e', S.carpaint, 16); for (let q = 0; q < 7; q++) { const a = q * 0.9, y = Math.sin(q * 2.1) * 0.24, rr = Math.sqrt(0.46 * 0.46 - y * y) * 0.93; B.ball(px + Math.cos(a) * rr * 0.78, 1.32 + y, pz + Math.sin(a) * rr * 0.78, 0.13, q % 2 ? '#5a9a4e' : '#b9a45a', S.fabric, 7, 0.9); } block(px - 0.45, pz - 0.45, px + 0.45, pz + 0.45); }
+        else if (id === 'apt-electronics') { box(px - 0.35, 0, pz - 0.35, px + 0.35, 0.9, pz + 0.35, '#e6e8ea', S.carpaint); hero(id, px, 0.9, pz, 1, 4.6); block(px - 0.4, pz - 0.4, px + 0.4, pz + 0.4); }
+        else if (id === 'apt-pharmacy') { for (let q = 0; q < 3; q++) for (let w = 0; w < 3 - q; w++) bx(px - 0.5 + w * 0.5 + q * 0.25, q * 0.42, pz, 0.46, 0.4, 0.34, q % 2 ? '#dfe4df' : '#3f8a5a', S.card); hero(id, px, 1.26, pz, 2, 2.2); block(px - 0.8, pz - 0.3, px + 0.8, pz + 0.3); }
+      }
+    }));
     register(x0 + 2.4, z1 - 2.6, id, { panel: D.fascia, body: '#3a3029' });
     if (id === 'apt-electronics') for (let i = 0; i < 3; i++) { box(s.x - 5.4 + i * 3.8, 2.62, z0 + 0.26, s.x - 2.2 + i * 3.8, 4.3, z0 + 0.36, '#101214', S.paint, { bot: true }); const X = s.x - 5.3 + i * 3.8, q = (a, b, c, d, cc, o) => box(X + a, 2.7 + b, z0 + 0.36, X + c, 2.7 + d, z0 + 0.37 + o, cc, S.glow, { skip: 'tew' }), T3 = [['#3f86c4', '#7fb6dd', '#3f7a48', '#2c5a36', '#ffe9a8'], ['#c2683a', '#e8a55a', '#6b4a3a', '#46332c', '#ffe2a0'], ['#1d3a5f', '#3f6a94', '#24476b', '#162f4a', '#e6eef4']][i]; q(0, 0, 3, 1.52, T3[0], 0); q(0, 0, 3, 0.85, T3[1], 0.002); for (let h = 0; h < 10; h++) { q(h * 0.3, 0, h * 0.3 + 0.3, 0.42 + 0.2 * Math.sin(h * 0.9 + i), T3[2], 0.004); q(h * 0.3, 0, h * 0.3 + 0.3, 0.2 + 0.12 * Math.sin(h * 0.7 + i * 2 + 1), T3[3], 0.006); } q(2.2, 1.0, 2.5, 1.3, T3[4], 0.003); }
     // שלט ניאון: מכתש, עלי ושני עלים (בלי צורת פלוס — בקשת הבעלים)
@@ -542,12 +551,12 @@ function buildTerminal(P, L, holes = []) {
     // תקרה מונמכת עגולה באמצע וטבעות אור
     for (const lx of [-15, -7.5, 0, 7.5, 15]) { box(s.x + lx - 2.6, 5.1, z0 + 2.6, s.x + lx + 2.6, 5.4, z1 - 2.6, '#5d4630', S.wood, { bot: true, skip: 't' }); box(s.x + lx - 2.3, 5.07, z0 + 2.9, s.x + lx + 2.3, 5.1, z0 + 3.0, '#ffe9c6', S.glow, { bot: true }); box(s.x + lx - 2.3, 5.07, z1 - 3.0, s.x + lx + 2.3, 5.1, z1 - 2.9, '#ffe9c6', S.glow, { bot: true }); lamp(s.x + lx, z0 + 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM, shape: false }); lamp(s.x + lx, z1 - 3.0, 0.5, 5, { w: 4.6, d: 0.1, room: RM }); }
     // קירות הצד: מדפי בשמים מוארים
-    for (const [xx, e] of [[x0 + 0.36, 1], [x1 - 0.36, -1]]) { F.rack(xx, (z0 + z1) / 2 - 1.2, 5.4, e * Math.PI / 2, { h: 2.7, lv: 5, d: 0.42, pal: ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0'], pw: 0.09, frame: '#1f2328', k: S.metal, back: '#7a6458' }); block(xx - 0.3, (z0 + z1) / 2 - 3.95, xx + 0.3, (z0 + z1) / 2 + 1.55); }
+    for (const [xx, e] of [[x0 + 0.36, 1], [x1 - 0.36, -1]]) { F.rack(xx, (z0 + z1) / 2 - 1.2, 5.4, e * Math.PI / 2, { h: 2.7, lv: 5, d: 0.42, pal: ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0'], kind: S.goods, pw: 1.14, frame: '#1f2328', k: S.metal, back: '#7a6458' }); block(xx - 0.3, (z0 + z1) / 2 - 3.95, xx + 0.3, (z0 + z1) / 2 + 1.55); }
     // איים: בשמים, שוקולד, משקפי שמש — גוף נמוך, מדרגות תצוגה, כותרת מוארת
     const KIND = [['בושם', ['#c9a24a', '#8a2f45', '#2a4f7a', '#d8cbb0']], ['שוקולד', ['#6b2f1e', '#c08a24', '#3a1f16', '#a5303a']], ['משקפיים', ['#22252a', '#7d5734', '#2a5f8f', '#a5303a']], ['מתוקים', ['#c2672a', '#3f8a4a', '#d0a22c', '#8a2f45']]];
     for (const side of [-1, 1]) [5, 9.5, 14, 18.5].forEach((gx0, gi) => {
       const cx = s.x + side * gx0, za = z0 + 3.0, zb = z1 - 2.6, zc = (za + zb) / 2, dl = zb - za, t = (gi + (side > 0 ? 1 : 0)) % 4, pal = KIND[t][1];
-      for (const f of [-1, 1]) F.rack(cx + f * 0.72, zc, dl, f * Math.PI / 2, { h: 0.92, lv: 2, d: 0.7, pal, pw: t === 0 ? 0.1 : 0.2, frame: '#2a2320', k: S.wood, back: '#2a2320', light: false, seg: 0.9 });
+      for (const f of [-1, 1]) F.rack(cx + f * 0.72, zc, dl, f * Math.PI / 2, { h: 0.92, lv: 2, d: 0.7, pal, kind: S.goods, pw: [1.13, 3.24, 3.18, 1.17][t], frame: '#2a2320', k: S.wood, back: '#2a2320', light: false, seg: 0.9 });
       box(cx - 1.1, 0.98, za - 0.02, cx + 1.1, 1.03, zb + 0.02, '#d8cdb8', S.marble, { bot: true }); box(cx - 0.42, 1.03, za + 0.15, cx + 0.42, 1.22, zb - 0.15, '#2a2320', S.wood); box(cx - 0.44, 1.22, za + 0.13, cx + 0.44, 1.25, zb - 0.13, '#d8cdb8', S.marble, { bot: true });
       B.quiet(() => B.fine(() => { for (let z = za + 0.35, q = 0; z < zb - 0.25; z += 0.42, q++) for (const f of [-1, 1]) { df(t, cx + f * 0.72, 1.03, z, q + gi, pal); df(t, cx + f * 0.2, 1.25, z + 0.1, q + gi + 2, pal); } }));
       // כותרת האי
@@ -572,17 +581,19 @@ function buildTerminal(P, L, holes = []) {
   for (const f of P.food) {
     const x0 = f.x - f.w / 2 + 0.3, x1 = f.x + f.w / 2 - 0.3, z0 = f.z0, z1 = f.z1, RM = [x0, z0, x1, z1 + 1.5];
     box(x0, 0, z0, x1, 5.4, z0 + 0.3, f.id === 'pizza' ? '#8a4a35' : f.id === 'gatecafe' ? '#5a3d28' : '#b9b3a6', f.id === 'pizza' ? S.brick : f.id === 'gatecafe' ? S.rib : S.tile, { g: f.id === 'gatecafe' ? 1 : 0 });
-    for (const xx of [x0, x1]) box(xx - 0.1, 0, z0, xx + 0.1, 5.4, z1 - 0.05, '#3a3e43', S.paint);
-    flat(x0, z0, x1, z1 - 0.5, 4.0, '#4a4743', S.plaster, false);
+    for (const xx of [x0, x1]) { box(xx - 0.1, 0, z0, xx + 0.1, 4.0, z1 - 0.05, '#b58a5a', S.rib, { g: 1 }); box(xx - 0.1, 4.0, z0, xx + 0.1, 5.4, z1 - 0.05, '#4a3a2c', S.wood); }
+    flat(x0, z0, x1, z1 - 0.5, 4.0, '#c9b89c', S.plaster, false);
     F.desk(f.x, z1 - 0.5, x1 - x0, 1.0, 0, { h: 1.1, panel: f.color, pk: S.tile, body: '#33373c', n: 10 });
     box(x0, 4.0, z1 - 0.5, x1, 5.4, z1, '#1d2126', S.carpaint, { bot: true }); box(x0, 3.94, z1 - 0.3, x1, 4.0, z1 + 0.04, f.color, S.glow, { bot: true });
     sign('food-' + f.id, f.x, 4.7, z1 + 0.02, f.w - 1.6, 1.15, 's', 1.3);
-    box(x0 + 0.5, 2.0, z0 + 0.32, x1 - 0.5, 3.5, z0 + 0.36, C.black, S.paint, { bot: true }); sign('menu-' + f.id, f.x, 2.75, z0 + 0.38, f.w - 2, 1.4, 's', 1.1);
+    box(x0 + 0.5, 1.92, z0 + 0.32, x1 - 0.5, 3.82, z0 + 0.36, C.woodDark, S.wood, { bot: true }); sign('menu-' + f.id, f.x, 2.87, z0 + 0.38, f.w - 1.8, 1.72, 's', 1.1); box(x0 + 0.6, 3.84, z0 + 0.34, x1 - 0.6, 3.88, z0 + 0.5, '#ffe2ae', S.glow, { bot: true });
+    // סוכך פסים מעל הדלפק
+    for (let i = 0; i < 12; i++) { const a = x0 + (x1 - x0) * i / 12, b = x0 + (x1 - x0) * (i + 1) / 12; B.quad([a, 3.5, z1 + 0.75], [b, 3.5, z1 + 0.75], [b, 3.96, z1 + 0.02], [a, 3.96, z1 + 0.02], [0, 0.85, 0.53], i % 2 ? '#f0e6d2' : f.color, S.fabric, { both: true, flat: true }); B.quad([a, 3.3, z1 + 0.76], [b, 3.3, z1 + 0.76], [b, 3.5, z1 + 0.75], [a, 3.5, z1 + 0.75], [0, 0, 1], i % 2 ? '#f0e6d2' : f.color, S.fabric, { flat: true }); }
     // דלפק אחורי עם ציוד, לפי המזנון
     box(x0 + 0.2, 0, z0 + 0.3, x1 - 0.2, 0.9, z0 + 1.0, '#8d959b', S.metal); box(x0 + 0.2, 0.9, z0 + 0.3, x1 - 0.2, 0.94, z0 + 1.04, C.steel, S.chrome, { ao: 0 });
     B.quiet(() => equip(f.id, f.x, z0 + 0.68, z1 - 0.5));
-    for (let i = 0; i < 4; i++) { const lx = x0 + 1.4 + i * (x1 - x0 - 2.8) / 3; B.beam([lx, 2.5, z1 - 0.5], [lx, 4, z1 - 0.5], 0.015, C.dark, S.metal); B.lathe(lx, 2.25, z1 - 0.5, [[0, 0.02, '#ffe2ae', S.glow], [0.16, 0.02], [0.18, 0], [0.12, 0.18], [0.03, 0.25], [0, 0.25]], 10, f.color, S.carpaint, { ao: 0 }); lamp(lx, z1 - 0.4, 0.42, 4, { h: 2.4 }); }
-    box(x0 + 1, 3.96, z0 + 1.6, x1 - 1, 4.0, z0 + 1.8, '#fff0d4', S.glow, { bot: true }); lamp(f.x, z0 + 1.7, 0.6, 4.5, { w: 8, d: 0.2, room: RM });
+    for (let i = 0; i < 4; i++) { const lx = x0 + 1.4 + i * (x1 - x0 - 2.8) / 3; B.beam([lx, 2.5, z1 - 0.5], [lx, 4, z1 - 0.5], 0.015, C.dark, S.metal); B.lathe(lx, 2.25, z1 - 0.5, [[0, 0.02, '#ffe2ae', S.glow], [0.16, 0.02], [0.18, 0], [0.12, 0.18], [0.03, 0.25], [0, 0.25]], 10, f.color, S.carpaint, { ao: 0 }); lamp(lx, z1 - 0.4, 0.7, 4, { h: 2.4 }); }
+    box(x0 + 1, 3.96, z0 + 1.6, x1 - 1, 4.0, z0 + 1.8, '#fff0d4', S.glow, { bot: true }); lamp(f.x, z0 + 1.7, 1.0, 4.5, { w: 8, d: 0.2, room: RM });
     F.monitor(f.x + 3.4, 1.1, z1 - 0.55, Math.PI, 0.42, 0.3, '#9fd3a8');
     block(x0, z0, x1, z1);
     spots.push({ kind: 'worker', x: f.x - 1.8, z: z1 - 1.7, yaw: Math.PI, tag: 'food-' + f.id }, { kind: 'queue', x: f.x, z: z1 + 0.9, yaw: 0, tag: 'food-' + f.id });
@@ -739,8 +750,8 @@ function buildTerminal(P, L, holes = []) {
   }
   // שלטי כיוון בצד המטוסים
   sign('to-west', -30, 6.2, 36.5, 10, 1.3, 's'); sign('to-east', 30, 6.2, 36.5, 10, 1.3, 's');
-  sign('to-west', -120, 6.2, 36.5, 10, 1.3, 's'); sign('to-east', 120, 6.2, 36.5, 10, 1.3, 's');
-  for (const x of [-30, 30, -120, 120]) { box(x - 5.2, 5.5, 36.35, x + 5.2, 6.95, 36.45, C.black, S.paint, { bot: true }); for (const e of [-4, 4]) B.beam([x + e, 6.95, 36.4], [x + e, 13.5, 36.4], 0.05, C.steel, S.metal); }
+  sign('to-west', -120, 6.2, 36.5, 10, 1.3, 's'); sign('to-east', 134, 6.2, 36.5, 10, 1.3, 's');
+  for (const x of [-30, 30, -120, 134]) { box(x - 5.2, 5.5, 36.35, x + 5.2, 6.95, 36.45, C.black, S.paint, { bot: true }); for (const e of [-4, 4]) B.beam([x + e, 6.95, 36.4], [x + e, 13.5, 36.4], 0.05, C.steel, S.metal); }
   // לוח היציאות בצד המטוסים
   box(-6.3, 6.3, 37.95, 6.3, 12.2, 38.25, C.black, S.paint, { bot: true }); box(-6.4, 6.2, 37.9, 6.4, 6.3, 38.3, C.steel, S.metal, { bot: true });
   signs.push({ cell: 'board', x: 0, y: 9.25, z: 38.27, w: 12, h: 5.6, face: 's', glow: 1.4, dynamic: true });
@@ -750,6 +761,14 @@ function buildTerminal(P, L, holes = []) {
   // נוסעים שהולכים לאורך המעבר (מסלולים)
   for (let k = 0; k < 6; k++) spots.push({ kind: 'walk', x: -180 + k * 70, z: 35.6 + (k % 3) * 0.9, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walk' });
   for (let k = 0; k < 3; k++) spots.push({ kind: 'walk', x: -60 + k * 60, z: 9 + k * 2.5, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walkLand' });
+
+  // נוסעים שעוברים בבידוק: מהדלת, דרך הגלאי (arch), ואל השערים. צוות טיסה בדרך לשער, משפחות, ומנקה
+  for (const [li, path] of [[1, [[-9, 1.6], [-7.4, 9.6], [-3.9, 18.6], [-3.9, 27.7], [0.4, 28.8], [0.4, 35], [-24, 36.4], [-70, 36.8]]], [2, [[9, 1.6], [7.6, 9.6], [6.1, 18.6], [6.1, 27.2], [2.4, 27.9], [1.6, 35.4], [26, 36.2], [74, 36.6]]]]) spots.push({ kind: 'route', x: path[0][0], z: path[0][1], yaw: Math.PI, tag: 'sec-walk', path, arch: li, sp: li === 1 ? 1.25 : 1.05, carry: li === 1 ? 'suitcase' : 'none' });
+  for (let k = 0; k < 3; k++) for (const [x, z] of [[-56, 37.4], [40, 37.6]]) spots.push({ kind: 'walk', role: 'crew', x, z: z - (k % 2) * 0.75, yaw: Math.PI / 2, tag: 'crew', fam: x < 0 ? 5 : 9, off: -k * 0.62, sp: 1.3, span: 40, carry: 'suitcase', color: '#1c2430' });
+  for (const [x, z, fam] of [[-30, 9.6, 2], [30, 9.9, 3], [-90, 35.7, 6], [90, 35.6, 7]]) { spots.push({ kind: 'walk', x, z, yaw: Math.PI / 2, tag: 'fam', fam, sp: 0.95, span: 24, carry: fam % 2 ? 'trolley' : 'suitcase' }, { kind: 'walk', role: 'kid', x, z: z + 0.72, yaw: Math.PI / 2, tag: 'fam', fam, off: -0.15, sp: 0.95, span: 24, carry: 'none' }); }
+  for (const [x, z] of [[-12, 12.6], [58, 37.6], [-140, 37.4]]) spots.push({ kind: 'walk', role: 'clean', x, z, yaw: Math.PI / 2, tag: 'clean', sp: 0.5, span: 9, carry: 'mop' });
+  for (const ck of P.checkin) spots.push({ kind: 'stand', role: 'kid', x: ck.x + 0.75, z: 15.9, yaw: Math.PI * 0.8, tag: 'ck-kid', carry: 'none' }, { kind: 'stand', x: ck.x - ck.w / 2 - 1.2, z: 13.4, yaw: Math.PI * 0.6, tag: 'ck-wait' });
+  for (const g of P.gates) { const sx = g.x - (g.cls === 'E' ? 8 : 5); spots.push({ kind: 'stand', role: 'kid', x: sx + 2.5, z: 49.7, yaw: Math.PI, tag: 'gate-kid', carry: 'none' }, { kind: 'stand', x: sx + 3.4, z: 49.8, yaw: Math.PI * 1.06, tag: 'gate-look' }, { kind: 'stand', x: sx + 11, z: 42.7, yaw: 0.4, tag: 'gate-look' }); }
 
   // ================= בחוץ =================
   outside(B, P, L);
@@ -765,7 +784,7 @@ function outside(B, P, L) {
   const zTaxi = L.taxi.z - OZ, zRw = L.runway.z - OZ, rwW = L.runway.w, zA1 = zTaxi + L.taxi.w / 2;
   B.solid(() => {
     // הרחבה בלוחות של 25 מ' בגוונים קרובים
-    for (let x = -300; x < 300; x += 25) for (let z = ZWIN + 0.3, j = 0; z < zA1; z += 25, j++) up(x, z, x + 25, Math.min(zA1, z + 25), -0.05, ['#a5a39c', '#aeaca5', '#9f9d96'][Math.abs(Math.round(x / 25) * 5 + j * 3) % 3], S.asphalt);
+    for (let x = -300; x < 300; x += 25) for (let z = ZWIN + 0.3, j = 0; z < zA1; z += 25, j++) up(x, z, x + 25, Math.min(zA1, z + 25), -0.05, ['#8d8c87', '#96958f', '#868580'][Math.abs(Math.round(x / 25) * 5 + j * 3) % 3], S.asphalt);
     up(-900, zA1, 900, zRw - rwW / 2 - 1, -0.06, '#7f9a5c', S.grass);
     up(-900, zRw - rwW / 2 - 1, 900, zRw + rwW / 2 + 1, -0.05, '#4a4c50', S.asphalt);
     up(-900, zRw + rwW / 2 + 1, 900, 1500, -0.06, '#7f9a5c', S.grass);

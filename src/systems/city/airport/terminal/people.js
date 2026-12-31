@@ -55,6 +55,11 @@ function lookFor(role, i) {
   } else if (role === 'staff') {
     look.outfit = { top: 'suit', shirt: '#f4f4f0', main: pick(r, ['#1f3b5a', '#2b2f36', '#13294b']), trousers: '#22262c', trim: '#c9a64a', shoes: '#141414' };
     look.accessories = ['tie', 'badge', ...(r() < 0.6 ? ['kippah'] : [])];
+  } else if (role === 'crew') { // קברניט (0) וקציני טיסה: חליפה כחולה, פסי זהב, כובע לקברניט
+    look.age = i ? 34 + i * 4 : 52; look.outfit = { top: 'suit', shirt: '#ffffff', main: '#16233c', trousers: '#16233c', trim: '#d8b04a', shoes: '#0f0f0f' }; look.accessories = ['tie', 'badge', i % 3 === 2 ? 'kippah' : 'captain_hat'];
+    if (!i) { look.hair = { style: 'short', color: '#b9b6b0' }; look.beard = { style: 'short', color: '#c4c1bb' }; }
+  } else if (role === 'clean') {
+    look.outfit = { top: 'vest', shirt: '#dfe8f1', main: '#1f7a6a', trousers: '#2f3540', trim: '#f2c230', shoes: '#1c1512', cap: '#1f7a6a' }; look.accessories = ['cap', 'badge'];
   } else if (role === 'guard') {
     look.outfit = { top: 'shirt', shirt: '#cfe0ee', main: '#1d2a3a', trousers: '#1d2a3a', trim: '#1d2a3a', shoes: '#111' };
     look.accessories = ['badge', 'radio', ...(r() < 0.5 ? ['kippah'] : [])];
@@ -67,12 +72,14 @@ function lookFor(role, i) {
     if (r() < 0.75) look.accessories.push('kippah');
     if (top === 'suit' && r() < 0.5) look.accessories.push('tie');
     if (r() < 0.3) look.accessories.push('watch');
+    if (r() < 0.36) { look.accessories.push('backpack'); look.outfit.bag = pick(r, ['#2b62b8', '#8a2f2a', '#2f6b45', '#33373d', '#b5672a']); }
+    if (!look.accessories.includes('kippah') && r() < 0.7) look.accessories.push('hat');
   }
   return look;
 }
 
 // כמה מכל סוג (low — פחות)
-const POOL = { high: { staff: 12, guard: 6, pax: 20, kid: 4 }, low: { staff: 8, guard: 4, pax: 13, kid: 2 } };
+const POOL = { high: { staff: 12, guard: 6, pax: 22, kid: 6, crew: 3, clean: 1 }, low: { staff: 7, guard: 4, pax: 14, kid: 3, crew: 2, clean: 1 } };
 const ROLE_OF = { worker: 'staff', queue: 'pax', sit: 'pax', stand: 'pax', walk: 'pax', kid: 'kid', bagwait: 'pax', route: 'pax', greet: 'pax', kidgreet: 'kid', crewsit: 'staff', staffsit: 'staff' };
 const GUARD_TAGS = { sec: 1, bc: 1, cus: 1 };
 const LV_FAR = 400; // מרחק "וירטואלי" לנקודה במפלס אחר
@@ -95,7 +102,7 @@ export function primePeople(S, { quality = 'high', pool = POOL, eager = 6 } = {}
   list.sort((a, b) => a.i - b.i);
   for (const t of list.slice(0, eager)) { const k = t.role + t.i; if (!GEOS.has(k)) { const p = S.job('npc.all', { look: lookFor(t.role, t.i), lods: [0, 1] }); p.catch(() => {}); GEOS.set(k, p); } }
 }
-export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, eager = 6 } = {}) {
+export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, pool = POOL, workerRole = 'staff', makeProp = null, spotActive = null, onArch = null, eager = 6 } = {}) {
   if (!LIB) {
     const [b, a] = yield Promise.all([import('../../../player/npc/build.js'), import('../../../player/npc/anim.js')]);
     LIB = { buildNpcSteps: b.buildNpcSteps || null, geoJob: typeof b.buildNpcGeometry === 'function', buildNpc: b.buildNpc, createNpcAnim: a.createNpcAnim };
@@ -164,14 +171,27 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   function setProp(p, kind, color, signIdx) {
     for (const k of Object.keys(p.props)) p.props[k].visible = false;
     if (!kind || !makeProp) return;
+    if (Array.isArray(kind)) { for (const k of kind) addProp(p, k, color, signIdx); return; }
+    addProp(p, kind, color, signIdx);
+  }
+  function addProp(p, kind, color, signIdx) {
+    if (!kind || kind === 'none') return;
     const key = kind + (kind === 'sign' ? signIdx : '');
     let m = p.props[key];
     if (!m) { m = makeProp(kind, color, signIdx); if (!m) return; m.traverse((o) => o.layers.set(layer)); p.holder.add(m); p.props[key] = m; }
-    if (color && kind !== 'sign') m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
+    if (color && (kind === 'suitcase' || kind === 'trolley' || kind === 'bagstand')) m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
     m.visible = true;
   }
-  const cam = new THREE.Vector3();
-  let tAssign = 0;
+  let tAssign = 0, tG = 0;
+  // תנועות קטנות: מביט בשעון, חושב, מהנהן; שומר הבידוק מנופף "הבא בתור"; עובד מגיש ורושם
+  const IDLE = { pax: ['watch', 'think', 'nod', 'shrug', 'count'], staff: ['give', 'nod', 'work', 'open'], guard: ['nod', 'think'], kid: ['nod', 'open', 'shrug'] };
+  function acts(p, dt) {
+    if (p.act === 'read') { if ((p.actT -= dt) <= 0) { p.actT = 20; p.anim.gesture('hold', 21); p.anim.setLook(0, -0.34); } return; }
+    if (p.state === 'walk' || (p.actT -= dt) > 0) return;
+    const s = p.spot, k = s && s.act; if (k) { p.anim.gesture(k, 2.2); p.actT = 4.6; return; }
+    const L = IDLE[p.role]; if (!L) { p.actT = 9; return; }
+    p.n = (p.n || 0) + 1; p.anim.gesture(L[(p.n * 3 + p.i) % L.length], 1.8); p.anim.setLook((((p.n * 53 + p.i * 17) % 20) / 10 - 1) * 0.8, 0); p.actT = 4 + ((p.n * 29 + p.i * 13) % 70) / 10;
+  }
   const STEP = 1 / 60;
 
   function placeOn(p, s) {
@@ -181,10 +201,18 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     const sitK = s.kind === 'sit' || s.kind === 'crewsit' || s.kind === 'staffsit';
     const st = sitK ? 'sit' : (s.kind === 'walk' || s.kind === 'route') ? 'walk' : 'stand';
     p.x = s.x; p.z = s.z; p.yaw = s.yaw || 0; p.y = s.y || 0; p.lv = s.lv || 0;
-    if (s.kind === 'route') { p.route = { path: s.path, i: 1, sp: 1.05 + (p.i % 4) * 0.08, loop: true, pause: 0 }; p.x = s.path[0][0]; p.z = s.path[0][1]; }
-    setProp(p, s.carry || (s.kind === 'route' ? (p.i % 3 === 0 ? 'trolley' : 'suitcase') : null), s.color || ['#c2333a', '#2f7fbf', '#2e9e3e', '#e8b92b', '#7a4f9e', '#d9822b', '#3b3f46', '#1f8a8a'][(p.i + s.id) % 8], s.sign);
+    if (s.kind === 'route') { p.route = { path: s.path, i: 1, sp: s.sp || 1.05 + (p.i % 4) * 0.08, loop: true, pause: 0 }; p.x = s.path[0][0]; p.z = s.path[0][1]; }
+    p.act = null; p.actT = 1 + ((s.id * 37) % 50) / 10; p.anim.gesture(null); p.anim.setLook(0, 0);
+    const hx = ((s.id * 7919) % 97) / 97, pax = s.role === 'pax' && !s.carry; let carry = s.carry || (s.kind === 'route' ? (p.i % 3 === 0 ? 'trolley' : 'suitcase') : null);
+    // לכל נוסע משהו משלו: מזוודה ליד הרגל, טלפון, עיתון או ספר; בתור — לא עומדים כמו חיילים
+    if (pax && s.kind === 'queue') { carry = hx < 0.5 ? ['bagstand'] : hx < 0.66 ? ['phone'] : null; p.yaw += (hx - 0.5) * 1.1; p.x += (((s.id * 31) % 17) / 17 - 0.5) * 0.34; }
+    else if (pax && s.kind === 'stand') carry = hx < 0.6 ? ['bagstand', hx < 0.3 ? 'phone' : null] : hx < 0.8 ? ['phone'] : null;
+    else if (pax && s.kind === 'sit' && s.tag !== 'prayer' && !s.table) carry = hx < 0.24 ? ['paper'] : hx < 0.42 ? ['book'] : hx < 0.72 ? ['phonesit'] : null;
+    else if (pax && s.kind === 'walk') carry = hx < 0.7 ? 'suitcase' : null;
+    if (Array.isArray(carry) && carry.some((k) => k === 'paper' || k === 'book' || k === 'phone' || k === 'phonesit')) p.act = 'read';
+    setProp(p, carry, s.color || ['#c2333a', '#2f7fbf', '#2e9e3e', '#e8b92b', '#7a4f9e', '#d9822b', '#3b3f46', '#1f8a8a'][(p.i + s.id) % 8], s.sign);
     const span = s.span || 28;
-    p.walk = s.kind === 'walk' ? { x0: s.x - span, x1: s.x + span, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: s.sp || 1.15 + (p.i % 3) * 0.12 } : null;
+    p.walk = s.kind === 'walk' ? { x0: s.x - span, x1: s.x + span, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: s.sp || (s.id % 4 === 1 ? 2.3 : 1.15 + (p.i % 3) * 0.12), fam: s.fam || 0, off: s.off || 0 } : null; // אחד מארבעה ממהר
     if (p.walk) p.yaw = p.walk.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     const turned = st !== p.state; if (turned) { p.state = st; p.anim.set(st); }
     if (st === 'sit' || turned) for (let k = 0; k < 40; k++) p.anim.update(turned ? 0.05 : STEP); // מי שישב ועבר לעמוד — קם לגמרי לפני שרואים אותו
@@ -228,7 +256,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     // px, pz — מיקום השחקן (מקומי); fwd — כיוון המבט
     update(dt, px, pz, fwdX, fwdZ, lv = 0) {
       if (lv !== plv) { plv = lv; tAssign = 0; }
-      tAssign -= dt;
+      tAssign -= dt; tG += dt;
       if (tAssign <= 0) { assign(px, pz, fwdX, fwdZ, false); tAssign = 0.7; }
       for (const p of people) {
         if (!p.spot && !p.route) continue;
@@ -236,10 +264,12 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
         if (p.spot && p.spot.kind === 'bagwait') p.wait += dt;
         if (p.route) {
           const R = p.route;
-          if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) { p.x = R.path[0][0]; p.z = R.path[0][1]; R.i = 1; p.hidden = false; } }
+          if (R.wait > 0) { R.wait -= dt; if (R.wait <= 0) { p.state = 'walk'; p.anim.set('walk'); p.anim.setWalk(R.sp); } }
+          else if (R.pause > 0) { R.pause -= dt; if (R.pause <= 0) { p.x = R.path[0][0]; p.z = R.path[0][1]; R.i = 1; p.hidden = false; } }
           else {
             const [tx, tz] = R.path[R.i];
-            const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), st = R.sp * dt;
+            const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz), st = R.sp * dt, a = p.spot && p.spot.arch;
+            if (a != null && onArch && p.z < 24.5 && p.z + (d ? dz / d * st : 0) >= 24.5) onArch(a);
             if (d <= st) {
               p.x = tx; p.z = tz; R.i++;
               if (R.i >= R.path.length) {
@@ -250,14 +280,17 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
           }
         } else if (p.walk) {
           const w = p.walk;
-          p.x += w.dir * w.sp * dt;
-          if (p.x > w.x1 || p.x < w.x0) { w.dir = -w.dir; p.x = Math.max(w.x0, Math.min(w.x1, p.x)); p.yaw = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+          if (w.fam) { // הולכים יחד (אבא וילד, צוות הטיסה): אותו שעון לכולם
+            const S = w.x1 - w.x0, q = ((tG * w.sp + w.fam * 17) % (2 * S) + 2 * S) % (2 * S), dir = q < S ? 1 : -1; p.x = w.x0 + (q < S ? q : 2 * S - q) + dir * w.off; p.yaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+          } else p.x += w.dir * w.sp * dt;
+          if (!w.fam && (p.x > w.x1 || p.x < w.x0)) { w.dir = -w.dir; p.x = Math.max(w.x0, Math.min(w.x1, p.x)); p.yaw = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
         }
         const d = Math.hypot(p.x - px, p.z - pz);
         p.d = d;
         // אנימציה: קרוב — כל צעד; רחוק (מעל 22 מ') — כל צעד שני (עם dt כפול); מעבר ל-60 מ' — בלי
         p.acc = (p.acc || 0) + dt;
         p.fresh = false;
+        if (d < 14) acts(p, dt);
         if (d < 60 && (d < 22 || (++p.tick & 1) === 0)) { p.anim.update(p.acc); p.acc = 0; p.fresh = true; }
       }
     },
@@ -298,8 +331,8 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
       if (!p || !p.spot) return false;
       const s = p.spot; s.taken = null; p.spot = null;
       setProp(p, 'suitcase', color);
-      p.route = { path: [[p.x, p.z], ...path], i: 1, sp: 1.15, loop: false, pause: 0 };
-      p.state = 'walk'; p.anim.set('walk'); p.anim.setWalk(1.15);
+      p.route = { path: [[p.x, p.z], ...path], i: 1, sp: 1.15, loop: false, pause: 0, wait: 1.1 };   // קודם מרים אותה, ואז הולך
+      p.act = null; p.anim.setLook(0, 0); p.anim.gesture('lift', 1.4);
       p.taken = (p.taken || 0) + 1;
       return true;
     },

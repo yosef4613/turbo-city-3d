@@ -47,6 +47,18 @@ function drawCell(name, g, x, y, w, h) {
   const n = name;
   if (n.startsWith('pic-')) { cityArt(n.split('-')[1], g, x, y, w, h); return; }
   if (n.startsWith('arr-num-')) { g.fillStyle = '#f2c230'; g.fillRect(x, y, w, h); text(g, n.slice(8), x + w / 2, y + h * 0.5, w, h * 0.92, '#14202c', 'center', 800); return; }
+  if (n === 'arr-flowers') { way(g, x, y, w, h, 'פרחים לקבלת הפנים', null, '#2a5a3a'); return; }
+  if (n === 'arr-clocks') { // שעוני עולם: העיר ועוד שלושה יעדים
+    g.fillStyle = '#10161e'; g.fillRect(x, y, w, h);
+    [['טורבו סיטי', 10, 10], ['לונדון', 8, 10], ['אתונה', 10, 10], ['וינה', 9, 10]].forEach(([c, hh, mm], i) => { const cx = x + w * (0.93 - i * 0.25), cy = y + h / 2, q = h * 0.4; g.fillStyle = '#f6f1e4'; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.fill(); g.strokeStyle = '#c9a24a'; g.lineWidth = h * 0.05; g.stroke(); g.strokeStyle = '#1b2430'; for (let k = 0; k < 12; k++) { const a = k * 0.5236; g.lineWidth = h * 0.018; g.beginPath(); g.moveTo(cx + Math.cos(a) * q * 0.78, cy + Math.sin(a) * q * 0.78); g.lineTo(cx + Math.cos(a) * q * 0.9, cy + Math.sin(a) * q * 0.9); g.stroke(); } for (const [a, l, t] of [[(hh + mm / 60) * 0.5236, 0.5, 0.05], [mm * 0.10472, 0.75, 0.03]]) { g.lineWidth = h * t; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(a) * q * l, cy - Math.cos(a) * q * l); g.stroke(); } text(g, c, cx - q - h * 0.12, cy, w * 0.25 - q * 2 - h * 0.2, h * 0.24, '#f3f7fa', 'right', 700); });
+    return;
+  }
+  if (n === 'arr-notice') { // לוח מודעות משעם: פתקים, לוח משמרות, תמונה
+    g.fillStyle = '#b98d5c'; g.fillRect(x, y, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(90,60,30,.25)' : 'rgba(240,210,160,.3)'; g.fillRect(x + (i * 97.3) % w, y + (i * 53.7) % h, 3, 2); }
+    const note = (a, b, c, d, bg, t, rows) => { g.save(); g.translate(x + w * a, y + h * b); g.rotate(((a * 37) % 1 - 0.5) * 0.09); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(3, 4, w * c, h * d); g.fillStyle = bg; g.fillRect(0, 0, w * c, h * d); g.fillStyle = '#c2333a'; g.beginPath(); g.arc(w * c / 2, 6, 4, 0, 7); g.fill(); text(g, t, w * c - 8, h * 0.09, w * c - 16, h * 0.09, '#1d2733', 'right', 800); g.fillStyle = 'rgba(40,50,60,.55)'; for (let i = 0; i < rows; i++) g.fillRect(8, h * (0.17 + i * 0.055), (w * c - 16) * (0.6 + ((i * 37) % 10) / 25), 2.5); g.restore(); };
+    note(0.62, 0.07, 0.34, 0.84, '#fdfbf2', 'לוח משמרות', 11); note(0.37, 0.08, 0.22, 0.4, '#fff1a8', 'בדיקת בטיחות', 3); note(0.37, 0.54, 0.22, 0.38, '#cfe6f2', 'מנחה 13:30', 3); note(0.04, 0.55, 0.3, 0.37, '#f6d6c4', 'מזל טוב לצוות!', 3); g.save(); g.beginPath(); g.rect(x + w * 0.04, y + h * 0.08, w * 0.3, h * 0.4); g.clip(); cityArt('sunset', g, x + w * 0.04, y + h * 0.08, w * 0.3, h * 0.4, false); g.restore();
+    return;
+  }
   if (n === 'arr-welcome') {
     g.fillStyle = '#0d2f37'; g.fillRect(x, y, w, h); g.fillStyle = '#d4b376'; g.fillRect(x + 24, y + h - 20, w - 48, 6);
     text(g, 'ברוכים הבאים לטורבו סיטי', x + w / 2, y + h * 0.4, w - 80, h * 0.42, '#f3f7fa', 'center', 800);
@@ -92,9 +104,10 @@ function drawCell(name, g, x, y, w, h) {
 export function* arrivalsLabelSteps(signs) {
   const want = new Map();
   for (const s of signs) if (!want.has(s.cell)) want.set(s.cell, s.w / s.h);
+  want.forEach((v, k) => { if (k.startsWith('pic-')) want.set(k, 2.55); });
   for (let i = 0; i < GREET_SIGNS.length; i++) want.set('greet-' + i, 0.7 / 0.42);
   const cells = [...want.entries()].map(([name, asp]) => {
-    const hPx = name.startsWith('greet-') ? 80 : name.startsWith('pic-') ? 250 : name.startsWith('arr-num-') ? 130 : name === 'arr-crewmap' ? 300 : name === 'arr-welcome' ? 180 : asp > 6 ? 84 : 110;
+    const hPx = name.startsWith('greet-') ? 80 : name.startsWith('pic-') ? 250 : name.startsWith('arr-num-') ? 130 : name === 'arr-notice' ? 320 : name === 'arr-clocks' ? 150 : name === 'arr-crewmap' ? 300 : name === 'arr-welcome' ? 180 : asp > 6 ? 84 : 110;
     return { name, w: Math.min(2040, Math.max(48, Math.round(hPx * asp))), h: hPx };
   });
   const W = 2048;

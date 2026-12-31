@@ -8,6 +8,7 @@ import { logoOf } from '../signs.js';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
 import { AIR, AIR_NAME, AIRCO, isOurs, airLogoBox } from '../../../../shared/turbo_air.js';
 import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
+import { dish } from './foodart.js';
 import { textureSteps } from '../../../../core/interior_loader.js';
 
 export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -118,12 +119,11 @@ function cellList() {
   });
   for (const f of FOOD) {
     add('food-' + f.id, 1000, 100, (g, x, y, w, h) => { g.fillStyle = f.color; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(x + 10, y + h - 12, w - 20, 4); text(g, f.name, x + w / 2, y + h / 2 - 2, w - 40, 64, '#ffffff', 'center', 800); });
-    add('menu-' + f.id, 800, 140, (g, x, y, w, h) => {
-      g.fillStyle = '#121418'; g.fillRect(x, y, w, h);
+    add('menu-' + f.id, 1000, 172, (g, x, y, w, h) => { // שלוש מנות: תמונה, שם ומחיר
+      g.fillStyle = '#17130f'; g.fillRect(x, y, w, h);
       f.items.forEach((it, i) => {
-        const yy = y + 24 + i * 40;
-        text(g, it[0], x + w - 24, yy, w * 0.62, 28, '#f3f3f0', 'right', 600);
-        text(g, '₪' + it[1], x + 24, yy, 140, 30, '#f2c230', 'left', 800);
+        const cw = w / 3, X = x + w - (i + 1) * cw; rr(g, X + 6, y + 6, cw - 12, h - 12, 12); const q = g.createLinearGradient(X, y, X, y + h); q.addColorStop(0, '#4a3524'); q.addColorStop(1, '#241a12'); g.fillStyle = q; g.fill();
+        dish(g, it[0], X + cw - 86, y + h / 2, 66); text(g, it[0], X + cw - 164, y + 58, cw - 180, 32, '#fff4e0', 'right', 700); text(g, '₪' + it[1], X + cw - 164, y + 118, 130, 46, '#ffc94a', 'right', 800);
       });
     });
   }

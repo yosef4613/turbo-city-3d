@@ -331,7 +331,7 @@ export default defineConfig({
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },
             { name: (id) => { const m = /rooms[\\/]([a-z0-9]+)[^\\/]*\.js$/i.exec(id); return m ? 'room-' + m[1] : 'rooms-misc'; }, test: /src[\\/]systems[\\/]city[\\/]rooms[\\/](?!kit|index\.js|entrance|walkin|highdeck\.js)(?![^\\/]*\.(?:place|deck)\.js)(?![^\\/]*_(?:exterior|plan)\.js)[^\\/]+\.js$/, priority: 7 }, // highdeck, *.deck, *_exterior, *_plan נטענים עם העיר ולא עם החדר (אחרת הקובץ רץ לפני materials.js והמשחק לא עולה)
             // הטרמינל מבפנים (גרסה 2): הגאומטריה, השלטים, הדמויות וצד הנחיתה — נטענים רק בכניסה לטרמינל (import דינמי ב-terminal/index.js)
-            { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside|cityart)\.js$|arrivals[\\/](?:build|belts|bags|labels|ops)\.js$)/, priority: 6 },
+            { name: 'terminal-in', test: /src[\\/]systems[\\/]city[\\/]airport[\\/]terminal[\\/](?:(?:build|material|labels|people|outside|cityart|props|foodart)\.js$|arrivals[\\/](?:build|belts|bags|labels|ops)\.js$)/, priority: 6 },
             // r4-bridges: הפירוט הקרוב של גשר המיתרים — קובץ משלו, נטען רק ב-600 מ' מהגשר (import() מ-bigbridges/cable/index.js)
             { name: 'cable-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/]cable[\\/]detail\.js$/, priority: 6 },
             // הסחורה שבחלונות (ציור בלבד, בלי ייבוא חזרה אל city — ולכן בלי מעגל): בלי זה המקור של city חצה גם את 2,400,000, התפצל, והמשחק לא עלה

@@ -37,6 +37,7 @@ export function buildArrivals(P, A, up) {
   const signs = [], dyn = [], segs = [], boxes = [], cams = [], lamps = [], spots = [], days = [];
 
   // ---------- עזרים ----------
+  const bench = (x, z, yaw, w = 3.2) => { at(x, 0, z, yaw, () => { for (let i = 0; i < 3; i++) box(-w / 2, 0.42, -0.2 + i * 0.16, w / 2, 0.47, -0.06 + i * 0.16, C.wood, S.wood, { bot: true, ao: 0.4 }); for (let i = 0; i < 2; i++) box(-w / 2, 0.6 + i * 0.17, -0.27, w / 2, 0.74 + i * 0.17, -0.23, C.wood, S.wood, { ao: 0 }); for (const e of [-w / 2 + 0.3, w / 2 - 0.3]) { box(e - 0.04, 0, -0.22, e + 0.04, 0.42, 0.24, '#3a3e43', S.metal, { skip: 't' }); box(e - 0.03, 0.42, -0.25, e + 0.03, 0.93, -0.2, '#3a3e43', S.metal, { ao: 0 }); } }); const l = Math.abs(Math.cos(yaw)) > 0.7; block(x - (l ? w / 2 : 0.3), z - (l ? 0.3 : w / 2), x + (l ? w / 2 : 0.3), z + (l ? 0.3 : w / 2)); };
   const { box, bx, flat, at } = B;
   const block = (x0, z0, x1, z1, lv = 1) => boxes.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: Math.abs(x1 - x0) / 2, hd: Math.abs(z1 - z0) / 2, lv });
   const tall = (x0, z0, x1, z1, top = 9) => cams.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: Math.abs(x1 - x0) / 2, hd: Math.abs(z1 - z0) / 2, top, lv: 1 }); // רק למצלמה
@@ -56,9 +57,10 @@ export function buildArrivals(P, A, up) {
     for (const d of [-w / 2 + 0.3, w / 2 - 0.3]) { const px = axis === 'x' ? x + d : x, pz = axis === 'x' ? z : z + d; B.beam([px, y + Hh, pz], [px, HC, pz], 0.035, C.steel, S.metal); }
   };
   // תמונה של העיר (cityart.js): מסגרת פליז על לוח עץ, ומנורת תמונה. face — לאן היא פונה; (x, z) — על פני הקיר
-  const pic = (kind, x, y, z, w, h, face) => {
+  const pic = (kind, x, y, z, w, h0, face) => {
+    const h = w / 2.55; void h0; // יחס אחד לכל התמונות — תא אחד לכל תמונה באטלס
     const n = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[face], W = w / 2 + 0.1, Hh = h / 2 + 0.1, bar = (o0, o1, y0, y1, g, c, k) => { const a = n[0] * o0, b = n[0] * o1, d = n[1] * o0, e = n[1] * o1; if (n[1]) box(x - g, y0, z + Math.min(d, e), x + g, y1, z + Math.max(d, e), c, k, { bot: true, ao: 0 }); else box(x + Math.min(a, b), y0, z - g, x + Math.max(a, b), y1, z + g, c, k, { bot: true, ao: 0 }); };
-    bar(0, 0.05, y - Hh, y + Hh, W, C.brass, S.gold); bar(0.05, 0.06, y - h / 2 - 0.02, y + h / 2 + 0.02, w / 2 + 0.02, C.black, S.paint); sign('pic-' + kind + '-' + Math.round(w / h * 10), x + n[0] * 0.07, y, z + n[1] * 0.07, w, h, face, 1);
+    bar(0, 0.05, y - Hh, y + Hh, W, C.brass, S.gold); bar(0.05, 0.06, y - h / 2 - 0.02, y + h / 2 + 0.02, w / 2 + 0.02, C.black, S.paint); sign('pic-' + kind, x + n[0] * 0.07, y, z + n[1] * 0.07, w, h, face, 1);
     bar(0.1, 0.22, y + Hh + 0.12, y + Hh + 0.18, w * 0.3, C.dark, S.metal); bar(0.12, 0.2, y + Hh + 0.1, y + Hh + 0.12, w * 0.29, '#ffe9c6', S.glow); lamp(x + n[0] * 0.8, z + n[1] * 0.8, 0.45, 3.4, { w: n[1] ? w * 0.7 : 0.3, d: n[1] ? 0.3 : w * 0.7, h: 3 });
   };
   // קיר עבה (קופסה) עם פאנל תחתון, והתנגשות
@@ -87,7 +89,7 @@ export function buildArrivals(P, A, up) {
   const laid = [];
   function floor(x0, z0, x1, z1, color, k) { let parts = [[x0, z0, x1, z1]]; for (const h of laid) parts = parts.flatMap((r) => rectMinus(r, h)); for (const r of parts) if (r[2] - r[0] > 1e-3 && r[3] - r[1] > 1e-3) flat(r[0], r[1], r[2], r[3], 0, color, k); laid.push({ x0, z0, x1, z1 }); }
   const Rm = A.rooms;
-  floor(Rm.crew.x0, 5.52, Rm.crew.x1, ZB - 0.12, C.carpet, S.carpet); floor(Rm.staff.x0, 5.52, Rm.staff.x1, ZB - 0.12, '#97a19f', S.tile);
+  floor(27, 9.1, 37, 14.5, '#53677f', S.carpet); floor(26.8, 8.9, 37.2, 14.7, '#1e2c3d', S.carpet); floor(Rm.crew.x0, 5.52, Rm.crew.x1, ZB - 0.12, C.carpet, S.carpet); floor(Rm.staff.x0, 5.52, Rm.staff.x1, ZB - 0.12, '#97a19f', S.tile);
   for (const r of [Rm.wcBag, Rm.wcArr]) floor(r.x0, r.z0, r.x1, r.z1, '#97a19f', S.tile);
   floor(152, ZB + 0.4, 154, ZPRE + 2, '#2a8a45', S.epoxy); floor(165, ZB + 0.4, 167, ZPRE + 2, '#a8302c', S.epoxy);
   for (const c of A.carousels) { floor(c.x - 4.6, c.z0 - 4.9, c.x + 4.6, c.z1 + 4.4, '#73777a', S.polish); floor(c.x - 4.72, c.z0 - 5.02, c.x + 4.72, c.z1 + 4.52, '#d9a72a', S.paint); }
@@ -268,6 +270,16 @@ export function buildArrivals(P, A, up) {
   box(XCUS - 0.18, 0.14, 24.4, XCUS - 0.12, 2.5, ZPRE - 0.2, C.wood, S.rib, { g: 1 });
   box(XCUS - 0.2, 2.6, 26, XCUS - 0.12, 4.4, 38, '#0e2a1c', S.carpaint, { bot: true });
   sign('arr-customs', XCUS - 0.22, 3.5, 32, 11.4, 1.6, 'w', 1.2);
+  // מול המכס: ספסל, מכונות, עציצים ותמונה; קיר השירותים — חיפוי עץ מבחוץ
+  F.vending(149.36, 25.4, -Math.PI / 2, { body: '#a5303a' }); F.vending(149.36, 26.6, -Math.PI / 2, { pal: ['#e0a23a', '#7a4f9e', '#c2672a', '#3f8a4a'], pw: 0.13 }); block(148.9, 24.9, 149.9, 27.1); tall(148.9, 24.8, 150, 27.2, 2);
+  planter(148.6, 29.2); for (const z of [32.4, 37.2]) { bench(149.1, z, -Math.PI / 2, 3.2); }
+  pic('sunset', XCUS - 0.12, 3.5, 41.2, 4.6, 2.0, 'w');
+  for (const [a, b] of [[Rm.wcBag.x0 - 0.1, Rm.wcBag.x1 + 0.2]]) { box(a, 0.14, Rm.wcBag.z1 + 0.1, b, 2.6, Rm.wcBag.z1 + 0.15, C.wood, S.rib, { g: 1 }); box(a, 2.6, Rm.wcBag.z1 + 0.1, b, 2.68, Rm.wcBag.z1 + 0.18, C.brass, S.gold, { bot: true }); box(a, 2.68, Rm.wcBag.z1 + 0.1, b, HC, Rm.wcBag.z1 + 0.13, C.wall, S.plaster); }
+  for (const [a, b] of [[18.4, 20.0], [22.0, 24.1]]) { box(Rm.wcBag.x0 - 0.15, 0.14, a, Rm.wcBag.x0 - 0.1, 2.6, b, C.wood, S.rib, { g: 1 }); box(Rm.wcBag.x0 - 0.13, 2.6, a, Rm.wcBag.x0 - 0.1, HC, b, C.wall, S.plaster); }
+  pic('cable', 143.6, 3.95, Rm.wcBag.z1 + 0.14, 5.6, 2.0, 's');
+  // הנתיב הירוק: דלפק של שוטר המכס, תמונות ועציץ. האדום: תמונה
+  F.desk(160.4, 30, 2.6, 0.8, -Math.PI / 2, { panel: '#1e5a34', pk: S.carpaint, body: '#2c3338' }); F.monitor(160.5, 1.05, 30.4, Math.PI / 2); block(160, 28.7, 160.8, 31.3);
+  pic('port', XCUS + 0.12, 3.2, 24.6, 5.2, 2.4, 'e'); pic('bridge', XCUS + 0.12, 3.2, 35, 7.2, 2.4, 'e'); planter(151.6, 41.6); planter(151.6, 20.4); pic('fields', LOW.x1, 3.7, 22.6, 5.2, 2.0, 'w'); pic('old', LOW.x1, 3.7, 40.4, 5.2, 2.0, 'w'); planter(174.4, 41.8);
   // המחיצה בין הנתיבים (עד גובה 2.6, זכוכית מעליה)
   box(XCDIV - 0.1, 0, ZB, XCDIV + 0.1, 1.0, ZPRE, C.stone, S.stone); box(XCDIV - 0.1, 1.0, ZB, XCDIV + 0.1, 2.6, ZPRE, C.wood, S.wood); box(XCDIV - 0.13, 2.6, ZB, XCDIV + 0.13, 2.66, ZPRE, C.steel, S.chrome); gz(ZB, ZPRE, 2.66, HC - 0.3, XCDIV);
   block(XCDIV - 0.1, ZB, XCDIV + 0.1, ZPRE); tall(XCDIV - 0.1, ZB, XCDIV + 0.1, ZPRE); wallSeg(XCDIV, ZB, XCDIV, ZPRE, 0.2);
@@ -352,6 +364,13 @@ export function buildArrivals(P, A, up) {
     block(ax - 0.5, LOW.z0, ax + 0.5, LOW.z0 + 1.0);
     sign('arr-atm', ax, 2.3, LOW.z0 + 0.95, 1.6, 0.36, 's', 1.1);
   }
+  // אולם היוצאים: תמונות לאורך שני הקירות, דוכן פרחים למקבלי הפנים, מכונות, עציצים ועגלות ליד היציאה
+  pic('marina', 132.6, 4.0, LOW.z0, 4.6, 2.0, 's'); pic('bridge', 153.4, 3.95, LOW.z0, 5.6, 2.2, 's'); pic('night', 161, 3.95, LOW.z0, 5.6, 2.2, 's'); pic('cable', 168.6, 3.95, LOW.z0, 5.6, 2.2, 's'); pic('sunset', 112, 3.95, LOW.z0, 5.6, 2.2, 's');
+  pic('port', 121, 3.4, ZB - 0.12, 6.2, 2.4, 'n'); pic('old', 130, 3.4, ZB - 0.12, 6.2, 2.4, 'n'); pic('sunset', 139, 3.4, ZB - 0.12, 6.2, 2.4, 'n'); pic('marina', LOW.x1, 3.2, 10, 7.2, 2.8, 'w');
+  box(114, 0.14, ZB - 0.18, 149.8, 1.15, ZB - 0.12, C.wood, S.rib, { g: 1 }); box(114, 1.15, ZB - 0.2, 149.8, 1.2, ZB - 0.12, C.brass, S.gold, { bot: true });
+  F.flowers(141.5, 16.7, Math.PI); block(139.9, 15.9, 143.1, 17.6); tall(139.8, 15.8, 143.2, 17.8, 2.7); sign('arr-flowers', 141.5, 2.78, 15.92, 2.6, 0.42, 'n', 1.1); box(140.1, 2.54, 15.94, 142.9, 3.02, 16.0, '#2a5a3a', S.carpaint, { bot: true });
+  F.vending(156.4, LOW.z0 + 0.5, 0, { body: '#a5303a' }); F.vending(157.6, LOW.z0 + 0.5, 0, { pal: ['#e0a23a', '#7a4f9e', '#c2672a', '#3f8a4a'], pw: 0.13 }); block(155.8, LOW.z0, 158.2, LOW.z0 + 1.0); planter(151, 3.4, 0.9); planter(164, 3.4, 0.9); planter(174.2, 4); planter(174.4, 15.8); planter(147.6, 16.4, 0.8);
+  { const t = A.trolleys[2]; for (let x = t.x0; x <= t.x1; x += 0.4) F.trolley(x, 3.1, Math.PI / 2); for (const e of [-0.42, 0.42]) B.beam([t.x0 - 0.6, 0.08, 3.1 + e], [t.x1 + 0.6, 0.08, 3.1 + e], 0.05, C.steel, S.chrome); block(t.x0 - 0.7, 2.7, t.x1 + 0.6, 3.5); }
   // קפה הנחיתות: דלפק לאורך הקיר הדרומי של האולם, שולחנות לפניו
   {
     const cx0 = 98, cx1 = 112, z = ZB - 0.12, xc = (cx0 + cx1) / 2;
@@ -410,6 +429,18 @@ export function buildArrivals(P, A, up) {
       chair(px, pz, -yaw + Math.PI + Math.PI, '#2a3a52');
       spot(i % 3 === 0 ? 'crewsit' : 'sitx', px, pz, yaw, 'crew', { table: true });
     }
+    // קיר הדלת: חיפוי עץ, לוח טיסות חי, שעוני עולם ותמונה; פינת ישיבה, מנורות מעל השולחן, מזוודות הצוות ומתלה כובעים
+    const zn = 5.52;
+    for (const [a, b] of [[r.x0, r.door - 0.92], [r.door + 0.92, r.x1]]) { box(a, 0.12, zn, b, 1.2, zn + 0.05, C.wood, S.rib, { g: 1 }); box(a, 1.2, zn, b, 1.25, zn + 0.07, C.brass, S.gold, { bot: true }); }
+    for (const [x, w] of [[r.x0 + 0.12, 1], [r.x1 - 0.2, -1]]) { void w; box(x, 0.12, 5.6, x + 0.05, 1.2, ZB - 0.7, C.wood, S.rib, { g: 1 }); }
+    box(22.6, 1.62, zn, 28.2, 4.28, zn + 0.1, C.black, S.paint, { bot: true }); dyn.push({ cell: 'board', x: 25.4, y: Y + 2.95, z: zn + 0.115, w: 5.4, h: 2.52, face: 's', glow: 1.4, dynamic: true });
+    box(r.door - 2.6, 3.42, zn, r.door + 2.6, 4.38, zn + 0.1, '#10161e', S.paint, { bot: true }); sign('arr-clocks', r.door, 3.9, zn + 0.115, 5.0, 0.86, 's', 1.2);
+    pic('sunset', 38.6, 2.9, zn, 5.6, 2.2, 's'); pic('night', 25.5, 3.75, ZB - 0.12, 5.6, 2.2, 'n'); pic('cable', 33.5, 3.75, ZB - 0.12, 5.6, 2.2, 'n'); pic('bridge', r.x1 + 0.1, 3.2, 11.8, 5.6, 2.2, 'w');
+    F.sofa(37.6, 6.2, 0, 2.6, '#6b3f2e'); F.sofa(40.3, 8.2, -Math.PI / 2, 1.7, '#6b3f2e'); F.roundTable(38.2, 7.9, 0.45, '#5a3a22', S.wood, 0.45); bx(38.1, 0.45, 7.9, 0.24, 0.02, 0.3, '#2a5f8f', S.paint); B.cyl(38.4, 0.45, 7.75, 0.045, 0.09, '#efe7d6', S.tile, 8); block(36.2, 5.6, 39, 6.7); block(39.8, 7.3, 40.8, 9.1); block(37.8, 7.5, 38.6, 8.3);
+    for (const dx of [-2.6, 0, 2.6]) { F.pendant(cx + dx, 2.75, cz, HC, '#23384f', 0.34); lamp(cx + dx, cz, 0.5, 4, { h: 2.6, room: [r.x0, 5.4, r.x1, ZB] }); }
+    for (let i = 0; i < 5; i++) F.suitcase(29.2 + i * 0.62, 0, 16.75, 0.12 * ((i % 3) - 1), i % 2 ? '#1c2a3f' : '#23262b', 0.92); block(28.8, 16.5, 32.1, 17.1);
+    B.lathe(21.4, 0, 15.6, [[0.3, 0], [0.28, 0.03], [0.03, 0.05], [0.03, 1.75], [0, 1.76]], 10, C.woodDark, S.wood); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4, hx = 21.4 + Math.cos(a) * 0.24, hz = 15.6 + Math.sin(a) * 0.24; B.beam([21.4, 1.55, 15.6], [hx, 1.68, hz], 0.025, C.woodDark, S.wood); B.lathe(hx, 1.6, hz, [[0.12, 0, '#0f1114'], [0.12, 0.03, '#c9a24a', S.gold], [0.13, 0.05, '#152238'], [0.15, 0.11, '#152238'], [0, 0.13]], 10, '#152238', S.fabric, { ao: 0 }); } block(21.1, 15.3, 21.7, 15.9);
+    planter(21.4, 7); planter(43.1, 6.6, 0.8);
     // לוח התדריך על הקיר המערבי: מפה ציורית + "מזג אוויר · נתיבים · NOTAM"
     box(r.x0 + 0.05, 1.1, cz - 2.6, r.x0 + 0.2, 3.3, cz + 2.6, C.black, S.paint, { bot: true });
     sign('arr-crewmap', r.x0 + 0.22, 2.15, cz, 5.0, 2.0, 'e', 1.3);
@@ -432,6 +463,16 @@ export function buildArrivals(P, A, up) {
         spot((ti + k) % 3 === 0 ? 'staffsit' : 'sitx', tx + dx, tz + dz, yaw + Math.PI, 'staff', { table: true });
       });
     });
+    // קיר הדלת וקיר הלוקרים: חיפוי עץ, תמונות, לוח מודעות; ספה, מכונות, מים קרים, עציצים, מנורות מעל השולחנות
+    const zn = 5.52, RM = [44.3, 5.4, 68, ZB];
+    for (const [a, b] of [[44.42, r.door - 0.92], [r.door + 0.92, r.x1 - 0.1]]) { box(a, 0.12, zn, b, 1.2, zn + 0.05, C.oak, S.rib, { g: 1 }); box(a, 1.2, zn, b, 1.25, zn + 0.07, C.brass, S.gold, { bot: true }); } box(48.4, 0.12, ZB - 0.17, r.x1 - 0.1, 1.2, ZB - 0.12, C.oak, S.rib, { g: 1 });
+    pic('fields', 49.6, 2.9, zn, 5.6, 2.2, 's'); pic('marina', 61.8, 2.9, zn, 5.6, 2.2, 's'); pic('old', 63.4, 3.2, ZB - 0.12, 5.6, 2.2, 'n');
+    box(51.2, 1.55, ZB - 0.2, 55.0, 3.45, ZB - 0.12, C.woodDark, S.wood, { bot: true }); sign('arr-notice', 53.1, 2.5, ZB - 0.215, 3.6, 1.7, 'n', 1);
+    F.sofa(53, 17.3, Math.PI, 3.0, '#3f6472'); F.roundTable(53, 15.9, 0.42, C.oak, S.wood, 0.45); bx(53, 0.45, 15.9, 0.3, 0.015, 0.22, '#e6e2d8', S.paint); block(51.4, 16.8, 54.6, ZB); block(52.6, 15.5, 53.4, 16.3);
+    F.vending(56.6, ZB - 0.6, Math.PI, { body: '#a5303a' }); F.vending(57.8, ZB - 0.6, Math.PI, { pal: ['#e0a23a', '#7a4f9e', '#c2672a', '#3f8a4a'], pw: 0.13 }); F.cooler(59, ZB - 0.45, Math.PI); block(56, ZB - 1.1, 59.3, ZB); tall(56, ZB - 1.1, 59.3, ZB, 2);
+    planter(45.6, 6.9, 0.85); planter(65.4, 16.5, 0.8);
+    for (const tx of [49, 55.5, 62]) { F.pendant(tx, 2.55, 12.6, HC, '#c98a2a', 0.3); lamp(tx, 12.6, 0.6, 3.6, { h: 2.4, room: RM }); }
+    for (const [tx, tz] of [[52.2, 8.7], [58.9, 8.7]]) { box(tx - 0.7, 0.72, tz - 0.7, tx + 0.7, 0.77, tz + 0.7, C.oak, S.wood, { bot: true, ao: 0.6 }); B.lathe(tx, 0, tz, [[0.4, 0], [0.36, 0.03], [0.05, 0.06], [0.05, 0.72]], 12, C.dark, S.metal); for (let i = 0; i < 2; i++) { B.cyl(tx - 0.2 + i * 0.4, 0.77, tz + 0.2, 0.045, 0.1, '#efe7d6', S.tile, 8); bx(tx + 0.2 - i * 0.4, 0.77, tz - 0.2, 0.26, 0.02, 0.26, '#efe7d6', S.tile); } block(tx - 0.7, tz - 0.7, tx + 0.7, tz + 0.7); for (const e of [-1, 1]) { F.chair(tx + e * 1.1, tz, -e * Math.PI / 2, '#a5472f', S.paint); spot('staffsit', tx + e * 1.08, tz, e * -Math.PI / 2, 'staff', { table: true }); } }
     // מטבחון לאורך הקיר המזרחי: ארונות עם ידיות, ארון עליון, מיקרוגל, מקרר, כיור
     const X = r.x1 - 0.8;
     box(X, 0.1, 7.2, r.x1 - 0.12, 0.92, 15.8, '#d8cfbd', S.wood); box(X - 0.05, 0.92, 7.15, r.x1 - 0.12, 0.97, 15.85, C.slab, S.marble, { bot: true }); box(r.x1 - 0.48, 1.6, 7.2, r.x1 - 0.12, 1.98, 15.8, '#d8cfbd', S.wood, { bot: true });
@@ -505,7 +546,7 @@ export function buildArrivals(P, A, up) {
         // הצד הפנימי (מול הנוסע) של הדופן הנמוכה
         { const z = zs - nz * 0.12, q = [[x0, y0 - 0.12, z], [x1, y1 - 0.12, z], [x1, y1 + 0.12, z], [x0, y0 + 0.12, z]]; if (nz < 0) E.quad(q[0], q[1], q[2], q[3], [0, 0, 1], '#a9b0b5', S.chrome, { flat: true }); else E.quad(q[1], q[0], q[3], q[2], [0, 0, -1], '#a9b0b5', S.chrome, { flat: true }); const za = Math.min(zs, z), zb = Math.max(zs, z); E.quad([x0, y0 + 0.12, zb], [x1, y1 + 0.12, zb], [x1, y1 + 0.12, za], [x0, y0 + 0.12, za], [0, 1, 0], '#a9b0b5', S.chrome, { flat: true }); }
         Eg.quad([x0, y0 + 0.14, zg], [x1, y1 + 0.14, zg], [x1, y1 + 1.0, zg], [x0, y0 + 1.0, zg], [0, 0, 1], '#ffffff', 0, { flat: true });
-        E.beam([x0, y0 + 1.04, zg], [x1, y1 + 1.04, zg], 0.085, '#141518', S.rubber);
+        E.beam([x0, y0 + 1.02, zg], [x1, y1 + 1.02, zg], 0.062, '#3a4046', S.rubber);
       }
     }
     // בחלל שמתחת לשיפוע — חוסם במפלס הנחיתות (מלבד המשטח התחתון)
@@ -539,8 +580,7 @@ export function buildArrivals(P, A, up) {
     ['S15-PLATE-TERMINAL-ARR', A.wells.B.x0 - 1.2, 4.4, (A.wells.B.z0 + A.wells.B.z1) / 2, 4.6, 1.2, ['w', 'e'], 'z'],
     ['S15J-WAY-01', 139, 4.4, 14.2, 3.0, 0.75],
     ['S15J-WAY-02', -71.5, 6.4, 13.0, 4.2, 1.1], ['S15J-WAY-03', -41.5, 6.4, 13.0, 4.2, 1.1], ['S15J-WAY-04', 41.5, 6.4, 13.0, 4.2, 1.1],
-    ['S15J-WAY-05', 0, 4.5, 10.8, 3.0, 1.0],
-    ['S15J-WAY-06', 0, 7.7, 21.6, 9.6, 1.0, ['n']],
+    ['S15J-WAY-06', -25.1, 4.9, 17.6, 5.6, 0.65, ['n']], // שלט הבידוק הגדול — על הקורה שמעל המסלולים; זה — למי שיוצא מדלפקי המערב
     ['S15-PLATE-TERMINAL-CHECKIN', 0, 4.4, 4.2, 5.2, 1.1],
     ['S15J-WAY-09', 150, 6.2, 36.3, 6.6, 1.0],
     ['S15J-WAY-17', -139, 4.5, 36.2, 3.0, 0.75], ['S15J-WAY-18', -163, 4.5, 36.2, 3.6, 0.9],
@@ -555,9 +595,9 @@ export function buildArrivals(P, A, up) {
   sgnE('ops:S15J-FIDS-01', P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z + 0.115, 6.0, 0.8, 's', 1.4);
   back(0, 12.75, 38.1, 5.4, 0.8, 0.3);
   sgnE('ops:S15J-FIDS-10', 0, 12.75, 38.27, 5.0, 0.66, 's', 1.4); sgnE('ops:S15J-FIDS-11', 0, 12.75, 37.93, 5.0, 0.66, 'n', 1.4);
-  // אגף השערים — לוחית מעל מחיצת הבידוק (מצד הנוסעים)
-  back(0, 6.85, 24.5 - 0.34, 9.4, 1.0, 0.14);
-  sgnE('ops:S15-PLATE-GATE-WING', 0, 6.85, 24.5 - 0.42, 9.0, 0.9, 'n', 1.3);
+  // מודיעין — על חזית הדלפק עצמו (לא תלוי מול לוח הטיסות); אגף השערים — בטיילת, למי שהולך לאורכה
+  up.box(-1.0, 0.24, P.counters.info.z - 0.475, 1.0, 0.84, P.counters.info.z - 0.45, C.black, S.paint, { ao: 0 }); sgnE('ops:S15J-WAY-05', 0, 0.54, P.counters.info.z - 0.48, 1.6, 0.55, 'n', 1.3);
+  hangE('ops:S15-PLATE-GATE-WING', -98, 5.6, 36.6, 5.0, 0.55, ['e', 'w'], 'z');
   // השערים: "שער N" מעל דלת השרוול (מסכי השרוול מהקטלוג) ובחזית דלפק השער (לוחות FIDS של השערים)
   for (const g of P.gates) {
     if (!g.rot) continue;

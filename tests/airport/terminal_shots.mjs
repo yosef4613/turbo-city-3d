@@ -41,6 +41,13 @@ const SHOTS = [
   ['17_hall_taxi', 12, 141, 12.5, -1.01, 0.04, 1],
   ['18_crew_room', 12, 41.5, 16.2, -1.24, -0.12, 1],
   ['19_staff_room', 12, 46.6, 16.2, 1.23, -0.1, 1],
+  // r9-terminal — עוד מקומות: הבידוק מקרוב, חנות מבפנים, דלפק מזון, שער מול החלון, אולם ההמראות בלילה, אולם הכבודה בלילה
+  ['20_security', 12, 1.2, 19.4, Math.PI + 0.42, -0.02, 0],
+  ['21_shop_inside', 12, 44, 32.6, 0.3, 0.02, 0],
+  ['22_counter', 12, 125, 33.6, 0.12, 0.02, 0],
+  ['23_window', 12, -52, 49.6, 2.3, 0.1, 0],
+  ['24_night_hall', 21.5, 6, 6, Math.PI + 0.5, 0.1, 0],
+  ['25_night_gate', 21.5, 20, 41, 2.5, 0.05, 0],
 ];
 const ONLY = (process.env.TC3D_ONLY || '').split(',').filter(Boolean);
 const LIST = SHOTS.filter((q) => !ONLY.length || ONLY.some((o) => q[0] === o || q[0].split('_')[0] === o));
@@ -51,6 +58,7 @@ const files = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.TC3D_DSF || 2) });
   page.setDefaultTimeout(300000);
+  page.on('console', (m) => { if (m.type() === 'error' || /טרמינל/.test(m.text())) console.log('· ' + m.text().slice(0, 400)); }); page.on('pageerror', (e) => console.log('· ' + e.message + '\n' + String(e.stack).split('\n').slice(0, 4).join('\n')));
   await page.goto(server.url + '?test&nosave&nomenu&quality=' + (process.env.TC3D_Q || 'high') + '&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 240000 });
   await page.evaluate(() => {
@@ -61,7 +69,7 @@ try {
     P.teleport(d.x, d.z, Math.PI); T.step(5);
     tm.enter();
   });
-  await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').terminal().inside(); }, null, { timeout: 180000, polling: 400 });
+  await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').terminal().inside(); }, null, { timeout: 45000, polling: 400 });
   await page.waitForTimeout(1800);
   if (process.env.TC3D_NOUI) await page.addStyleTag({ content: '.tcui{display:none!important}' });
   for (const [name, tod0, x, z, yaw, pitch, lv] of LIST) {
