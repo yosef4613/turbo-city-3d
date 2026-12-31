@@ -95,7 +95,7 @@ export function fine(h) {
     }
   };
   /** שקע נקי: כמו mouth, אבל הדופן נבנית צלע אחר צלע עם פינות גרונג — הפח עולה בשיפוע אל שפה חדה ונופל פנימה אל גב כהה. lo / hi מהאמצע החוצה.
-   *  o: { one, at, want, rim: 0.04 — רוחב השיפוע, out: 0.028 — בליטת השפה, inn: 0.012 — רוחב הדופן הפנימית, m: הגב, rimM, n, slats, st: [חצי עובי, חצי עומק], sm, so: עומק הלמלות, frame: חומר מסגרת, fr, off: גובה הגב מעל הפח, gap: חצי רוחב שבו אין למלות (לוחית), far } */
+   *  o: { one, at, want, rim: 0.04 — רוחב השיפוע, out: 0.028 — בליטת השפה, inn: 0.012 — רוחב הדופן הפנימית, m: הגב, rimM, n, slats, st: [חצי עובי, חצי עומק], sm, so: עומק הלמלות, sl: [lo, hi] — קווי הלמלות כשהפתח מקומר, frame: חומר מסגרת, fr, off: גובה הגב מעל הפח, gap: חצי רוחב שבו אין למלות (לוחית), far } */
   const well = (lo, hi, o = {}) => {
     const far = o.far != null ? o.far : 2; if (lod > far) return; const L0 = lo.map((p) => full(p, o.at)), H0 = hi.map((p) => full(p, o.at)), w = o.want || dirOf([...L0, ...H0]);
     ruled(o.m || 'grille', L0, H0, { n: o.n || [12, 2], off: o.off || 0.003, far, one: o.one, at: o.at, want: w }); if (!near) return;
@@ -113,7 +113,7 @@ export function fine(h) {
         patch(I[0], (u, v) => at(u, -inn * v, lerp(0.0012 + out, 0.003, v)), n, 1, 0, I[1], [0, 1, 2].map((z) => (z === ax ? -(en[i][0]) : z === 1 ? -en[i][1] : 0) + d[z] * 0.5));
       }
     }
-    const a = run(L0), b = run(H0), [th, dp] = o.st || [0.0055, 0.009], so = o.so != null ? o.so : 0.011;
+    const [a, b] = (o.sl || [L0, H0]).map((q) => run(q.map((p) => full(p, o.at)))), [th, dp] = o.st || [0.0055, 0.009], so = o.so != null ? o.so : 0.011;
     for (let k = 1; k <= (o.slats || 0); k++) { const v = k / (o.slats + 1), pt = (u) => { const p = a(u), q = b(u); return [0, 1, 2].map((z) => lerp(p[z], q[z], v)); }, x0 = pt(0)[0], x1 = pt(1)[0], g = (x1 - x0 - 2 * (o.gap || 0)) / 2 / (x1 - x0);
       for (const [u0, u1] of o.gap ? [[0.005, g], [1 - g, 0.995]] : [[0.005, 0.995]]) lip(o.sm || 'gloss', Array.from({ length: o.gap ? 2 : 5 }, (_, i) => pt(lerp(u0, u1, i / (o.gap ? 1 : 4)))), [th, dp], { one: o.one, off: so, seg: 4, want: w, cap: 0 }); }
     if (o.frame) /* אותה חלוקה כמו הדופן, כדי שהמסגרת לא תשקע בה */ lip(o.frame, [...P.flatMap((p, i) => { const q = P[(i + 1) % N], n = Math.max(1, Math.min(6, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 0.16))); return Array.from({ length: n }, (_, k) => [0, 1, 2].map((z) => lerp(p[z], q[z], k / n))); }), P[0]], o.fr || [0.005, 0.008], { one: o.one, off: out, seg: 4, want: w, cap: 0, ref: ax ? [1, 0, 0] : [0, 0, 1] });
