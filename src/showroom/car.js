@@ -77,7 +77,7 @@ export function createCar(type, color, lod, env, custom = null) {
     setColor(c) { paint.color.set(c); },
     setDoor(a) {
       car.door = a;
-      moveDoors(paint, detail, typeof a === 'object' ? a : { left: a, right: a, rearL: a, rearR: a });
+      moveDoors(paint, detail, typeof a === 'object' ? a : { left: a, right: a, rearL: a, rearR: a, trunk: a });
     },
     // אורות לפי מצב (כמו frame של vehicles)
     update(t, st) {

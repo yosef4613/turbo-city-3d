@@ -19,6 +19,8 @@ import { heavyCab, cabGaps } from './trim_trucks.js';
 import { extraB, backB } from './looks_b_2.js';
 import { tuneParts } from './mesh_tune.js';
 import { finishDoors, hingesOf } from './mesh_doors.js';
+import { finishTrunk } from './mesh_trunk.js';
+import { trunkInfo } from './trunk_plan.js';
 import { LAMP_LOOK } from './tune.js';
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
@@ -68,6 +70,8 @@ function makeClassifier(S, info, lod) {
     if (ds.cut && d > ds.cut) return { skip: true }; // looks_b.js: מכאן ואחורה — מרכב משלו (EXTRA.car)
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
+    const low = S.boxy && kind === 'car' && d > L - 0.2 && ym < dm.belt - 0.01; // הדופן האחורית מתחת לחלון: פח בצבע הרכב, גם כשהגג אחר או איננו
+    if (low && i >= 11) return { to: 'shell', a: paint };
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
@@ -299,6 +303,7 @@ function buildLevel(info, level) {
     for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
     hinge = hingesOf(Sc, cab, dm.L / 2 - pad);
+    if (hinge) hinge.t = trunkInfo(full, info);
     if (backB(S, info, B, glows, level)) void 0; else if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
     extraB('body', S, info, B, glows, level);
     const n0 = B.lights.n;
@@ -307,6 +312,7 @@ function buildLevel(info, level) {
       const p = B.lights._pos, d = (p[i * 3 + 2] + p[i * 3 + 5] + p[i * 3 + 8]) / 3 + dm.L / 2 - pad, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
       if (d > lay.front.c0 && d < lay.front.c1 && y > lay.y0 && y < dm.belt) for (let j = 0; j < 3; j++) B.lights._grp[i + j] += p[i * 3] < 0 ? 100 : 200;
     }
+    if (level === 0) finishTrunk(full, info, B, null);
   } else {
     S = makeShape(dm, ds, info.kind);
     const lay = doorLayout(S, info, level);
@@ -317,7 +323,8 @@ function buildLevel(info, level) {
       const nTrim = nowAt(B);
       const K = buildCabin(S, info, B);
       tuneParts(S, info, B, glows, surf(S), TRIM);
-      finishDoors(S, info, B, nTrim, K);
+      K.tune = B.detail.n; finishDoors(S, info, B, nTrim, K);
+      K.from = nTrim.detail; finishTrunk(S, info, B, K);
     } else { lodTrim(S, info, B, glows, level); extraB('car', S, info, B, glows, level); }
   }
   const r = dm.wd / 2;

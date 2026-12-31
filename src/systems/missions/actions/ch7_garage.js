@@ -258,9 +258,9 @@ function mkItem(E, spec, at) { const c = REAL.rt(E), p = REAL.spawnProp(c, spec.
 const cargoOf = (W) => W.mem.cargo || (W.mem.cargo = []);
 function intoCar(W, E, it, vid) {
   const c = REAL.rt(E), obj = quiet(() => V(E).object3d(vid)), k = cargoOf(W).filter((q) => q.vid === vid && q !== it).length, sl = carSlotFor(E, vid, k, 3, { size: it.p.size });
-  REAL.setPose(E, null, { prop: null }); it.p.group.removeFromParent(); it.p.pulse = false; quiet(() => it.p.glow(0));
+  REAL.letGo(E, c, it.p); it.p.pulse = false; quiet(() => it.p.glow(0));
   const roof = it.spec.roof && obj ? (V(E).spec(V(E).get(vid).type) || {}).h || 1.6 : null;
-  if (obj) { obj.add(it.p.group); if (roof) { it.p.group.position.set(0, roof + 0.06, it.spec.roof === true ? 0.4 : it.spec.roof); it.p.group.rotation.set(-Math.PI / 2, 0, 0); } else { it.p.group.position.set(sl.x, sl.y, sl.z); it.p.group.rotation.set(0, k % 2 ? 0.12 : -0.08, 0); } } else { c.root.add(it.p.group); it.p.group.visible = false; }
+  if (obj) { if (roof) { obj.add(it.p.group); it.p.group.position.set(0, roof + 0.06, it.spec.roof === true ? 0.4 : it.spec.roof); it.p.group.rotation.set(-Math.PI / 2, 0, 0); } else REAL.stow(it.p.group, obj, sl, k % 2 ? 0.12 : -0.08); } else { c.root.add(it.p.group); it.p.group.visible = false; }
   it.p.state = 'car'; it.state = 'car'; it.vid = vid; if (c.hand === it.p) c.hand = null;
   if (!cargoOf(W).includes(it)) cargoOf(W).push(it);
 }
@@ -285,7 +285,7 @@ function loader(M, s, st, E, W, items, o = {}) {
     },
     interact() {
       const c = REAL.rt(E), p = E.pos(), h = hand(); if (p.vid) return false;
-      if (h) { const v = carId(), tp = v && REAL.trunkPointOf(E, v); if (!tp || D(p, tp) > 2.8) return false; intoCar(W, E, h, v); sfx(E, 'place', 0.6); REAL.act(M, s, E, 'load', h.p); const l = items.filter((q) => q.state === 'shop').length; E.notify(l ? `הועמס — עוד ${l}` : 'הועמס', { kind: 'ok' }); M.dirty = true; return true; }
+      if (h) { const v = carId(), tp = v && REAL.trunkPointOf(E, v); if (!tp || D(p, tp) > 2.8) return false; intoCar(W, E, h, v); sfx(E, 'place', 0.6); REAL.act(M, s, E, 'load', h.p); const l = items.filter((q) => q.state === 'shop').length; if (!l) REAL.shutTrunk(E, v); E.notify(l ? `הועמס — עוד ${l}` : 'הועמס', { kind: 'ok' }); M.dirty = true; return true; }
       const n = next(); if (!n || D(p, n.p.group.position) > 2.6) return false;
       n.state = 'carry'; n.p.pulse = false; quiet(() => n.p.glow(0)); c.hand = n.p; n.p.group.rotation.set(0, 0, 0); REAL.setPose(E, REAL.carryPose(n.spec, n.p), { prop: n.p.group }); sfx(E, 'pickup', 0.7); REAL.act(M, s, E, 'pick', n.p); M.dirty = true; return true;
     },
@@ -364,7 +364,7 @@ const g_haul = {
     const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry');
     if (h) { const w = g_haul.spotOf(s, st); if (D(p, w) > 2.5) return false; REAL.setPose(E, null, { prop: null }); c.hand = null; REAL.placeAt(c, h.p, { x: w.x, z: w.z, h: st.at.h + Math.PI }); h.state = 'placed'; c.placed.push(h.p); st.put++; sfx(E, 'place', 0.8); REAL.act(M, s, E, 'place', h.p); if (s.onPlace && !st.said) { st.said = true; E.say(M, s.onPlace); } M.dirty = true; return true; }
     const q = L.find((x) => x.state === 'car'), tp = q && REAL.trunkPointOf(E, q.vid); if (!tp || D(p, tp) > 2.8) return false;
-    q.state = 'carry'; q.vid = null; c.hand = q.p; q.p.group.visible = true; REAL.setPose(E, REAL.carryPose(q.spec, q.p), { prop: q.p.group }); REAL.act(M, s, E, 'unload', q.p); M.dirty = true; return true;
+    const from = q.p.group.getWorldPosition(new THREE.Vector3()), car = q.vid; q.state = 'carry'; q.vid = null; c.hand = q.p; q.p.group.visible = true; REAL.setPose(E, REAL.carryPose(q.spec, q.p), { prop: q.p.group }); REAL.unstow(q.p.group, from); if (!L.some((x) => x.state === 'car')) REAL.shutTrunk(E, car); REAL.act(M, s, E, 'unload', q.p); M.dirty = true; return true;
   },
   target(M, s, st, E) { const p = E.pos(); if (st.phase === 'drive') return { x: st.go.x, z: st.go.z, radius: s.radius || 16, label: s.where || '' }; const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry'); if (h) { const w = g_haul.spotOf(s, st); return D(p, w) <= 2 ? null : { x: w.x, z: w.z, radius: 1.4, label: s.dropLabel || '' }; } const q = L.find((x) => x.state === 'car'), tp = q && REAL.trunkPointOf(E, q.vid); return !tp || D(p, tp) <= 2.4 ? null : { x: tp.x, z: tp.z, radius: 1.4, label: 'הרכב' }; },
   objective(M, s, st, E) { if (st.phase === 'drive') return D(E.pos(), st.go) < 45 && E.pos().vid ? `עצור ליד ${s.where || 'הסימון'}` : s.objective; const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry'), t = this.target(M, s, st, E), n = st.ids.length; if (h) return t ? `סחוב אל ${s.dropLabel || 'היעד'}` : `${KEY()} — הנח את ${h.spec.label}`; const q = L.find((x) => x.state === 'car'); return t ? 'לך אל תא המטען' : `${KEY()} — הוצא את ${q ? q.spec.label : 'המטען'}${n > 1 ? ` (${st.put + 1}/${n})` : ''}`; },

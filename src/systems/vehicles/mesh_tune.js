@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { lin, LG, LIGHT_COLORS } from './geo.js';
 import { bodyOf } from './tune.js';
+import { nowAt } from './trim.js';
+import { onTrunk } from './mesh_trunk.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, UP = [0, 1, 0], DN = [0, -1, 0], FW = [0, 0, -1], RW = [0, 0, 1], SX = [-1, 1];
 const D3 = (c, m, r) => ({ c: lin(c), mr: [m, r] });
@@ -35,7 +37,7 @@ export function tuneParts(S, info, B, glows, sf, h) {
 
   // ================= ספוילר =================
   if (body === 'truck') { if (st.spoiler) deflector(); } else if (st.spoiler === 'bar') sportBar();
-  else if (st.spoiler) { if (body === 'hatch' || body === 'van') roofEdge(); else deckWing(); }
+  else if (st.spoiler) { const n0 = nowAt(B); if (body === 'hatch' || body === 'van') roofEdge(); else deckWing(); onTrunk(B, n0, S, info); }
 
   // קצה הגג (האצ׳בק, סטיישן, רכב שטח, ואן): ממשיך את הגג מעל השמשה האחורית
   function roofEdge() {

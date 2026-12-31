@@ -13,7 +13,7 @@ import { REAL as K, KEY } from './real.js';
 import { PROP_KINDS, makeProp } from './props.js';
 import { createCable } from './kit_props.js';
 import { HOLD } from '../../player/action_pose.js';
-import { groundY, wallSpot, carSlotFor } from '../jobs/delivery.js';
+import { groundY, wallSpot, carSlotFor, stow } from '../jobs/delivery.js';
 import { LOOKS, addFx, removeFx, ease } from '../jobs/fx.js';
 import { ROLES } from '../story.js';
 import { condOk } from '../sidestories/cond.js';
@@ -112,10 +112,10 @@ function kitFrame(c, dt) {
       if (obj) {
         const sl = carSlotFor(E, vid, 0, 1, { size: h.size });
         K.setPose(E, null, { prop: null });
-        obj.add(h.group); h.group.position.set(sl.x, sl.y, sl.z); h.group.rotation.set(0, 0, 0);
+        stow(h.group, obj, sl);
         h.inCar = vid; h.state = 'car';
       }
-    } else if (!vid && h.inCar && P.mode() === 'foot') { h.inCar = null; rest(E); }
+    } else if (!vid && h.inCar && P.mode() === 'foot') { h.inCar = null; h.group.scale.setScalar(1); rest(E); }
   }
   // בתוך מבנה עם שכבת ציור משלו (המוסך, הקניון) — גם החפצים נראים בשכבה
   if ((k.layT += dt) > 0.4) {
