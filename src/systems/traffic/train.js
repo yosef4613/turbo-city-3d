@@ -140,8 +140,8 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   function add(look, b) {
     const anim = npc.createNpcAnim(b, { seed: seedN++, posture: look.age > 65 ? 0.5 : 0.2, energy: 0.5, gesture: 'calm' });
     const root = new THREE.Group(); root.add(b.root); root.name = 'rail-passenger'; root.visible = false;
-    let st = '';
-    const p = { root, set(s) { if (s !== st) { st = s; anim.set(s); if (s === 'walk') anim.setWalk(1.15); } }, update(dt) { anim.update(dt); anim.apply(); } };
+    let st = '', moved = true; // התנועה מתקדמת בכל צעד, והעצמות נכתבות פעם אחת בפריים (draw)
+    const p = { root, set(s) { if (s !== st) { st = s; anim.set(s); if (s === 'walk') anim.setWalk(1.15); } }, update(dt) { anim.update(dt); moved = true; }, draw() { if (moved) { moved = false; anim.apply(); } } };
     const it = { p, busy: false };
     pool.push(it);
     return it;
@@ -279,7 +279,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if (freight) freight.place(alpha);
     walk.frame(alpha, real); board.frame();
     // r8-fast: נוסע שכולו מאחורי בניין לא מצויר (קריאה ו-2,300 משולשים לכל אחד)
-    for (const k of walkers) if (k.placed) { const o = k.it.p.root, q = o.position; o.visible = k.it.busy && !sight.hides(q.x - 2, q.x + 2, q.z - 2, q.z + 2, q.y + 2.6); }
+    for (const k of walkers) if (k.placed) { const o = k.it.p.root, q = o.position; o.visible = k.it.busy && !sight.hides(q.x - 2, q.x + 2, q.z - 2, q.z + 2, q.y + 2.6); if (o.visible) { try { k.it.p.draw(); } catch { /* */ } } } // העצמות — רק למי שמצויר
   }
   const camera = () => { try { const c = ctx.api('render').camera(); return c ? c.position : null; } catch { return null; } };
   // ---- הקיטור: גלגלים ומוטות מקרוב, ועשן מהארובה (החלקיקים של vehicles/fx) ----
@@ -340,10 +340,15 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
 // בכל צעד, ואת שאר הרכבים שליד המסילה — פעמיים בשנייה; רק כשהרכבת עד 260 מ' מהשחקן. מי שנתפס ממש לפני החזית — מוסט הצידה.
 function createHazard(ctx, P, riding = () => false) {
   const pp = {}, q = {}, vl = [], objs = [];
-  let scanT = 0;
+  let scanT = 0, seenN = 0;
+  // המרחק מהמסילה משתנה לכל היותר כמו התנועה של הנקודה: מי שנמדד רחוק נבדק שוב רק אחרי שזז מספיק כדי להגיע אליה.
+  // (P.nearest עוברת על כל הקטעים — קודם בכל צעד, לכל רכבת, לשחקן ולכל רכב עומד ליד הפסים)
+  const seen = [];
   const onTrack = (x, y, z, off, hw) => {
+    const lim = Math.abs(off) + hw;
+    for (let i = 0; i < seen.length; i++) { const c = seen[i], r = c.d - lim - 0.01; if (r > 0 && (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < r * r) return null; }
     const n = P.nearest(x, z);
-    if (n.d > Math.abs(off) + hw) return null;
+    if (n.d > lim) { let c; if (seen.length < 4) { c = { x: 0, z: 0, d: 0 }; seen.push(c); } else { c = seen[seenN]; seenN = (seenN + 1) & 3; } c.x = x; c.z = z; c.d = n.d; return null; }
     P.at(n.s, q);
     const lat = (x - q.x) * -q.tz + (z - q.z) * q.tx;
     if (Math.abs(lat - off) > hw || (Number.isFinite(y) && Math.abs(y - q.y) > 2.4)) return null;

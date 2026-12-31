@@ -28,7 +28,7 @@ try {
     const tabs = await G.ev(() => [...document.querySelectorAll('.set-nav [data-tab]')].map((e) => e.dataset.tab)); for (const t of tabs) { await G.page.locator(`.set-nav [data-tab="${t}"]`).click(); await both('הגדרות ' + t, '.tcui .menu'); }
     await G.key('KeyE', 6); ok('E חוזר להפסקה', (await ui()).menu === 'pause'); await G.key('KeyE', 6); await G.wait(150); ok('E שוב חוזר למשחק', !(await ui()).menu && (await G.ev(() => window.__TC3D.api('core').mode())) === 'play');
     await G.key('F1', 6); await both('F1', '.tcui .helpscr'); await G.key('Escape', 6); await G.wait(250); ok('Esc סוגר את F1', await G.ev(() => !document.querySelector('.helpscr.on')));
-    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
+    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await G.wait(700); /* העיגול נעלם בהדרגה */ await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
   }
   if (want('phone')) {
     const G = await open(L), ui = () => G.ev(() => { const u = window.__TC3D.state().ui; return { open: u.open, app: u.phoneApp }; });
@@ -36,7 +36,11 @@ try {
     const apps = await G.ev(() => [...document.querySelectorAll('.ph-app')].map((e) => e.dataset.id)); ok('P פותח את הטלפון', (await ui()).open === 'phone' && apps.length > 10, apps.join(','));
     for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(6, 200); const s = await G.scan('.tcui .phone'); ok('מסך הבית של הטלפון · ' + SIZES[k].width, clean({ ...s, over: [] }), tell({ ...s, over: [] })); } await G.page.setViewportSize(SIZES.s);
     for (const a of apps) {
-      await G.page.locator(`.ph-app[data-id="${a}"]`).click(); await G.wait(320); await G.step(6, 100); if (a === 'map') await G.wait(200); const u = await ui(), s = await G.scan('.tcui .phone');
+      await G.page.locator(`.ph-app[data-id="${a}"]`).click(); await G.wait(320); await G.step(6, 100); if (a === 'map') await G.wait(200);
+      if (a === 'camera') { // לא מסך בטלפון: הטלפון עולה ורואים דרכו (tests/goals/camera.mjs). Backspace מחזיר לטלפון
+        ok('טלפון: camera — נפתחת המצלמה', (await ui()).open === 'camera'); await G.key('Backspace', 6); await G.wait(200); ok('Backspace מהמצלמה חוזר לטלפון', (await ui()).open === 'phone' && (await ui()).app === 'home'); continue;
+      }
+      const u = await ui(), s = await G.scan('.tcui .phone');
       if (a === 'msg') s.cut = []; /* תקציר של הודעה — ההמשך בפנים */ ok(`טלפון: ${a}`, u.app === a && clean({ ...s, over: [] }), tell({ ...s, over: [] })); if (SHOTS) await G.shot(`${SHOTS}/phone_${a}.jpg`); await G.key('Backspace', 4); await G.wait(120); if ((await ui()).app !== 'home') { ok('Backspace חוזר מ-' + a, false); await G.ev(() => window.__TC3D.api('ui').openPhone('home')); await G.wait(200); }
     }
     await G.key('ArrowLeft', 2); const f = await G.ev(() => (document.querySelector('.ph-app.focus') || {}).dataset?.id); await G.key('KeyF', 6); await G.wait(250); ok('F פותח את האפליקציה שבחרו בחצים', !!f && (await ui()).app === f, f);

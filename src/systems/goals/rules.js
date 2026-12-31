@@ -1,5 +1,6 @@
 // הישגים — החישוב הטהור (בלי three, בלי DOM, בלי מערכות): מה נשמר, מתי הישג מושלם, מה הכי קרוב, ודרגות המקצוע.
 // have(stat) → מספר: הנתון מהמשחק (facts.js). בדיקה ב-Node: tests/goals/rules.mjs
+import { freshAlbum, restoreAlbum } from './album/state.js';
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
@@ -12,6 +13,7 @@ export const fresh = () => ({
   seen: Object.fromEntries(SETS.map((k) => [k, []])),
   sp: {},       // משימות מיוחדות שהושלמו: מקצוע → [דרגות]
   arm: null,    // המשימה המיוחדת שהתקבלה: { job, rank }
+  album: freshAlbum(), // מצלמת הטלפון: עמודי האלבום, הפרסים שכבר ניתנו, המשחק שהתמונות שייכות לו, ומה תלוי בבית
 });
 export function restore(s) {
   const d = fresh(); if (!isObj(s)) return d;
@@ -21,7 +23,7 @@ export function restore(s) {
   if (isObj(s.seen)) for (const k of SETS) if (Array.isArray(s.seen[k])) d.seen[k] = [...new Set(s.seen[k].filter((x) => typeof x === 'string'))];
   if (isObj(s.sp)) for (const [k, v] of Object.entries(s.sp)) if (Array.isArray(v)) d.sp[k] = v.filter((r) => r >= 2 && r <= 5);
   if (isObj(s.arm) && typeof s.arm.job === 'string' && s.arm.rank >= 2) d.arm = { job: s.arm.job, rank: s.arm.rank | 0 };
-  return d;
+  d.album = restoreAlbum(s.album); return d;
 }
 
 /** הישגים שהושלמו עכשיו: נרשמים ב-got ומוחזרים. מי שכבר הושלם לא נבדק שוב ולא נעלם (גם אם מכרו את הרכב) */

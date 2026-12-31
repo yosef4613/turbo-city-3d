@@ -6,6 +6,7 @@ import { createMarket, createRest, priceOf as payOf } from './market.js';
 import { createFishEngine, kgText, kgExact, kgAbout } from './engine.js';
 import { createFight, LOST_TEXT } from './fight.js';
 import { createSeaGate } from './sea/gate.js'; // הים העמוק (מכונה 85) — נטען ליד המרינה
+import { PORT } from '../../shared/portstate.js';
 
 const WARM_R = 90;      // מ' מעמדה — טוענים את shore.js ברקע
 const FREE_R = 600;     // מ' — רחוק: הדגמים והטקסטורה משתחררים
@@ -23,7 +24,7 @@ export default function create() {
   let sea = null;
   let market = null, rest = null; // הרווח: השוק שמתמלא והמקום שמתרוקן
   // בריכה — מקום אחד עם ארבעה מזחים; הטלה חופשית — לפי האזור
-  const restKey = (s) => (s.water === 'pond' ? 'pond' : s.free || s.id === 'free' ? `free:${Math.round((s.x || 0) / 60)}:${Math.round((s.z || 0) / 60)}` : s.id);
+  const restKey = (s) => (s.water === 'pond' ? s.place || 'pond' : s.free || s.id === 'free' ? `free:${Math.round((s.x || 0) / 60)}:${Math.round((s.z || 0) / 60)}` : s.id);
   let places = null, shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
   let life = null; // מכונה 87: יומן, מכירה, משמרות, קיר שיאים, סיפורים (life/*)
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
@@ -80,7 +81,7 @@ export default function create() {
     if (s === near || (s && near && s.id === near.id && Math.hypot(s.x - near.x, s.z - near.z) < 1)) return;
     near = s;
     call('ui', 'removePlace', 'fishing');
-    if (s) call('ui', 'addPlace', { id: 'fishing', name: 'לדוג כאן', sub: s.name, x: s.x, z: s.z, r: 5, shy: true, when: () => !busy && call('player', 'mode') === 'foot', open: () => { api.start(s.id); return false; } });
+    if (s) call('ui', 'addPlace', { id: 'fishing', name: 'לדוג כאן', sub: s.name, x: s.x, z: s.z, r: 5, shy: true, when: () => !busy && !PORT.onFerry && call('player', 'mode') === 'foot', open: () => { api.start(s.id); return false; } });
   }
   function scan() {
     const p = call('player', 'mode') === 'foot' ? pos() : null;

@@ -22,7 +22,7 @@ export function addAccessories(K) {
   const hasHat = acc.has('captain_hat') || acc.has('police_cap') || acc.has('hat') || acc.has('cap') || acc.has('baker_hat');
   if (acc.has('kippah') && !hasHat) {
     const R = S(4, 2), SG = S(16, 8), size = L.outfit.kippahSize || 0.6;
-    const tilt = acc.has('headphones') ? 0.52 : 0.4; // זווית אחורה מהקודקוד — נמוכה, כדי שהכיפה תיראה גם מלפנים
+    const tilt = L.outfit.kippahTilt ?? (acc.has('headphones') ? 0.52 : 0.4); // זווית אחורה מהקודקוד — נמוכה, כדי שהכיפה תיראה גם מלפנים
     const ct = Math.cos(tilt), st = Math.sin(tilt);
     const g = grid(R, SG, (j, k) => {
       const edge = j === R, a = size * (edge ? 1.0 : (j / (R - 1)) * 0.985), ph = (k / SG) * TAU;

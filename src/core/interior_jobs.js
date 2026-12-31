@@ -25,6 +25,11 @@ export const JOBS = {
     const { buildFloorData, buildCabData } = await import('../systems/city/skytower/interior_props.js');
     return { lobby: buildFloorData('lobby', o), deck: buildFloorData('deck', o), cab: buildCabData() };
   },
+  // חיות הספארי (safari/herds.js): הדגם הקרוב והדגם הדק של מין אחד
+  'safari.kind': async ({ kind }) => {
+    const [{ WILD }, { farShape }] = await Promise.all([import('../systems/animals/wild_table.js'), import('../systems/animals/kit.js')]);
+    return { near: WILD[kind].make(), far: farShape(WILD[kind].make) };
+  },
   // דמות: הרשתות של כל רמות הפירוט (השלד והחומרים נבנים בחוט הראשי — buildNpc(look, {lods, geos}))
   'npc.geo': async ({ look, lods }) => {
     const { buildNpcGeometry } = await import('../systems/player/npc/build.js');

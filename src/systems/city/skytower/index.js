@@ -410,7 +410,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     g.cyl(tx, y, tz, SKY.spire[0], SKY.spire[1], SKY.spire[2], 6, col('#DDE2E6'), [K.PLAIN, 0, 3, 0]);
     const mesh = new THREE.Mesh(g.build(), env.mats.facade);
     mesh.name = 'skytower-far';
-    mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
+    mesh.matrixAutoUpdate = false; mesh.visible = false; // (three חותכת לפי התמונה: הגאומטריה כבר בעולם, והכדור שלה מדויק)
     mesh.userData.tcShadowSet = true; mesh.castShadow = false; mesh.receiveShadow = false;
     return { mesh };
   });
@@ -537,6 +537,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
+    wheel: () => (extras && extras.wheel ? extras.wheel() : null), // הגלגל הענק: הפארק מסובב אותו כשעולים (funpark/)
     // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ, sill() — קו הסף
     enter: (start) => enterInterior(start),
     exit: (o) => (IN.ctl ? IN.ctl.exit(o) : false),

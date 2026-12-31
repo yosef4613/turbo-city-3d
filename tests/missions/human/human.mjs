@@ -265,7 +265,7 @@ export async function openGame(o = {}) {
         await h.step(45); await h.shot(id + '_' + k.replace(/\|+/g, '_'));
         if (op.onStep && (await op.onStep(h, s, k))) continue;
       } else same++;
-      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) || s.rm ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
+      if (same > (op.patience || (['chase', 'follow', 'race', 'g_chase', 'g_convoy', 'g_parade'].includes(a.type) || s.rm || (a.type === 'scene' && !a.target) ? 80 : 24)) || s.tick - stepT > 60 * 60 * 10) { h.note(`${id}: תקוע ב-${k} — "${a.objective}" (${Math.round(s.p.x)},${Math.round(s.p.z)}) ${s.vid ? s.v.type : 'ברגל'}`); await h.shot(id + '_STUCK'); out.why = 'תקוע ב-' + k; break; }
       await h.act(s, a, same);
     }
     s = await h.status();
@@ -375,7 +375,7 @@ export async function openGame(o = {}) {
     }
     if (/^היכנס ל.*\(E\)/.test(obj) && tg) { if (s.vid) { await h.exitCar(); return; } const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), tg); if (vid) { await h.enterCar(vid); return; } }
     // היעד ליד דלת של בניין שנכנסים אליו (city/rooms): הולכים אל הדלת וישר דרך הסף, כמו שחקן
-    if (tg && !s.vid && d < 40 && !(a.type === 'deliver' && (/^(load|unload)$/.test(a.phase || '') || same < 2))) { // דבר שמונח ליד דלת: קודם הולכים אליו עצמו
+    if (tg && !s.vid && d < 40 && !/^dlv_/.test(a.type) && !(a.type === 'deliver' && (/^(load|unload)$/.test(a.phase || '') || same < 2))) { // דבר שמונח ליד דלת: קודם הולכים אליו עצמו
       const D = await ev((t) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || !R.doors) return null; let b = null; for (const q of R.doors()) { const e = Math.hypot(q.x - t.x, q.z - t.z); if (e < 9 && (!b || e < b.e)) { const o = R.door(q.building, q.door); b = { e, x: q.x, z: q.z, ox: o.x, oz: o.z, name: q.name }; } } return b; }, tg);
       if (D) {
         await h.walkTo({ x: D.ox, z: D.oz }, { near: 0.8, max: 60 * 30, slow: true }); await ev(([x, z]) => window.__H.look(x, z), [D.x + (D.x - D.ox) * 2, D.z + (D.z - D.oz) * 2]); await h.hold('up', 110); await h.step(120);
@@ -388,6 +388,13 @@ export async function openGame(o = {}) {
     if (tg && (tg.radius || 10) <= 5 && a.type === 'drive_to' && d < 60 && !/היכנס ל(תחנה|מ|בית|חנות|טרמינל)|אל ה(אולפן|דלת)/.test(obj)) {
       const vid = await ev((t) => { const T = window.__TC3D; const id = T.api('vehicles').nearest(t.x, t.z, 5); return id && id !== T.api('player').vehicle() ? id : null; }, tg);
       if (vid) { await h.enterCar(vid); return; }
+    }
+    // חדרים (city/rooms): דלת — ממשיכים ישר דרך הסף; בפנים — הולכים לפי מה שרואים בחדר, לא לפי הרחוב
+    const goIn = /^היכנס ל/.test(obj) && !/\(E\)/.test(obj);
+    if (tg && s.vid && goIn && d < 45) { await h.exitCar(); return; }
+    if (tg && !s.vid) {
+      if (await ev(() => window.__H.inRoom())) { const r = await ev(([x, z, n]) => window.__H.roomTo(x, z, { near: n }), [tg.x, tg.z, Math.min(0.5, (tg.radius || 1) * 0.45)]); await h.pull(); log(`      בחדר → ${tg.label || ''}: ${r.why}, ${Math.round(r.ticks / 60)} שנ׳, נשאר ${r.d} מ'`); await h.step(20); if (r.why !== 'blocked' || same < 3) return; }
+      else if (d < (goIn ? 4 : 2.2) && (goIn || /דלת|כניסה/.test(tg.label || ''))) { await ev(() => window.__H.enterRoom()); for (let k = 0; k < 20 && !(await ev(() => window.__H.inRoom())); k++) await h.real(0.2); await h.pull(); log(`      דרך הדלת: ${(await ev(() => window.__H.inRoom())) ? 'בפנים' : 'עוד בחוץ'}`); if (same < 6) return; }
     }
     if (tg) {
       if ((a.type === 'chase' || a.type === 'follow' || (a.type === 'g_chase' && a.phase === 'run')) && s.vid) {

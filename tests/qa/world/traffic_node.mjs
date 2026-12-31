@@ -23,9 +23,9 @@ export async function createSim({ seed = 3, tod = 12, test = 'traffic', peds = t
     get: (id) => cars.get(id) || null, getInto: (id) => cars.get(id) || null,
     spawn(type, p, o = {}) { const id = 'v' + nid++; cars.set(id, { id, type, x: p.x, y: 0, z: p.z, heading: p.heading || 0, speed: 0, driver: o.driver || 'none', c: {}, sp: spec(type) }); return id; },
     despawn(id) { cars.delete(id); (handlers['vehicle:despawned'] || []).forEach((f) => f({ vid: id })); },
-    setDriver(id, d) { cars.get(id).driver = d; }, setControls(id, c) { const v = cars.get(id); if (v) Object.assign(v.c, c); }, teleport(id, p) { Object.assign(cars.get(id), { x: p.x, z: p.z, heading: p.heading, speed: 0 }); }, setSiren() {}, telemetry: () => null,
+    setDriver(id, d) { cars.get(id).driver = d; }, setControls(id, c) { const v = cars.get(id); if (v) Object.assign(v.c, c); }, teleport(id, p) { Object.assign(cars.get(id), { x: p.x, z: p.z, heading: p.heading, speed: 0 }); }, setSiren(id, on, quiet) { const v = cars.get(id); if (v) v.siren = !!on && !quiet; }, telemetry: (id) => { const v = cars.get(id); return v ? { siren: !!v.siren } : null; },
   };
-  const W = { data: () => world, district: (x, z) => { const d = districtAt(x, z); return d ? (typeof d === 'string' ? { id: d } : d) : null; }, heightAt: H, raycastGround: H, isWater: () => false, waterLevel: () => 0, poi: (id) => world.poi.find((p) => p.id === id) };
+  const W = { data: () => world, district: (x, z) => { const d = districtAt(x, z); return d ? (typeof d === 'string' ? { id: d } : d) : null; }, heightAt: H, raycastGround: H, buildings: () => world.buildings, isWater: () => false, waterLevel: () => 0, poi: (id) => world.poi.find((p) => p.id === id) };
   const C = { pedNet: () => ({ E: net.E, J: net.J, FP: net.FP, crossings: net.crossings || [], benches: [], H, buildingAt: null }), roadGraph: () => world.roads, collidersNear: () => [], nearestRoad: () => null, signals: () => [] };
   let pedSim = null;
   const apis = { vehicles: V, world: W, city: C, core: {}, audio: { play: (n, o) => horns.push([n, o]) },
@@ -51,7 +51,7 @@ export async function createSim({ seed = 3, tod = 12, test = 'traffic', peds = t
       v.x += Math.sin(v.heading) * v.speed * dt; v.z -= Math.cos(v.heading) * v.speed * dt;
     }
   }
-  const s = { traffic, V, cars, pl, horns, world, net, H, camera, peds: () => pedSim, dbg: () => window.__TC3D_trafficDbg, t: 0, hook: null,
+  const s = { on: (e, f) => (handlers[e] = handlers[e] || []).push(f), traffic, V, cars, pl, horns, world, net, H, camera, peds: () => pedSim, dbg: () => window.__TC3D_trafficDbg, t: 0, hook: null,
     stand(x, z, h = 0) { pl.x = x; pl.z = z; pl.y = H(x, z); pl.heading = h; pl.mode = 'foot'; pl.vid = null; pl.speed = 0; },
     step(n = 1) { for (let i = 0; i < n; i++) { const dt = 1 / 60; drive(dt); if (pl.vid) { const v = cars.get(pl.vid); pl.x = v.x; pl.z = v.z; pl.heading = v.heading; pl.speed = v.speed; } camera.position.x = pl.x - Math.sin(pl.heading) * 5; camera.position.z = pl.z + Math.cos(pl.heading) * 5; if (pedSim) pedSim.update(dt); traffic.update(dt); s.t += dt; if (s.hook) s.hook(s); } } };
   return s;

@@ -21,7 +21,7 @@ window.__mkH = (net) => {
   const release = (k) => { const c = codeOf(k); if (held.has(c)) { held.delete(c); fire('keyup', c); } };
   const set = (k, on) => (on ? hold(k) : release(k));
   const off = () => { for (const c of [...held]) release(c); };
-  const tap = (k, ticks = 6) => { hold(k); T.stepOnly(ticks); release(k); T.stepOnly(2); };
+  const tap = (k, ticks = 6) => { hold(k); T.stepOnly(ticks); release(k); T.stepOnly(2); if (/^Digit/.test(k) && T.state().ui.digitPicks) tap('KeyF', ticks); }; // במסך עם מחירים מספר רק בוחר, ו-F קונה
   const mouse = (dx, dy) => { const o = { bubbles: true, movementX: dx, movementY: dy, buttons: 1 }; document.body.dispatchEvent(new MouseEvent('mousemove', o)); };
   const mouseHold = (on) => document.body.dispatchEvent(new MouseEvent(on ? 'mousedown' : 'mouseup', { bubbles: true, buttons: on ? 1 : 0 }));
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -212,6 +212,35 @@ window.__mkH = (net) => {
     off();
   }
 
+  // בתוך חדר (city/rooms): הולכים אל נקודה בעולם במקשים בלבד (A/D לסיבוב, W קדימה), לפי המסלול שהעין רואה. גם מחוץ לחדר: enterRoom
+    function roomTo(tx, tz, o = {}) {
+    const R = RMS(), k0 = key(); let ticks = 0, path = null, i = 0, still = 0, lx = 0, lz = 0;
+    const ret = (why) => { off(); const w = R && R.where(); return { why, ticks, d: w ? Math.round(Math.hypot(tx - w.x, tz - w.z) * 100) / 100 : null }; };
+    while (ticks < (o.max || 1500)) {
+      const w = R && R.where(), q = w && R.pos(); if (!w) return ret('out');
+      const ox = w.x - q.x, oz = w.z - q.z;
+      if (Math.hypot(tx - w.x, tz - w.z) < (o.near || 0.5)) return ret('there');
+      if (!path) { const l = R.path(tx - ox, tz - oz); path = (l || []).map((a) => (Array.isArray(a) ? a : [a.x, a.z])).filter((a) => Number.isFinite(a[0])); path.push([tx - ox, tz - oz]); i = 0; }
+      while (i < path.length - 1 && Math.hypot(path[i][0] - q.x, path[i][1] - q.z) < 0.35) i++;
+      const g = path[i], e = wrap(hd(g[0] - q.x, g[1] - q.z) - w.heading);
+      set('right', e > 0.12); set('left', e < -0.12); set('up', Math.abs(e) < 0.5);
+      T.step(2); ticks += 2;
+      if (Math.abs(e) < 0.5 && Math.hypot(q.x - lx, q.z - lz) < 0.01) { still += 2; if (still > 80) return ret('blocked'); } else still = 0;
+      lx = q.x; lz = q.z;
+      if (key() !== k0) return ret('step');
+    }
+    return ret('timeout');
+  }
+  // עומדים ליד דלת של מבנה: פונים אליה והולכים ישר דרך הסף, בלי כפתור
+  function enterRoom(max = 240) {
+    const R = RMS(), p = P.position(); if (!R || R.state() !== 'out') return R && R.inside();
+    const d = R.doors().map((q) => ({ ...q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0]; if (!d || d.d > 6) return false;
+    const c = R.places().find((q) => q.id === d.building), n = R.door(d.building, d.door) || {}, tx = Number.isFinite(n.nx) ? d.x - n.nx * 2 : d.x + (c.x - d.x) * 0.3, tz = Number.isFinite(n.nz) ? d.z - n.nz * 2 : d.z + (c.z - d.z) * 0.3;
+    for (let k = 0; k < max && R.state() === 'out'; k += 4) { look(tx, tz, 8); hold('up'); T.step(4); }
+    off(); for (let k = 0; k < 120 && !R.inside(); k += 6) T.step(6);
+    return R.inside();
+  }
+
   const inRoom = () => { const R = RMS(); return !!(R && R.building && R.building() && R.where()); };
   // מסלול ברגל: A* ברשת 1 מ' סביב השחקן, לפי הקופסאות של הבניינים, הרכבים והמים (מה שעין אנושית רואה)
   function footPath(tx, tz) {
@@ -329,5 +358,5 @@ window.__mkH = (net) => {
     if (!a || full) { const S = T.state(); Object.assign(o, { avail: M.available(), retry: S.missions.retry, done: S.missions.done, next: S.ui.storyNext, prompt: S.ui.prompt, objective: S.ui.objective, open: S.ui.open }); }
     return o;
   }
-  return { inRoom, setBlocks, roomWalk, roomState, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
+  return { inRoom, setBlocks, roomWalk, roomTo, enterRoom, roomState, indoor, indoorPush, takeEvents, road, footPath, draw, ticks: () => ticks0, step: (n) => simStep(n), key, tkey, hold, release, tap, off, mouse, drive, tail, walk, look, mouseHold, waterPath, status, camYaw, wanted, wrap };
 };

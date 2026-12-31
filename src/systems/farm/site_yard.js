@@ -1,5 +1,5 @@
 // החווה — מה שבחוץ: חצר חצץ ודרכי עפר (צבעי קודקודים, שוליים לא ישרים), שער עם קשת, גדרות, סילו, מגדל מים, טחנת רוח, מיכל,
-// עגלה, ספסלים, שלטי החלקות, אחו עם חבילות קש ושוקת, ועצי צל.
+// עגלה, ספסלים, שלטי החלקות, אחו עם חבילות קש, ועצי צל. המכלאות — site_pens.js.
 import { BUILD, TRACKS, YARD, GATE, BOUNDS, PADDOCK, PLOTS, farmL } from '../../shared/farm.js';
 import { Geo, K, P0, SLAT, RIB, SHINGLE, LAMP, C, col, mixCol, hash1 } from './site_kit.js';
 import { crop, PRODUCE } from './site_shop.js';
@@ -38,6 +38,7 @@ export function* buildGround(k) {
     }; yield;
     for (const t of TRACKS) { const [a, b] = t.pts; if (t.id === 'spine') { road([0, 1.5], [0, 15.5], t.w, 0.012, 3); road([0, YARD.v1 - 1], b, t.w, 0.012, 7); } else road(a, b, t.w, t.id === 'cross' ? 0 : 0.004, t.id === 'cross' ? 19 : 31); }
     road([42, 50], [BUILD.ghW.u - BUILD.ghW.w / 2, 50], 3.2, 0.006, 41); road([90.5, 50], [100.5, 50], 3.2, 0.006, 43); road([-128, 4], [-128, 12.4], 6, 0.006, 47);
+    road([28.5, 146.5], [28.5, 183], 3.4, 0.006, 53); road([12, 146.5], [12, 152], 2.4, 0.008, 57); road([28.5, 168.6], [16.5, 168.6], 2.6, 0.01, 59); road([18, 168.6], [18, 172], 2.6, 0.012, 63); road([28.5, 164], [34, 164], 2.4, 0.01, 65); road([-34, 146.5], [-34, 152.5], 3, 0.008, 69); // אל המכלאות (r8-herd)
     road([0, 15], [0, YARD.v1], 5.4, 0.045, 61, FY); road([-1.5, 54], [BUILD.barn.u + BUILD.barn.w / 2 + 0.2, 54], 4.6, 0.05, 67, FY); road([1.5, 58], [BUILD.pack.u - BUILD.pack.w / 2 - 0.2, 58], 4, 0.05, 71, FY); road([1.5, 34], [BUILD.shop.u, 30.6], 3, 0.05, 73, FY);
   }
   yield;
@@ -45,7 +46,7 @@ export function* buildGround(k) {
 
 // ---------- גדרות ----------
 // קו גדר: עמודים כל 3.75 מ' ושלוש קורות. style: 'wood' / 'white'
-function fenceRun(k, id, a, b, style) {
+export function fenceRun(k, id, a, b, style) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3.75)), du = (b[0] - a[0]) / L, dv = (b[1] - a[1]) / L, c = style === 'white' ? '#efebe0' : '#a98c66', ang = Math.atan2(dv, du), pc = style === 'white' ? '#f6f3ea' : '#8f7350';
   const P = (i) => { const s = (i / n) * L; return [a[0] + du * s, a[1] + dv * s]; };
   for (let i = 0; i <= n; i++) { const [u, v] = P(i), y = k.HL(u, v), j = style === 'white' ? 0 : (hash1(i * 7 + Math.round(a[0] + a[1])) - 0.5) * 0.12; k.box(u, v, y - 0.3, 0.16, 0.16, 1.62 + j, pc, P0, {}, ang); }
@@ -67,8 +68,6 @@ export function* buildFences(k) {
     fenceRun(k, 'fence-n1', [B.u0, B.v0], [V.u - V.w / 2 - 0.3, B.v0], 'white'); fenceRun(k, 'fence-n2', [V.u + V.w / 2 + 0.3, B.v0], [g0, B.v0], 'white'); fenceRun(k, 'fence-n3', [g1, B.v0], [B.u1, B.v0], 'white');
     fenceRun(k, 'fence-e', [B.u1, B.v0], [B.u1, B.v1], 'wood'); fenceRun(k, 'fence-s', [B.u1, B.v1], [B.u0, B.v1], 'wood'); fenceRun(k, 'fence-w', [B.u0, B.v1], [B.u0, B.v0], 'wood');
     fenceRun(k, 'pad-n1', [P.u0, P.v0], [pg - 1.8, P.v0], 'white'); fenceRun(k, 'pad-n2', [pg + 1.8, P.v0], [P.u1, P.v0], 'white'); fenceRun(k, 'pad-e', [P.u1, P.v0], [P.u1, P.v1], 'white'); fenceRun(k, 'pad-s', [P.u1, P.v1], [P.u0, P.v1], 'white'); fenceRun(k, 'pad-w', [P.u0, P.v1], [P.u0, P.v0], 'white'); yield;
-    // שער האחו — פתוח פנימה
-    gateLeaf(k, pg - 1.8, P.v0, 1.2, 3.2, '#c9d0d4');
   }
   yield;
 }
@@ -100,11 +99,6 @@ function planter(k, u, v, w, d, seed) {
   const n = Math.round(w * 6); for (let i = 0; i < n; i++) { const a = u + ((i + 0.5) / n - 0.5) * (w - 0.15), b = v + (hash1(i * 3 + seed) - 0.5) * (d - 0.2); k.ball(a, b, y + 0.52, 0.15, '#4f7a38', 4, 0.9); k.ball(a + 0.03, b, y + 0.68 + 0.08 * hash1(i), 0.095, ['#e24b3a', '#f4c430', '#f3efe4', '#d0508a'][(i + seed + 8) % 4], 5); }
 }
 const bench = (k, u, v, ang) => { const y = k.HL(u, v), c = Math.cos(ang), s = Math.sin(ang), P = (a, b) => [u + a * c - b * s, v + a * s + b * c]; for (const e of [-0.75, 0.75]) { const q = P(e, 0); k.box(q[0], q[1], y - 0.05, 0.09, 0.46, 0.46, C.dark, P0, {}, ang); } for (const e of [-0.15, 0.03, 0.2]) { const q = P(0, e); k.box(q[0], q[1], y + 0.42, 1.8, 0.14, 0.05, '#b98a56', P0, {}, ang); } for (const h of [0.62, 0.8]) { const q = P(0, -0.25); k.box(q[0], q[1], y + h, 1.8, 0.05, 0.13, '#b98a56', P0, {}, ang); } for (const e of [-0.75, 0.75]) { const q = P(e, -0.24); k.box(q[0], q[1], y + 0.4, 0.07, 0.05, 0.55, C.dark, P0, {}, ang); } };
-// תרנגולת: גוף, צוואר, זנב, כרבולת ורגליים (‏~70 משולשים)
-function hen(k, u, v, a, n) {
-  const y = k.HL(u, v) + 0.05, c = ['#f1ece2', '#9a5a30', '#2d2624'][n], q = Math.cos(a), s = Math.sin(a), P = (x, h, z = 0) => [u + x * q - z * s, y + h, v + x * s + z * q];
-  k.ball(u, v, y + 0.24, 0.16, c, 6, 0.9, true); k.beam(P(0.08, 0.3), P(0.17, 0.46), 0.1, c); k.beam(P(-0.1, 0.28), P(-0.24, 0.42), 0.12, col(c, 0.8)); k.beam(P(0.12, 0.47), P(0.23, 0.47), 0.09, c); k.beam(P(0.22, 0.46), P(0.29, 0.445), 0.035, '#e0a020'); k.beam(P(0.13, 0.54), P(0.21, 0.54), 0.04, '#c8231a'); for (const e of [-0.05, 0.05]) k.beam(P(0.01, 0.0, e), P(0, 0.14, e), 0.025, '#e0a020');
-}
 // ציצת עשב: שני כרטיסים מוצלבים באטלס השלטים (תא העשב)
 export function tufts(k, list) {
   const B = BUILD, out = [], add = (u, v, s, i) => { const y = k.HL(u, v); for (const a of [hash1(i) * 3, hash1(i) * 3 + 1.4]) out.push({ c: [u, y + 0.26 * s, v], e1: { x: Math.cos(a) * 0.5 * s, y: 0, z: Math.sin(a) * 0.5 * s }, e2: { x: 0, y: 0.3 * s, z: 0 }, n: [Math.sin(a) * 0.3, 1, Math.cos(a) * 0.3] }); };
@@ -125,7 +119,7 @@ export function roundBale(k, u, v, ang, y = null, R = 0.78, D = 0.62) {
 }
 
 // ---------- מתקני החצר ----------
-export const SHADE = [[-22, 25, 1.75, 1], [-29.5, 35, 1.35, 2], [40.5, 40, 1.5, 3], [7.5, 27.5, 1.2, 4], [-40, 84, 1.3, 5], [47, 22, 1.5, 6]]; // [u, v, גודל, זרע]
+export const SHADE = [[-22, 25, 1.75, 1], [-29.5, 35, 1.35, 2], [40.5, 40, 1.5, 3], [7.5, 27.5, 1.2, 4], [-40, 84, 1.3, 5], [47, 22, 1.5, 6], [37.5, 179.2, 1.55, 7], [3.6, 168.4, 1.35, 8], [57.6, 180.5, 1.45, 9]]; // [u, v, גודל, זרע]
 export function* buildYard(k, S, cards, H) {
   const B = BUILD, HL = k.HL, conc = '#c9c6bb';
   k.use('walls'); {
@@ -159,15 +153,11 @@ export function* buildYard(k, S, cards, H) {
     // חבילות עגולות: פירמידה ליד המתבן ופזורות באחו
     for (const [u, v, h] of [[-37.6, 62, 0], [-37.6, 63.7, 0], [-37.6, 65.4, 0], [-37.6, 62.85, 1], [-37.6, 64.55, 1], [-37.6, 63.7, 2]]) roundBale(k, u, v, Math.PI / 2, HL(-37.6, 63.7) - 0.06 + h * 1.34); k.solid('bales', -38.4, 61, -36.8, 66.3, 2.6);
     [[-132, 158, 0.3], [-125, 184, 1.4], [-101, 190, 2.2], [-72, 184, 0.7], [-30, 188, 1.9], [-22, 164, 0.2], [-64, 157, 1.1], [-138, 172, 2.6]].forEach(([u, v, a], i) => { roundBale(k, u, v, a); k.solid('pbale' + i, u - 0.7, v - 0.7, u + 0.7, v + 0.7, 1.5); }); yield;
-    // שוקת ומתלה חציר
-    { const u = -70, v = 153, yy = HL(u, v); for (const e of [-1, 1]) { k.box(u, v + e * 0.38, yy - 0.1, 3.2, 0.09, 0.68, '#9aa4a8'); k.box(u + e * 1.56, v, yy - 0.1, 0.09, 0.8, 0.68, '#9aa4a8'); } k.box(u, v, yy - 0.05, 3.1, 0.72, 0.5, '#4f8fa8'); k.box(u + 1.9, v, yy - 0.1, 0.12, 0.12, 1.2, '#5d666c'); k.beam([u + 1.9, yy + 1.05, v], [u + 1.35, yy + 0.95, v], 0.08, '#5d666c'); k.solid('trough', u - 1.65, v - 0.45, u + 1.65, v + 0.45, 0.8); }
-    { const u = -46, v = 154, yy = HL(u, v); for (const s of [-1, 1]) { for (let i = 0; i < 8; i++) k.beam([u - 1.4 + i * 0.4, yy + 0.45, v], [u - 1.4 + i * 0.4, yy + 1.45, v + s * 0.55], 0.05, '#8d6138'); k.box(u, v + s * 0.55, yy + 1.42, 3.1, 0.08, 0.1, '#8d6138'); for (const e of [-1.5, 1.5]) k.beam([u + e, yy - 0.1, v - s * 0.5], [u + e, yy + 1.5, v + s * 0.55], 0.1, '#6b4e33'); } k.loft([[u, yy + 0.6, v, 1.35, 0.14], [u, yy + 1.2, v, 1.45, 0.42], [u, yy + 1.55, v, 1.1, 0.34], [u, yy + 1.7, v, 0.1, 0.05]], 10, '#dcb75f', { up: true }); k.solid('rack', u - 1.6, v - 0.6, u + 1.6, v + 0.6, 1.6); } yield;
+    yield;
     // ארגזים ומשטחים ליד בית האריזה, חביות, גלגלת צינור
     for (let i = 0; i < 6; i++) crop(k, PRODUCE[[4, 1, 6, 8, 9, 5][i]][0], 14.6 + (i % 2) * 0.75, 62.4 + Math.floor(i / 2) * 0.6, HL(15, 63) + (i > 3 ? 0 : 0), 0.7, 0.54, 0.3, 300 + i); k.solid('crates', 14.2, 62, 15.8, 64, 0.6);
     for (const [u, v, c] of [[-35.2, 45, '#2f6fb0'], [-35.2, 45.8, '#c8312b'], [36.4, 53, '#2f6fb0']]) { const yy = HL(u, v); k.cyl(u, v, yy - 0.05, 0.3, 0.3, 0.92, 11, c, P0, { topCol: col(c, 0.7) }); for (const h of [0.25, 0.56]) k.cyl(u, v, yy + h, 0.315, 0.315, 0.04, 11, col(c, 0.78)); } yield;
-    // לול אדום קטן עם רמפה ותרנגולות, ושני שולחנות עץ ליד החנות
-    { const u = 37.5, v = 47, yy = HL(u, v), r = '#93322a'; k.box(u, v, yy + 0.5, 2.4, 1.6, 1.3, r, RIB, { bays: 0.22 }); for (const a of [-1.05, 1.05]) for (const b of [-0.65, 0.65]) k.box(u + a, v + b, yy - 0.1, 0.12, 0.12, 0.65, C.white); for (const s of [-1, 1]) { k.face([[u - 1.45, yy + 1.72, v + s * 1.05], [u + 1.45, yy + 1.72, v + s * 1.05], [u + 1.45, yy + 2.45, v], [u - 1.45, yy + 2.45, v]], [0, 1, 0], C.roof, SHINGLE(6), [[0, 0], [2.9, 0], [2.9, 1.3], [0, 1.3]]); k.face([[u + s * 1.2, yy + 1.8, v - 0.8], [u + s * 1.2, yy + 1.8, v + 0.8], [u + s * 1.2, yy + 2.4, v], [u + s * 1.2, yy + 2.4, v]], [s, 0, 0], r); } k.box(u - 1.22, v - 0.3, yy + 0.62, 0.06, 0.6, 0.8, '#241a14'); k.box(u - 1.24, v + 0.45, yy + 1.0, 0.06, 0.5, 0.45, C.white); k.beam([u - 1.25, yy + 0.58, v - 0.3], [u - 2.4, yy + 0.03, v - 0.3], 0.3, '#98795a'); k.solid('coop', u - 1.25, v - 0.85, u + 1.25, v + 0.85, 2); }
-    [[34.2, 45.6, 0.4, 0], [33.4, 47.2, 2.2, 1], [35.0, 48.8, 4.0, 2], [32.0, 46.2, 5.2, 0], [33.0, 49.4, 1.2, 1], [30.8, 47.6, 3.1, 2], [-13.6, 44.6, 1.0, 0], [-12.6, 45.6, 3.4, 1]].forEach(([u, v, a, c]) => hen(k, u, v, a, c));
+    // שני שולחנות עץ ליד החנות
     for (const [u, v] of [[35.5, 26.5], [39.5, 30.5]]) { const yy = HL(u, v); k.box(u, v, yy + 0.72, 1.9, 0.8, 0.06, '#a99072'); for (const e of [-0.72, 0.72]) k.box(u, v + e, yy + 0.42, 1.9, 0.28, 0.05, '#a99072'); for (const e of [-0.65, 0.65]) { k.box(u + e, v, yy + 0.36, 0.09, 1.7, 0.08, '#6b4e33'); for (const s of [-1, 1]) k.beam([u + e, yy - 0.05, v + s * 0.62], [u + e, yy + 0.72, v + s * 0.25], 0.09, '#6b4e33'); } k.solid('picnic' + u, u - 0.95, v - 0.85, u + 0.95, v + 0.85, 0.75); }
     // שלטי החלקות: עמוד, לוח ומסגרת
     for (const p of PLOTS) { const [u, v] = post(p), yy = HL(u, v); k.box(u, v, yy - 0.2, 0.09, 0.09, 1.28, '#6b4e33'); k.box(u, v, yy + 0.98, 1.36, 0.06, 0.54, '#5b3d22'); }

@@ -4,6 +4,7 @@
 import './apps.css';
 
 const PHASE = { raw: 'צריך לחרוש', plowed: 'חרוש — אפשר לזרוע', sown: 'צריך להשקות', growing: 'גדל', ready: 'מוכן לקציר' };
+const HERD_C = { eggs: '#f0d9b8', milk: '#e6edf2', shear: '#d9cfbd', food: '#d9b65a', water: '#5fa8cc', brush: '#8a5a33' };
 const OPN = { plow: 'בחרישה', sow: 'בזריעה', water: 'בהשקיה', harvest: 'בקציר' };
 
 export default function create(K) {
@@ -30,7 +31,7 @@ export default function create(K) {
   // ---------- נקודת מכירה: הקנייה והמכירה במסך הגדול (farm/shop.js) ----------
   function marketView(I) {
     const bag = Object.entries(I.bag), n = bag.reduce((a, [, v]) => a + v, 0);
-    return [sec('חנות החווה'), h('div', { class: 'ph-card', text: n ? `בתיק ${n} יחידות תוצרת. מוכרים אותן במסך החנות.` : 'זרעים, מכירת תוצרת והחנות עצמה — במסך החנות.' }), act('farm_shop', 'לפתוח את החנות', () => { F('openShop'); }, false, 'primary')];
+    return [sec('חנות החווה'), h('div', { class: 'ph-card', text: n ? `בתיק ${n} יחידות תוצרת. מוכרים אותן במסך החנות.` : 'זרעים, חיות, עגלה, מכירת תוצרת והחנות עצמה — במסך החנות.' }), act('farm_shop', 'לפתוח את החנות', () => { F('openShop'); }, false, 'primary')];
   }
   // ---------- סקירה ----------
   function overview(I) {
@@ -38,9 +39,15 @@ export default function create(K) {
     const st = (label, v) => h('div', { class: 'bz-stat' }, h('small', { text: label }), h('b', {}, num(String(v))));
     out.push(h('div', { class: 'bz-sum' }, h('div', { class: 'bz-stats' }, st('מוכנות', n((p) => p.phase === 'ready')), st('גדלות', n((p) => p.phase === 'growing')), st('נמכרו', I.n.sold || 0))));
     const m = (F('markets') || [])[0]; if (m) out.push(btn('נווט לחווה', () => nav(m.x, m.z, 'חוות טורבו'), 'primary', 'nav'));
+    // החיות: מה מחכה לטיפול עכשיו (r8-herd). לחיצה — ניווט אל המכלאה
+    const T = F('herdTodo') || []; out.push(sec('החיות'));
+    if (T.length) for (const q of T) out.push(item('h_' + q.id, dot(HERD_C[q.what] || '#7d9c48'), q.title, q.sub, h('span', { class: 'pill', text: 'מחכה' }), () => nav(q.x, q.z, q.title))); else out.push(h('div', { class: 'ph-card', text: 'כל החיות אכלו, שתו וטופלו. התוצרת הבאה בדרך.' }));
+    out.push(h('div', { class: 'ph-card', text: 'רכיבה: E ליד סוס. חיות חדשות ועגלה לסוס או לחמור קונים בחנות החווה.' }));
+    // הכלב של יוסף (animals/pet.js)
+    const D = U.api('animals', 'pet'); if (D && D.own) { const w = D.mode === 'with'; out.push(sec('הכלב')); out.push(line('dog', '#c39a5c', D.name, w ? (D.seat ? 'יושב איתך ברכב' : 'הולך איתך') : D.food > 0.05 ? 'מחכה בבית, שבע' : 'מחכה בבית, והקערה ריקה', act('dog_call', w ? 'שילך הביתה' : 'לקרוא לו', () => { U.api('animals', 'pet', w ? 'home' : 'call'); K.refresh(); }))); }
     // עד הזריעה הראשונה — איך עובדים כאן, בחמישה צעדים
     if (!I.n.sown) { out.push(sec('איך עובדים בחווה')); out.push(css(h('div', { class: 'ph-card' }, ...['1 · קונים זרעים: F בחנות החווה, ליד השער', '2 · חורשים: F ליד שדה שלא נחרש', '3 · זורעים: F ליד שדה חרוש, ובוחרים מה', '4 · משקים: F ליד השדה הזרוע', '5 · כשהשלט אומר מוכן — קוצרים ב-F ומוכרים בחנות'].map((t) => h('div', { text: t }))), { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' })); }
-    const bag = Object.entries(I.bag), seeds = Object.entries(I.seeds), all = I.crops.concat([I.apple]), nm = (k) => (all.find((c) => c.id === k) || {}).name;
+    const bag = Object.entries(I.bag), seeds = Object.entries(I.seeds), all = I.crops.concat([I.apple], I.goods || []), nm = (k) => (all.find((c) => c.id === k) || {}).name;
     out.push(sec('בתיק')); out.push(h('div', { class: 'ph-card', text: (bag.length ? bag.map(([k, v]) => `${nm(k)} ${v}`).join(' · ') : 'אין תוצרת') + ' | זרעים: ' + (seeds.length ? seeds.map(([k, v]) => `${nm(k)} ${v}`).join(' · ') : 'אין') }));
     const fs = seeds.filter(([k]) => by[k] && by[k].kind === 'field' );
     if (fs.length) { out.push(sec('מה הטרקטור יזרע')); out.push(css(h('div', { class: 'ph-card' }, ...fs.map(([k]) => act('pref_' + k, nm(k), () => { F('setPref', I.pref === k ? null : k); K.refresh(); }, false, I.pref === k ? 'primary' : ''))), { display: 'flex', flexWrap: 'wrap', gap: '6px' })); }

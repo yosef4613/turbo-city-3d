@@ -26,6 +26,7 @@ import { latestSave } from '../ui/opening/slots.js';
 import { showVersion } from '../ui/version.js';
 import { createBlackbox } from './blackbox.js';
 import { startPrebuild } from './prebuild.js';
+import { settleRegions, stepRegions } from './far_region.js';
 import { openBootCache, setBootData, bootCacheOk, bootCacheHas } from './boot_cache.js';
 import { YOSEF } from '../systems/player/character.js';
 
@@ -88,7 +89,7 @@ function createMarks() {
 // קוד שמערכות טוענות ב-import() בתוך ה-init שלהן: ההורדה והפענוח מתחילים כבר עכשיו, במקביל לעולם ולעיר
 const BOOT_CODE = [
   (fresh) => import('../systems/traffic/airport/index.js').then((m) => (fresh ? m.earlyLogos() : null)), () => import('../systems/player/npc/index.js'),
-  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'),
+  () => import('../systems/growth/index.js'), () => import('../systems/farm/index.js'), () => import('../systems/safari/index.js'), () => import('../systems/peds/sim.js'), () => import('../systems/animals/sim.js'), () => import('../systems/sealife/surface.js'),
 ];
 const BOOT_FILES = [
   'baked/world_masks.json', 'world/world.json', 'world/world_1.json', 'world/world_2.json', 'garage/growth.json', 'home/home.json', 'home/house8.json', 'farm/farm.json',
@@ -237,6 +238,7 @@ async function boot() {
       // סרט הפתיחה במחשב איטי (כמה צעדים לפריים): שני צעדים כאחד — העולם הוא רק רקע, והמעבד פנוי לתמונה
       if (engine.film) { filmDt += dt; if (clock.catchUp && filmDt < 0.03) return; dt = filmDt; filmDt = 0; }
       if ((!engine.paused || engine.film) && !cov) clock.advance(dt);
+      stepRegions(systems);
       systems.update(dt, engine.paused, cov, engine.film);
       input.endStep();
     },
@@ -265,6 +267,7 @@ async function boot() {
   loading.set(P3, 'כמעט מוכן…');
   const tSettle = performance.now();
   const settle = TEST && !REALIDLE ? { frames: 0 } : await settleFrames(loop, idle, systems, (p) => loading.set(P3 + p * (1 - P3)));
+  if (!ctxSync) await settleRegions(systems);
   if (!ctxSync) { const re = systems.entries.get('render'); if (re && re.impl && re.impl.warmRest) re.impl.warmRest(); }
   const settleMs = performance.now() - tSettle;
   // loadMs — מתחילת טעינת הדף עד שאפשר לנהוג

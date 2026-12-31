@@ -120,10 +120,15 @@ function clearer(ctx, spot) {
   };
 }
 
+// דלת חיצונית פתוחה או עם הנחיה, שהשחקן קפץ ממנה (מעצר, בית חולים, נסיעה מהירה, תחילת משימה): המערכת שלה מפסיקה לעדכן אותה מרחוק,
+// וההנחיה הייתה נשארת על המסך. sweepDoors (city/rooms, בכל צעד בחוץ) מאפס אותה, של מי שלא תהיה.
+const LIVE = new Map(); // הנקודה → האיפוס
+export function sweepDoors(p) { if (LIVE.size) for (const [at, reset] of LIVE) if (Math.abs(p.x - at.x) > DOOR.PRELOAD_R || Math.abs(p.z - at.z) > DOOR.PRELOAD_R) { LIVE.delete(at); reset(); } }
+
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
-  const halfW = Math.max(o.halfW || (o.vis ? 0 : 1), o.vis ? o.vis / 2 + DOOR.EDGE : 0), depth = o.depth || DOOR.DEPTH;
+  const halfW = Math.max(o.halfW || (o.vis ? 0 : 1), o.vis ? o.vis / 2 + DOOR.EDGE : 0), depth = o.depth || DOOR.DEPTH, FAR2 = (DOOR.PRELOAD_R * 2 + halfW) ** 2;
   const spot = o.side === 'exit' ? null : { x: o.at[0], z: o.at[1], nx, nz, w: halfW, y: o.y };
   if (spot) OUTSIDE.add(spot);
   const clear = spot && o.clearCar !== false ? clearer(ctx, spot) : null; // רק מבנים שנכנסים אליהם ברגל. שערי מוסך — לא: שם הרכב הוא העבודה
@@ -181,12 +186,14 @@ export function walkDoor(ctx, o) {
     return (jam.t += dt) > 0.5;
   }
 
-  function step(dt, p) {
-    if (off) return;
+  function step(dt, p) { if (off) return; run(dt, p); if (spot) { if (amount > 0 || signOn) LIVE.set(spot, reset); else LIVE.delete(spot); } }
+  const reset = () => step(1, null);
+  function run(dt, p) {
     info.steps++; info.p = p;
-    if (clear && p && p.foot === false && Math.hypot(p.x - o.at[0], p.z - o.at[1]) < 25) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
+    if (clear && p && p.foot === false && (p.x - o.at[0]) ** 2 + (p.z - o.at[1]) ** 2 < 625) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
+    if (x * x + z * z > FAR2) { loaded = false; armed = true; if (amount > 0 || signOn) idle(dt); else { px = NaN; wait = 0; } return; } // רחוק (רוב הדלתות שמסביב): כמו gap > PRELOAD_R * 2 למטה, בלי החישוב
     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
     const gap = Math.hypot(d, Math.max(0, Math.abs(side) - halfW));       // המרחק מהפתח עצמו
     if (gap > DOOR.PRELOAD_R * 2) loaded = false;
@@ -232,6 +239,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
+    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) { OUTSIDE.delete(spot); LIVE.delete(spot); } if (signOn) sign(''); },
   };
 }

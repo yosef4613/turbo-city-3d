@@ -141,6 +141,12 @@
   "potato",
   "onion"
  ],
+ "goods": [
+  { "id": "egg", "name": "ביצים", "unit": "ביצה", "price": 7, "free": 48, "color": "#f0d9b8" },
+  { "id": "milk", "name": "חלב", "unit": "כד חלב", "price": 22, "color": "#eef3f5" },
+  { "id": "goatmilk", "name": "חלב עיזים", "unit": "כד חלב עיזים", "price": 26, "color": "#e6e0cf" },
+  { "id": "wool", "name": "צמר", "unit": "שק צמר", "price": 40, "color": "#f3ede0" }
+ ],
  "apple": {
   "id": "apple",
   "name": "תפוחים",
