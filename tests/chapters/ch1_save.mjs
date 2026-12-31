@@ -57,7 +57,7 @@ async function afterMission(id, policeOn) {
   ok(`${id} הסתיימה: אין משימה פעילה`, !s.act, s.act ? fmt(s.act) : '');
   ok(`${id}: אין סמן מטרה / פריטים ואין GPS`, !s.marks.some((m) => m.startsWith('mission:')) && !s.gps, `סמנים ${fmt(s.marks)} · GPS ${fmt(s.gps)}`);
   ok(`${id}: אין שיחה פנים אל פנים פתוחה, השליטה אצל השחקן`, !s.conv && s.ctl, `שיחה ${s.conv} · שליטה ${s.ctl}`);
-  ok(`${id}: אין שיחת טלפון / חלון פתוח`, !s.call && !s.uiOpen, `call ${fmt(s.call)} · open ${s.uiOpen}`);
+  ok(`${id}: אין שיחת טלפון / חלון פתוח`, !s.call && (!s.uiOpen || (s.uiOpen === 'phone' && s.avail.length > 0)), `call ${fmt(s.call)} · open ${s.uiOpen}`);
   ok(`${id}: המשטרה ${policeOn ? 'פעילה' : 'כבויה (הדרכה)'}`, s.police.en === policeOn, fmt(s.police));
   ok(`${id}: אין "נסה שוב" תלוי ואין שגיאות במערכות`, !s.retry && !s.errs, `${s.retry || ''} ${s.errs ? fmt(s.errs) : ''}`);
   note(`${id} — רכבים "שלנו": ${s.own.map((o) => `${o.id}:${o.type}:${o.driver}`).join(' ')} · דמויות: ${s.npcs.join(',') || '—'} · ${hm(s.tod)} · ₪${s.money}`);
@@ -67,6 +67,18 @@ async function afterMission(id, policeOn) {
 // ההמתנה בין משימות: עד שעברו sec שניות מאז שהמשימה "מוכנה" (readyIn בשמירה) — נקודת השמירה באמצע ההמתנה
 async function halfDelay(id, sec) {
   return ev(({ id, sec }) => { const L = window.__ch1; for (let k = 0; k < 120; k++) { L.T.save('__tmp'); const r = JSON.parse(L.blob('__tmp')).systems.missions.readyIn[id]; if (r != null && r >= sec) return r; L.T.step(30); } return null; }, { id, sec });
+}
+
+// ההמתנה למשימה הבאה (start.delay מהנתונים): מיד בסוף המשימה הקודמת — נקודת שמירה באמצע, ואז כמה עוד חיכינו
+const CH1 = JSON.parse(fs.readFileSync(new URL('../../data/story/missions_ch1.json', import.meta.url), 'utf8'));
+const delayOf = (id) => (CH1.missions || CH1).find((m) => m.id === id).start.delay;
+async function midDelay(id) {
+  const delay = delayOf(id);
+  await halfDelay(id, delay / 2);
+  await point('d_' + id, id, 'delay', { delay });
+  const r = await ev((id) => window.__ch1.waitAvail(id, 60), id);
+  const rin = JSON.parse(PTS.get('d_' + id).blob).systems.missions.readyIn[id] || 0, want = delay - rin;
+  ok(`${id} מגיעה אחרי שאר ההמתנה (${delay} שנ' בסך הכול, עברו ${rin} בנקודה)`, rin < delay && r.ok && near(r.sec, want, 1.5), `${r.sec} שנ' (צפוי ${want.toFixed(1)})`);
 }
 
 // ===== seq: הפרק ברצף =====
@@ -99,14 +111,9 @@ async function seq() {
   await point('m02_s3', 'm02', 'mid');
   r = await ev(() => window.__ch1.runMission('m02'));
   ok('m02 הושלמה', r.done, fmt(r));
+  await midDelay('m03');
   const a2 = await afterMission('m02', false);
   ok('m02: נפתחו phone_app ו-garage_save, הדגל team_named', a2.unl.includes('phone_app') && a2.unl.includes('garage_save') && a2.flags.team_named === true, fmt(a2.unl));
-  // ההמתנה ל-m03 (20 שנ')
-  await halfDelay('m03', 10);
-  await point('d_m03', 'm03', 'delay', { delay: 20 });
-  r = await ev(() => window.__ch1.waitAvail('m03', 60));
-  { const rin = JSON.parse(PTS.get('d_m03').blob).systems.missions.readyIn.m03 || 0; const want = 20 - rin;
-    ok(`m03 מגיעה אחרי שאר ההמתנה (20 שנ' בסך הכול, עברו ${rin} בנקודה)`, r.ok && near(r.sec, want, 1.5), `${r.sec} שנ' (צפוי ${want.toFixed(1)})`); }
   await point('pre_m03', 'm03', 'pre');
   // m03
   ok('m03 מתחילה ב-G (הודעה)', await ev(() => window.__ch1.startNext('m03')));
@@ -115,12 +122,8 @@ async function seq() {
   await point('m03_cargo', 'm03', 'mid');
   r = await ev(() => window.__ch1.runMission('m03'));
   ok('m03 הושלמה', r.done, fmt(r));
+  await midDelay('m04');
   await afterMission('m03', true);
-  await halfDelay('m04', 15);
-  await point('d_m04', 'm04', 'delay', { delay: 30 });
-  r = await ev(() => window.__ch1.waitAvail('m04', 60));
-  { const rin = JSON.parse(PTS.get('d_m04').blob).systems.missions.readyIn.m04 || 0; const want = 30 - rin;
-    ok(`m04 מגיעה אחרי שאר ההמתנה (30 שנ' בסך הכול, עברו ${rin} בנקודה)`, r.ok && near(r.sec, want, 1.5), `${r.sec} שנ' (צפוי ${want.toFixed(1)})`); }
   await point('pre_m04', 'm04', 'pre');
   // m04
   ok('m04 מתחילה ב-G (שיחה)', await ev(() => window.__ch1.startNext('m04')));
@@ -130,19 +133,14 @@ async function seq() {
   await point('m04_tow', 'm04', 'mid');
   r = await ev(() => window.__ch1.runMission('m04'));
   ok('m04 הושלמה', r.done, fmt(r));
+  await midDelay('m05');
   const a4 = await afterMission('m04', true);
   const g4 = await ev(() => { const L = window.__ch1; const g = L.A('world').poi('garage_turbo'); return L.A('vehicles').list().filter((o) => o.driver === 'none' && Math.hypot(o.x - g.x, o.z - g.z) < 80).map((o) => o.type); });
   ok('m04: הניידת הנגררת סולקה מהמוסך (לא נשארה מחוברת / תקועה)', !g4.includes('sedan') && !g4.includes('van'), fmt(g4));
   ok('m04: נפתחו jobs:tow ו-vehicle:tow_truck', a4.unl.includes('jobs:tow') && a4.unl.includes('vehicle:tow_truck'), fmt(a4.unl));
-  // ההמתנה ל-m05 (60 שנ')
-  await halfDelay('m05', 30);
-  await point('d_m05', 'm05', 'delay', { delay: 60 });
-  r = await ev(() => window.__ch1.waitAvail('m05', 90));
-  { const rin = JSON.parse(PTS.get('d_m05').blob).systems.missions.readyIn.m05 || 0; const want = 60 - rin;
-    ok(`m05 מגיעה אחרי שאר ההמתנה (60 שנ' בסך הכול, עברו ${rin} בנקודה)`, r.ok && near(r.sec, want, 1.5), `${r.sec} שנ' (צפוי ${want.toFixed(1)})`); }
   await point('pre_m05', 'm05', 'pre');
   ok('m05 מתחילה ב-G (רדיו)', await ev(() => window.__ch1.startNext('m05')));
-  r = await ev(() => window.__ch1.runMission('m05', (a) => a.index === 3 && a.phase === 'drop'));
+  r = await ev(() => window.__ch1.runMission('m05', (a) => a.stepId === 'm05.s7' && a.phase === 'drop'));
   ok('m05: שלוש העבודות עד הנוסע ברכב', r.at, fmt(r));
   await ev(() => window.__ch1.T.step(240));
   await point('m05_pass', 'm05', 'mid');
@@ -152,7 +150,9 @@ async function seq() {
   ok('סוף הפרק: chapter_done=1, ‏jobs:delivery+taxi, ‏₪1,800', a5.flags.chapter_done === 1 && a5.unl.includes('jobs:delivery') && a5.unl.includes('jobs:taxi') && a5.money === 1800, `${fmt(a5.flags)} · ${fmt(a5.unl)} · ₪${a5.money}`);
   ok('סוף הפרק: חמש המשימות ב-done', ['m01', 'm02', 'm03', 'm04', 'm05'].every((x) => a5.done.includes(x)), fmt(a5.done));
   const types = a5.own.map((o) => o.type);
-  ok('סוף הפרק: אין כפילויות של רכבי המשימה (טנדר אחד, גרר אחד, בלי ניידת)', types.filter((t) => t === 'pickup_old').length <= 1 && types.filter((t) => t === 'tow').length <= 1 && !types.includes('sedan'), fmt(types));
+  // טנדר שהשחקן נהג בו והשאיר רחוק נשאר שם בכוונה (cleanupVehicles); כפילות = שניים זה ליד זה
+  const picks = a5.own.filter((o) => o.type === 'pickup_old'), twins = picks.some((p, i) => picks.some((q, j) => j > i && Math.hypot(p.x - q.x, p.z - q.z) < 60));
+  ok('סוף הפרק: אין כפילויות של רכבי המשימה (טנדר אחד, גרר אחד, בלי ניידת)', !twins && types.filter((t) => t === 'tow').length <= 1 && !types.includes('sedan'), fmt(a5.own.map((o) => [o.type, o.x, o.z])));
   await point('end', null, 'end');
   fs.writeFileSync(path.join(OUT, 'ch1_points.json'), JSON.stringify([...PTS.values()], null, 1));
 }

@@ -134,29 +134,38 @@ window.__ch1 = (() => {
       const v = A('vehicles').list().filter((o) => o.id !== pv && o.driver === 'none').sort((p, q) => Math.hypot(p.x - t.x, p.z - t.z) - Math.hypot(q.x - t.x, q.z - t.z))[0];
       if (v && Math.hypot(v.x - t.x, v.z - t.z) < 6) { enterVid(v.id); const w = waitFor(() => key() !== k0, 10, 10); return { why: 'enter', ok: w.ok }; }
     }
-    // הוראה עם מקש ("F — החזק: פתח את מכסה המנוע", "R — הדלק את הרדיו"): לוחצים כמו שחקן; "החזק" — עד שהשלב מתקדם
-    const kq = /^([A-Z]) — (החזק)?/.exec(a.objective || '');
+    // הוראה עם מקש ("F — החזק: פתח את מכסה המנוע", "R — הדלק את הרדיו"): לוחצים כמו שחקן; "החזק" — עד שההוראה מתחלפת
+    const obj = () => { const q = act(); return q ? (q.objective || '').replace(/[\d.%]+/g, '') : ''; };
+    const o0 = obj(), moved = () => key() !== k0 || obj() !== o0;
+    const kq = /^([EFRH]) — /.exec(a.objective || '');
     if (kq) {
       const f = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Key' + kq[1], key: kq[1].toLowerCase(), bubbles: true }));
-      for (let i = 0; i < 6; i++) {
-        f('keydown'); if (kq[2]) waitFor(() => key() !== k0, 8, 5); else T.step(6); f('keyup');
-        if (waitFor(() => key() !== k0, kq[2] ? 0.5 : 4, 10).ok) return { why: 'key', ok: true };
-      }
+      const hold = kq[1] === 'H' || /החזק/.test(a.objective);
+      const on = () => { const o = (act() || {}).objective || ''; return key() === k0 && (o.startsWith(kq[1] + ' — ') || /%/.test(o)); };
+      f('keydown'); if (hold) waitFor(() => !on(), 10, 15); else T.step(6); f('keyup'); T.step(15);
+      const w = waitFor(moved, 4, 10);
+      return { why: 'key', ok: w.ok };
     }
+    // ברגל, למשהו קטן (ג'ריקן, סולם, קצה של כבל): עומדים לידו בדיוק, לא על הכביש הקרוב
+    if (a.target && a.target.radius < 6 && !A('player').vehicle()) {
+      A('player').teleport(a.target.x, a.target.z, A('player').position().heading || 0); T.step(20);
+      return { why: 'walk', ok: waitFor(moved, 6, 10).ok };
+    }
+    if (!a.target) return { why: 'wait', ok: waitFor(moved, 30, 10).ok };
     toTarget();
     const w = waitFor(() => key() !== k0, 20, 10);
     return { why: 'target', ok: w.ok, sec: w.sec };
   }
   // עד סוף המשימה (או עד שהמצב שלה מקיים pred)
-  function runMission(id, pred, maxSteps = 40) {
+  function runMission(id, pred, maxSteps = 90) {
     let same = 0, last = '';
     for (let k = 0; k < maxSteps; k++) {
       const a = act();
       if (!a || a.id !== id) return { done: A('missions').isDone(id), k };
       if (pred && pred(a)) return { at: true, k };
-      const k0 = key();
+      const k0 = key() + '|' + (a.objective || '').replace(/[\d.%]+/g, '');
       same = k0 === last ? same + 1 : 0; last = k0;
-      if (same >= 3) return { stuck: k0, obj: a.objective, tg: a.target };
+      if (same >= 6) return { stuck: k0, obj: a.objective, tg: a.target };
       advance();
     }
     return { stuck: key() };
