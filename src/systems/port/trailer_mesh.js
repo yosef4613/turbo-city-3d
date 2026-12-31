@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { mk, C } from './mesh.js';
 import { TR } from './trailer.js';
+import { carInfo, carSoup } from '../growth/interior/cars.js';
+import { buildWheel } from '../vehicles/mesh_car.js';
+import { SURF } from '../../shared/interior_surf.js';
 
 const SIDES = [-1, 1];
 /** שלדת מכולות לכביש, הראשית בפין הגרירה על הקרקע: צוואר, שתי קורות, נועלי פינה, שלושה סרנים כפולים, רגליים, מיכל אוויר, פגוש */
@@ -32,7 +35,21 @@ export function roadTrailer() {
   b.plate('z+', z1 + 0.012, -0.26, 0.26, 0.75, 0.87, '#f0c419');
   return [{ g: b.build('road-trailer') }, { g: a.build('road-trailer-amber'), glow: 3 }, { g: t.build('road-trailer-tail'), glow: 2 }];
 }
-/** מכונית חדשה על המוביל ובמגרש: גוף בצבע המופע, חלונות, גלגלים, פלסטיק מגן לבן על מכסה המנוע */
+/** הדגם האמיתי (vehicles/mesh_car.js) מקטן מעט, כדי ששניים בטור ייכנסו על המוביל: צבע הגוף — צבע המופע, והשאר בצבעים שלו */
+export const DECK = ['polo', 'hatch', 'minisuv'];
+export function deckCar(type, len = 3.92) {
+  const s = carSoup(type, '#ffffff'), k = len / carInfo(type).len, out = [[], []];
+  for (let i = 0; i < s.n; i++) out[s.k[i] === SURF.carpaint ? 0 : 1].push(i);
+  return out.map((L, t) => { const g = new THREE.BufferGeometry(), f = (a, m) => { const v = new Float32Array(L.length * 3); L.forEach((i, j) => { for (let q = 0; q < 3; q++) v[j * 3 + q] = a[i * 3 + q] * m; }); return new THREE.BufferAttribute(v, 3); };
+    g.setAttribute('position', f(s.p, k)); g.setAttribute('normal', f(s.no, 1)); g.setAttribute('color', f(s.c, 1)); g.computeBoundingSphere(); g.name = 'port-deck-' + type; return { g, tint: t ? 0 : 1 }; });
+}
+/** גלגל אמיתי שמסתובב, מעל הגלגל של הדגם (הרכב שיורד מהאונייה) */
+export function spinWheel(type) {
+  const info = carInfo(type), w = buildWheel(info.r, info.tw, info.ds.rim || 'alloy', 1, info), g = w.index ? w.toNonIndexed() : w.clone();
+  for (const n of Object.keys(g.attributes)) if (!/^(position|normal|color)$/.test(n)) g.deleteAttribute(n);
+  g.scale(1.03, 1.012, 1.012); g.computeBoundingSphere(); g.name = 'port-wheel'; return [{ g }];
+}
+/** מרחוק: מכונית חדשה על המוביל ובמגרש: גוף בצבע המופע, חלונות, גלגלים, פלסטיק מגן לבן על מכסה המנוע */
 export function newCar() {
   const p = mk(), f = mk();
   p.prof([[-2.15, 0.28], [-2.18, 0.62], [-1.98, 0.8], [-0.95, 0.94], [2.05, 0.94], [2.15, 0.72], [2.1, 0.28]], -0.88, 0.88, '#ffffff', { 6: null });

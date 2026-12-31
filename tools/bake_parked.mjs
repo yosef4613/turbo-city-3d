@@ -8,10 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { mkInfo, ownPaint } from '../src/systems/vehicles/specs.js';
 import { buildCar } from '../src/systems/vehicles/mesh_car.js';
 import { CAR_SIZE } from '../src/shared/villa_cars.js';
+import { SLOTS } from '../src/shared/importlot.js';
 import { depotCars } from '../src/shared/depots.js';
 import { _debugSilhouette } from '../src/systems/traffic/farcars.js';
 
 const TYPES = ['sedan', 'hatch', 'polo', 'crossover', 'suv', 'minivan', 'pickup', 'ev', 'luxury', 'jeep', 'micro', 'workpickup', 'oldpickup', 'sport', 'turbo_taxi', 'turbo_van', 'turbo_pickup', 'firetruck', 'turbo_truck', 'turbo_tow', 'turbo_heavytow', 'turbo_ambulance', 'ambulance', 'turbo_light', 'turbo_bus',
+  // מגרש היבוא (shared/importlot.js)
+  ...new Set(SLOTS.map((q) => q.type)),
   // החניונים והתחנה המרכזית (shared/depots.js)
   ...new Set(depotCars().map((q) => q.type)),
   // הרכבים של אי הדקל (shared/villa_cars.js)

@@ -6,6 +6,8 @@ import { PORT, YARD } from '../../shared/portstate.js';
 import { LOT, RAMP, CROSSING, arrivePath, rowName } from '../../shared/importlot.js';
 import { makeRoute, at } from './plan.js';
 import { mk } from './mesh.js';
+import { spinWheel } from './trailer_mesh.js';
+import { CARS } from '../city/street/parked_data.js';
 import { createSale } from './import_sale.js';
 
 const NEAR = 330, V_MAX = 6.4, ACC = 1.6, BRAKE = 3.2, FIRST = 9, GAP = [65, 110], LEN = 4.8;
@@ -41,7 +43,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
     if (end) { P.x = c.q.x; P.z = c.q.z; P.h = c.q.h; }
     const h = end ? c.q.h : Math.atan2(dx, -dz), l = Math.hypot(dx, dz) || 1;
     Z.set(-Math.sin(h), end ? 0 : -(y1 - y0) / l, Math.cos(h)).normalize(); X.set(Math.cos(h), 0, Math.sin(h)); Y.crossVectors(Z, X).normalize();
-    m.makeBasis(X, Y, Z).setPosition(P.x, (y0 + y1) / 2 + 0.01, P.z); c.x = P.x; c.z = P.z; c.h = h; c.y = (y0 + y1) / 2; YARD.set.setMatrix(c.item, m.elements);
+    m.makeBasis(X, Y, Z).setPosition(P.x, (y0 + y1) / 2 + 0.01, P.z); c.x = P.x; c.z = P.z; c.h = h; c.y = (y0 + y1) / 2; (c.M || (c.M = new THREE.Matrix4())).copy(m); YARD.set.setMatrix(c.item, m.elements);
   }
   // מישהו לפניו: השחקן, גורר של הנמל, או רכב של המשמרת
   function blocked(c, pl) {
@@ -74,9 +76,17 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
   }
   function doorGeo() { const b = mk(), w = RAMP.hw + 0.35, H = RAMP.door; b.box(-0.12, 0.1, 0, H, -w, w, '#0c0f12', { ao: 1 }); for (const s of [-1, 1]) b.box(-0.1, 0.22, 0, H + 0.3, s * w - 0.16, s * w + 0.16, '#efb310', { ao: 1 }); b.box(-0.1, 0.22, H, H + 0.3, -w, w, '#efb310', { ao: 1 }); return b.build('import'); }
   const id = {}, M4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), ax = new THREE.Vector3(0, 0, 1);
+  // הגלגלים של הרכב הנוסע: גלגל אמיתי שמסתובב לפי הדרך, מעל הגלגל שבדגם. רק מקרוב, וצורה אחת בפריים
+  const rim = new Map(), WM = new THREE.Matrix4(), WR = new THREE.Matrix4(), WF = new THREE.Matrix4().makeRotationY(Math.PI);
+  function wheels(K, c) {
+    const D = CARS[c.q.type]; if (!D || !c.M || K.d2(c.x, c.z) > 60 * 60) return;
+    let w = rim.get(c.q.type); if (w === undefined) { const P2 = spinWheel(c.q.type); rim.set(c.q.type, w = K.F.shape(P2)); for (const q of P2) q.g.dispose(); return; }
+    WR.makeRotationX(-c.s / D.r); for (const [x, y, z] of D.wh) { WM.makeTranslation(x, y, z).multiply(WR); if (x < 0) WM.multiply(WF); K.F.put(w, WM.premultiply(c.M), WHITE); }
+  }
   const extra = {
     active: () => false,
     draw(K) {
+      if (S.car) wheels(K, S.car);
       if (!S.near || S.open <= 0) return;
       if (!id.door) { const g = doorGeo(); id.door = K.F.shape([{ g }]) + 1; g.dispose(); return; } if (!id.ramp) { const g = rampGeo(); id.ramp = K.F.shape([{ g }]) + 1; g.dispose(); return; }
       M4.compose(p3.set(RAMP.x0 - 0.02, RAMP.y0 - 0.02, RAMP.z), q4.identity(), one); K.F.put(id.door - 1, M4, WHITE);
