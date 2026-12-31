@@ -52,6 +52,7 @@ export function createPlaces(U, env) {
     const a = b.walkin;
     if (!a) return false;
     if (a === 'mall' || a === 'terminal') return !!safe('city', a);
+    if (a === 'farm') return !!safe('farm', 'info'); // חנות התוצרת: נכנסים בהליכה, וקונים בדלפק (farm/shop.js)
     if (!roomIds) { const R = safe('city', 'rooms'), L = R && R.places ? R.places() : []; if (!L.length) return false; roomIds = new Set(L.map((q) => q.id)); }
     return roomIds.has(a);
   }
@@ -73,7 +74,7 @@ export function createPlaces(U, env) {
     return {
       id: 'biz:' + b.id, name: b.group === 'apt' || b.group === 'office' ? b.name.split(' — ')[1] || b.name : b.name, sub: b.owned ? (b.group === 'biz' ? 'העסק שלך' : 'בבעלותך') : b.available ? 'למכירה' : b.type, x: b.x, z: b.z, r: BIZ_R,
       open: () => { env.phone.open('business'); env.phone.openApp('bizinfo', { id: b.id, title: b.name }); return true; },
-      app: ['business', 'bizinfo'],
+      app: ['business', 'bizinfo', 'bizbranches'],
     };
   }
   function extraPlace(p) {

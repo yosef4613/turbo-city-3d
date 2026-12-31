@@ -251,7 +251,8 @@ export function createScenes(host) {
   // מי שלא בסצנה ועומד בסביבה (יוני, החבר לדרך; דמות מסצנה קודמת) — זז הצידה, אל מאחורי קו המצלמות, וחוזר בסוף
   function asideAll() {
     const N = api('npc'), nx = -S.uz * S.side, nz = S.ux * S.side;
-    const wide = propose('wide', S.lead, 'yosef', C0) > 0;
+    const shots = []; // השוטים הצפויים: המקום שבצד צריך להיות מחוץ לכולם, לא רק מחוץ לשוט הרחב
+    for (const [k, a, b, w] of [['wide', S.lead, 'yosef', 8], ['two', S.lead, 'yosef', 5], ['two', 'yosef', S.lead, 5], ['over', S.lead, 'yosef', 5], ['over', 'yosef', S.lead, 5], ['close', S.lead, 'yosef', 5], ['close', 'yosef', S.lead, 5]]) if (propose(k, a, b, C0) > 0) shots.push({ ...C0, w });
     for (const id of N.list()) {
       if (byId(id)) continue;
       const g = N.get(id);
@@ -260,12 +261,12 @@ export function createScenes(host) {
       const e = { id, x: g.x, z: g.z, hx: g.x, hz: g.z, y: EYE, gy: 0, h: 0, walk: false, sit: false, ride: null };
       S.extras.push(e);
       let best = null, bs = 1e9;
-      for (const lat of [4.4, 5.2, 3.6, 6]) for (const al of [2.6, -2.6, 3.8, -3.8, 1.5, -1.5]) {
+      for (const lat of [4.4, 5.2, 3.6, 6, 7.2]) for (const al of [2.6, -2.6, 3.8, -3.8, 1.5, -1.5, 5.4, -5.4]) {
         const x = S.mxx + nx * lat + S.ux * al, z = S.mzz + nz * lat + S.uz * al;
-        if (S.extras.some((o) => o !== e && Math.hypot(o.hx2 - x, o.hz2 - z) < 0.9) || !spotOk(x, z)) continue;
-        let sc = Math.hypot(x - g.x, z - g.z);
-        if (wide && inFrame(C0.x, C0.z, C0.tx - C0.x, C0.tz - C0.z, C0.fov, aspect(), x, z, 0.12)) sc += 8;
-        if (sc < bs) { const r = route(g.x, g.z, x, z, id); if (r) { bs = sc; best = r; } }
+        if (S.extras.some((o) => o !== e && Math.hypot(o.hx2 - x, o.hz2 - z) < 0.9) ) continue;
+        let sc = Math.hypot(x - g.x, z - g.z) + (Math.hypot(x - S.ym.x, z - S.ym.z) < 2.6 ? 4 : 0);
+        for (const c of shots) if (inFrame(c.x, c.z, c.tx - c.x, c.tz - c.z, c.fov, aspect(), x, z, 0.12)) sc += c.w;
+        if (sc < bs && spotOk(x, z)) { const r = route(g.x, g.z, x, z, id); if (r) { bs = sc; best = r; } }
       }
       if (best) { const q = best[best.length - 1]; e.path = best; e.pi = 0; e.hx2 = q.x; e.hz2 = q.z; N.walkTo(id, best[0].x, best[0].z); }
     }
@@ -612,6 +613,19 @@ export function createScenes(host) {
       const x = a.exists ? a.x : a.ex, z = a.exists ? a.z : a.ez, dx = a.mx - x, dz = a.mz - z, L2 = dx * dx + dz * dz || 1;
       const k = clamp(((c.x - x) * dx + (c.z - z) * dz) / L2, 0, 1), d = Math.hypot(x + dx * k - c.x, z + dz * k - c.z);
       if (d < 1.7) s -= 9 * (1 - d / 2.4);
+    }
+    // מי שהשוט עליו עוד בדרך: גם כשהוא הולך לא עוברים בינו לבין המצלמה
+    const mw = visibleActor(main);
+    const live = mw && mw.exists && !mw.pending, wx = mw && (live ? mw.x : mw.ex), wz = mw && (live ? mw.z : mw.ez);
+    if (mw && !mw.arrived && kind !== 'follow') for (let i = 0; i <= S.cast.length; i++) {
+      const id = i ? S.cast[i - 1].id : 'yosef', u = id !== main && subject(id, sC);
+      if (!u) continue;
+      let hid = 0;
+      for (let k = 0; k < 4; k++) {
+        const mx = wx + ((mw.mx - wx) * k) / 4 - c.x, mz = wz + ((mw.mz - wz) * k) / 4 - c.z, ML = Math.hypot(mx, mz) || 1, dx = u.x - c.x, dz = u.z - c.z, along = (dx * mx + dz * mz) / ML;
+        if (along > 0.2 && along < ML - 0.4 && Math.abs(dx * mz - dz * mx) / ML < 0.3) hid++;
+      }
+      s -= hid * 1.8;
     }
     const count = S.cast.length + 1;
     if (kind === 'wide' || kind === 'two' || kind === 'pan') s -= overlap(c, kind);

@@ -237,6 +237,13 @@ const edgeLen = (a, b) => hypot2(b[0] - a[0], b[1] - a[1]);
  * בונה את כל הבניינים הרגילים.
  * env: { H(x,z), geo(x,z,layer) → Geo, detail(x,z,fn), roadDist(x,z) → {dist, x, z}|null, addCollider(box, tris), addSign(sign) }
  */
+// (r8-map) איך כל בניין נראה מלמעלה — הגושים (טבעת וגובה מעל הקרקע), סוג הגג והצבעים כפי שנבנו: המפה הצבעונית
+// (ui/map/painter.js) מציירת מזה, כדי שהגג במפה יהיה הגג שרואים ברחוב. ui לוקח פעם אחת (city.roofLooks), והזיכרון משתחרר.
+let LOOKS = new Map();
+export function takeLooks() { const m = LOOKS; LOOKS = new Map(); return m; }
+const toHex = (c) => '#' + c.map((v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055))).toString(16).padStart(2, '0')).join('');
+const look = (id, wall, roof, kind, mass) => LOOKS.set(id, { wall: toHex(wall), roof: toHex(roof), kind, m: mass });
+
 export function buildBuildings(world, env) { return drain(buildBuildingsSteps(world, env)); }
 // (r4-load) כמחולל — yield אחרי כל בניין (shared/slice.js)
 export function* buildBuildingsSteps(world, env) {
@@ -716,7 +723,7 @@ function buildOne(b, env) {
     }
   }
   // הגג (על הגוש העליון)
-  let roofTop = top, eave = null;
+  let roofTop = top, eave = null, lc = roofCol;
   const nT = ringTop.length;
   let roofY = top;   // גובה משטח הגג (לציוד שעל הגג)
   if (roof === 'flat') {
@@ -752,14 +759,16 @@ function buildOne(b, env) {
     if (roof === 'hip' && streetWall >= 0 && setback === false && (b.style === 'house' || b.style === 'villa' || b.style === 'fisher') && ROLL(b.id, 15) < 0.5) frontGable([g, gf], ring, streetWall, top, roofH, tc, base, seed, ROLL(b.id, 16));
     roofTop = top + roofH;
     eave = { tc, gable: roof === 'gable' };
+    lc = tc;
   } else if (roof === 'low' || roof === 'arch') {
-    const mc = col(pick(PAL.metal, r()), 0.85);
+    const mc = lc = col(pick(PAL.metal, r()), 0.85);
     if (roof === 'arch' && n === 4) { archRoof(g, ring, top, roofH, mc, seed); archRoof(gf, ring, top, roofH, mc, seed); } else {
       hipRoof(g, ring, top, roofH, mc, [K.METAL, seed, 3, 0], 0.3);
       hipRoof(gf, ring, top, roofH, mc, [K.METAL, seed, 3, 0], 0.3, true);
     }
     roofTop = top + roofH;
   }
+  look(b.id, base, lc, roof, setback ? [[ring, midTop - y0], [ringTop, top - y0]] : [[ring, top - y0]]);
   if (st.crown) { towerCrown(g, ringTop, top, totalH, base, seed, b.id); towerCrown(gf, ringTop, top, totalH, base, seed, b.id, true); } else if (b.style === 'glass' || b.style === 'office') {
     if (!A.slant || nT !== 4) roofGear(g, gf, ringTop, roofY, b.id, totalH > 45);
     // חלק מהמשרדים: פס אור בראש הבניין (נדלק בלילה — נראה מהגבעות)
@@ -1005,9 +1014,10 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   const nT = totalH > 110 ? (tr < 0.28 ? 2 : tr < 0.55 ? 1 : tr < 0.75 ? 3 : 0) : totalH > 80 ? (tr < 0.55 ? 1 : 0) : (tr < 0.25 ? 1 : 0);
   const fr = nT === 1 ? [0.72] : nT === 2 ? [0.55, 0.8] : nT === 3 ? [0.45, 0.68, 0.86] : [];
   let y = y0 + podH;
-  const sh0 = y0 + podH;
+  const sh0 = y0 + podH, lk = [[ring, podH]];
   for (let k = 0; k <= fr.length; k++) {
     const yTop = k < fr.length ? sh0 + (top - sh0) * fr[k] : top;
+    lk.push([shaft, yTop - y0]);
     const tint = (k === 0 ? base : mixCol(base, [1, 1, 1], 0.05 * k)).map((x) => (Math.floor(x * 255) + 0.5) / 255);
     ringWalls(g, shaft, y, yTop, y - sh0, tint, [sk, seed + k * 3, sf, sx], sb);
     ringWalls(gf, shaft, y, yTop, y - sh0, tint, [sk, seed + k * 3, sf, sx], sb);
@@ -1025,6 +1035,8 @@ function towerMass(g, gf, b, ring, y0, yb, totalH, base, seed, ex, r, env, stree
   towerCrown(g, shaft, top, totalH, base, seed, b.id);
   towerCrown(gf, shaft, top, totalH, base, seed, b.id, true);
   void streetWall; void env;
+  lk.push([offsetRing(shaft, -1.6), top - y0 + 8.3]);
+  look(b.id, base, mixCol(base, [0.74, 0.76, 0.78], 0.82), 'flat', lk);
   return { top };
 }
 

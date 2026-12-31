@@ -209,6 +209,8 @@ export default function createPlayer() {
       let H = null; try { H = ctx.api('home'); } catch (e) { /* */ }
       const h = H && H.camHit ? H.camHit(o, d, Math.min(far, t, hit ? hit.distance : Infinity)) : null;
       if (h != null) t = Math.min(t, h);
+      let W = null; try { W = ctx.api('farm'); } catch (e) { /* */ }
+      const w = W && W.camHit ? W.camHit(o, d, Math.min(far, t, hit ? hit.distance : Infinity)) : null; if (w != null) t = Math.min(t, w); // מבני החווה
       if (t < Infinity && !(hit && hit.distance <= t)) return { point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t }, distance: t };
       return hit;
     },
@@ -380,22 +382,25 @@ export default function createPlayer() {
   // (r6-bikes) מה E יעשה ליד אופניים: {rack: i} — לקחת מהמתקן · {vid} — אופניים שעומדים כאן · null — לא אופניים.
   // רכב אחר שקרוב יותר (או משימה שמחכה כאן) קודם
   const enterable = (v) => (v.driver === 'none' || v.driver === 'ai') && Math.abs(v.y - foot.y) < 3.5 && !(V().isLocked && V().isLocked(v.id));
+  const soft = (t) => t === 'bicycle' || t === 'horse'; // בלי דלתות: עולים ויורדים ישר (סוס — r8-herd)
   let bikeAt = 0, bikeShown = false;
   function bikeOffer() {
     const C = ctx.api('city');
     const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable);
     const v = id ? V().get(id) : null;
     let dv = 1e9;
-    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (v.type === 'bicycle' || !sp ? 0 : (sp.w || 1.85) / 2); }
+    if (v) { const sp = specOf(v.type); dv = Math.hypot(v.x - foot.x, v.z - foot.z) - (soft(v.type) || !sp ? 0 : (sp.w || 1.85) / 2); }
     const r = C.bikeRackNear ? C.bikeRackNear(foot.x, foot.z, 2.2) : null;
     if (r && Math.abs(r.y - foot.y) < 1.2 && Math.hypot(r.x - foot.x, r.z - foot.z) < dv && !missionHere()) return { rack: r.i };
-    return v && v.type === 'bicycle' ? { vid: id } : null;
+    return v && soft(v.type) ? { vid: id, horse: v.type === 'horse' } : null;
   }
   // E ייכנס עכשיו לרכב? אותו סדר כמו הכניסה עצמה, בלי ליצור ובלי לשחרר כלום (שורת המקשים)
   function canGetIn() {
     if (state === 'exit') return true; // יורד עכשיו: הרכב לידו
     if (state !== 'foot' || !controlEnabled || guided || pup || cut || fly) return false;
-    if (V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable) || boatBeside()) return true;
+    const id = V().nearest(foot.x, foot.z, ENTER_RADIUS, enterable), v = id && V().get(id);
+    if (v && isAir(v)) return V().air.canEnter(id, true).ok ? 'לעלות ולטוס' : false;
+    if (id || boatBeside()) return true;
     const C = ctx.api('city'); return !!(!missionHere() && C.parkedLook && C.parkedLook(foot.x, foot.z));
   }
   function missionHere() {
@@ -407,9 +412,9 @@ export default function createPlayer() {
   }
   function bikeHint(on) {
     if (on === bikeShown) return;
-    bikeShown = on;
+    bikeShown = on; const hs = on === 'horse';
     const U = ctx.api('ui');
-    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: 'לרכוב על האופניים' } : null);
+    if (U.promptLow) U.promptLow(on ? { keys: ['E'], text: hs ? 'לעלות על הסוס' : 'לרכוב על האופניים' } : null);
   }
 
   // כניסה. instant — בלי אנימציה (משימות, טעינה, התחלה)
@@ -433,7 +438,7 @@ export default function createPlayer() {
     // סירה — עולים ישר (אין דלת, והדרך "מסביב" עוברת במים)
     // דלת חסומה (צמוד לקיר/לרכב) — נכנסים ישר, מהצד השני
     // (r6-bikes) אופניים: אין דלת — עולים ישר
-    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || v.type === 'bicycle' || !doorFree(v, geo)) {
+    if (instant || fromExit || d > ANIM_ENTER_MAX || !geo || air || isBoat(v) || soft(v.type) || !doorFree(v, geo)) {
       state = 'drive';
       approach = null;
       setDoor(V(), id, 0);
@@ -513,7 +518,7 @@ export default function createPlayer() {
       foot.x = land.x; foot.z = land.z; foot.heading = headingOf(land.x - v.x, land.z - v.z);
       foot.y = ground(foot.x, foot.z, v.y + PIER_UP);
       setDoor(V(), old, 0);
-    } else if (v && geo && !instant && v.type !== 'bicycle' && Math.abs(v.speed) < 2.5) {
+    } else if (v && geo && !instant && !soft(v.type) && Math.abs(v.speed) < 2.5) {
       state = 'exit'; seqRate = hurryRate(); closingDoor = null; doorOpenSnd = null;
       seqT = prevSeqT = 0;
       const sp = exitPose(v, 0);
@@ -1302,7 +1307,7 @@ export default function createPlayer() {
         }
       }
       // (r6-bikes) "E — לרכוב על האופניים"
-      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && !!bikeOffer()); }
+      if (simT >= bikeAt || state !== 'foot') { bikeAt = simT + 0.12; bikeHint(state === 'foot' && controlEnabled && !guided && !pup && !cut && !fly && ((o) => (o ? (o.horse ? 'horse' : true) : false))(bikeOffer())); }
       // קטע מצולם
       if (cut) {
         cut.t += dt;
@@ -1340,7 +1345,7 @@ export default function createPlayer() {
       if (v) {
         const c = _car;
         c.obj = vehObj(); c.speed = v.speed; c.vmax = spec ? spec.vmax : 45; c.len = spec ? spec.len : 4.6; c.h = spec ? spec.h : 1.45;
-        c.bike = v.type === 'bicycle';
+        c.bike = soft(v.type); c.horse = v.type === 'horse';
         c.eyeLocal = geo ? geo.eye : EYE0; c.nitro = tel ? !!tel.nitroOn : false; c.steer = steerS; c.airborne = tel ? tel.onGround === false : false;
         c.air = spec && spec.kind === 'air' ? Va.air.state(vid) : null; // r5-fly: מצלמת הטיסה
         info.car = c;
@@ -1368,6 +1373,7 @@ export default function createPlayer() {
     save() {
       const p = position();
       { const q = state === 'foot' && volumeAt(p.x, p.z), o = q && q.field && q.field.safe ? q.field.safe() : null; if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // r7-trains: שמירה בתוך רכבת
+      { const C = ctx.api('city').cablecar, c = C && C(), o = c && c.saveSpot && c.saveSpot(); if (o) { p.x = o.x; p.z = o.z; p.heading = o.heading; p.y = ground(o.x, o.z); } } // שמירה בקרון: התחנה שממנה יצאו, והכרטיס נשמר (cableTicket)
       const tool = (id) => !!(id && V().isTool && V().isTool(id)); // המלגזה של משמרת בנמל לא נשמרת
       // רכב שלא שלנו (נסיעת מבחן, האירוע player:loan): אחרי טעינה הנסיעה נגמרה — יוסף ברגל במקום ההחזרה, ולא נשאר עם הרכב
       if (loan && loan.vid === vid) return { mode: 'foot', x: loan.x, z: loan.z, heading: loan.heading, vtype: null, cam: camIdx, car: null, wear: wardrobe.save(), own: bag ? bag.save(null) : null };

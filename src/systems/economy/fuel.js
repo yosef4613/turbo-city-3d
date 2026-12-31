@@ -7,7 +7,7 @@
 // מה שרואים (המתדלק, הצינור) — fuel_view.js, נטען רק ליד תחנה. המד — ui/hud/speedo.js (economy.fuel()).
 export const PER_PCT = 4, CAN_PRICE = 120, CAN_PCT = 15, FLOOR = 6, LOW = 15;
 const PER_M = 0.0035, LIMP = 5.6, RATE = 14; // % למטר · מ"ש · % לשנייה בתדלוק
-const NONE = new Set(['bicycle']), EV = /^ev|electric/;
+const NONE = new Set(['bicycle', 'horse']), EV = /^ev|electric/;
 const HEAVY = { truck: 1.7, bus: 1.7 };
 
 export function createFuel(ctx, H) {

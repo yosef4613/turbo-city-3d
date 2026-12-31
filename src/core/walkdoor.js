@@ -187,7 +187,7 @@ export function walkDoor(ctx, o) {
     if (clear && p && p.foot === false && (p.x - o.at[0]) ** 2 + (p.z - o.at[1]) ** 2 < 625) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
     const x = p.x - o.at[0], z = p.z - o.at[1];
-    if (x * x + z * z > FAR2) { loaded = false; armed = true; if (amount > 0 || signOn) idle(dt); else px = NaN; return; } // רחוק (רוב הדלתות שמסביב): כמו gap > PRELOAD_R * 2 למטה, בלי החישוב
+    if (x * x + z * z > FAR2) { loaded = false; armed = true; if (amount > 0 || signOn) idle(dt); else { px = NaN; wait = 0; } return; } // רחוק (רוב הדלתות שמסביב): כמו gap > PRELOAD_R * 2 למטה, בלי החישוב
     const d = (x * nx + z * nz) * from, side = -x * nz + z * nx;           // מרחק מהסף · לאורך הסף
     const gap = Math.hypot(d, Math.max(0, Math.abs(side) - halfW));       // המרחק מהפתח עצמו
     if (gap > DOOR.PRELOAD_R * 2) loaded = false;
