@@ -49,6 +49,7 @@ export function makeShape(dm, ds, kind) {
   // רדיוס הקשת: הגלגל + מרווח (רכבי שטח — מרווח גדול יותר)
   const gap = big ? 0.055 : H > 1.6 ? 0.06 : 0.04;
   const ra = r + gap;
+  const archN = nv('archN', 2); // 2 — קשת עגולה, 3–5 — קשת מרובעת (רכב שטח)
   const tumble = ds.tumble != null ? ds.tumble : 0.17;
   // שיפוע הצד של תא הנוסעים (tumblehome): tan של הזווית מהאנך
   const tanA = Math.min(0.62, tumble * 2.1 + 0.02);
@@ -152,7 +153,8 @@ export function makeShape(dm, ds, kind) {
     if (isCar) for (const da of [dA, dB]) {
       const q = Math.abs(d - da), w = ra * 1.6;
       if (q < w) {
-        const need = r + ra + 0.06;
+        const need = r + ra + 0.06, hip = nu ? (da === dA ? nu.fend : nu.hip) || 0 : 0; // כנף / ירך שעולה מעל הגלגל
+        if (hip) y += hip * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
         if (need > y) y += (need - y) * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
       }
     }
@@ -208,7 +210,7 @@ export function makeShape(dm, ds, kind) {
     let y = ybase(d);
     for (const da of [dA, dB]) {
       const q = Math.abs(d - da);
-      if (q < ra) y = Math.max(y, r + Math.sqrt(ra * ra - q * q));
+      if (q < ra) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
     }
     return y;
   }
@@ -346,7 +348,7 @@ export function makeShape(dm, ds, kind) {
   return {
     L, W, H, r, dA, dB, k0, k1, k2, k3, Hr, deck: tail, boxy, ra, rC, tanA, gc, belt, nose, tail, big, isCar,
     section, ytop: yC, ySh, yb, taper, taperY, archFac, recF, recR, tableAt, setStations, rowS, recTopF, recTopR, zfL, zrL,
-    topR, yBumpF, yBumpR, flatR, nu, shift, shiftTop, ybase, few: !!(ds.cab && ds.cab.fire),
+    topR, yBumpF, yBumpR, flatR, archN, nu, shift, shiftTop, ybase, few: !!(ds.cab && ds.cab.fire),
   };
 }
 

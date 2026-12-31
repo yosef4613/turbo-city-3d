@@ -3,6 +3,7 @@
 import { curve } from './body.js';
 import { lin, LG } from './geo.js';
 const lerp = (a, b, t) => a + (b - a) * t;
+const DRL = { c: [1, 1, 1], mr: [0, 0.3], g: LG.head }; // פס אור יום: לבן גם כשהוא כבוי
 const FW = [0, 0, -1], RW = [0, 0, 1];
 export const faceY = (dm) => (f) => dm.gc + (dm.nose - dm.gc) * f;
 export const backY = (S) => (f) => S.gc + (Math.min(S.tail, S.belt + 0.04) - S.gc) * f;
@@ -20,7 +21,7 @@ const quadF = (F, c, sx) => (u, v) => F(sx * lerp(lerp(c[0][0], c[1][0], u), ler
 const grow = (c, e) => [[c[0][0] - e, c[0][1] - e], [c[1][0] + e, c[1][1] - e], [c[2][0] - e, c[2][1] + e], [c[3][0] + e, c[3][1] + e]];
 
 export function faceFront(h) {
-  const { S, info, B, F, LP, patch, disc, A, L_HEAD, L_DRL, ybF, plateFront, headAt } = h, W = S.W, D = B.detail, fc = info.ds.face || {}, Y = faceY(info.d);
+  const { S, info, B, F, LP, patch, disc, A, L_HEAD, ybF, plateFront, headAt } = h, W = S.W, D = B.detail, fc = info.ds.face || {}, Y = faceY(info.d);
   const GP = LP.grille, g = fc.g, clad = (info.ds.feat || []).includes('cladding');
   const mat = { chrome: A.chrome, gloss: A.gloss, frame: A.frame, silver: A.silver };
   // שפה תחתונה כהה ונקייה לכל הרוחב (ברכב פנאי — גבוהה, עם מגן כסוף באמצע)
@@ -61,8 +62,10 @@ export function faceFront(h) {
       patch(B.lights, m(q[0], q[1], q[2], q[3]), 4, 2, 0.0125, L_HEAD, FW, (u, v) => [u, v]);
       const p = quadF(F, c, sx)((q[0] + q[1]) / 2, (q[2] + q[3]) / 2); headAt.push([[p[0], p[1], p[2] - 0.03], FW]);
     } else if (du.fog) patch(B.lights, (u, v) => quadF(F, c, sx)(lerp(0.2, 0.85, u), lerp(0.42, 0.68, v)), 4, 1, 0.0125, { ...L_HEAD, c: lin('#c8d0d6') }, FW);
-    else if (du.drl) patch(B.lights, (u, v) => quadF(F, c, sx)(0.82 + u * 0.12, lerp(0.08, 0.92, v)), 1, 3, 0.0125, L_DRL, FW);
+    else if (du.drl) patch(B.lights, (u, v) => quadF(F, c, sx)(0.82 + u * 0.12, lerp(0.08, 0.92, v)), 1, 3, 0.0125, DRL, FW);
   }
+  // ---- מקטעי אור חופשיים: [x0,y0, x1,y0', x0,y1, x1,y1'] — תחתון פנימי, תחתון חיצוני, עליון פנימי, עליון חיצוני ----
+  for (const q of fc.drl || []) for (const sx of [-1, 1]) { const c = [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [Math.min(x * W, LP.wAtF(Y(f)) * 0.97), Y(f)]); patch(B.lights, quadF(F, c, sx), 3, 2, 0.016, DRL, FW); }
   const py = Y(fc.plate != null ? fc.plate : 0.3);
   plateFront(-0.26, 0.26, py, py + 0.11);
 }
@@ -78,6 +81,8 @@ export function faceRear(h) {
   // מסגרת הלוחית ופס מעליה (כרום / שחור מבריק), וקו הפגוש
   const bar = { chrome: A.chrome, gloss: A.gloss }[bk.bar || 'gloss'], bw = (bk.bw || 0.18) * W;
   if (bk.bar !== 'none' && (!LP.tail.bar || LP.tail.yb - rpy > 0.2)) patch(D, (u, v) => R((u - 0.5) * 2 * bw, rpy + 0.138 + v * 0.024), 6, 1, 0.012, bar, RW);
+  for (const q of bk.rl || []) for (const sx of [-1, 1]) { const Yb = backY(S), c = [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [Math.min(x * W, wAtR(Yb(f)) * 0.98), Yb(f)]); patch(B.lights, quadF(R, c, sx), 2, 2, 0.012, h.L_TAIL, RW, (u, v) => [u, v]); }
+  if (bk.panel) { const Yb = backY(S), [w, f0, f1] = bk.panel; patch(D, (u, v) => R((u - 0.5) * 2 * w * W, lerp(Yb(f0), Yb(f1), v)), 10, 1, 0.004, A.gloss, RW); }
   const ys = rpy + (bk.seam != null ? bk.seam : -0.045), xs = wAtR(ys) * 0.94;
   patch(D, (u, v) => R((u - 0.5) * 2 * xs, ys + (v - 0.5) * 0.009), 16, 1, 0.002, A.gloss, RW);
 }
@@ -95,7 +100,10 @@ export function faceMirror(h, sx) {
 export function faceLod(h) {
   const { S, info, B, F, R, LP, patch, fixed } = h, fc = info.ds.face || {}, g = fc.g, W = S.W, Y = faceY(info.d), GP = LP.grille, bl = fixed('#0b0c0e');
   if (g) { const gx = grilleX(GP), nv = g.pts && g.pts.length > 2 ? 2 : 1; if (g.frame === 'chrome' || g.frame === 'silver') patch(B.shell, (u, v) => F(gx(u, v) * 1.06, lerp(GP.y0 - 0.018, GP.y1 + 0.018, v)), 2, nv, 0.006, fixed('#c9ced3'), FW); patch(B.shell, (u, v) => F(gx(u, v), lerp(GP.y0, GP.y1, v)), 2, nv, 0.03, bl, FW); }
-  if (h.far) return; // רמה 2: רק הגריל — זה מה שמבדיל דגם מדגם מרחוק
+  if (h.far) return;
+  for (const q of fc.drl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(F, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, Y(f)]), sx), 1, 1, 0.026, DRL, FW);
+  for (const q of (info.ds.back || {}).rl || []) for (const sx of [-1, 1]) patch(B.lights, quadF(R, [[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]].map(([x, f]) => [x * W * 0.98, backY(S)(f)]), sx), 1, 1, 0.016, h.L_TAIL, RW);
+  // רמה 2: רק הגריל — זה מה שמבדיל דגם מדגם מרחוק
   if (fc.low) patch(B.shell, (u, v) => F((u - 0.5) * 2 * W * lerp(fc.low.w[0], fc.low.w[1], v), lerp(Y(fc.low.y[0]), Y(fc.low.y[1]), v)), 2, 1, 0.008, bl, FW);
   if (fc.duct && fc.duct.lamp) for (const sx of [-1, 1]) { const c = fc.duct.c.map(([x, f]) => [x * W * 0.95, Y(f)]); patch(B.lights, quadF(F, c, sx), 1, 1, 0.014, h.L_HEAD, FW, (u, v) => [u, v]); }
   void LG;

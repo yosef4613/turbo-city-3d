@@ -184,7 +184,7 @@ export function doorPlan(S, info) {
   const rd = rearDoor(S, info, fd);
   if (rd) {
     // קשת הגלגל האחורי: מצולע משיקים סביב השפה
-    const ra = S.ra + lip + 0.016, pl = [];
+    const ra = S.ra * (1 + Math.max(0, S.archN - 2) * 0.07) + lip + 0.016, pl = [];
     for (let k = 0; k <= 3; k++) { const t = Math.PI * (1 - k / 6); pl.push([Math.cos(t), Math.sin(t)]); }
     const V = [[S.dB - ra, y0]], g = Math.tan(Math.PI / 12) * ra;
     for (const [c, q] of pl.slice(0, 3)) V.push([S.dB + c * ra + q * g, S.r + q * ra - c * g]);
@@ -252,6 +252,7 @@ export function glassZones(S, info, lod = 0) {
     }
   }
   // הדלת נפתחת: מה שלפני הקצה הקדמי שלה נשאר בגוף — משולש שחור, או חלון קבוע קטן עם עמוד (מיניוואן)
+  if (feat.has('floatRoof') && Z.side.length) bands.push([Z.side[Z.side.length - 1][1], S.boxy ? L - 0.13 : S.k3 + 0.05]); // גג צף: העמוד האחורי שחור
   const P = !lod && kind !== 'bus' ? doorPlan(S, info) : null;
   if (P && Z.side.length) {
     const c0 = P.front.c0, s0 = Z.side[0];
@@ -602,7 +603,7 @@ export function carTrim(S, info, B, glows, sf) {
     patch(B.lights, flR(-0.26, 0.26, rpy, rpy + 0.11), 4, 1, 0.012, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]);
     const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.12);
     if (big || S.flatR) rear(-W * 0.43, W * 0.43, by0, by1, 0.005, A.trim, 12, 1);
-    else if (S.nu && ds.face) faceRear({ S, info, B, R, LP, patch, A, ybR, rpy, feat, wAtR });
+    else if (S.nu && ds.face) faceRear({ S, info, B, R, LP, patch, A, L_TAIL, ybR, rpy, feat, wAtR });
     else {
       // r4-gfx — האחור (מה שרואים הכי הרבה ממצלמת הנהיגה): דיפיוזר כהה בצורת טרפז עם צלעות, קו הפגוש, שולי דלת תא המטען
       // מהפנסים אל הפגוש, ופס מעל הלוחית עם שתי נורות
@@ -887,6 +888,17 @@ function extraFeat(S, info, B, glows, sf, h) {
     patch(B.shell, (u, v) => [(u - 0.5) * w8, y + 0.015 * v - 0.02 * v * v, z(d - 0.12 + 0.3 * v)], 8, 2, 0, fixed('#0b0c0e'), UP);
     for (const sx of [-1, 1]) B.shell.box(sx * w8 / 2, y - 0.01, z(d + 0.06), 0.02, 0.05, 0.3, fixed('#0b0c0e'));
   }
+  if (feat.has('visor')) { // מצחייה מעל השמשה האחורית, בצבע הרכב
+    const d = S.boxy ? L - 0.1 : S.k2 - 0.02, len = S.boxy ? 0.2 : 0.24, w8 = S.section(Math.min(d, L - 0.25)).pts[18][0] * 1.0, y0 = S.ytop(d - 0.06);
+    const at = (u, v, o) => { const x = (u - 0.5) * 2 * w8, q = Math.abs(u - 0.5) * 2, p = T(d - 0.06, x * 0.97); return p && [x, Math.min(p[1], y0) + 0.006 - o - v * 0.02, z(d - 0.06 + (len + 0.06) * v * (1 - 0.25 * q * q))]; };
+    patch(B.shell, (u, v) => at(u, v, 0), 6, 1, 0, feat.has('roofBlack') ? fixed('#0b0c0e') : paint, UP);
+    patch(B.shell, (u, v) => { const a = at(u, 1, 0); return a && [a[0], a[1] - v * 0.035, a[2] - v * 0.02]; }, 6, 1, 0, fixed('#0b0c0e'), [0, 0, 1]);
+  }
+  if (feat.has('gbits')) for (const sx of [-1, 1]) { // קופסת שטח: איתות על הכנף, וצירים בולטים
+    const p = SD(0.3, dm.nose - 0.05, sx), q = T(0.34, sx * (Math.abs(p[0]) - 0.13));
+    B.lights.rbox(q[0], q[1] + 0.035, q[2], 0.1, 0.065, 0.16, 0.02, { c: C.amber, mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR }, 1);
+    const P = doorPlan(S, info); if (P) for (const dr of P.list) for (const k of [0.3, 0.72]) { const y = lerp(P.y0 + 0.1, dm.belt - 0.08, k), h = SD(dr.c0 - 0.035, y, sx); B.shell.box(h[0] + sx * 0.012, y, h[2], 0.03, 0.07, 0.05, paint); }
+  }
   if (feat.has('hoodvents')) for (const sx of [-1, 1]) {
     // שני פתחי אוורור על מכסה המנוע (גרנד טורר)
     const d0 = S.k0 * 0.42, d1 = S.k0 * 0.68;
@@ -985,6 +997,7 @@ function archLips(S, info, B, sf) {
       if (q < st) return [da - ra - off, bot + q];
       if (q > st + arc) return [da + ra + off, bot + (len - q)];
       const th = ((q - st) / arc) * Math.PI;
+      if (S.archN !== 2) { const c = Math.cos(th), n = 2 / S.archN; return [da - Math.sign(c) * Math.pow(Math.abs(c), n) * (ra + off), S.r + Math.pow(Math.max(0, Math.sin(th)), n) * (ra + off)]; }
       return [da - Math.cos(th) * (ra + off), S.r + Math.sin(th) * (ra + off)];
     };
     const X = (u) => { const [d, y] = at(u, w + 0.012); return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; };
@@ -1081,12 +1094,12 @@ export function lodTrim(S, info, B, glows, level) {
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
   }
-  if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_HEAD, far: true });
+  if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD, far: true });
   if (level === 1) {
     // גריל ופתח תחתון כהים, לוחיות
     const GP = LP.grille;
     const gy1 = GP.w ? GP.y1 : hy0 - 0.02, gy0 = GP.w ? GP.y0 : Math.max(dm.gc + 0.18, gy1 - (big ? 0.35 : 0.14)), gw = GP.w || W * 0.18;
-    if (S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_HEAD });
+    if (S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD });
     else {
     if (GP.s === 'temple') patch(B.shell, (u, v) => F((u - 0.5) * 2 * (gw + 0.03), lerp(gy0 - 0.02, gy1 + 0.035, v)), 3, 1, 0.004, fixed('#c9ced3'), FW);
     if (GP.s !== 'none') patch(B.shell, (u, v) => F((u - 0.5) * 2 * gw, lerp(gy0, gy1, v)), 3, 1, GP.s === 'temple' ? 0.01 : 0.006, fixed('#0b0c0e'), FW);

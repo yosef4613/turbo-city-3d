@@ -16,6 +16,12 @@ export const BODY = {
   wagon: { hp: 1.9, rE: 0.1, rake: 0.05, zf: 0.62, pf: 2.5, zr: 0.32, pr: 3.2, liftF: 0.045, liftR: 0.07, tuck: 0.06, waist: 0.026, side: S2, kick: 0.05, rC: 0.09, arcF: 0.035, arcR: 0.05, arcRt: 0.55, fast: 0.9, bow: 0.13, bowR: 0.06, dome: 0.018, ridge: 0.18 },
   soft: { hp: 1.9, rE: 0.12, rake: 0.05, zf: 0.52, pf: 2.6, zr: 0.36, pr: 3, liftF: 0.05, liftR: 0.09, tuck: 0.07, waist: 0.032, side: S1, kick: 0.09, rC: 0.11, arcF: 0.05, arcR: 0.055, arcRt: 0.45, fast: 0.9, bow: 0.14, bowR: 0.07, dome: 0.025, ridge: 0.18 },
   box: { hp: 2.6, rE: 0.09, rake: 0.02, zf: 0.34, pf: 3.4, zr: 0.22, pr: 4, liftF: 0.05, liftR: 0.07, tuck: 0.05, waist: 0.03, side: S2, kick: 0.02, rC: 0.085, arcF: 0.03, arcR: 0.015, fast: 1, bow: 0.1, bowR: 0.03, dome: 0.03, ridge: 0.3 },
+  gbox: { hp: 4, rE: 0.04, rake: 0.005, zf: 0.16, pf: 5, zr: 0.1, pr: 7, liftF: 0.03, liftR: 0.03, tuck: 0.035, waist: 0.03, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.012, haunch: 0 }, kick: 0, rC: 0.05, arcF: 0.008, arcR: 0.004, bow: 0.02, dome: 0.015, ridge: 0.3, archN: 3.4, sill: 0.13 }, // קופסה זקופה
+  land: { hp: 3, rE: 0.07, rake: 0.01, zf: 0.26, pf: 4, zr: 0.16, pr: 5, liftF: 0.05, liftR: 0.08, tuck: 0.05, waist: 0.036, side: { lo: [0.34, 0.34], hi: [0.8, 0.8], a: 0.024, haunch: 0 }, kick: 0, rC: 0.07, arcF: 0.02, arcR: 0.01, bow: 0.06, dome: 0.03, ridge: 0.34, archN: 3, sill: 0.15 },
+  block: { hp: 2.2, rE: 0.07, rake: 0, zf: 0.34, pf: 3.6, zr: 0.18, pr: 5, liftF: 0.03, liftR: 0.03, tuck: 0.045, waist: 0.05, side: { lo: [0.4, 0.4], hi: [0.88, 0.88], a: 0.008, haunch: 0 }, kick: -0.01, rC: 0.065, arcF: 0.03, arcFt: 0.2, arcR: 0.005, bow: 0.12, dome: 0, ridge: 0.2, archN: 4.5, sill: 0.17 }, // עתידני מרובע
+  rover: { hp: 2.6, rE: 0.06, rake: 0.02, zf: 0.46, pf: 3.2, zr: 0.48, pr: 2.8, liftF: 0.04, liftR: 0.24, tuck: 0.036, waist: 0.004, side: { lo: [0.2, 0.2], hi: [0.9, 0.9], a: 0.004, haunch: 0 }, kick: -0.015, rC: 0.07, arcF: 0.02, arcR: 0.07, arcRt: 0.15, fast: 1, bow: 0.1, bowR: 0.06, dome: 0.02, ridge: 0.26, sill: 0.09 }, // חלק, והזנב עולה כמו סירה
+  cube: { hp: 1.9, rE: 0.1, rake: 0.02, zf: 0.36, pf: 3, zr: 0.26, pr: 3.6, liftF: 0.04, liftR: 0.06, tuck: 0.05, waist: 0.03, side: { lo: [0.36, 0.36], hi: [0.8, 0.8], a: 0.016, haunch: 0 }, kick: 0.02, rC: 0.1, arcF: 0.03, arcR: 0.02, fast: 1, bow: 0.12, bowR: 0.04, dome: 0, ridge: 0.2, archN: 2.6, sill: 0.13 },
+  chisel: { hp: 2, rE: 0.1, rake: 0.05, zf: 0.5, pf: 2.8, zr: 0.36, pr: 3, liftF: 0.05, liftR: 0.09, tuck: 0.065, waist: 0.04, side: { lo: [0.12, 0.56], hi: [0.6, 0.9], a: 0.05, haunch: 0 }, kick: 0.13, rC: 0.09, arcF: 0.05, arcR: 0.07, arcRt: 0.35, fast: 0.95, bow: 0.13, bowR: 0.06, dome: 0.03, ridge: 0.3, sill: 0.15 }, // קפלים חדים
   mono: { hp: 1.35, rE: 0.12, rake: 0.05, zf: 0.6, pf: 2.4, zr: 0.26, pr: 3.6, liftF: 0.045, liftR: 0.06, tuck: 0.05, waist: 0.022, side: S2, kick: 0.05, rC: 0.11, arcF: 0.09, arcFt: 0.35, arcR: 0.03, arcRt: 0.5, fast: 1, bow: 0.18, bowR: 0.05, dome: 0.012, ridge: 0.14 },
   egg: { hp: 1.45, rE: 0.13, rake: 0.06, zf: 0.68, pf: 2.2, zr: 0.4, pr: 2.7, liftF: 0.045, liftR: 0.08, tuck: 0.062, waist: 0.022, side: { lo: [0.24, 0.3], hi: [0.76, 0.8], a: 0.018, haunch: 0.05 }, kick: 0.06, rC: 0.12, arcF: 0.08, arcFt: 0.4, arcR: 0.07, arcRt: 0.4, fast: 0.7, bow: 0.18, bowR: 0.1, dome: 0.01, ridge: 0.12 },
   muscle: { hp: 2.4, rE: 0.08, rake: 0.02, zf: 0.42, pf: 3, zr: 0.34, pr: 3, liftF: 0.03, liftR: 0.07, tuck: 0.085, waist: 0.04, side: S3, kick: 0.05, rC: 0.09, arcF: 0.04, arcR: 0.06, arcRt: 0.25, fast: 0.65, bow: 0.13, bowR: 0.1, dome: 0.045, ridge: 0.42 },
@@ -63,6 +69,16 @@ export const FRONT = {
   blades: { face: { low: { y: [0.14, 0.46], w: [0.19, 0.12], n: 2 }, duct: { c: [[0.22, 0.14], [0.45, 0.16], [0.3, 0.52], [0.455, 0.66]] }, plate: 0.42 }, lamp: { hT: [[0, 0.5], [0.5, 0.86], [1, 1.25]], hB: [[0, 0.36], [0.5, 0.3], [0.62, 0], [1, 0.62]], hh: 0.12, hx0: 0.44, hf: 0.96 } },
   slash: { face: { low: { y: [0.1, 0.52], w: [0.34, 0.27], n: 2 }, duct: { c: [[0.385, 0.2], [0.455, 0.24], [0.36, 0.6], [0.455, 0.72]], drl: 1 }, plate: 0.34 }, lamp: { hT: [[0, 0.62], [1, 1.1]], hB: [[0, 0.4], [0.6, 0.3], [1, 0.6]], hh: 0.12, hx0: 0.3, hf: 0.95 } },
   orbit: { face: { g: { w: 0.44, y: [0.82, 0.9], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.6], w: [0.17, 0.22], n: 2 }, duct: { c: [[0.24, 0.14], [0.44, 0.16], [0.29, 0.6], [0.45, 0.6]] }, plate: 0.36 }, lamp: { ...L.block, hh: 0.045, hx0: 0.26, hf: 0.91 } },
+  gface: { face: { g: { w: 0.215, y: [0.52, 0.86], pts: [[0, 0.9], [0.5, 1], [1, 1]], frame: 'gloss', fill: 'bars', bar: 'silver', n: 3, t: 0.026, logo: 0.5 }, low: { y: [0.1, 0.26], w: [0.3, 0.3] }, skid: 1, plate: 0.3 }, hl: 'round', lamp: { hcW: [0.35], hr: 0.115, hf: 0.7 } },
+  roundbar: { face: { g: { w: 0.45, y: [0.5, 0.86], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, drl: [[0.08, 0.66, 0.44, 0.66, 0.08, 0.7, 0.44, 0.7]], low: { y: [0.14, 0.3], w: [0.28, 0.32], n: 1 }, skid: 1, plate: 0.3 }, hl: 'round', lamp: { hcW: [0.355], hr: 0.1, hf: 0.68 } }, // עגולים שהפס חוצה
+  heritage: { face: { g: { w: 0.29, y: [0.5, 0.9], pts: [[0, 0.94], [1, 1]], frame: 'silver', fill: 'bars', bar: 'silver', n: 2, t: 0.05, logo: 0.5 }, low: { y: [0.16, 0.36], w: [0.3, 0.34], n: 1 }, duct: { c: DUCT(0.36, 0.44, 0.2, 0.36, 0), fog: 1 }, skid: 1, plate: 0.33 }, lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], hh: 0.17, hx0: 0.62 } },
+  hammer: { face: { g: { w: 0.3, y: [0.2, 0.6], pts: [[0, 0.82], [0.7, 1], [1, 0.96]], frame: 'gloss', fill: 'mesh', logo: 0 }, drl: [[0.405, 0.56, 0.44, 0.58, 0.415, 0.86, 0.46, 0.9], [0.34, 0.56, 0.42, 0.56, 0.34, 0.61, 0.42, 0.61]], skid: 1, plate: 0.4 }, lamp: { hT: [[0, 1], [1, 1.1]], hB: [[0, 0.5], [0.3, 0.2], [1, 0.2]], hh: 0.12, hx0: 0.5 } }, // חזית "פטיש" ופנסי C
+  jewel: { face: { g: { w: 0.45, y: [0.42, 0.9], pts: [[0, 0.5], [0.45, 1], [1, 0.97]], frame: 'none', fill: 'mesh', logo: 0.62 }, drl: [[0.27, 0.72, 0.31, 0.74, 0.29, 0.86, 0.335, 0.87], [0.32, 0.67, 0.365, 0.69, 0.345, 0.84, 0.395, 0.86], [0.285, 0.55, 0.33, 0.58, 0.31, 0.67, 0.35, 0.67], [0.375, 0.68, 0.42, 0.71, 0.405, 0.84, 0.45, 0.86]], low: { y: [0.17, 0.33], w: [0.26, 0.3], n: 1 }, duct: { c: DUCT(0.36, 0.46, 0.2, 0.42, 0.03), lamp: [0.1, 0.9, 0.12, 0.9] }, skid: 1, plate: 0.3 }, lamp: { hT: [[0, 0.8], [1, 1]], hB: [[0, 0.2], [1, 0]], hh: 0.045, hx0: 0.72, hf: 0.98 } }, // הפנסים נעלמים בתוך הסבכה
+  thor: { face: { low: { y: [0.1, 0.3], w: [0.36, 0.33], n: 1 }, drl: [[0.29, 0.745, 0.42, 0.745, 0.29, 0.785, 0.42, 0.785]], plate: 0.38 }, lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], hh: 0.17, hx0: 0.62, hf: 0.92 } },
+  quadpt: { face: { low: { y: [0.1, 0.34], w: [0.2, 0.26], n: 2 }, duct: { c: [[0.31, 0.2], [0.45, 0.22], [0.31, 0.5], [0.46, 0.62]], lamp: [0.12, 0.94, 0.3, 0.95] }, plate: 0.4 }, lamp: { hT: [[0, 0.9], [1, 1.25]], hB: [[0, 0.3], [0.6, 0], [1, 0.4]], hh: 0.085, hx0: 0.52 } },
+  thinbar: { face: { low: { y: [0.08, 0.34], w: [0.3, 0.36], n: 1 }, plate: 0.42 }, lamp: { hT: [[0, 1], [1, 1.1]], hB: [[0, 0.3], [1, 0.1]], hh: 0.06, hx0: 0.5, hf: 0.94, bar: 1 }, hl: 'line' },
+  tiger: { face: { g: { w: 0.4, y: [0.14, 0.4], pts: [[0, 0.9], [1, 1]], frame: 'none', fill: 'mesh', logo: 0 }, drl: [[0.3, 0.62, 0.325, 0.62, 0.33, 0.9, 0.355, 0.9], [0.35, 0.56, 0.372, 0.56, 0.375, 0.86, 0.397, 0.86]], skid: 1, plate: 0.42 }, lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0.06]], hh: 0.36, hx0: 0.79 } }, // פנסים אנכיים
+  slit: { face: { g: { w: 0.27, y: [0.74, 0.9], pts: [[0, 0.98], [1, 1]], frame: 'silver', fw: 0.01, fill: 'mesh', logo: 0 }, low: { y: [0.12, 0.3], w: [0.4, 0.42], n: 2 }, plate: 0.38 }, lamp: { hT: [[0, 1], [1, 1.02]], hB: [[0, 0.1], [0.5, 0], [1, 0.1]], hh: 0.1, hx0: 0.55 } },
   round: { face: { g: { w: 0.24, y: [0.52, 0.8], pts: hex, frame: 'chrome', fill: 'bars', bar: 'chrome', n: 2, t: 0.01, logo: 0 }, low: { y: [0.1, 0.32], w: [0.3, 0.27], n: 1 }, plate: 0.28 }, hl: 'round', lamp: { hcW: [0.345], hr: 0.105, hf: 0.76 } },
   super: { face: { low: { y: [0.12, 0.5], w: [0.25, 0.2] }, duct: { c: [[0.29, 0.14], [0.45, 0.16], [0.33, 0.52], [0.455, 0.56]] }, plate: 0.4 }, lamp: { ...L.swept, hh: 0.13, hx0: 0.46 } },
   gt: { face: { g: { w: 0.29, y: [0.3, 0.76], pts: [[0, 0.72], [0.45, 1], [1, 0.8]], frame: 'chrome', fill: 'vert', bar: 'gloss', n: 11, logo: 0.6 }, duct: { c: DUCT(0.35, 0.45, 0.12, 0.34, 0.02) }, plate: 0.16 }, lamp: { ...L.drop, hh: 0.14, hx0: 0.52 } },
@@ -78,6 +94,13 @@ export const BACK = {
   thinbar: { back: { bar: 'none' }, lamp: { tT: [[0, 1], [1, 1.1]], tB: [[0, 0], [1, 0]], th: 0.05, tx0: 0.16, bar: 1 }, tl: 'line' },
   round: { back: {}, lamp: { tcW: [0.36, 0.25], tr: 0.07 }, tl: 'round' },
   panel: { back: { bw: 0.16 }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0.06]], th: 0.15, tx0: 0.34 }, tl: 'line' },
+  lowbox: { back: { bar: 'none' }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.13, tx0: 0.62, tf: 0.42 }, tl: 'line', nobar: 1 },
+  tower: { back: { bar: 'none' }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.42, tx0: 0.72, tf: 1.04 }, tl: 'vert' },
+  hammerR: { back: { panel: [0.3, 0.78, 0.86], bar: 'none' }, lamp: { tT: [[0, 1], [1, 1.05]], tB: [[0, 0.62], [0.55, 0.56], [0.7, 0], [1, 0]], th: 0.26, tx0: 0.4 }, tl: 'L' },
+  claws: { back: { bar: 'none', rl: [[0.33, 0.52, 0.37, 0.52, 0.37, 0.8, 0.41, 0.8], [0.4, 0.52, 0.44, 0.52, 0.44, 0.8, 0.48, 0.8]] }, lamp: { tT: [[0, 1], [1, 1.05]], tB: [[0, 0], [1, 0]], th: 0.05, tx0: 0.2, bar: 1 }, tl: 'line' },
+  pillars: { back: { bar: 'none', panel: [0.4, 0.62, 0.9] }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.24, tx0: 0.74, tf: 0.92 }, tl: 'vert' },
+  slimtall: { back: { bar: 'none', rl: [[0.33, 0.62, 0.36, 0.62, 0.36, 0.98, 0.385, 0.98]] }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.62, tx0: 0.84, tf: 1.08 }, tl: 'vert' },
+  black: { back: { bar: 'none', panel: [0.44, 0.56, 0.72] }, lamp: { tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.42, tx0: 0.79, tf: 0.94 }, tl: 'vert' },
   boom: { back: { bw: 0.22 }, lamp: { ...TL.boom, th: 0.36, tx0: 0.5 }, tl: 'L' },
 };
 const LOOKS = {
@@ -96,14 +119,16 @@ const LOOKS = {
   hothatch: ['hatch', 'sport', 'cee', { hood: 1.1, ws: 0.8, roof: 1.34, rw: 0.66, nose: 0.74, belt: 0.95, tail: 1.0 }, { nu: { side: S3, tuck: 0.075, waist: 0.036 } }],
   evhatch: ['egg', 'evbar', 'bar', { hood: 0.86, ws: 1.02, roof: 1.52, rw: 0.56, nose: 0.82, belt: 0.98, tail: 1.0 }, { nu: { zr: 0.32, kick: 0.09, fast: 0.95 } }],
   // ---- רכבי פנאי ----
-  suv: ['box', 'ladder', 'tall', { hood: 1.3, ws: 0.56, roof: 2.46, rw: 0.22, nose: 1.02, belt: 1.11, tail: 1.1 }],
-  crossover: ['soft', 'xface', 'family', { hood: 1.12, ws: 0.76, roof: 1.62, rw: 0.62, nose: 0.94, belt: 1.05, tail: 1.08 }],
-  minisuv: ['soft', 'split', 'tri', { hood: 1.0, ws: 0.72, roof: 1.62, rw: 0.44, nose: 0.94, belt: 1.02, tail: 1.05 }, { nu: { rake: 0.03, zf: 0.42, pf: 2.8, side: S4 } }],
-  coupesuv: ['fast', 'kidney', 'bar', { hood: 1.22, ws: 0.8, roof: 1.0, rw: 1.36, nose: 0.94, belt: 1.06, tail: 1.1 }, { nu: { rE: 0.12, rake: 0.04, zf: 0.5, pf: 2.7, tuck: 0.08 }, lamp: { hx0: 0.46 } }],
-  evsuv: ['egg', 'evbar', 'bar', { hood: 1.0, ws: 0.96, roof: 1.5, rw: 0.74, nose: 0.86, belt: 1.0, tail: 1.06 }],
-  midsuv: ['box', 'mask', 'boom', { hood: 1.16, ws: 0.6, roof: 2.08, rw: 0.34, nose: 0.98, belt: 1.09, tail: 1.08 }, { nu: { kick: 0.05, arcR: 0.04, side: S3 } }],
-  luxsuv: ['soft', 'grand', 'boom', { hood: 1.34, ws: 0.7, roof: 2.04, rw: 0.5, nose: 1.0, belt: 1.1, tail: 1.1 }, { nu: { rake: 0.02, zf: 0.44, pf: 3, hp: 2.2 } }],
+  suv: ['cube', 'hammer', 'hammerR', { hood: 1.2, ws: 0.62, roof: 2.12, rw: 0.44, nose: 1.0, belt: 1.09, tail: 1.1 }, { nu: { archN: 3, kick: 0.05, qw: 0.3 }, rim: 'twin7', drop: ['rails'], add: ['roofBlack', 'visor'] }],
+  crossover: ['chisel', 'jewel', 'claws', { hood: 1.14, ws: 0.74, roof: 1.72, rw: 0.56, nose: 0.95, belt: 1.03, tail: 1.1 }, { nu: { qw: 0.2 }, rim: 'swirl8', drop: ['railsBlack'], add: ['visor'] }],
+  minisuv: ['cube', 'thor', 'pillars', { hood: 0.92, ws: 0.66, roof: 2.16, rw: 0.2, nose: 0.92, belt: 1.02, tail: 1.02 }, { nu: { arcF: 0.05, kick: 0.03, archN: 2.4, sill: 0.13, qw: 0.1 }, rim: 'blade5', drop: ['railsBlack', 'cladding'] }],
+  coupesuv: ['fast', 'quadpt', 'thinbar', { hood: 1.26, ws: 0.76, roof: 0.88, rw: 1.44, nose: 0.96, belt: 1.05, tail: 1.1 }, { nu: { hp: 2.4, rE: 0.12, rake: 0.06, zf: 0.56, pf: 2.4, tuck: 0.09, hip: 0.06, fend: 0.035, dome: -0.02, sill: 0.13 }, rim: 'y6', drop: ['cladding'], add: ['ducktail', 'glassRoof'] }],
+  evsuv: ['egg', 'thinbar', 'thinbar', { hood: 0.84, ws: 1.18, roof: 1.42, rw: 0.84, nose: 0.82, belt: 0.98, tail: 1.13 }, { nu: { arcF: 0.1, arcR: 0.09, side: { lo: [0.2, 0.24], hi: [0.8, 0.84], a: 0.01, haunch: 0 } }, lamp: { hx0: 0.5 }, drop: ['railsBlack'], add: ['glassRoof', 'ducktail'] }],
+  midsuv: ['block', 'tiger', 'slimtall', { hood: 0.98, ws: 0.62, roof: 2.7, rw: 0.04, nose: 1.0, belt: 1.08, tail: 1.08 }, { rim: 'geo', drop: ['railsBlack', 'roofBlack'], add: ['visor', 'floatRoof'] }],
+  luxsuv: ['rover', 'slit', 'black', { hood: 1.36, ws: 0.68, roof: 2.14, rw: 0.44, nose: 1.02, belt: 1.13, tail: 1.12 }, { rim: 'mesh10', drop: ['rails'], add: ['floatRoof', 'roofBlack'] }],
   policesuv: ['box', 'mask', 'tall', { hood: 1.3, ws: 0.6, roof: 2.4, rw: 0.28, nose: 1.02, belt: 1.12, tail: 1.1 }],
+  jeep: ['gbox', 'gface', 'lowbox', { nose: 1.14, belt: 1.24, tail: 1.24 }, { rim: 'bead', drop: ['roofContrast'], add: ['gbits'] }],
+  jeepopen: ['gbox', 'roundbar', 'tower', { nose: 1.13, belt: 1.22, tail: 1.22 }, { nu: { zf: 0.24, pf: 4, waist: 0.045, archN: 4 }, lamp: { th: 0.3 }, rim: 'offroad' }],
   // ---- מיניוואנים ----
   minivan: ['mono', 'cute', 'boom', { hood: 0.9, ws: 1.02, roof: 2.05, rw: 0.32, nose: 0.88, belt: 1.0, tail: 1.02 }],
   mpv: ['mono', 'family', 'tall', { hood: 1.0, ws: 1.04, roof: 2.62, rw: 0.28, nose: 0.92, belt: 1.04, tail: 1.04 }, { lamp: { hh: 0.16 } }],
@@ -124,7 +149,7 @@ const LOOKS = {
   superv8: ['drop', 'blades', 'round', { hood: 1.18, ws: 1.06, roof: 0.44, rw: 1.24, nose: 0.6, belt: 0.82, tail: 0.94 }],
   hyperev: ['drop', 'orbit', 'thinbar', { hood: 1.12, ws: 1.14, roof: 0.54, rw: 1.4, nose: 0.6, belt: 0.82, tail: 0.92 }],
   limo: ['formal', 'star', 'cee', { hood: 1.6, ws: 0.74, roof: 4.5, rw: 0.72, nose: 0.8, belt: 0.97, tail: 1.05 }],
-  offroader: ['box', 'ladder', 'tall', { hood: 1.26, ws: 0.44, roof: 2.8, rw: 0.13, nose: 1.08, belt: 1.18, tail: 1.16 }, { nu: { arcF: 0.02, kick: 0.01 }, face: { g: { frame: 'gloss', fill: 'vert', bar: 'gloss', n: 7, w: 0.27 } }, lamp: { hh: 0.2 } }],
+  offroader: ['land', 'heritage', 'tower', { hood: 1.3, ws: 0.44, roof: 2.76, rw: 0.13, nose: 1.1, belt: 1.2, tail: 1.18 }, { rim: 'six' }],
   // ---- טנדרים ----
   pickup: ['pick', 'ladder', 'tall', { hood: 1.42, ws: 0.6, roof: 1.44, rw: 0.1, nose: 1.08, belt: 1.18, tail: 1.18 }],
   workpickup: ['pick', 'work', 'tall', { hood: 1.4, ws: 0.56, roof: 0.78, rw: 0.1, nose: 1.0, belt: 1.12, tail: 1.1 }],
@@ -154,8 +179,10 @@ export function applyBodies(T) {
     const lamp = { ...f.lamp, ...b.lamp, ...(x.lamp || {}) };
     if (lamp.hcW) { lamp.hc = lamp.hcW.map((q) => q * W); lamp.hy = nd.gc + (nd.nose - nd.gc) * lamp.hf; }
     else if (lamp.hf) lamp.ht = nd.gc + (nd.nose - nd.gc) * lamp.hf;
+    if (lamp.tf) lamp.tt = nd.gc + (Math.min(nd.tail, nd.belt + 0.04) - nd.gc) * lamp.tf;
+    if (b.nobar) lamp.bar = 0;
     if (lamp.tcW) lamp.tc = lamp.tcW.map((q) => q * W);
     if (lamp.hx0) lamp.hx0 *= W / 1.85; if (lamp.tx0) lamp.tx0 *= W / 1.85;
-    T[id] = { ...t, d: nd, ds: { ...t.ds, feat: ft, hl: f.hl || (front === 'evbar' ? 'line' : 'slim'), tl: b.tl || t.ds.tl, nu: merge(BODY[body], x.nu), face: merge(f.face, x.face), back: merge(b.back, x.back), lamp } };
+    T[id] = { ...t, d: nd, ds: { ...t.ds, ...(x.rim ? { rim: x.rim } : {}), feat: [...new Set([...(ft || []), ...(x.add || [])])], hl: f.hl || (front === 'evbar' ? 'line' : 'slim'), tl: b.tl || t.ds.tl, nu: merge(BODY[body], x.nu), face: merge(f.face, x.face), back: merge(b.back, x.back), lamp } };
   }
 }
