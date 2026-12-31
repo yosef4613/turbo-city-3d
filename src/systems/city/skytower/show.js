@@ -142,7 +142,7 @@ export function createShow({ ctx, WY }) {
         const u = t - live.t0; live.gain += Math.max(-0.02, Math.min(0.02, (live.end ? 0 : 1) - live.gain)); mesh.visible = d < 1300; let sum = 0;
         for (let ji = 0; ji < n; ji++) sum += shapeLive(J[ji], ji, t, uJ.value[ji]);
         const c = live.col, m = Math.min(1, 0.09); for (let q = 0; q < 3; q++) for (let z = 0; z < 3; z++) c[q][z] += (PAL[(PK[live.last] + q) % PAL.length][z] - c[q][z]) * m; uC.value.forEach((v, q) => v.set(...c[q]));
-        st.glow.x = Math.min(1, sum / (n * 11)) * live.gain; st.glow.col.setRGB(c[0][0], c[0][1], c[0][2]); st.sum = sum;
+        st.glow.x = Math.min(1, sum / (n * 11)) * live.gain; { const q = c[live.last === 1 ? 1 : 0], G = st.glow.col; G.r += (q[0] - G.r) * 0.08; G.g += (q[1] - G.g) * 0.08; G.b += (q[2] - G.b) * 0.08; } /* בקשתות — הצבע של הקשתות עצמן */ st.sum = sum;
         if (st.music) { try { const a = A(); if (a && a.musicVolume) a.musicVolume(st.music, 0.95 * (1 - smooth(70, 330, d)) * live.gain); } catch (e) { /* */ } } void u; return;
       }
       // השחקן הגיע לאגם (עד 110 מ' מנקודת התצפית / מהאגם) — המופע מתחיל בעוד ~6 שניות

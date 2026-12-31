@@ -10,23 +10,41 @@ import { paintedGeo } from '../jobs/careers/crowd.js';
 
 const BELT = { y: 0.93, z: -9.6, x0: -10.3, x1: 2.5 }, POUR = -7.6, HEAP = { x: 5.6, z: -10.8 };
 const DARK = 0x4e2611, MILK = 0xb0703c, WHITE = 0xf1e2c2;
+const SHOWN = 408, PAPER = [0xb52a22, 0xd9a02c, 0x2f7f5c, 0x35609a];
 const CZ = HEAP.z - 2.7; // המישור שבו הקוביות נופלות לאריזה
 const STATIONS = ['tilt', 'pour', 'catch'];
 const WALK = { tilt: { x: 4.3, z: -8.2 }, pour: { x: -7.6, z: -7.9 }, catch: { x: 5.2, z: -13.4 }, plug: { x: -11.4, z: -8.6 } };
 const roomsOf = (E) => { try { return E.api('city').rooms(); } catch { return null; } };
 
 // ---------- קוביות: רשת אחת לכולן (ההר, מה שעף, מה שעל הפס) ----------
-function cubes(max) {
-  const g = new THREE.BoxGeometry(0.24, 0.16, 0.24), m = new THREE.MeshLambertMaterial({ color: 0xffffff }), I = new THREE.InstancedMesh(g, m, max), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+// טבלה: לוח שטוח עם פינות קטומות (22 משולשים; למה שמתעופף — 28, עם תחתית). החריצים, הפינות הרכות והברק מצוירים בקוד על בד קטן
+const BAR = { w: 0.36, h: 0.075, d: 0.25, c: 0.045 };
+function barGeo(under) {
+  const { w, h, d, c } = BAR, X = w / 2, Z = d / 2, R = [[-X + c, -Z], [X - c, -Z], [X, -Z + c], [X, Z - c], [X - c, Z], [-X + c, Z], [-X, Z - c], [-X, -Z + c]], P = [], N = [], U = [], v = (x, y, z, n, u, t) => { P.push(x, y, z); N.push(...n); U.push(u, t); }, uv = (q) => [q[0] / w + 0.5, (q[1] / d + 0.5) * 0.86 + 0.14];
+  for (const s of under ? [1, -1] : [1]) for (let i = 1; i < 7; i++) for (const q of s > 0 ? [R[0], R[i + 1], R[i]] : [R[0], R[i], R[i + 1]]) v(q[0], s * h / 2, q[1], [0, s, 0], ...uv(q));
+  for (let i = 0; i < 8; i++) { const a = R[i], b = R[(i + 1) % 8], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / L, 0, -(b[0] - a[0]) / L], y = h / 2; for (const [q, t] of [[a, y], [b, y], [b, -y], [a, y], [b, -y], [a, -y]]) v(q[0], t, q[1], n, q === a ? 0.1 : 0.9, t > 0 ? 0.12 : 0.01); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
+}
+function barTex(wrap) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 192; c.height = 160; const H = 138; // למטה: פס לדפנות
+  g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, 192, 160); const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  if (wrap) { // נייר של המפעל: פס זהב, תווית, וקפלים בקצוות
+    g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 192, H); g.fillStyle = 'rgba(0,0,0,.16)'; for (const x of [10, 16, 174, 180]) g.fillRect(x, 0, 2, H); g.fillStyle = '#ffe7a3'; g.fillRect(34, 0, 9, H); g.fillRect(149, 0, 9, H); g.fillStyle = '#fff8e6'; rr(56, 32, 80, 74, 12); g.fillStyle = '#6b3a1c'; g.font = '800 27px Rubik,Assistant,Heebo,Arial'; g.textAlign = 'center'; g.fillText('קוביה', 96, 79);
+  } else { g.fillStyle = '#6f6f6f'; g.fillRect(0, 0, 192, H); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = 6 + i * 61, y = 6 + j * 64; g.fillStyle = '#9a9a9a'; rr(x, y, 58, 61, 11); g.fillStyle = '#ffffff'; rr(x + 2, y + 2, 53, 55, 10); g.fillStyle = '#d6d6d6'; rr(x + 8, y + 9, 43, 45, 7); } }
+  const q = g.createLinearGradient(0, 0, 192, H); q.addColorStop(0.28, 'rgba(255,255,255,0)'); q.addColorStop(0.42, 'rgba(255,255,255,.42)'); q.addColorStop(0.56, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 192, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function cubes(max, wrap = false, under = false) {
+  const g = barGeo(under), t = barTex(wrap), m = new THREE.MeshPhongMaterial({ color: 0xffffff, map: t, specular: 0x4a4038, shininess: 38 }), I = new THREE.InstancedMesh(g, m, max), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   I.frustumCulled = false; I.count = 0; I.setColorAt(0, c.set(0xffffff));
-  return { I, put(i, x, y, z, rx, ry, rz, k = 1) { M.compose(p.set(x, y, z), Q.setFromEuler(e.set(rx, ry, rz)), s.setScalar(k)); I.setMatrixAt(i, M); I.instanceMatrix.needsUpdate = true; }, color(i, h) { I.setColorAt(i, c.set(h)); I.instanceColor.needsUpdate = true; }, dispose() { I.removeFromParent(); g.dispose(); m.dispose(); I.dispose(); } };
+  return { I, put(i, x, y, z, rx, ry, rz, k = 1) { M.compose(p.set(x, y, z), Q.setFromEuler(e.set(rx, ry, rz)), s.setScalar(k)); I.setMatrixAt(i, M); I.instanceMatrix.needsUpdate = true; }, color(i, h) { I.setColorAt(i, c.set(h)); I.instanceColor.needsUpdate = true; }, dispose() { I.removeFromParent(); g.dispose(); t.dispose(); m.dispose(); I.dispose(); } };
 }
 // ההר: הקוביה ה-i נוחתת על פני חרוט שגדל עם המספר
 const heapR = (n) => 0.33 * Math.cbrt(n + 1);
 
 function lineStage(k) {
   const { E, st, s } = k, T = tools(k), RM = roomsOf(E), door = RM && RM.door ? RM.door('choco') : null;
-  let R = null, mode = 'go', n = 0, G = null, HP = null, FL = null, own = [], heap = 0, want = 0, fails = {}, g = null, tag = '', act = null, crew = [], master = null, u = 0, sayT = 0, rush = 0.45;
+  let R = null, mode = 'go', n = 0, G = null, HP = null, WP = null, FL = null, own = [], heap = 0, want = 0, fails = {}, g = null, tag = '', act = null, crew = [], master = null, u = 0, sayT = 0, rush = 0.45;
   { const d = st.stgData; if (d) { n = clamp(d.n | 0, 0, 3); heap = want = d.heap | 0; fails = d.f || {}; } }
   const rnd = rand(4613), phase = (p) => { mode = p; st.phase = p === 'walk' ? 'w' + n : p; k.dirty(); };
   const down = (a) => !!(E.input && E.input.down(a)), tap = (a) => !!(E.input && E.input.pressed(a));
@@ -34,7 +52,7 @@ function lineStage(k) {
 
   // ---------- מה שנוסף לאולם ----------
   function build() {
-    G = new THREE.Group(); HP = cubes(560); FL = cubes(60); G.add(HP.I, FL.I); const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); own.push(mat);
+    G = new THREE.Group(); HP = cubes(SHOWN); WP = cubes((SHOWN >> 3) + 1, true); FL = cubes(60, false, true); G.add(HP.I, WP.I, FL.I); const mat = new THREE.MeshLambertMaterial({ vertexColors: true }); own.push(mat);
     const mk = (parts, x, y, z) => { const geo = paintedGeo(parts), m = new THREE.Mesh(geo, mat); own.push(geo); m.position.set(x, y, z); G.add(m); return m; };
     // הפס המוטה בקצה הקו, ושני ארגזים
     G.tilt = mk([[1.0, 0.06, 0.9, 0.5, 0, 0, '#c8ccce'], [1.0, 0.16, 0.05, 0.5, 0.08, 0.46, '#d6a043'], [1.0, 0.16, 0.05, 0.5, 0.08, -0.46, '#d6a043']], 2.55, 0.86, BELT.z);
@@ -46,16 +64,22 @@ function lineStage(k) {
     G.spout = mk([[1.1, 0.34, 0.7, 0, 0, 0, '#a62a22'], [0.7, 0.3, 0.5, 0, -0.3, 0, '#d6a043'], [0.12, 1.6, 0.12, 0, 0.9, 0, '#8c9398']], HEAP.x, 3.2, HEAP.z); G.box = mk([[0.95, 0.42, 0.05, 0, 0.2, 0.36, '#c79a62'], [0.95, 0.42, 0.05, 0, 0.2, -0.36, '#d8ac74'], [0.05, 0.42, 0.72, 0.46, 0.2, 0, '#c79a62'], [0.05, 0.42, 0.72, -0.46, 0.2, 0, '#c79a62'], [0.9, 0.04, 0.7, 0, 0.02, 0, '#8a6238'], [0.3, 0.16, 0.055, 0, 0.22, 0.365, '#a62a22']], HEAP.x, -5, HEAP.z);
     // המתג הראשי, על הקיר הדרומי ליד תחילת הקו
     G.plug = mk([[0.8, 1.1, 0.14, 0, 1.45, 0, '#f2c230'], [0.62, 0.92, 0.05, 0, 1.45, -0.08, '#2b3036']], WALK.plug.x, 0, -7.2); G.lever = mk([[0.07, 0.55, 0.07, 0, 0.26, 0, '#c8ccce'], [0.34, 0.1, 0.1, 0, 0.55, 0, '#d23c28']], WALK.plug.x, 1.25, -7.36); G.lever.rotation.x = -0.35;
-    R.add(G, { x: 0, y: 0, z: 0, storey: 0, room: 'hall' }); for (let i = 0; i < heap; i++) land(i); HP.I.count = heap;
+    { const cg = new THREE.ConeGeometry(1, 1, 14, 1, true).translate(0, 0.5, 0), cm = new THREE.MeshLambertMaterial({ color: 0x4a2611 }); own.push(cg, cm); G.core = new THREE.Mesh(cg, cm); G.core.position.set(HEAP.x, 0, HEAP.z); G.core.scale.setScalar(0.01); G.add(G.core); }
+    R.add(G, { x: 0, y: 0, z: 0, storey: 0, room: 'hall' }); for (let i = 0; i < heap; i++) land(i);
   }
-  function land(i) { const Rn = heapR(i), a = rnd() * 6.283, q = Math.sqrt(rnd()) * Rn, y = 0.08 + (Rn - q) * 0.72; HP.put(i, HEAP.x + Math.cos(a) * q, y, HEAP.z + Math.sin(a) * q * 0.92, (rnd() - 0.5) * 1.2, rnd() * 6, (rnd() - 0.5) * 1.2, 0.85 + rnd() * 0.35); HP.color(i, [DARK, DARK, MILK, 0x6d3a1c, WHITE][Math.floor(rnd() * 5)]); }
+  // רק SHOWN האחרונות מצוירות: הישנות קבורות בפנים, ובמקומן ליבה כהה אחת
+  function land(i) {
+    const Rn = heapR(i), a = rnd() * 6.283, q = Math.sqrt(0.04 + 0.96 * rnd()) * Rn, y = 0.06 + (Rn - q) * 0.72, s = i % SHOWN, x = HEAP.x + Math.cos(a) * q, z = HEAP.z + Math.sin(a) * q * 0.92, r = [(rnd() - 0.5) * 1.1, rnd() * 6, (rnd() - 0.5) * 1.1], k = 1.1 + rnd() * 0.3;
+    if (s % 8 === 3) { const w = s >> 3; HP.put(s, x, -9, z, 0, 0, 0, 0.001); WP.put(w, x, y + 0.03, z, ...r, k * 1.12); WP.color(w, PAPER[(w * 5 + 1) % PAPER.length]); WP.I.count = Math.max(WP.I.count, w + 1); } else { HP.put(s, x, y, z, ...r, k); }
+    HP.color(s, [0x74401f, 0x5f3015, 0xb87643, 0x7d4522, 0x693718, WHITE, 0x945629][Math.floor(rnd() * 7)]); HP.I.count = Math.min(SHOWN, i + 1); const c = Math.max(0.01, Rn - 0.5); G.core.scale.set(c, c * 0.74, c * 0.92);
+  }
   const spill = (c) => { want = Math.min(540, want + c); };
   // מה שעף באוויר: מקום, מהירות, צבע, ומה קורה כשהוא נוחת
   const fly = []; const toss = (x, y, z, vx, vy, vz, col, end) => { if (fly.length < 58) fly.push({ x, y, z, vx, vy, vz, col, end, a: rnd() * 6 }); };
   function flyStep(dt, items) {
     let i = 0; for (const q of items) { FL.put(i, q.x, q.y, q.z, 0, q.r || 0, 0, 1.15); FL.color(i++, q.col); }
     for (const f of fly.slice()) { f.vy -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.a += dt * 7; if (f.y < 0.12 && f.vy < 0) { fly.splice(fly.indexOf(f), 1); if (f.end) f.end(); continue; } if (i < 60) { FL.put(i, f.x, f.y, f.z, f.a, f.a * 0.7, 0, 1.1); FL.color(i++, f.col); } }
-    FL.I.count = i; if (heap < want) { const m = Math.min(want, heap + Math.max(1, Math.ceil((want - heap) * dt * 2.4))); for (; heap < m; heap++) land(heap); HP.I.count = heap; }
+    FL.I.count = i; if (heap < want) { const m = Math.min(want, heap + Math.max(1, Math.ceil((want - heap) * dt * 2.4))); for (; heap < m; heap++) land(heap); }
   }
 
   // ---------- התחנות ----------
@@ -117,14 +141,14 @@ function lineStage(k) {
   }
   function taste() { // הטעימה הראשונה של אליקים
     const P = crew.find((q) => q.id === 'c_elyakim' || (q.d && q.d.char === 'elyakim')); if (P) { P.look({ x: HEAP.x - 1.9, z: HEAP.z - 9 }); P.stand({ x: HEAP.x - 1.9, z: HEAP.z - 3.1, yaw: 0 }); }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.075), new THREE.MeshLambertMaterial({ color: DARK })); own.push(bar.geometry, bar.material); if (P) { bar.traverse((o) => o.layers.set(RM.layer)); P.give(bar); P.gesture('thanks', 3); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.03, 0.055), new THREE.MeshLambertMaterial({ color: DARK })); own.push(bar.geometry, bar.material); if (P) { bar.traverse((o) => o.layers.set(RM.layer)); P.give(bar); P.gesture('thanks', 3); }
     R.shot({ x: HEAP.x - 2.05, y: 1.32, z: HEAP.z - 4.75, fov: 36 }, { x: HEAP.x - 1.9, y: 1.12, z: HEAP.z - 3.1 }, 1e6);
     const P9 = pic(k, 'm46'); k.after(3.2, () => P9.color());
     k.after(1.4, () => k.dialogue(T.lines('reveal').concat(T.lines('end')), { cam: false, lock: false, then: () => { phase('end'); T.blink(() => { k.cinema(false); if (here()) { R.locked = false; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); } mode = 'done'; }); } }));
   }
   return {
     reopen: true, // הנתונים שנשמרו מגיעים אחרי שהבמה נפתחה
-    enter() { const off = RM && RM.onEnter ? RM.onEnter('choco', entered) : null; k.onDispose(() => { if (typeof off === 'function') off(); showMeter('line9', null); if (here()) { R.ch.rush = 0; R.ch.own = false; R.locked = false; R.goal = null; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); if (G) { G.visible = false; } } for (const o of own.splice(0)) o.dispose(); if (HP) HP.dispose(); if (FL) FL.dispose(); }); phase('go'); W9 = walkers(k); },
+    enter() { const off = RM && RM.onEnter ? RM.onEnter('choco', entered) : null; k.onDispose(() => { if (typeof off === 'function') off(); showMeter('line9', null); if (here()) { R.ch.rush = 0; R.ch.own = false; R.locked = false; R.goal = null; R.shot({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0); if (G) { G.visible = false; } } for (const o of own.splice(0)) o.dispose(); if (HP) HP.dispose(); if (WP) WP.dispose(); if (FL) FL.dispose(); }); phase('go'); W9 = walkers(k); },
     tick(dt) {
       if (mode === 'done' || !door) return 'done';
       if (!here()) { if (R) { R = null; W9.show('elyakim'); W9.show('yoni'); if (g) close(); } if (mode !== 'go') { phase('go'); } return 'hold'; }
