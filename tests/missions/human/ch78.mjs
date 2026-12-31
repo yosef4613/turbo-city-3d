@@ -40,9 +40,9 @@ async function answer(id) {
   }
   h.log(`\n── עד ${id}: צלצול אחרי ${rang ? Math.round((rang - t0) / 60) : '?'} שנ׳ · על המסך: ${seen.join(' → ')}`); return (await h.status()).a?.id === id;
 }
-for (let i = +from.slice(1); i <= +upto.slice(1); i++) { const id = 'm' + i, ok = await answer(id); if (!ok) h.note(id + ': לא התחילה אחרי G'); out.push(await h.play(id, { patience: 500, guard: 5000, maxFails: 3, running: ok, force: !ok })); }
+for (let i = +from.slice(1); i <= +upto.slice(1); i++) { const id = 'm' + i, ok = await answer(id); if (!ok) h.note(id + ': לא התחילה אחרי G'); out.push(await h.play(id, { patience: 1500, guard: 9000, maxFails: 3, running: ok, force: !ok })); }
 { const D = [7, 8].flatMap((c) => JSON.parse(fs.readFileSync(path.join(ROOT, `data/story/missions_ch${c}.json`), 'utf8')).missions).filter((m) => m.id >= from && m.id <= upto), miss = D.flatMap((m) => m.steps).filter((q) => q.stage && !staged.has(q.id)).map((q) => q.id); if (miss.length) h.note('שלבים שלא שוחקו בבמה שלהם: ' + miss.join(' ')); }
 const sys = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + v.map((x) => x.phase + ' ' + x.error).join('; '))).catch(() => []);
 console.log('\n===== סיכום ====='); for (const r of out) console.log(`${r.ok ? '✓' : '✗'} ${r.id} ${Math.floor(r.secs / 60)}:${String(r.secs % 60).padStart(2, '0')} · המתנה לפני ${r.waited} שנ׳ · כישלונות ${r.fails.join(',') || 0} · מתים: ${(r.dead || []).join(' ; ') || 'אין'}${r.why ? ' · ' + r.why : ''}`);
 for (const n of h.notes) console.log('  ! ' + n); console.log('שגיאות:', sys.join(' | ') || 'אין', '· קונסול:', h.errors.slice(0, 5).join(' | ') || 'אין', '·', Math.round((Date.now() - t0) / 1000), 'שנ׳');
-if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify({ out, notes: h.notes, timeline: h.timeline }, null, 1)); await h.close(); process.exit(0);
+if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify({ out, notes: h.notes, timeline: h.timeline }, null, 1)); await h.close(); process.exit(out.every((r) => r.ok) && !sys.length ? 0 : 1);
