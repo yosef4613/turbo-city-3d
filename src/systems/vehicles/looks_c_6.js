@@ -3,7 +3,7 @@ export const LOOKS = {};
 export const NEW = {
   // סלון חשמלי ארוך ונמוך עם קו גג אחד עד הזנב (קדילאק סלסטיק)
   celest: {
-    q: 'VH-LX-61', name: 'סלון־על חשמלי "שחקים"', cat: 'lux', kind: 'car', seats: 4, mass: 2900, power: 480, vmax: 70, drive: 'awd', mu: 1.24, gears: 1, ev: true, colors: ['#5E7C93', '#23262A', '#7A1F2B', '#C9CED2', '#2F4A3E', '#B08D57'],
+    q: 'VH-LX-61', name: 'סלון־על חשמלי "שחקים"', cat: 'lux', kind: 'car', seats: 4, mass: 2900, power: 480, vmax: 70, drive: 'awd', mu: 1.22, gears: 1, ev: true, colors: ['#5E7C93', '#23262A', '#7A1F2B', '#C9CED2', '#2F4A3E', '#B08D57'],
     d: { L: 5.52, W: 2.04, H: 1.45, wb: 3.3, of: 0.95, hood: 1.8, ws: 0.95, roof: 0.62, rw: 1.75, trunk: 0.4, nose: 0.82, belt: 0.98, tail: 1.0, gc: 0.13, wd: 0.79 }, tyre: 0.29,
     ds: {
       zf: 0.1, pf: 3.6, zr: 0.1, pr: 3, fl: 1.2, hl: 'slim', gr: 'none', tl: 'line', doors: 4, tumble: 0.22, rim: 'celest', noHead: 1, noTail: 1, feat: ['glassRoof', 'roofBlack', 'blackPillars'],
@@ -18,10 +18,10 @@ export const NEW = {
   },
   // טנדר שטח עם שלושה סרנים (מרצדס G בגרסת 6×6)
   sixsix: {
-    q: 'VH-PK-66', name: 'טנדר שש־על־שש "לווייתן"', cat: 'pickup', kind: 'car', seats: 4, mass: 3850, power: 400, vmax: 44.5, drive: 'awd', mu: 1.06, gears: 7, tandem: 1.1, com: 0.92, colors: ['#E9E7E0', '#23262A', '#5C6B4A', '#C9B27A', '#8A2A22', '#4A5F78'],
+    q: 'VH-PK-66', name: 'טנדר שש־על־שש "לווייתן"', cat: 'pickup', kind: 'car', seats: 4, mass: 3000, power: 400, vmax: 44.5, drive: 'awd', mu: 1.04, gears: 7, tandem: 1.1, com: 0.92, colors: ['#E9E7E0', '#23262A', '#5C6B4A', '#C9B27A', '#8A2A22', '#4A5F78'],
     d: { L: 5.87, W: 2.1, H: 2.2, wb: 3.62, of: 0.8, hood: 1.33, ws: 0.26, roof: 1.98, rw: 0.08, trunk: 2.22, nose: 1.36, belt: 1.45, tail: 1.42, gc: 0.46, wd: 0.94, floor: 1.12 }, tyre: 0.32,
     doors: [[3.16, 4.17, 0.6, 2.1], [2.42, 3.13, 0.6, 2.1]],
-    ds: {
+    ds: { nofit: ['spoiler', 'roof', 'skirt', 'bumper'],
       zf: 0.04, pf: 8, zr: 0.03, pr: 9, fl: 0.6, hl: 'round', gr: 'ribs', tl: 'vert', doors: 4, tumble: 0.05, rim: 'six6', noThird: 1, feat: ['bed', 'gbits'],
       nu: {
         ax: [0.8, 3.87, 4.97], zf: 0.09, pf: 6, zr: 0.06, pr: 9, liftF: 0, liftR: 0, tuck: 0.03, waist: 0.004, less: [0, 3, 0], side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.01, haunch: 0 }, rC: 0.045, bow: 0.015, ridge: 0.3, archN: 2.4, sill: 0.1,
@@ -38,7 +38,7 @@ export const NEW = {
     q: 'VH-OF-61', name: 'באגי חוף "גלשן"', cat: 'suv', kind: 'car', seats: 2, mass: 650, power: 75, vmax: 39, drive: 'rwd', mu: 1.1, gears: 4, colors: ['#E0561A', '#1E7FB8', '#7A2FA0', '#2E9E57', '#D9A520', '#B3202A'],
     d: { L: 3.3, W: 1.75, H: 1.42, wb: 2.03, of: 0.62, hood: 0.98, ws: 0.17, roof: 0.93, rw: 0.08, trunk: 1.14, nose: 0.74, belt: 0.72, tail: 0.86, gc: 0.27, wd: 0.7 }, tyre: 0.29,
     doors: [[1.4, 2.08, 0.4, 0.8]],
-    ds: {
+    ds: { nofit: ['spoiler', 'roof', 'skirt', 'bumper', 'exhaust'],
       zf: 0.1, pf: 2.4, zr: 0.1, pr: 2.6, fl: 0.6, hl: 'round', gr: 'none', tl: 'round', doors: 2, tumble: 0.04, rim: 'buggy', noHead: 1, noTail: 1, bare: 1, noGap: 1, feat: ['openTop'],
       nu: {
         zf: 0.38, pf: 2.2, zr: 0.4, pr: 2.6, liftF: 0.1, liftR: 0.1, tuck: 0.05, waist: 0.06, side: { lo: [0.2, 0.2], hi: [0.7, 0.7], a: -0.02, haunch: 0 }, rC: 0.07, bow: 0, ridge: 0.42, sill: 0.02,
@@ -52,10 +52,10 @@ export const NEW = {
   },
   // משאית מפלצת: גוף של טנדר גדול גבוה מעל צמיגי ענק, על שלדת צינורות
   monster: {
-    q: 'VH-MT-61', name: 'מפלצת גלגלים "גוליית"', cat: 'pickup', kind: 'car', seats: 2, mass: 4500, power: 900, vmax: 32, drive: 'awd', mu: 1.08, gears: 3, com: 1.0, colors: ['#1B3FA0', '#15181C', '#5FA02C', '#6A34C4', '#C8262B', '#E06A1A'],
+    q: 'VH-MT-61', name: 'מפלצת גלגלים "גוליית"', cat: 'pickup', kind: 'car', seats: 2, mass: 4500, power: 700, vmax: 32, drive: 'awd', mu: 1.0, gears: 3, com: 1.25, colors: ['#1B3FA0', '#15181C', '#5FA02C', '#6A34C4', '#C8262B', '#E06A1A'],
     d: { L: 5.3, W: 3.1, H: 3.0, wb: 3.25, of: 1.0, hood: 1.5, ws: 0.56, roof: 0.86, rw: 0.1, trunk: 2.28, nose: 2.28, belt: 2.42, tail: 2.4, gc: 0.9, wd: 1.64, floor: 2.0 }, tyre: 0.7,
     doors: [[2.42, 3.4, 1.6, 3.0]],
-    ds: {
+    ds: { nofit: ['spoiler', 'roof', 'skirt', 'bumper', 'exhaust'],
       zf: 0.06, pf: 5, zr: 0.03, pr: 8, fl: 1, hl: 'rect', gr: 'big', tl: 'vert', doors: 2, tumble: 0.1, rim: 'monster', noThird: 1, feat: ['bed'],
       nu: {
         y0: 1.56, less: [0, 2, 0], zf: 0.34, pf: 3.4, zr: 0.1, pr: 7, liftF: 0, liftR: 0, tuck: 0.05, waist: 0.01, side: { lo: [0.3, 0.3], hi: [0.8, 0.8], a: 0.02, haunch: 0 }, rC: 0.07, bow: 0.08, ridge: 0.3, sill: 0.7,
@@ -197,10 +197,10 @@ function coilover(h, a, b, near) {
 }
 
 function monster(h) {
-  const { S, F, R, SD, T, z, L, FW, RW, UP, lod } = h, near = !lod, far = lod === 2, ax = S.AX, r = S.r, sg = near ? 7 : 4;
+  const { S, F, R, SD, T, z, L, FW, RW, UP, lod } = h, near = !lod, far = lod === 2, ax = S.AX, r = S.r, sg = near ? 5 : 4;
   const pipe = (P, q = 0.042, m = CAGE) => tube(h, m, P.map(([x, y, d]) => [x, y, z(d)]), q, sg);
   // סרנים, תיבות הילוכים וגל הינע
-  for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 14 : 6, near ? 8 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 14); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 14); } }
+  for (const da of ax) { h.cyl('metalD', 0, r, z(da), 0.1, 0.1, 1.74, 'x', near ? 12 : 5); if (!far) { h.ellipsoid('metalD', [0, r, z(da)], 0.26, 0.24, 0.27, [0, 0, 0], near ? 12 : 6, near ? 6 : 4); } if (near) { h.cyl('steel', 0, r, z(da + (da < 2 ? -0.26 : 0.26)), 0.14, 0.14, 0.05, 'z', 14); for (const sx of SX) h.cyl('steel', sx * 0.8, r, z(da), 0.17, 0.17, 0.08, 'x', 14); } }
   tube(h, near ? 'steel' : '#8d9499', [[0, 0.86, z(ax[0] + 0.2)], [0, 1.08, z(2.15)], [0, 1.08, z(2.95)], [0, 0.86, z(ax[1] - 0.2)]], 0.05, sg);
   if (!far) h.box('black', 0, 1.2, z(2.5), 0.46, 0.34, 0.8);
   // שלדת צינורות: קורה תחתונה ועליונה בכל צד, עמודים ואלכסונים

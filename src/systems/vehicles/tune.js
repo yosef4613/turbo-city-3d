@@ -53,6 +53,7 @@ export function fitsOf(info) {
   O.wrap = mark ? [] : two || b === 'atv' ? ['stripes', 'fade', 'camo'] : b === 'truck' ? ['side', 'slash', 'fade', 'camo'] : WRAPS;
   O.tint = two || b === 'atv' || b === 'jeepopen' ? [] : [1, 2, 3];
   O.plate = mark || has('taxiSign') ? [] : [1];
+  for (const k of info.ds.nofit || []) O[k] = []; // דגם שאין בו מקום לחלק (looks_c): גג משולש, כלוב, כנף משלו
   return O;
 }
 

@@ -45,7 +45,7 @@ export const NEW = {
   vision: {
     q: 'VH-SP-12', name: 'קופה חשמלית "פיקסל"', cat: 'sport', kind: 'car', seats: 2, mass: 2100, power: 500, vmax: 80, drive: 'rwd', mu: 1.34, gears: 1, ev: true, colors: ['#C4C9CE', '#23272C', '#F1F1EE', '#E06A1A'],
     d: { L: 4.95, W: 1.99, H: 1.33, wb: 2.9, of: 0.96, hood: 1.74, ws: 0.98, roof: 0.62, rw: 0.98, trunk: 0.63, nose: 0.745, belt: 0.88, tail: 1.0, gc: 0.12, wd: 0.7 },
-    ds: {
+    ds: { nofit: ['spoiler'],
       zf: 0.1, pf: 4, zr: 0.08, pr: 5, fl: 0, hl: 'line', gr: 'none', tl: 'line', doors: 2, tumble: 0.2, rim: 'pixelTurbine', noHead: 1, noTail: 1, lid: 1, qwin: 0, feat: [],
       nu: {
         hard: 1, zf: 0.1, pf: 5, zr: 0.06, pr: 6, liftF: 0.02, liftR: 0.07, tuck: 0.012, waist: 0, side: { lo: [0.3, 0.34], hi: [0.86, 0.9], a: 0, haunch: 0 }, batter: 0.045, crown: [0.012, 0.01, 0.008], ledge: 0.012, rC: 0.035, rE: 0.02, bow: 0.03, bowR: 0.02, sill: 0.13,
@@ -61,7 +61,7 @@ export const NEW = {
   cyber: {
     q: 'VH-PK-07', name: 'טנדר פלדה "זווית"', cat: 'pickup', kind: 'car', seats: 5, mass: 3000, power: 450, vmax: 56, drive: 'awd', mu: 1.16, gears: 1, ev: true, colors: ['#B9BEC2', '#1B1D20', '#4A4F55', '#F1F1EE'],
     d: { L: 5.68, W: 2.03, H: 1.79, wb: 3.64, of: 0.93, hood: 0.96, ws: 1.32, roof: 1.24, rw: 0.28, trunk: 1.88, nose: 0.99, belt: 1.09, tail: 1.25, gc: 0.27, floor: 0.95, wd: 0.88 },
-    ds: {
+    ds: { nofit: ['spoiler', 'roof', 'skirt', 'bumper'],
       zf: 0.05, pf: 6, zr: 0.03, pr: 8, fl: 0, hl: 'line', gr: 'none', tl: 'line', doors: 4, tumble: 0.25, rim: 'cyberDisc', noHead: 1, noTail: 1, feat: ['tonneau', 'cladding', 'roofBlack', 'glassRoof'],
       nu: {
         hard: 1, qw: 1, zf: 0.05, pf: 6, zr: 0.03, pr: 8, liftF: 0.05, liftR: 0.05, tuck: 0, waist: 0, side: FLAT, batter: 0.085, rail: 0.085, trap: 0.56, crown: [0, 0, 0], ledge: 0.008, rC: 0.02, rE: 0.02, bow: 0, bowR: 0, rr: 0.03, sill: 0.2,
