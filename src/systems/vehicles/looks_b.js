@@ -349,6 +349,18 @@ const G6 = {
 
 
 // ==================================================================================================================
+// ---- קבוצה 7: משאית המכולות — conttruck, conttruck_turbo (looks_b_2.js · g7cab, g7frame) ----
+// ==================================================================================================================
+// קבינה כבדה: גריל עמוק עם ארבעה שלבים, פנסים גבוהים בשקע, פגוש מדורג, מגן שמש, מסיט רוח וכנפוני פינה. קצרה יותר — רווח אמיתי עד המכולה (z ‎-2.01)
+const G7D = { H: 3.17, hood: 0.1, ws: 0.28, roof: 1.32, rw: 0.02, nose: 1.5, belt: 1.66, cabH: 2.66, cabWin: 1.38 };
+const G7S = { xb: 'g7cont', hull: 1, tumble: 0, zf: 0.15, pf: 2.4, dual: 1, cab: { own: 1 }, own: { sign: 1, mirror: 1 }, door: { c0: 0.46, c1: 1.42, y0: 1.08, yt: 2.48 } };
+const G7 = {
+  conttruck: { d: G7D, ds: { ...G7S, rim: 'g7alu', bands: [] } },
+  conttruck_turbo: { d: G7D, ds: { ...G7S, rim: 'g7dark', bands: [[2.52, 2.6, '#15171b', 0, -4, 9]] } },
+};
+
+
+// ==================================================================================================================
 // ---- חישוקים (mesh_wheel.js · ST) — כל קבוצה בשורות שלה. FIN — הגימורים ----
 export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   // קבוצה 1
@@ -389,10 +401,13 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   g6us: { ar: 0.62, lip: 0.68, tyre: 'truck', cover: 'truck', paint: FIN.chrome, lipF: FIN.chrome, lugs: 10 }, // כבאית אמריקאית: אלומיניום מלוטש
   g6turb: { ar: 0.64, lip: 0.7, tyre: 'truck', sp: { n: 10, kind: 'single', wH: 0.1, wL: 0.17, dep: 0.1, th: 0.04, st: 1, pw: 1.2 }, face: FIN.silver, side: FIN.graphD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.7, lugs: 10, hub: 0.44 }, // כבאית חשמלית: עשר כנפיים רחבות
 
+  // קבוצה 7
+  g7alu: { ar: 0.63, lip: 0.68, tyre: 'truck', cover: 'truck', lipF: FIN.chrome, paint: FIN.mach, lugs: 10 }, // אלומיניום מלוטש
+  g7dark: { ar: 0.63, lip: 0.68, tyre: 'truck', cover: 'truck', lipF: FIN.gold, paint: FIN.gunD, lugs: 10 }, // גרפיט עם שפה זהובה
 });
 
 // ---- ההחלה ----
-export const LOOKS_B = { ...G1, ...G2, ...G3, ...G4, ...G5, ...G6 };
+export const LOOKS_B = { ...G1, ...G2, ...G3, ...G4, ...G5, ...G6, ...G7 };
 export function applyB(T) {
   for (const [id, x] of Object.entries(LOOKS_B)) {
     const src = x.new ? { ...x.top, d: {}, ds: {} } : x.like ? T[x.like] : T[id], t = T[id] || src; // new — דגם חדש: הכול מהרשומה
