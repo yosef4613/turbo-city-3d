@@ -12,7 +12,7 @@ if (on('roof')) {
   const { page, errors } = await boot(15);
   const inRoom = () => page.evaluate(() => ({ b: C.rooms().building(), r: C.rooms().room(), deck: C.decks().active(), p: P.position() }));
   const choose = async (n) => { await page.keyboard.press('Digit' + n); await page.evaluate(() => T.step(4)); await page.waitForTimeout(150); if (await page.evaluate(() => T.api('ui').isOpen && !!document.querySelector('.choice.on'))) await page.keyboard.press('KeyF'); await page.evaluate(() => T.step(6)); };
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < 4; k++) {
     await page.evaluate(() => { C.rooms().enter('hospital', { room: 'lifts', at: [-25.6, -14], yaw: Math.PI / 2, force: true, keep: true }); });
     ok('בתוך המבנה, ליד המעלית', await wait(page, () => C.rooms().building() === 'hospital'), JSON.stringify(await inRoom()));
     await page.evaluate(() => T.step(40)); await page.keyboard.press('KeyF'); await page.evaluate(() => T.step(10)); await page.waitForTimeout(600);
@@ -21,8 +21,8 @@ if (on('roof')) {
     const up = await wait(page, () => C.decks().active() === 'hospital_roof'); const s = await inRoom(); ok('עומדים על הגג האמיתי', up && s.p.y > 30 && !s.b, JSON.stringify(s));
     await page.evaluate(() => T.step(60)); if (!k) await shot(page, 'roof_arrive');
     await page.keyboard.press('KeyF'); await page.evaluate(() => T.step(10)); await page.waitForTimeout(500);
-    await choose(k ? 2 : 1);
-    const dn = await wait(page, () => C.rooms().building() === 'hospital' && !C.decks().active()); const d = await inRoom(); ok(k ? 'יורדים לקומה 1' : 'יורדים אל האולם', dn && d.r === (k ? 'lifts1' : 'lifts'), JSON.stringify(d));
+    await choose([1, 2, 3, 1][k]);
+    const dn = await wait(page, () => C.rooms().building() === 'hospital' && !C.decks().active()); const d = await inRoom(); ok(['יורדים אל האולם', 'יורדים לקומה 1', 'יורדים לקומה 2', 'ושוב אל האולם'][k], dn && d.r === ['lifts', 'lifts1', 'lifts2', 'lifts'][k], JSON.stringify(d));
     await page.evaluate(() => { C.rooms().exit && C.rooms().exit('main'); T.step(60); });
     const o = await page.evaluate(() => { const p = P.position(); return { dy: p.y - T.api('world').heightAt(p.x, p.z), x: p.x, z: p.z }; }); ok('יוצאים מהדלת אל הרחוב', Math.abs(o.dy) < 0.6 && !(await inRoom()).b, JSON.stringify(o));
   }

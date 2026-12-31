@@ -3,7 +3,7 @@
 import { hospitalLayout } from '../hospital/layout.js';
 import { buildHospitalRoof, roofItems, roofScopes } from '../hospital/roof.js';
 
-const LIFT_IN = { at: [-25.6, -14], yaw: Math.PI / 2 }; // מבואת המעליות בפנים (rooms/hospital.js · LIFT)
+const LIFT_IN = { at: [-25.6, -14], yaw: Math.PI / 2, door: 'main', keep: false }; // מבואת המעליות בפנים (rooms/hospital.js · LIFT). keep: false — הגוף עובר לדלת הראשית; אחרת הוא נופל מהגג אל תוך הבניין, נדחף הצידה, והפנים נסגרים
 export default ({ world, env, ctx }) => {
   const L = hospitalLayout(world, env.H); if (!L) return null;
   const { roof: r, pad: p, lift: l } = L, Y = r.y, scopes = roofScopes(L, world), M = 0.5, door = l.x - l.w / 2;
