@@ -537,8 +537,8 @@ applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם
   T.pickup_old = {
     ...T.pickup, base: 'pickup', cat: 'service', q: 'TB-PK-00', name: 'הטנדר הישן של זאב', colors: ['#2f6fb0'], tyre: 0.27, livery: undefined,
     d: { L: 5.33, W: 1.86, H: 1.82, wb: 3.08, of: 0.918, hood: 1.52, ws: 0.4, roof: 1.55, rw: 0.099, trunk: 1.761, nose: 1.08, belt: 1.22, tail: 1.18, gc: 0.23, wd: 0.78, floor: 0.88 },
-    ds: { zf: 0.05, pf: 3.6, zr: 0.025, pr: 7, fl: 1.2, hl: 'round', gr: 'ribs', tl: 'round', doors: 4, tumble: 0.06, rim: 'steel', feat: ['tonneau', 'chromeBumpers', 'worn'],
-      lamp: { hc: [0.67], hy: 0.86, hr: 0.12, lift: 0.035, ind: [0.67, 0.65, 0.042], tc: [0.8], ty: 0.98, tr: 0.062, gw: 0.52, gy0: 0.62, gy1: 0.98, pf: 0.325 } },
+    ds: { zf: 0.05, pf: 3.6, zr: 0.025, pr: 7, fl: 1.2, hl: 'round', gr: 'none', hoodD: 0.24, tips: 1, tl: 'round', doors: 4, tumble: 0.06, rim: 'steel', feat: ['tonneau', 'chromeBumpers', 'worn'],
+      lamp: { hc: [0.67], hy: 0.86, hr: 0.12, lift: 0.035, ind: [0.67, 0.65, 0.042], tc: [0.8], ty: 0.98, tr: 0.062, gw: 0.52, gy0: 0.62, gy1: 0.98, pf: 0.475 } },
   };
   const mk = (base, q, name, cat, x = {}) => ({ ...T[base], base, q, name, cat, colors: [Y], livery: 'turbo', ...x });
   Object.assign(T, {

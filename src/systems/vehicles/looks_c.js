@@ -28,6 +28,6 @@ export function applyLooksC(T) {
 }
 /** הפרטים של הדגם, או null */
 const WITH = Object.fromEntries(Object.keys(FIX).map((id) => [id, (h) => { if (PARTS[id]) PARTS[id](h); drawFix(h); }]));
-export const partsOf = (info) => WITH[info.base || info.id] || PARTS[info.base || info.id] || null;
+export const partsOf = (info) => WITH[info.id] || WITH[info.base || info.id] || PARTS[info.base || info.id] || null;
 /** החישוקים של כל הדגמים */
 export const rimsC = (M, FIN) => Object.assign({}, ...ALL.map((c) => (c.RIMS ? c.RIMS(M, FIN) : {})));
