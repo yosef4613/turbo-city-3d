@@ -54,6 +54,7 @@ import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל 
 // keys — ההגה מגיע ממקשים (השחקן): הפיזיקה משתמשת במודל ההגה של המקלדת (physics.js). בלי keys — העקומה הקבועה
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
 import { GARAGE_RIMS } from './mesh_wheel.js';
+import { placeList, STICKERS, STICKER_CATS, drawSticker, stickerAspect, byId as stickerById } from './stickers.js';
 const _rc = new THREE.Color();
 const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0, foot: 0 };
 const FULL_N = 8;
@@ -230,7 +231,8 @@ export default function create() {
   const nearNow = (v) => (v.driver === 'player' && (ctx.sync ?? ctx.test)) || nearReady(v.type);
   function adoptGeo(type, lod, D) {
     const key = type + (lod ? ':far' : '');
-    if (D.look && !LOOK.has(type)) LOOK.set(type, D.look);
+    if (D.look && !LOOK.has(type)) LOOK.set(type, D.look); else if (D.look && D.look.places && !LOOK.get(type).places) LOOK.get(type).places = D.look.places;
+    if (!lod && D.look && D.look.places) for (const v of list.values()) if (v.vis && baseOf(v.type) === type && v.custom && v.custom.st && v.custom.st.stk) tuneVis(v); // המקומות של המדבקות הגיעו
     if (geoCache.has(key)) return; // כבר נבנה כאן (נדרש לפני שהגיע)
     const info = mkInfo(type);
     const glows = D.glows;
@@ -312,9 +314,10 @@ export default function create() {
     return false;
   }
   function adoptCustom(d) {
+    if (d.G.look && d.G.look.places) { const lk = LOOK.get(baseOf(d.type)); if (!lk) LOOK.set(baseOf(d.type), d.G.look); else if (!lk.places) lk.places = d.G.look.places; }
     const D = d.G, glows = D.glows; if (D.glowsMore) glows.ex = D.glowsMore;
     if (!customCache.has(d.key)) keepCustom(d.key, { shell: deser(D.shell), glass: deser(D.glass), detail: deser(D.detail), lights: deser(D.lights), glows, wheels: D.wheels, glowGeo: deser(D.glowGeo), door: D.door, hinge: D.hinge, flame: deser(D.flame), wheelGeo: deser(D.wheelGeo), sail: D.sail ? { geo: deser(D.sail.geo), pivot: D.sail.pivot } : null }, mkInfo(d.type));
-    for (const v of list.values()) if (v.custom && v.vis && geoKey(v) === d.key) { if (v.custom.st) swapGeo(v); else redraw(v); }
+    for (const v of list.values()) if (v.custom && v.vis && geoKey(v) === d.key) { if (v.custom.st) { swapGeo(v); if (v.custom.st.stk) tuneVis(v); } else redraw(v); }
   }
   const redraw = (v) => { disposeVisual(v); makeVisual(v); applyFrame(v, 1); };
   const plain = (v) => !v.custom || (v.custom.st ? !v.custom.gkey : v.custom.key === FACTORY(v.info));
@@ -666,6 +669,12 @@ export default function create() {
     },
     liftShow: (o) => createLiftShow({ ...o, gc: (mkInfo(resolveType(o.type) || o.type) || { d: {} }).d.gc }), // מתקן ההרמה והמכונאי של ההתקנה (lift_show.js)
     // r8-tuning: customFits(type) — מה המוסך יכול להתקין על הדגם (tune.js · fitsOf), או null
+    /** r9-mygarage: 0–100 ובלימה מהפיזיקה עצמה, לפי רמות השדרוג: { goal, sec, stop } או null */
+    runTest: (type, upg) => runTest(type, upg),
+    /** r9-mygarage: קטלוג המדבקות (stickers.js): stickers() → { cats, list, draw, aspect } · sticker(id) */
+    stickers: () => ({ cats: STICKER_CATS, list: STICKERS, draw: drawSticker, aspect: stickerAspect }), sticker: (id) => stickerById(id),
+    /** r9-mygarage: המקומות למדבקות שנמדדו על הפח של הדגם (stickers.js), או null כשהוא עוד לא נבנה */
+    stickerPlaces: (type) => { const id = baseOf(resolveType(type) || type), lk = LOOK.get(id); return lk && lk.places ? placeList(lk.places) : null; },
     customFits: (type) => fitsOf(mkInfo(resolveType(type) || type)),
     customState: (id) => { const v = list.get(id); return v ? { st: v.custom ? v.custom.st || null : null, ready: !v.custom || plain(v) || customCache.has(geoKey(v)), wheels: !!(v.vis && v.vis.wheels) } : null; },
     // hoist(vid, y) — הרכב מצויר מורם ב-y מטרים (מתקן ההרמה); הפיזיקה נשארת על הקרקע. 0 — למטה
@@ -1368,6 +1377,19 @@ export default function create() {
     v.vel.copy(t.vel); v.w.copy(t.w);
     v.speed = t.speed; v.heading = t.towFlip ? t.heading + Math.PI : t.heading;
     for (const w of v.wheels) { w.contact = false; w.sLen = v.ph.susp; w.spinV = 0; }
+  }
+
+  // r9-mygarage: מבחן אמיתי לשדרוגים — אותה פיזיקה שנוהגים בה, על כביש ישר וריק בזיכרון: 0–100 בשניות ובלימה מ-100 במטרים. ~10 מ"ש, ונשמר
+  const runs = new Map(), FLAT = { begin() {}, hole: null, height: () => 0, heights(B, n) { for (let i = 0; i < n; i++) B[i * 4 + 3] = 0; }, info(x, z, y, out) { const o = out || {}; o.nx = 0; o.ny = 1; o.nz = 0; o.mu = 1; o.surf = 'road'; o.bridge = null; o.water = null; o.fakeFloor = false; return o; }, water: () => null, setCurrent() {}, onBridgeRoad: () => false, deck: () => null };
+  function runTest(type, upg = {}) {
+    const id = resolveType(type), info = id && mkInfo(id); if (!info || info.kind === 'boat' || info.kind === 'air' || info.form === 'tractor') return null;
+    const u = { engine: upg.engine || 0, brakes: upg.brakes || 0, grip: upg.grip || 0, nitro: 0 }, key = id + ':' + u.engine + u.brakes + u.grip; if (runs.has(key)) return runs.get(key);
+    let out = null; const was = warming; warming = true;
+    try {
+      const v = record('run', id, info, 'player', '#ffffff', null, null, 0), S = { ground: FLAT, t: 0, sea: 0, wind: null, swell: null, emit() {}, hit() {}, damage() {}, emitHit() {}, lift: () => 0 }; v.upg = u; v.ph = derive(info, u); initDyn(v, { x: 0, z: 0, heading: 0 }, FLAT);
+      const step = (c, end, max) => { Object.assign(v.controls, ZERO, c); let k = 0; for (; k < max && !end(); k++) { S.t += 1 / 60; stepFull(v, 1 / 60, S); v.heading = headingOfQ(v.q); } return k / 60; };
+      step({}, () => false, 30); const goal = info.vmax * 3.6 > 235 ? 200 : info.vmax * 3.6 > 112 ? 100 : 50, /* ספורט: 0–100 מוגבל באחיזה, הכוח מורגש עד 200 */ t = step({ throttle: 1, keys: 1 }, () => v.speed * 3.6 >= goal, 2400); if (v.speed * 3.6 < goal) out = null; else { const x = v.p.x, z = v.p.z, k = (goal / 3.6 / v.speed) ** 2; step({ brake: 1, keys: 1 }, () => v.speed < 0.4, 900); out = { goal, sec: Math.round(t * 10) / 10, stop: Math.round(Math.hypot(v.p.x - x, v.p.z - z) * k * 10) / 10 }; }
+    } catch (e) { ctx.warn && ctx.warn('runTest', e && e.message); } warming = was; runs.set(key, out); return out;
   }
 
   // סבב 4 (GC): "חימום" של הפיזיקה — פעם אחת, במסך הטעינה (prewarm). V8 ממטב את הצעד המלא לפי הענפים שכבר רצו בו; ענף שרץ

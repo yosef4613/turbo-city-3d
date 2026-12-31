@@ -86,7 +86,8 @@ async function enterApp(app) {
   return S();
 }
 // מסך פנימי (אם יש): איש קשר, שיחת הודעות, פרטי עסק, תצוגת מוסך
-const INNER = { contacts: '.ph-item[data-id^="c_"]', msg: '.ph-item[data-id^="t_"]', business: '.bz-card', garage: '[data-id="u_brakes"]' };
+const INNER = { contacts: '.ph-item[data-id^="c_"]', msg: '.ph-item[data-id^="t_"]', business: '.bz-card', garage: '[data-id="p_blue"]' };
+const inside = async (app) => { if (app === 'garage' && (await page.$('.tcui .phone .pcont [data-id="g_paint"]'))) await click('.tcui .phone .pcont [data-id="g_paint"]'); await click('.tcui .phone .pcont ' + INNER[app]); };
 const INNER_APP = { contacts: 'contact', msg: 'thread', business: 'bizinfo', garage: 'garage' };
 
 try {
@@ -100,6 +101,7 @@ try {
     const U = T.api('ui');
     U.phoneMessage('rivi', 'יוסף, זאב מחכה במוסך.');
     U.phoneMessage('zeev', 'המפתחות בפנים.');
+    { const P = T.api('player'), p = P.position(); if (P.vehicle()) P.exit(true); T.step(60); P.enter(T.api('vehicles').spawn('hatch', { x: p.x + 3, z: p.z + 3, heading: 0 }, { driver: 'none' })); T.step(120); } // רכב שלא שלי: הצבע נשאר בטלפון, עם תצוגה
     T.step(2);
     return { ui: T.state().systems.ui, mode: T.api('core').mode() };
   });
@@ -134,7 +136,7 @@ try {
       s = await enterApp(app);
       let where = app;
       if (inner) {
-        await click('.tcui .phone .pcont ' + INNER[app]);
+        await inside(app);
         s = await S();
         where = app + '/' + INNER_APP[app] + (app === 'garage' ? '(תצוגה)' : '');
         ok(`${where}: נכנסו`, s.app === INNER_APP[app] && (app !== 'garage' || (s.dmode === 'preview' && !!s.pv)), brief(s));
@@ -151,7 +153,7 @@ try {
   for (const app of APPS) {
     // Backspace: מסך פנימי → האפליקציה → הבית → סגור
     s = await enterApp(app);
-    if (INNER[app]) { await click('.tcui .phone .pcont ' + INNER[app]); }
+    if (INNER[app]) { await inside(app); }
     let count = 0;
     for (; count < 4 && (await S()).open === 'phone'; count++) await key('Backspace');
     s = await S();
@@ -314,9 +316,9 @@ try {
   ok('F — נפתח שוב', s.app === 'garage', brief(s));
   await page.waitForTimeout(900); await step(5); // אנימציית הפתיחה של הטלפון — לפני לחיצת עכבר (באמצע היא עוד מחוץ למסך)
   await click('.tcui .phone .pcont [data-id="tab_upgrades"]');
-  await click('.tcui .phone .pcont [data-id="u_grip"]');
+  await inside('garage');
   s = await S();
-  ok('מסך המוסך → תצוגת שדרוג', s.dmode === 'preview' && !!s.pv, brief(s));
+  ok('מסך המוסך → תצוגת צבע', s.dmode === 'preview' && !!s.pv, brief(s));
   await key('KeyP');
   s = await S();
   ok('P בתצוגה — עוברים למסך הבית של הטלפון, התצוגה בוטלה, הטלפון בצורתו', s.app === 'home' && !s.pv && s.dmode === '', brief(s));

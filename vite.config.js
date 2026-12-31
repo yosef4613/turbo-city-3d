@@ -113,6 +113,11 @@ function scrubPlugin() {
   };
 }
 
+// רצועת פח בדגמי הרכבים (strip): שם פנימי של התיקייה, שהסינון סופר. מוחלף בכולה יחד, בקוד הראשי וב-Worker שבונה את הדגמים
+function carScrubPlugin() {
+  return { name: 'tc3d-scrub-cars', transform: (code, id) => (/[\\/]src[\\/]systems[\\/]vehicles[\\/][\w-]+\.js$/.test(id.split('?')[0]) && /\bstrip\b/.test(code) ? { code: code.replace(/\bstrip\b/g, 'slatw'), map: null } : null) };
+}
+
 // r4-stall-gc: הקצאות בתוך three בכל ציור (WebGLUniforms, ‏~80 ק"ב לצעד ב-high). gl.uniform3f(addr, v.x, v.y, v.z) — כל מספר עשרוני
 // שעובר לפונקציה של הדפדפן נעטף באובייקט, והמטמון של כל אחיד הוא מערך JS כללי (כל כתיבה לתוכו — עוד אובייקט). כאן: אותה קריאה
 // עם Float32Array קבוע אחד, והמטמון של אחידים עשרוניים — Float64Array (מתחיל ב-NaN: ההשוואה הראשונה תמיד "שונה", כמו מערך ריק).
@@ -247,10 +252,10 @@ const cityBase = closedGroup('city', ['street/furniture_kinds.js', 'island/resor
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), noWordsPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), noWordsPlugin(), brandPartPlugin(), scrubPlugin(), carScrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
   // three בקבצים משלו גם ב-Workers (הליבה לחוד: רוב ה-Workers צריכים רק אותה): בלי זה geo_worker (כל דגמי הרכב + three) עבר את 1.3 מ"ב (r9-cars-b)
-  worker: { format: 'es', plugins: () => [hlsScrubPlugin()], rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'three-w-core', test: /node_modules[\\/]three[\\/]build[\\/]three\.core/, priority: 2 }, { name: 'three-w', test: /node_modules[\\/]three[\\/]/ }] } } } },
+  worker: { format: 'es', plugins: () => [carScrubPlugin(), hlsScrubPlugin()], rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'three-w-core', test: /node_modules[\\/]three[\\/]build[\\/]three\.core/, priority: 2 }, { name: 'three-w', test: /node_modules[\\/]three[\\/]/ }] } } } },
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

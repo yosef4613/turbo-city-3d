@@ -13,6 +13,7 @@ import { createInstaller } from './install.js';
 import { createDemo } from './demo.js';
 import { createStyle } from './style.js'; // חישוקים וגג (r5-careers)
 import { createFuel } from './fuel.js'; // דלק ותדלוק (r5-careers)
+import { createAdmire } from './admire.js'; // אנשים ברחוב מגיבים לרכב מעוצב (r9-mygarage)
 import { createSummon } from './summon.js'; // הרכב שלי מגיע אליי (r9-mygarage)
 import { createTow } from './towservice.js'; // שירות הגרירה בטלפון (r5-careers)
 
@@ -60,6 +61,7 @@ export default function create() {
   let demo = null;
   let style = null, fuel = null, tow = null; // r5-careers
   let tuning = null; // השדרוגים שרואים על הרכב (tuning.js)
+  let admire = null, installWait = null; // installWait — ההתקנה מחכה שהשחקן יצא מהמוסך
   let summon = null; // הזמנת רכב שלי מהטלפון (summon.js)
   let installer = null; // הרכב על מתקן ההרמה (install.js)
 
@@ -314,17 +316,23 @@ export default function create() {
     // --- מה שרואים על הרכב (tuning.js) ---
     tuneView: () => (tuning ? tuning.view() : null),
     tuneQuote: (order, perf) => (tuning ? tuning.quote(order || {}, perf || []) : null),
+    /** "העיצוב שלי" (tuning.js): saveDesign(שם, המראה, צבע) → השם או false · dropDesign(i) · carValue(id) — ערך הרכב היום */
+    saveDesign: (name, look, paint) => (tuning ? tuning.saveDesign(name, look, paint) : false), dropDesign: (i) => (tuning ? tuning.dropDesign(i) : false),
+    carValue: (id) => { if (!tuning || !isMine(id)) return 0; const v = vidOf(id) && call('vehicles', 'get', vidOf(id)); return tuning.value(id, v ? v.damage : 0); },
+    /** כמה דברים שרואים מותקנים על הרכב הזה (vid) — לאנשים ברחוב (economy/admire.js) */
+    styledParts: (vid) => { const id = tuning && myCars.get(vid); return id ? tuning.styled(id) : 0; },
     // הפסים לפני ואחרי: parts — שדרוגי ביצועים, רמה אחת כל אחד
     tuneStats(parts = []) {
       const t = tuning && tuning.target(), spec = t && call('vehicles', 'spec', t.type), after = { ...up }; if (!spec) return null;
       for (const p of parts) if (PARTS.includes(p)) after[p] = Math.min(MAX_LEVEL, after[p] + 1);
-      return { before: statBars(spec, up, cfg), after: statBars(spec, after, cfg) };
+      return { before: { ...statBars(spec, up, cfg), run: call('vehicles', 'runTest', t.type, up) || null }, after: { ...statBars(spec, after, cfg), run: call('vehicles', 'runTest', t.type, after) || null } };
     },
     // buyTune(הזמנה, {show}) → bool. show — הרכב עולה על המתקן והחלק מופיע תוך כדי העבודה (install.js); בלי — מיד
     buyTune(order, opts = {}) {
       if (!tuning) return false;
       const r = tuning.buy(order || {}, !!opts.show && !!installer, opts.perf || []); if (!r) { tuning.hold = null; return false; }
-      if (opts.show && installer) { const fin = () => { tuning.hold = null; r.apply(); }; if (!installer.start(r.vid, { apply: fin, parts: r.lines.map((l) => l.part), done: opts.done })) fin(); }
+      if (opts.show && installer) { const fin = () => { tuning.hold = null; r.apply(); }; const go = () => { if (!installer.start(r.vid, { apply: fin, parts: r.lines.map((l) => l.part), done: opts.done })) fin(); }, I = call('growth', 'interior');
+        if (I && I.inside && I.inside()) { installWait = { go, inside: I.inside, t: 0 }; I.exit(); } else go(); } // קנה מהדלפק שבתוך המוסך: יוצאים, והמתקן בחוץ
       return true;
     },
     tuneInstall: () => (installer ? installer.info() : null),
@@ -554,6 +562,8 @@ export default function create() {
       money = cfg.startMoney;
       const tun = await ctx.data.json('economy/tuning.json');
       if (tun && tun.parts) tuning = createTuning({ ctx, cfg: tun, call, state: { up: () => up, idOf, colorOf, unlocked: () => isUnlocked('garage'), chapter: cur, atGarage: () => garage.at, chased, money: () => money, pay: (n, why) => change(-n, why, 'tuning'),
+        paints: () => paintCatalog(), basePrice: (id) => (carById(id) || {}).price || (String(id).startsWith('story:') ? (cfg.vehicles.story[id.slice(6)] || {}).value : 0) || cfg.repair.defaultValue || 0, perfSpent: () => upgradeCatalog().reduce((a, c) => a + (c.owned ? c.price : 0), 0),
+        setPaint(vid, id, hex) { const f = fn('vehicles', 'setColor'); if (!f || !call('vehicles', 'get', vid)) return; f(vid, hex); knownColor.set(vid, hex); carPaint[id] = hex; ctx.emit('garage:painted', { vid, color: hex }); },
         perfNext: (p) => { const n = upgradeCatalog().find((c) => c.part === p && c.level === up[p] + 1); return n ? { price: n.price, name: n.title, reason: n.reason === 'אין מספיק כסף' ? null : n.reason } : null; }, buyPerf: (p) => api.buyUpgrade(p) } });
       const chs = await ctx.data.json('story/chapters.json');
       if (chs && Array.isArray(chs.chapters)) {
@@ -574,6 +584,7 @@ export default function create() {
       summon = createSummon({ ctx, call, isMine, modelOf, resolveType, vidOf, playerVid, myCars, customOf: (id) => (tuning ? tuning.customOf(id) : null), held: () => (installer && installer.info() ? installer.info().vid : null),
         spawnAt: (id, pose) => spawnOwned(id, pose), payTow: () => { const f = Math.min(TOW_FEE, money); if (f > 0) change(-f, 'rescue:tow', 'repair'); }, fallbackId: () => curCar || ([...ownedCars].filter((q) => !q.startsWith('story:')).pop() || (cfg.vehicles.list.find((v) => v.owned) || {}).id || [...ownedCars][0] || null) });
       Object.assign(api, summon.api);
+      admire = createAdmire({ ctx, call, partsOf: (vid) => { const id = tuning && idOf(vid), c = id && tuning.customOf(id); return c ? { n: tuning.styled(id), rim: c.rim, spoiler: c.spoiler, wrap: c.wrap, stk: c.stk, exhaust: c.exhaust, calC: c.calC } : null; } }); api.admired = () => admire.info(); api.admireNow = () => admire.hurry();
       portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
       Object.assign(api, live.api);
@@ -624,6 +635,8 @@ export default function create() {
       tow.update(1 / 60);
       if (installer) installer.update(dt);
       if (summon) summon.update(dt);
+      if (installWait) { const w = installWait; if (!w.inside() || (w.t += dt) > 6) { installWait = null; w.go(); } }
+      if (admire) admire.update(dt);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
       live.slowStep();
@@ -649,7 +662,7 @@ export default function create() {
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         style: style.save(), fuel: fuel.save(),
-        paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, call: summon ? summon.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
+        paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, tune2: tuning ? tuning.saveMore() : undefined, call: summon ? summon.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
     load(s) {
@@ -674,7 +687,7 @@ export default function create() {
       tow.reset(); style.load(tuning ? null : s.style); fuel.load(s.fuel);
       if (installer) installer.finish();
       if (summon) summon.load(s.call);
-      if (tuning) tuning.load(s.tune, s.style);
+      if (tuning) tuning.load(s.tune, s.style, s.tune2);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }
       lastAbsHour = absHour(); fromHour();

@@ -60,7 +60,7 @@ export function createLiftShow(o) {
   };
   const home = [tx - 0.75, tz + 0.1], cur = { x: home[0], z: home[1], yaw: 0, ph: 0 }, turn = (d) => Math.atan2(Math.sin(d), Math.cos(d));
   function pose(dt, tgt, busy, t) {
-    const dx = tgt[0] - cur.x, dz = tgt[1] - cur.z, d = Math.hypot(dx, dz), go = d > 0.04;
+    const dx = tgt[0] - cur.x, dz = tgt[1] - cur.z, d = Math.hypot(dx, dz), go = d > 0.04; cur.go = go;
     if (go) { const v = Math.min(d, dt * 1.7); // לא עוברים דרך הרכב: קודם לאורך הצד
       cur.x += (dx / d) * v; cur.z += (dz / d) * v; cur.ph += v * 4.6; cur.yaw += turn(Math.atan2(dx, -dz) - cur.yaw) * Math.min(1, dt * 9); } else cur.yaw += turn(Math.atan2(tgt[2] - cur.x, -(tgt[3] - cur.z)) - cur.yaw) * Math.min(1, dt * 9);
     const w = go ? Math.sin(cur.ph) * 0.55 : 0; P.leg0.rotation.x = w; P.leg1.rotation.x = -w;
@@ -82,6 +82,9 @@ export function createLiftShow(o) {
       if (ok && path.length > 1) { path.shift(); return false; }
       return ok && path.length === 1;
     },
+    /** דמות אמיתית במקום המכונאי המצויר (economy/install.js): מסתירים אותו, והיא הולכת במסלול שלו. מחזיר את המקום בעולם */
+    ghost(on) { body.visible = !on; },
+    man(out) { const s = Math.sin(root.rotation.y), c = Math.cos(root.rotation.y); out.x = root.position.x + cur.x * c + cur.z * s; out.z = root.position.z - cur.x * s + cur.z * c; out.heading = o.heading + cur.yaw; out.state = cur.go ? 'walk' : 'stand'; out.speed = 1.7; return out; },
     /** מקום הידיים בעולם — לניצוצות ולקול */
     hand(out) { return P.arm1.localToWorld(out.set(0, -0.64, -0.34)); },
     dispose() { root.removeFromParent(); for (const g of geos) g.dispose(); },

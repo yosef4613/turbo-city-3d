@@ -1,7 +1,7 @@
 // ההתקנה שרואים (r8-tuning): הרכב על מתקן ההרמה מול המוסך, המכונאי עובד עליו, החלק מופיע, והרכב יורד. כ-8 שניות; F / רווח / Esc — לדלג.
-// המתקן והמכונאי — vehicles/lift_show.js (קיימים רק עכשיו). הרכב עצמו עומד על הקרקע ורק מצויר מורם (vehicles.hoist).
+// המתקן ומסלול המכונאי — vehicles/lift_show.js (קיימים רק עכשיו). הרכב עצמו עומד על הקרקע ורק מצויר מורם (vehicles.hoist).
 const AT = { rim: 'wheel', spoiler: 'rear', roof: 'top', lamps: 'front', skirt: 'side', bumper: 'front', exhaust: 'back', wrap: 'side', tint: 'side', plate: 'back', engine: 'front', brakes: 'wheel', grip: 'wheel', nitro: 'back' };
-const UP = 1.7, WORK = 1.9, DOWN = 1.5, fwd = (h) => [Math.sin(h), -Math.cos(h)], sm = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+const MECH = 'tune_mech', UP = 1.7, WORK = 1.9, DOWN = 1.5, fwd = (h) => [Math.sin(h), -Math.cos(h)], sm = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
 export function createInstaller({ ctx, call, showroom }) {
   let S = null;
@@ -33,6 +33,8 @@ export function createInstaller({ ctx, call, showroom }) {
     call('render', 'add', L.group);
     const jobs = [...new Set(parts.map((p) => AT[p] || 'side'))].slice(0, 2);
     S = { vid, apply, done, L, jobs, where: jobs[0] || 'side', x: st.x, z: st.z, y: st.y, h, H, len: spec.len, k: 0, up: 0, table: !!form, t: 0, ph: 'up', pt: 0, tw: 0, drove, applied: false, clank: 0 };
+    // המכונאי: זאב, אותה דמות כמו בסיפור, הולך במסלול של המתקן. אם אי אפשר — המכונאי המצויר
+    { const look = call('npc', 'lookOf', 'zeev'), p = L.man({}); if (look && call('npc', 'spawn', MECH, { x: p.x, z: p.z, heading: p.heading, look })) { L.ghost(true); const at = {}; call('npc', 'follow', MECH, () => (S && S.L === L ? L.man(at) : null)); S.mech = true; S.gest = 0; } }
     call('player', 'setControlEnabled', false); call('ui', 'cine', true);
     cam(true); L.set(0);
     if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
@@ -44,7 +46,7 @@ export function createInstaller({ ctx, call, showroom }) {
     const s = S; if (!s) return; S = null;
     if (typeof window !== 'undefined') window.removeEventListener('keydown', onKey, true);
     if (!s.applied) s.apply();
-    call('vehicles', 'hoist', s.vid, 0); s.L.dispose();
+    call('vehicles', 'hoist', s.vid, 0); s.L.dispose(); if (s.mech) call('npc', 'despawn', MECH);
     call('player', 'cameraCut', null); call('player', 'gaze', null); call('player', 'setControlEnabled', true); call('ui', 'cine', false);
     if (s.drove && call('vehicles', 'get', s.vid)) call('player', 'enter', s.vid);
     ctx.emit('garage:install', { vid: s.vid, on: false });
@@ -63,6 +65,7 @@ export function createInstaller({ ctx, call, showroom }) {
       if (there && s.tw > WORK * 0.6 && !s.applied && s.jobs.length <= 1) { s.applied = true; s.apply(); }
       if (s.tw > WORK * (s.jobs.length > 1 ? 0.7 : 1)) { if (s.jobs.length > 1) { s.jobs.shift(); next(); } else { s.ph = 'down'; s.pt = 0; } } else if (s.pt > 14) { s.ph = 'down'; s.pt = 0; }
     } else { if (!s.applied) { s.applied = true; s.apply(); } s.k = 1 - sm((s.pt - 0.5) / DOWN); s.L.work(dt, s.t, null, 0); if (s.pt > DOWN + 1.1) { finish(); return; } }
+    if (s.mech) { if (there && s.ph === 'work') { if ((s.gest -= dt) <= 0) { s.gest = 1.2; call('npc', 'gesture', MECH, s.where === 'top' || s.H > 1 ? 'lift' : 'work', 1.6); } } else if (s.gest) { s.gest = 0; call('npc', 'gesture', MECH, null); } }
     const up = s.k * s.H + (s.table ? 0.07 : 0), o3 = call('vehicles', 'object3d', s.vid);
     s.L.set(s.k); if (o3) s.L.group.position.y = o3.position.y - s.up; s.up = up; call('vehicles', 'hoist', s.vid, up); // המתקן על הכביש המצויר, כמו הרכב
     cam(false, dt);
