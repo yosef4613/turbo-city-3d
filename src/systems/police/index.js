@@ -1302,6 +1302,8 @@ export default function create() {
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
+        // ב-1–3 כוכבים ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת לא הגיעה אל מי שעומד). ב-4–5 — כמו בגרסה 3.2: בכוח מלא כמעט אי אפשר היה לברוח
+        const kn = level >= 1 && level <= 3; if (u.keen !== kn) { u.keen = kn; if (V().keen) V().keen(u.vid, kn); }
         const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
         driveUnit(u, u.v, P, dt);
       }
