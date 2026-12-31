@@ -141,7 +141,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
       k.alive();
     });
   }
-  try { music = A.placeMusic ? A.placeMusic('m30-finale', { spec: makeSong('classic', 30, 96), volume: 0 }) : null; if (music) A.musicVolume('m30-finale', 0.55); } catch { music = null; }
+  try { music = A.placeMusic ? A.placeMusic('m30-finale', { spec: makeSong('classic', 30, 140), volume: 0 }) : null; if (music) A.musicVolume('m30-finale', 0.55); } catch { music = null; }
   next();
 
   const F = {

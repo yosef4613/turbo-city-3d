@@ -10,7 +10,13 @@ export const FERRY = {
   walk: 5.1,                      // מכאן ימינה — המעבר להולכי רגל
   laneAI: -2.6,                   // הנתיב של מכוניות העיר; הנתיב השני פנוי תמיד לשחקן
   fareCar: 90, fareFoot: 40, night: [0.5, 5.5], dwell: 48, v: 9.5,
+  rushV: 16, rushDwell: 14, wait: 45, // שחקן עם כרטיס על המזח: באה מהר (עד 45 שנ'), ויוצאת זמן קצר אחרי שעלה
 };
+/** שניות עד שהמעבורת צמודה למזח, כשנשארו לה rem מטרים (לפי הבלימה ב-port/fleet.js) */
+export function sailTime(rem, rush = false) {
+  const V = rush ? FERRY.rushV : FERRY.v, b = rush ? 1.6 : 0.4, z = (V * V) / b, r = Math.max(0, rem);
+  return (2 * Math.sqrt(Math.min(r, z))) / Math.sqrt(b) * 0.95 + Math.max(0, r - z) / V;
+}
 const S = Math.SQRT1_2;
 /** שני המזחים. end — קצה המזח, u — הכיוון מהמזח אל הים, h — כיוון האונייה כשהיא עוגנת, side — איזה קצה של האונייה צמוד (‎+1 ירכתיים) */
 export const DOCKS = {

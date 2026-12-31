@@ -293,14 +293,14 @@ export function createPortSim(opts) {
     for (const c of sts) {
       if (c.job || c.queue.length || (c.manual && !c.open)) continue; // open — השחקן מפעיל אותו (shift.js) ומקבל את אותן עבודות
       let i = -1;
-      for (let k = 0; k < load.length; k++) { if (!load[k] || load[k].busy) continue; const p = shipPoint(load[k].slot); if (Math.abs(p.z - c.z0) < 4 && (i < 0 || p.x > shipPoint(load[i].slot).x)) i = k; }
+      for (let k = 0; k < load.length; k++) { if (!load[k] || load[k].busy) continue; const p = shipPoint(load[k].stow); if (Math.abs(p.z - c.z0) < 4 && (i < 0 || p.x > shipPoint(load[i].stow).x)) i = k; }
       if (i < 0) continue;
       const u = load[i];
       u.busy = true;
       const j = { u, t: null };
-      j.from = () => { const p = shipPoint(u.slot); return { a: p.z, b: p.x, y: p.y }; };
+      j.from = () => { const p = shipPoint(u.stow); return { a: p.z, b: p.x, y: p.y }; };
       j.ready = () => true;
-      j.take = () => { load[i] = null; u.slot = null; u.sh = null; return u; }; // (sh — רק על הסיפון: לפיו מציירים)
+      j.take = () => { load[i] = null; u.stow = null; u.sh = null; return u; }; // (sh — רק על הסיפון: לפיו מציירים)
       j.to = () => (j.t && j.t.stop && j.t.stop.here ? (() => { const p = trailerPoint(j.t); return { a: p.z, b: p.x, y: p.y }; })() : { a: c.z0, b: LANE_STOP, y: c.y0 + TRAILER_Y });
       j.dropReady = () => !!(j.t && j.t.stop && j.t.stop.here);
       j.put = (q) => { q.busy = false; S.stats.sts++; put2tractor(j.t, false)(q); assignIn(j.t); };
@@ -426,13 +426,13 @@ export function createPortSim(opts) {
   // ---------- אוניות: מטען חדש כשהאונייה בים ----------
   function shipLoads(fleet) {
     for (const sh of fleet) {
-      const slots = sh.obj && sh.obj.userData && sh.obj.userData.liveSlots;
-      if (!slots) continue;
+      const stows = sh.obj && sh.obj.userData && sh.obj.userData.liveSlots;
+      if (!stows) continue;
       let L = S.loads.get(sh);
       const away = (sh.phases && sh.phases[sh.ph] && sh.phases[sh.ph].kind === 'away') || sh.x < -800; // רחוק בים
       if (!L || (away && !L.fresh)) {
         if (L) for (const u of L) if (u) kill(u);
-        L = slots.map((sl, i) => { const u = makeUnit(i % 2 ? '20' : '40'); u.slot = sl; u.sh = sh; stage(u, 'ship'); return u; });
+        L = stows.map((sl, i) => { const u = makeUnit(i % 2 ? '20' : '40'); u.stow = sl; u.sh = sh; stage(u, 'ship'); return u; });
         L.fresh = true;
         S.loads.set(sh, L);
       } else if (!away) L.fresh = false;

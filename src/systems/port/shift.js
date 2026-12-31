@@ -119,7 +119,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
         if (req) return box;
         dest = list().find((d) => d.D.id === id) || list()[0];
         if (!dest) return null;
-        req = heavy ? sim.requestRoad('40', 2738) : sim.requestRoad();
+        req = heavy ? sim.requestRoad('40', 2738) : sim.requestRoad(); if (req) road.setRoom(11);
         const f = req && sim.find(req.num);
         box = f ? f.b : null;
         return box;
@@ -140,7 +140,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
           ready: () => !!me.cell || (okAt(q).ok && Math.abs(t.v) < 0.12),
           got(u) {
             if (me.cell) { me.cell.rsv--; sim.place(u, me.cell); return; } // בוטל בדרך — המכולה חזרה לערימה
-            t.cargo = u; u.truck = t; req = null; L = null; sfx('clank', t.x, 2, t.z);
+            t.cargo = u; u.truck = t; req = null; L = null; road.setRoom(0); sfx('clank', t.x, 2, t.z);
           },
         });
       },
@@ -175,7 +175,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
       },
       /** סוף / ביטול בכל מצב: הכול חוזר לפנקס */
       end() {
-        draws.delete(draw);
+        draws.delete(draw); road.setRoom(0);
         if (held) { held = null; try { V().carry(t.vid, null); } catch { /* */ } }
         if (req && !L) req.cancel();
         if (L && !t.cargo) { // המנוף כבר בדרך עם המכולה (או אל המכולה): מניח אותה במקום פנוי בערימה
@@ -399,7 +399,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
   function shipLeft(c) {
     const sh = S.ship && S.ship.docked && S.ship.sh, load = sh && S.loads.get(sh);
     let n = c.cargo ? 1 : 0;
-    if (load) for (const u of load) if (u && u !== c.cargo) { const p = sim.shipPoint(u.slot); if (Math.abs(p.z - c.z0) < 4) n++; }
+    if (load) for (const u of load) if (u && u !== c.cargo) { const p = sim.shipPoint(u.stow); if (Math.abs(p.z - c.z0) < 4) n++; }
     return n;
   }
   function bestSts(need) {

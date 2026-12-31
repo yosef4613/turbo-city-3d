@@ -15,7 +15,7 @@ import { driveRig } from '../seat.js';
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const TWO_WHEEL = new Set(['bike', 'moto', 'motorcycle', 'motorbike', 'scooter', 'twowheel']);
-export const ENTER_T = 1.35, EXIT_T = 1.3, SWAP_T = 1.2;
+export const ENTER_T = 1.7, EXIT_T = 1.6, SWAP_T = 1.2;
 const OUT_D = 1.6, LEAVE_SPEED = 1.25;
 // גובה העין בישיבה מעל השורש: (1.686 − 0.455) — כמו npc/index.js ‏eyeY
 const EYE_SIT = 1.231;
@@ -48,7 +48,7 @@ export function createRiders(sys) {
       for (const s of ext) {
         if (!s || s.id === 'driver' || !Number.isFinite(s.x) || !Number.isFinite(s.z)) continue;
         const y = Number.isFinite(s.y) ? s.y : 0.3;
-        out.push({ id: String(s.id), x: s.x, y, z: s.z, eyeY: s.eye && Number.isFinite(s.eye.y) ? s.eye.y : y + 1.05, door: s.door === 'left' || s.door === 'right' ? s.door : null, saddle: s.id === 'pillion' });
+        out.push({ id: String(s.id), x: s.x, y, z: s.z, eyeY: s.eye && Number.isFinite(s.eye.y) ? s.eye.y : y + 1.05, door: s.door === 'left' || s.door === 'right' ? s.door : null, open: s.open || s.door, dz: s.dz, saddle: s.id === 'pillion' });
       }
     } else if (sp.form === 'atv') {
       // טרקטורון — רק הנהג (r3-car-types: spec.form)
@@ -132,7 +132,7 @@ export function createRiders(sys) {
     const v = V.get(vid);
     const sp = (v && V.spec && V.spec(v.type)) || { w: 1.85 };
     const side = seat.door === 'left' ? -1 : seat.door === 'right' ? 1 : Math.sign(seat.x) || 1;
-    out.x = side * ((sp.w || 1.85) / 2 + 0.55); out.z = seat.z + 0.12; out.side = side;
+    out.x = side * ((sp.w || 1.85) / 2 + 0.55); out.z = Number.isFinite(seat.dz) ? seat.dz : seat.z + 0.12; out.side = side;
     return out;
   }
 
@@ -219,7 +219,7 @@ export function createRiders(sys) {
       if (!v) return null;
       r.t += dt;
       const k = r.t / ENTER_T;
-      wantDoor(r.vid, r.seat.door, k < 0.26 ? k / 0.26 : k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3));
+      wantDoor(r.vid, r.seat.open || r.seat.door, k < 0.26 ? k / 0.26 : k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3));
       if (k >= 1) { r.phase = 'in'; r.t = 0; if (r.opts.onSeated) { const f = r.opts.onSeated; r.opts.onSeated = null; try { f(); } catch { /* */ } } return seatedPose(r, q); }
       const m = smooth((k - 0.3) / 0.6);
       const dl = doorLocal(r.vid, r.seat, L1);
@@ -245,7 +245,7 @@ export function createRiders(sys) {
     if (r.phase === 'exit') {
       r.t += dt;
       const k = r.t / EXIT_T;
-      if (v) wantDoor(r.vid, r.seat.door, k < 0.25 ? k / 0.25 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.25));
+      if (v) wantDoor(r.vid, r.seat.open || r.seat.door, k < 0.25 ? k / 0.25 : k < 0.75 ? 1 : Math.max(0, 1 - (k - 0.75) / 0.25));
       if (!v) { r.phase = 'out'; r.t = 0; }
       else if (k < 1) {
         const m = smooth((k - 0.2) / 0.55);

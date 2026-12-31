@@ -211,7 +211,7 @@ const g = await ev(() => {
 });
 ok('ו. "צא מהרכב" — הסמן נשאר על היעד', g && g.need === 'foot' && !!g.target, JSON.stringify(g));
 }
-const se = await ev(() => Object.entries(window.__TC3D.errors()).filter(([, v]) => v && v.length).map(([k, v]) => k + ': ' + JSON.stringify(v).slice(0, 200)));
+const se = await ev(() => Object.entries(window.__TC3D.errors()).map(([k, v]) => [k, (v || []).filter((x) => !/^בדיקה: /.test(x.error))]).filter(([, v]) => v.length).map(([k, v]) => k + ': ' + JSON.stringify(v).slice(0, 200)));
 ok('אין שגיאות', !se.length && !errors.length, [...se, ...errors].slice(0, 3).join(' | '));
 await browser.close(); await server.close?.();
 const bad = res.filter((x) => !x).length;

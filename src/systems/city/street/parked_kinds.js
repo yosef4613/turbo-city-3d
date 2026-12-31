@@ -205,7 +205,7 @@ export const bikePart = (level, P) => { let b = null, i = 0; return [P((g) => {
     const A = geo.attributes, V = A.position, N = A.normal, I = geo.index, n = I ? I.count : V.count, C = A.color, Q = A.aPaint;
     while (g.count + n > g.cap) g.grow();
     for (let k = 0; k < n; k += 3) {
-      if (paint && A.aDoor.getX(I ? I.getX(k) : k) > 2.5) continue; // הרוכב
+      if (paint && A.aDoor.getX(I ? I.getX(k) : k) === 3) continue; // הרוכב
       for (let j = k; j < k + 3; j++) {
         const v = I ? I.getX(j) : j, w = paint && Q.getW(v) > 0.5, a = paint ? A.aAO.getX(v) : 1, m = w ? PAINT : PL;
         p[0] = -(V.getZ(v) + dz); p[1] = V.getY(v) + dy; p[2] = V.getX(v);

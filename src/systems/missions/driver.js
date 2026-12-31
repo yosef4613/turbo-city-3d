@@ -12,7 +12,7 @@ export function createDriver(path, opts = {}) {
   const pts = path;
   const lens = runLengths(pts);
   const total = lens[lens.length - 1] || 0;
-  const st = { s: 0, i: 1, stuck: 0, done: false, speed: opts.speed || 15 };
+  const st = { s: 0, i: 1, stuck: 0, jam: 0, done: false, speed: opts.speed || 15 };
   if (opts.startS > 0) {
     const p = pointAlong(pts, opts.startS);
     st.i = progressOn(pts, lens, p.x, p.z, 1, pts.length).i;
@@ -48,9 +48,10 @@ export function createDriver(path, opts = {}) {
       st.stuck = 0;
       const p = pointAlong(pts, Math.min(total, st.s + 14));
       teleport = { x: p.x, z: p.z, heading: p.heading };
-      st.s = Math.min(total, st.s + 14);
-    }
-    return { controls: c, teleport };
+      st.jam++;
+      // st.s לא מתקדם כאן: מי שקרוב לשחקן לא מוקפץ, ואז המד רץ לבד עד הסוף והרכב נעצר לתמיד (m24, גדעון). אחרי הקפצה הוא נמדד מהמקום החדש
+    } else if (Math.abs(sp) > 3) st.jam = 0;
+    return { controls: c, teleport, jam: st.jam }; // jam > 1 — תקוע כבר 6 שניות: מקפיצים גם מול השחקן
   }
 
   return {

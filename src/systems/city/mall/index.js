@@ -227,7 +227,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     leave();
     const q = P.gates[gate], o = q.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -SILL - 1.65); // יוצאים מהדלת שנכנסו בה
-    call('player', 'teleport', o.x, o.z, q.yaw);
+    call('player', 'teleport', o.x, o.z, Math.atan2(-q.v[0], q.v[1])); // הגב אל הדלת. (q.yaw הוא סיבוב של רשת: בדלתות הצד הוא פונה אל הבניין, ו-W החזיר פנימה)
     call('player', 'setControlEnabled', true);
     state = 'out';
     ov.close(450);
@@ -297,7 +297,7 @@ export function withMall(lm, { world, env, ctx }) {
       return { shop: true, title: `${b.name} · ${nis(b.price)} · מכניס ${nis(b.income)} לשעה`, opts: [{ label: `לקנות את העסק · ${nis(b.price)}`, run: () => { const r = call('economy', 'buy', b.id) || {}; toast(r.ok ? `מזל טוב! ${b.name} — שלך` : r.reason || 'אין מספיק כסף', r.ok ? 'shop' : 'coin'); if (r.ok) again(); } }] };
     }
     return { shop: true, title: `${b.name} — שלך`, opts: [
-      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
+      { label: b.till > 0 ? `לקחת את הקופה · ${nis(b.till)}` : 'הקופה ריקה כרגע', item: b.till > 0 ? { gain: true, verb: 'לקחת את הכסף' } : { name: 'הקופה', state: 'ריקה כרגע', note: `כל שעה במשחק נכנסים ${nis(b.income)}. אפשר לחזור אחר כך`, verb: 'הקופה עוד מתמלאת' }, run: () => { const n = call('economy', 'collect', b.id) || 0; toast(n ? `לקחת ${nis(n)} מהקופה` : 'עוד אין מה לקחת', 'coin'); } },
       { label: 'שדרוג, עובד וכל העסקים שלי', run: () => call('ui', 'openPhone', 'business') }] };
   }
   function sitNear(tag, maxD = 30) {
@@ -384,10 +384,9 @@ export function withMall(lm, { world, env, ctx }) {
   // ================= בכל צעד =================
   // הדלתות בהליכה (core/walkdoor.js): הסף בחוץ — כ-0.6 מ' לפני החזית; בפנים — מיד אחרי הדלתות
   // דלת בכל צד של הבניין (P.gates; 0 — החזית): מי שמגיע מכל רחוב נכנס מהצד שלו, ויוצא באותה דלת
-  const canGo = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
   const dIn = P.gates.map((q, i) => {
     const at = q.toWorld(0, -SILL), out = [-q.v[0], -q.v[1]];
-    return { x: at.x, z: at.z, out, door: walkDoor(ctx, { id: i ? 'mall-' + i : 'mall', name: 'קניון טורבו', at: [at.x, at.z], out, halfW: 2, side: 'enter', open: canGo, go: () => { gate = i; enter(); } }) };
+    return { x: at.x, z: at.z, out, door: walkDoor(ctx, { id: i ? 'mall-' + i : 'mall', name: 'קניון טורבו', at: [at.x, at.z], out, vis: 5.44, spots: () => dIn, side: 'enter', go: () => { gate = i; enter(); } }) };
   });
   const dOut = walkDoor(ctx, { id: 'mall-exit', at: [0, 0.75], out: [0, -1], halfW: 2, side: 'exit', go: () => exit({ smooth: true }) });
   const Z = farSleep();

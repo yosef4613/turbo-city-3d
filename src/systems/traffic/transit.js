@@ -572,7 +572,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     grp.userData.farGlass = q.glass;
     grp.userData.info = { kind, name, L: q.L, B: q.B };
     grp.userData.farR = Math.max(q.L * 2, { police: 330, fire: 260, sloop: 90, mega: 160 }[kind] || 0); // (הפנסים המהבהבים והסילונים — רק בקרובה)
-    grp.userData.liveSlots = q.slots; // אוניות המכולות: המקומות של המכולות החיות (docs/v2/r5-port.md)
+    grp.userData.liveSlots = q.stows; // אוניות המכולות: המקומות של המכולות החיות (docs/v2/r5-port.md)
     if (q.flash) { grp.userData.flash = q.flash; body.geometry.setDrawRange(0, q.flash[1]); }
     if (q.L < 25) body.castShadow = false;
     grp.name = 'ship:' + name;
@@ -629,7 +629,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
   // r6-moored: כל סירה במרינה — רישום עם הסוג של הרכב שמתחלף בה ועם הקודקודים שלה בשלוש הרשתות; והרציפים ושובר הגלים כמכשולים לשיט
   const MOOR_V = { motor: 'boat_m600', console: 'boat_f600', sport: 'boat_f740', speed: 'boat_m650', rent: 'boat_m600', cruiser: 'boat_y46', sail: 'boat_s720', jetski: 'boat_j110', yacht: 'boat_y60' };
   function registerMoored(B, P) {
-    B.slots.forEach((s, i) => {
+    B.stows.forEach((s, i) => {
       const id = 'mar' + i, m = B.moored[i];
       addMooring({ id, type: MOOR_V[s.t], color: s.liv.hull, stripe: s.liv.stripe, x: s.x, z: s.z, h: s.h, L: s.L, B: s.B, spot: m });
       for (const [k, it, g] of [['body', s.bodyI, B.body], ['glass', s.glassI, B.glass], ['far', s.farI, B.far]]) moorPart(id, k, g, it.from, it.from + it.g.attributes.position.count);
@@ -883,7 +883,7 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
         marina: marinaInfo,
         wakes: wakes ? wakes.count() : 0,
         harbor: port ? port.snapshot() : null, // systems/port
-        port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, ship: PORT.ship ? { kind: PORT.ship.kind, dwell: PORT.ship.dwell, slots: PORT.ship.slots ? PORT.ship.slots.length : 0 } : null, ...fleet.info(), logos: logosState, logosN },
+        port: { docked: PORT.docked, dockT: Math.round(PORT.dockT), lifts: PORT.lifts, craneMoves: PORT.craneMoves, ship: PORT.ship ? { kind: PORT.ship.kind, dwell: PORT.ship.dwell, stows: PORT.ship.stows ? PORT.ship.stows.length : 0 } : null, ...fleet.info(), logos: logosState, logosN },
       };
     },
     dispose() {

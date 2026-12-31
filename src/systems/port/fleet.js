@@ -317,12 +317,12 @@ export function createFleet(E) {
         else if (ph.unberth) v = sh.s < g - sh.L / 2 - 40 ? BASIN_V : sh.s < g + 220 ? IN_V : SEA_V;
         if (!ph.unberth) v = Math.min(v, 0.4 + Math.sqrt(0.38 * Math.max(0, rem)));
         if (!ph.sea) v = gate(sh, g, v);
-      } else if (ph.soft) v = Math.min(v, 0.3 + Math.sqrt(0.4 * rem)); else if (ph.slow) v = Math.min(v, 0.5 + rem * 0.05, 0.35 + Math.sqrt(0.5 * rem));
+      } else if (ph.soft) v = sh.rush ? Math.min(FERRY.rushV, 0.3 + Math.sqrt(1.6 * rem)) : Math.min(v, 0.3 + Math.sqrt(0.4 * rem)); else if (ph.slow) v = Math.min(v, 0.5 + rem * 0.05, 0.35 + Math.sqrt(0.5 * rem));
       if (ph.wait && sh.s < ph.wait && sh.s > ph.wait - 260 && busyWater(sh, R.CRUISE_LANE, 125)) v = Math.min(v, Math.max(0, (ph.wait - 8 - sh.s) * 0.05)); // מחכה בים שהסיור יעבור
       if (ph.leave) v = Math.min(v, 0.7 + sh.s * 0.03); // מדחפי הצד
       if (ph.wheel) helm(sh, ph, dt);
-      if ((ph.turn || ph.soft) && sh.s < 40) v = Math.min(v, 1.2 + sh.s * 0.07);
-      step(sh, v, dt, ph.unberth && sh.s < 60 ? 0.13 : 0.3);
+      if ((ph.turn || ph.soft) && sh.s < 40 && !sh.rush) v = Math.min(v, 1.2 + sh.s * 0.07);
+      step(sh, v, dt, ph.unberth && sh.s < 60 ? 0.13 : sh.rush ? 1.6 : 0.3);
       if (sh.s >= ph.path.L - 0.02) { sh.s = ph.path.L; const k = ph.nx ?? (sh.ph + 1) % sh.phases.length; if (ph.tour) sh.tour = false; sh.off = sh.psi = sh.rud = 0; pose(sh, sh.s, sh); enter(sh, k); if (sh.phases[k].kind === 'dock' && sh.role === 'crane') sh.phases[DOCK].t = CRANE_DWELL; if (sh.phases[k].kind === 'dock' && E.docked) E.docked(sh); sh.v = sh.vs = 0; } else pose(sh, sh.s, sh);
     }
     portState(dt);
@@ -458,12 +458,12 @@ export function createFleet(E) {
   }
 
   // ---------- מה שהעגורנים והפנקס צריכים (shared/portstate.js) ----------
-  const live = { sh: null, kind: '', slots: null, docked: false, dockT: 0, dwell: 0 };
+  const live = { sh: null, kind: '', stows: null, docked: false, dockT: 0, dwell: 0 };
   let empty = 0, emptyMax = 0, calls = 0;
   function portState(dt) {
     const D = at('crane', DOCK);
     if (D) {
-      if (live.sh !== D) { live.sh = D; live.kind = D.kind; live.slots = D.obj.userData.liveSlots || null; calls++; }
+      if (live.sh !== D) { live.sh = D; live.kind = D.kind; live.stows = D.obj.userData.liveSlots || null; calls++; }
       live.dockT = D.t; live.dwell = D.phases[DOCK].t; live.docked = D.t < live.dwell - CRANE_IDLE;
       emptyMax = Math.max(emptyMax, empty); empty = 0;
       PORT.ship = live; PORT.docked = live.docked; PORT.dockT = live.docked ? D.t : 0;

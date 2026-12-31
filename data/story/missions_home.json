@@ -106,7 +106,7 @@
       {"at": 0.14, "kind": "call", "lines": [{"id": "h2.19", "char": "shabtai", "text": "רק שלא תיבהל כשתגיע. הבית קצת… זז. הזזתי שני קירות. בשביל הכיסאות.", "note": "בטלפון"}]}
      ]
     },
-    {"id": "h2.s2", "type": "home_film", "hint": "הבית גדל", "level": 4, "sec": 10, "tod": [17.4, 19.7]},
+    {"id": "h2.s2", "type": "home_film", "hint": "הבית גדל", "level": 4, "sameDay": true, "sec": 10, "tod": [17.4, 19.7]},
     {
      "id": "h2.s3", "type": "home_put", "hint": "הכנס את המגשים לשולחן", "pause": 0.35,
      "items": [

@@ -34,7 +34,7 @@ try {
     const count = () => {
       const p = P.position(), groups = {};
       for (const c of T.api('render').scene().children) { const k = c.name || c.type; groups[k] = (groups[k] || 0) + 1; }
-      return { npcs: N.list().length, cars: V.list().filter((v) => v.driver !== 'ai' && Math.hypot(v.x - p.x, v.z - p.z) < 250).length, props: (M.realState().props || []).length, groups };
+      return { npcs: N.list().length, cars: V.list().filter((v) => v.driver !== 'ai' && Math.hypot(v.x - p.x, v.z - p.z) < 250).length, list: V.list().filter((v) => v.driver !== 'ai' && Math.hypot(v.x - p.x, v.z - p.z) < 250).map((v) => `${v.type}/${v.driver}@${Math.round(v.x)},${Math.round(v.z)}`), props: (M.realState().props || []).length, groups };
     };
     const see = () => { const a = M.active(); const p = P.position(); return a && { id: a.stepId, phase: a.phase || null, target: !!a.target, obj: a.objective || '', need: a.need || null, scene: !!a.scene, locked: !!a.locked, ctl: P.controlEnabled(), faded: !!(U.faded && U.faded()), x: p.x, z: p.z, count: count() }; };
     // עד שאפשר לאתחל: הפתיח, סצנות ודיבור נגמרים
@@ -110,7 +110,7 @@ try {
       }
       if (r.s1 && r.s2 && r.s1.b && r.s2.b) {
         const a = r.s1.b.count, b = r.s2.b.count;
-        for (const k of ['npcs', 'cars', 'props']) if (b[k] > a[k]) w.push(`כפילות ${k}: ${a[k]}→${b[k]}`);
+        for (const k of ['npcs', 'cars', 'props']) if (b[k] > a[k]) w.push(`כפילות ${k}: ${a[k]}→${b[k]}${k === 'cars' ? ' (' + a.list.join(' ') + ' → ' + b.list.join(' ') + ')' : ''}`);
         for (const [k, v] of Object.entries(b.groups)) if (v > (a.groups[k] || 0)) w.push(`קבוצה נוספת "${k}": ${a.groups[k] || 0}→${v}`);
       }
       for (const e of (r.errs || []).concat(logs)) w.push('שגיאה: ' + e.replace(/\s+/g, ' ').slice(0, 220));

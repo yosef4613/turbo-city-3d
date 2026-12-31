@@ -57,20 +57,20 @@ export function playCredits(E, { onDone } = {}) {
   const h = {
     done: false,
     skip() { finish(); },
-    close() { if (!h.done) cine(false); h.done = true; clean(); },
+    close() { h.done = true; clean(); },
   };
   open = h;
   function clean() {
     cancelAnimationFrame(raf); clearInterval(timer); clearTimeout(out); removeFx(fx);
     window.removeEventListener('keydown', onKey, true);
-    root.remove();
+    root.remove(); cine(false);
     if (open === h) open = null;
   }
   // סיום: onDone מיד (הבמה ממשיכה), והשכבה נמוגה ונמחקת
   function finish() {
     if (h.done) return;
     h.done = true;
-    clearInterval(timer); removeFx(fx); cine(false);
+    clearInterval(timer); removeFx(fx); // לוח המחוונים חוזר רק ב-clean: לא מופיע לרגע מעל צילום העיר
     window.removeEventListener('keydown', onKey, true);
     root.classList.remove('on'); root.style.pointerEvents = 'none';
     out = setTimeout(clean, 1000);

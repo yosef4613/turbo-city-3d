@@ -48,6 +48,8 @@ export function createGuide(h) {
     return b ? inRoom(R, { x: b.x, z: b.z, storey: b.storey }, 'היציאה') : null;
   }
 
+  // נכנסו לבניין עם השק ביד, והרכב חונה צמוד לקיר: הפנים רחבים מהחזית, ותא המטען "נופל" בתוך החדר (m21, תחנת הכיבוי) — היציאה, ולא קיר
+  const trunkOut = (M, s, tg) => s.type === 'deliver' && /^(load|unload)$/.test((M.st || {}).phase || '') && /^(תא המטען|הדלת האחורית|מקדימה)$/.test(tg.label || '');
   function point() {
     const M = h.M(), s = M && M.step;
     if (!s || M.introWait || (M.st || {}).seq || (M.st || {}).cine) return null;
@@ -59,7 +61,7 @@ export function createGuide(h) {
       if (R.goal && Number.isFinite(R.goal.x)) return inRoom(R, R.goal, R.goal.label);
       const b = quiet(() => h.api('city').rooms().where());
       // היעד בחוץ, גם כשהוא קרוב (הרכב שליד בית החולים): קודם מראים את היציאה, ולא קיר
-      if (tg && b) { const x = tg.x - (b.x - R.st.x), z = tg.z - (b.z - R.st.z), in_ = R.plan.storeys.some((S) => S.rooms.some((q) => x > q.x0 - 0.8 && x < q.x1 + 0.8 && z > q.z0 - 0.8 && z < q.z1 + 0.8)); if (!in_ || /^(vehicle|role)$/.test(quiet(() => h.need()) || '')) return exitOf(R); }
+      if (tg && b) { const x = tg.x - (b.x - R.st.x), z = tg.z - (b.z - R.st.z), in_ = R.plan.storeys.some((S) => S.rooms.some((q) => x > q.x0 - 0.8 && x < q.x1 + 0.8 && z > q.z0 - 0.8 && z < q.z1 + 0.8)); if (!in_ || trunkOut(M, s, tg) || /^(vehicle|role)$/.test(quiet(() => h.need()) || '')) return exitOf(R); }
       const r = R.ringMe;
       // הטבעת שליד דלת החוצה (m08.s1, m09.s4): "היציאה", ולא "לכאן" או שם המקום שנוסעים אליו אחר כך
       const ex = r && r.visible && (quiet(() => h.api('city').rooms().exits(), []) || []).find((e) => e.storey === (R.ringSi || 0) && Math.hypot(e.x - r.position.x, e.z - r.position.z) < 2.2);
@@ -71,7 +73,7 @@ export function createGuide(h) {
     if (W && tg && Math.hypot(tg.x - W.x, tg.z - W.z) > 45) { const q = quiet(() => homeWay(h.E, { x: tg.x, z: tg.z })); if (q && (q.stairs || q.door)) return { x: q.mx ?? q.x, y: q.y, z: q.mz ?? q.z, label: q.stairs ? 'המדרגות — למטה' : 'היציאה', room: true }; }
     const c = h.cur(), k = c && c.mark;
     if (k && (!tg || Math.hypot(tg.x - k.x, tg.z - k.z) < 25) && Math.hypot(k.x - p.x, k.z - p.z) < 60) return { x: k.x, y: k.y, z: k.z, top: k.top || 0.6, label: (tg && tg.label) || '' };
-    if (!tg) return null;
+    if (!tg) return R && /(^|[!·.] ?)צא מ/.test(h.objective() || '') ? exitOf(R) : null; // "צא מהעירייה" בלי מטרה (m26): החץ מראה את היציאה
     return { x: tg.x, y: Number.isFinite(tg.y) ? tg.y : floorY(tg.x, tg.z), z: tg.z, label: tg.label || '', far: true };
   }
 

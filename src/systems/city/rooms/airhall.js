@@ -91,14 +91,14 @@ function inspect(R, slot) {
 const PICKS = [['heli', 'מסוק'], ['plane', 'מטוס']];
 function school(R) {
   const A = air(R), L = A.licenses(), cfg = A.config(), go = (mode, k) => () => { const r = A.start(mode, k); if (!r.ok) R.say('uri', r.reason, 5); };
-  const opts = PICKS.map(([k, n]) => ({ label: `שיעור ${n} · חינם${A.lessonDone(k) ? ' · עשית ✓' : ''}`, run: go('lesson', k) }));
-  for (const [id, l] of Object.entries(cfg.licenses)) if (!L[id]) opts.push({ label: `מבחן מעשי, ${l.name} · ${A.paid(id) ? 'האגרה שולמה' : ils(l.fee)}`, run: go('exam', l.kind) });
+  const opts = PICKS.map(([k, n]) => ({ label: `שיעור ${n} · חינם${A.lessonDone(k) ? ' · עשית ✓' : ''}`, item: { name: `שיעור ${n}`, note: A.lessonDone(k) ? 'עשית ✓ · אפשר שוב, חינם' : 'חינם, בלי רישיון. ממריאים, עוברים בטבעת ונוחתים', verb: 'להתחיל', tag: 'חינם', art: { kind: k === 'heli' ? 'heli' : 'plane' } }, run: go('lesson', k) }));
+  for (const [id, l] of Object.entries(cfg.licenses)) if (!L[id]) { const w = A.examBlock(id), paid = A.paid(id); opts.push({ label: `מבחן מעשי, ${l.name} · ${paid ? 'האגרה שולמה' : ils(l.fee)}`, item: { name: `מבחן מעשי: ${l.name}`, price: paid ? null : l.fee, state: w ? 'עוד לא' : null, note: w || (paid ? 'האגרה כבר שולמה' : 'אחרי שעוברים מקבלים רישיון'), verb: w ? 'מה חסר לי?' : 'להתחיל את המבחן', art: { kind: 'certificate' } }, run: go('exam', l.kind) }); }
   R.menu('אורי: מה עושים היום?', opts);
 }
 function quiz(R) {
   const A = air(R), cfg = A.config(), L = A.licenses(), left = Object.entries(cfg.licenses).filter(([id]) => !L[id] && !A.quizOk(id)); if (!left.length) return 'עברת את המבחן העיוני. עכשיו המעשי, אצל אורי';
   const ask = (id) => { const all = cfg.quiz.all.map((q, i) => ({ q, k: Math.sin((i + 1) * 91.7 + (R.mem.quizN || 0) * 13.3) })).sort((a, b) => a.k - b.k).slice(0, cfg.quiz.ask).map((x) => x.q); R.mem.quizN = (R.mem.quizN || 0) + 1; let good = 0, i = 0;
-    const next = () => { if (i >= all.length) { if (good >= cfg.quiz.pass) { A.quizPassed(id); R.sfx('cheer', { volume: 0.4 }); R.say('uri', `${good} מתוך ${all.length}. עברת! עכשיו מבחן מעשי, אליי.`, 6); R.redraw('lic'); } else R.say('uri', `${good} מתוך ${all.length}. צריך ${cfg.quiz.pass}. אפשר לנסות שוב, בלי תשלום.`, 6); return; } const q = all[i++]; R.after(0.15, () => R.menu(`שאלה ${i} מתוך ${all.length}: ${q.q}`, q.a.map((t, k) => ({ label: t, run: () => { const ok = k === q.ok; if (ok) good++; R.sfx(ok ? 'ding' : 'clank', { volume: 0.5 }); if (!ok) R.toast('התשובה: ' + q.a[q.ok], 'info', 3600); next(); } })))); }; next(); };
+    const next = () => { if (i >= all.length) { if (good >= cfg.quiz.pass) { A.quizPassed(id); R.sfx('cheer', { volume: 0.4 }); R.say('uri', `${good} מתוך ${all.length}. עברת! עכשיו מבחן מעשי, אליי.`, 6); R.redraw('lic'); } else R.say('uri', `${good} מתוך ${all.length}. צריך ${cfg.quiz.pass}. אפשר לנסות שוב, בלי תשלום.`, 6); return; } const q = all[i++]; R.after(0.15, () => R.menu(`שאלה ${i} מתוך ${all.length}: ${q.q}`, q.a.map((t, k) => ({ label: t, run: () => { const ok = k === q.ok; if (ok) good++; R.sfx(ok ? 'ding' : 'clank', { volume: 0.5 }); R.toast(ok ? 'נכון!' : 'לא נכון. התשובה: ' + q.a[q.ok], ok ? 'trophy' : 'info', ok ? 1400 : 3600); next(); } })))); }; next(); };
   if (left.length === 1) { ask(left[0][0]); return; } R.menu('מבחן עיוני: איזה רישיון?', left.map(([id, l]) => ({ label: 'רישיון ' + l.name, run: () => ask(id) })));
 }
 
@@ -125,7 +125,7 @@ export default (pl) => {
       ...SLOTS.map((s, i) => ({ id: 'near_' + s.id, room: 'hall', at: [s.x, s.z], r: s.r + 0.2, text: () => { const c = air(R).model(s.id); return c ? `לראות מקרוב: ${c.title}` : 'לראות מקרוב'; }, sub: () => 'צבעים, טיסת ניסיון וקנייה', run: (q) => { inspect(q, i); } })),
       { id: 'catalog', room: 'hall', at: [5.4, -2.9], r: 2.2, first: true, text: 'לראות את כל המסוקים והמטוסים', sub: 'נתן המוכר · תמונות, צבעים, טיסת ניסיון וקנייה', run: (q) => { air(q).openCatalog(); } },
       { id: 'uri', room: 'school', at: [27.6, -13.6], r: 2.2, first: true, text: 'לדבר עם אורי, המדריך', sub: 'שיעור חינם ומבחן מעשי', run: (q) => { school(q); } },
-      { id: 'quiz', room: 'school', at: [31, -14.6], r: 1.3, first: true, text: 'המבחן העיוני', sub: 'ארבע שאלות. צריך שלוש נכונות', run: (q) => quiz(q) },
+      { id: 'quiz', room: 'school', at: [31, -14.6], r: 1.9, first: true, text: 'המבחן העיוני', sub: 'ארבע שאלות. צריך שלוש נכונות', run: (q) => quiz(q) },
       { id: 'sim', room: 'school', at: [29.4, -4], r: 1.6, text: 'הסימולטור', sub: 'לשבת ולהרגיש', run: (q) => { q.work(3.2, 'ממריאים… פונים… נוחתים', () => q.toast('נחיתה רכה. בסימולטור זה תמיד נראה קל', 'info')); } },
       { id: 'lic', room: 'office', at: [27.2, -24.2], r: 1.7, first: true, text: 'הרישיונות שלי', sub: 'מה יש, ומה חסר', run: (q) => { const A = air(q), L = A.licenses(), c = A.config().licenses; return Object.keys(c).map((k) => `${c[k].name}: ${L[k] ? 'בתוקף ✓' : A.examBlock(k) || 'מוכן למבחן מעשי'}`).join(' · '); } },
       { id: 'coffee', room: 'crew', at: [32.2, -40], r: 1.5, text: 'קפה של צוות', sub: 'חינם', run: (q) => { q.work(1.8, 'מוזגים…', () => q.toast('קפה חזק. ככה טסים', 'info')); } },
