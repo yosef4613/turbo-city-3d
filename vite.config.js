@@ -280,7 +280,8 @@ export default defineConfig({
             { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|north|world_edge|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
             { name: 'places', test: /src[\\/](?:shared[\\/]ramps|systems[\\/]city[\\/]stunt_ramps)\.js$/, priority: 9 }, // הרמפות של הקפיצות: בלי תלות באף מערכת
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
-            { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/](?:shared[\\/](?:shuls|escape_rooms)|systems[\\/]city[\\/]keeper[\\/]live)\.js$/, priority: 9 },
+            { name: 'keeper', test: /src[\\/]systems[\\/]city[\\/]keeper[\\/](?!stub|live)/, priority: 8 }, // r9-keeper: "שומר האור" — נטען רק כשנכנסים אליו
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
             { name: 'safari-wild', test: /src[\/]systems[\/]animals[\/]wild[a-z0-9_]*\.js$/, priority: 7 }, // r8-safari: דגמי החיות שלו בקובץ משלהם — game הגיע ל-1.3 מ"ב. לא לצרף את safari/ עצמו: המשחק לא עולה (מעגל עם fx)
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו

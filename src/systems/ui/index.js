@@ -3,6 +3,7 @@
 // המפה נבנית מ-world.data() (mapdata.js) וה-GPS — ngraph.path על world.roads (gps.js).
 // רק המערכת הזו נוגעת ב-DOM של ה-HUD. מקשים: P/Tab טלפון · M מפה · Esc הפסקה (core) · בתוך חלון: חצים, Enter, Backspace.
 // עזרה (help/): שורת מקשים קבועה לפי המצב · F1 — כל המקשים וההוראות (עוצר את המשחק) · כרטיס הוראות בתחילת משימה · J — הכרטיס שוב.
+import { ESC } from '../../shared/escape_rooms.js';
 import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { createPointer } from './pointer.js';
@@ -513,6 +514,7 @@ export default function create() {
     const code = e.code;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (ESC.key && !isOpen()) { ESC.key(e); if (e.defaultPrevented) return; } // חידה פתוחה בחדר בריחה: החצים, F ו-Esc שלה
     if (code === 'F1' && document.documentElement.classList.contains('diving') && !isOpen()) return; // r8-reef: בצלילה F1 מראה את מקשי הצלילה (sealife/dive)
     if (U.warp && U.warp.isOpen()) return; // F4 (src/ui/warp.js) מטפל במקשים לבד כל עוד הרשימה פתוחה
     // מצב צילום: כל המקשים שלו (ui/photo.js). O פותח אותו מהמשחק

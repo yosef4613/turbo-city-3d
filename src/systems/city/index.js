@@ -4,6 +4,7 @@
 // הגאומטריה ממוזגת לאריחים של 500×500 מ' — חומר אחד לבניינים, אחד לכבישים, אחד לסימונים (מעט קריאות ציור).
 // שכבת הפרטים (מרפסות, דודי שמש, סוככים) נבנית רק לאריחים קרובים למצלמה ונעלמת ברחוקים.
 import { flightView as FV } from '../../shared/flight_view.js';
+import { ESC } from '../../shared/escape_rooms.js';
 import { colBox } from '../../shared/boxes.js';
 import * as THREE from 'three';
 import { PADS, padLift, slabLift } from '../../shared/pads.js';
@@ -116,6 +117,7 @@ export default function create() {
   let props = null;
   let lhT = -9, lhOn = false, lhTest; // lhTest: undefined — עוד לא נבדק · null — מחכה לדגל · זמן — מהבהב · false — נגמר (או נטען כבר דלוק)
   const lighthouseLit = () => {
+    if (ESC.dark) return false; // רק בלילה של "שומר האור" (keeper/): הדגל של הסיפור לא משתנה
     try {
       const m = ctx.status('missions') === 'ok' ? ctx.api('missions') : null;
       if (m && typeof m.flag === 'function' && m.flag('lighthouse_lit')) return true;
@@ -476,6 +478,8 @@ export default function create() {
     rooms: () => (lm && lm.rooms) || null,
     // מרפסות גבוהות בעולם האמיתי (rooms/highdeck.js): open(id, {spot}), close(), active(), list()
     decks: () => (lm && lm.decks) || null,
+    /** "שומר האור" (r9-keeper): start({mode}) · stop() · state() · lock() · gold(on) */
+    keeper: () => (lm && lm.keeper) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1536,7 +1540,8 @@ export default function create() {
       await breathe();
       try { (await import('./rooms/index.js')).withRooms(lm, { world, env, ctx }); if (roomsSave && lm.rooms) lm.rooms.load(roomsSave); } catch (e) { ctx.warn('החדרים (פנים המבנים) לא נבנו: ' + (e && e.message)); } // r4-inside-kit
       await breathe();
-      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); } // גג המלון, מרפסת המגדלור, גשר התאומים
+      try { (await import('./rooms/highdeck.js')).withHighDecks(lm, { world, env, ctx }); } catch (e) { ctx.warn('המרפסות הגבוהות לא נבנו: ' + (e && e.message)); }
+      try { if (lm.rooms) (await import('./keeper/stub.js')).withKeeper(lm, { world, env, ctx }); } catch (e) { ctx.warn('שומר האור לא נרשם: ' + (e && e.message)); } // r9-keeper: חדר בריחה במגדלור // גג המלון, מרפסת המגדלור, גשר התאומים
       await breathe();
       lm = (await import('./cablecar/index.js')).withCablecar(lm, { world, env, ctx }); // הרכבל מההר לעיר (r3-cablecar)
       await breathe();
