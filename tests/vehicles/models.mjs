@@ -61,7 +61,7 @@ ok('המשאיות הכבדות: ≤ 14.2 אלף משולשים ברמה 0', !he
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));
 const inMix = new Set();
 for (const m of Object.values(cfg.mix)) for (const [t] of m) inMix.add(resolveType(t));
-const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', 'tractor', 'conttruck', 'oldtaxi', 'semi', 'tanker', 'carrier', 'carrier_empty', 'watertank', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם; משאית המכולות והמשאיות הכבדות — systems/port; watertank — מכלית המים של משימה 45; oldtaxi — מונית 1, יחידה בעיר (סיפור הצד barn)
+const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', 'tractor', 'conttruck', 'oldtaxi', 'semi', 'tanker', 'carrier', 'carrier_empty', 'watertank', 'pickup_old', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם; משאית המכולות והמשאיות הכבדות — systems/port; watertank — מכלית המים של משימה 45, pickup_old — הטנדר של זאב; oldtaxi — מונית 1, יחידה בעיר (סיפור הצד barn)
 const notInMix = road.filter((t) => !inMix.has(t) && !OWN.has(t));
 ok('כל דגם בתמהיל התנועה של אזור אחד לפחות', !notInMix.length, notInMix.join(', ') || `${inMix.size} דגמים בתמהיל`);
 const bad = Object.entries(cfg.mix).flatMap(([k, m]) => m.filter(([t]) => !resolveType(t)).map(([t]) => `${k}:${t}`));

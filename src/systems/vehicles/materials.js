@@ -264,7 +264,7 @@ const PAINT_BY = {
   sport: { m: 0.6, r: 0.26, f: 0.26, cr: 0.015 }, wedge: { m: 0.55, r: 0.24, f: 0.24, cr: 0.015 }, comet: { m: 0.62, r: 0.24, f: 0.26, cr: 0.015 },
   luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
   // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
-  jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
+  jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup_old: { m: 0.02, r: 0.72, f: 0, cr: 0.42 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
   // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
   taxi: { m: 0.05, r: 0.36, f: 0.0, cr: 0.04 }, police: { m: 0.05, r: 0.36, f: 0.0, cr: 0.04 }, ambulance: { m: 0.03, r: 0.36, f: 0.0, cr: 0.04 },
   firetruck: { m: 0.05, r: 0.34, f: 0.0, cr: 0.04 }, bus: { m: 0.04, r: 0.4, f: 0.0, cr: 0.06 }, truck: { m: 0.06, r: 0.42, f: 0.0, cr: 0.07 }, tow: { m: 0.06, r: 0.42, f: 0.0, cr: 0.07 },
@@ -406,6 +406,14 @@ const PAINT_BASE = /* glsl */`
 			float hh = ( b.y - b.x ) * 0.5, ll = ( b.w - b.z ) * 0.5;
 			float k = tcLine( abs( vOP.y - b.x - hh ), hh, tcPx ) * tcLine( abs( vOP.z - b.z - ll ), ll, tcPx ) * ( c.w > 0.2 && c.w < 0.3 ? 1.0 : sd ); // 0.25 — פס שמקיף גם את החזית והאחור
 			vec3 bc = c.rgb;
+			// רכב ישן (trim.js · 'worn'): 0.35 — כתמי חלודה, צפופים למטה ודלילים למעלה · 0.45 — צבע שדהה בשמש מלמעלה · 0.15 — לוח אחד, רק בצד ימין
+			if ( c.w > 0.3 && c.w < 0.4 ) {
+				vec2 rq = mix( vOP.xy, vOP.zy, sd );
+				float rn = tcNoise( rq * 5.0 + 7.0 ) * 0.55 + tcNoise( rq * 17.0 + 3.0 ) * 0.3 + tcNoise( rq * 51.0 ) * 0.15, rt = clamp( ( vOP.y - b.x ) / ( b.y - b.x ), 0.0, 1.0 );
+				k = smoothstep( 0.0, 0.05, rn - mix( 0.52, 0.76, sqrt( rt ) ) ) * 0.85 * step( vOP.y, b.y );
+				bc *= 0.65 + 0.7 * tcNoise( rq * 34.0 );
+			} else if ( c.w > 0.4 && c.w < 0.5 ) k = ( 0.24 + 0.4 * smoothstep( 0.4, 0.95, normalize( vON ).y ) ) * ( 0.55 + 0.75 * tcNoise( vOP.xz * 2.3 + vOP.y ) );
+			else if ( c.w > 0.1 && c.w < 0.2 ) k *= step( 0.0, vOP.x ) * 0.8;
 			if ( c.w > 2.5 ) k = tcWrap( b, c.w, vOP, sd, tcPx, diffuseColor.rgb, bc ); // עטיפות של המוסך (tune.js · wrapBands)
 			else if ( c.w > 0.5 ) {
 				// 1 — משבצות (שתי שורות), 2 — שברון אלכסוני
@@ -913,6 +921,10 @@ const LIGHT_COLOR = /* glsl */`
 			// בלי UV: מחזיר כרום עם פסים עדינים (פנס "קלאסי")
 			tcTilt = vec2( 0.0, tcRf * 0.14 * ( 1.0 - tcRfa ) );
 			tcElem = 0.8 + 0.35 * ( 1.0 - abs( tcRf ) ) * ( 1.0 - tcRfa );
+			// פנס של רכב ישן (trim.js · L_HEAD_OLD, אדום 0.93): זכוכית בהירה — לא מראה של הכביש הכהה
+			float old0 = step( 0.9, vColor.r ) * ( 1.0 - drl0 );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.61, 0.58 ) * ( 0.86 + 0.14 * tcRf * ( 1.0 - tcRfa ) ), old0 );
+			tcMet = mix( tcMet, 0.25, old0 ); tcCav = mix( tcCav, 0.9, old0 );
 		}
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.92, 0.95 ), drl0 );
 		tcMet = mix( tcMet, 0.0, drl0 ); tcRgh = mix( tcRgh, 0.3, drl0 ); tcElem = mix( tcElem, 1.4, drl0 ); tcElemLo = mix( tcElemLo, 2.6, drl0 );

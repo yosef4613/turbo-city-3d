@@ -152,7 +152,7 @@ async function seq() {
   ok('סוף הפרק: chapter_done=1, ‏jobs:delivery+taxi, ‏₪1,800', a5.flags.chapter_done === 1 && a5.unl.includes('jobs:delivery') && a5.unl.includes('jobs:taxi') && a5.money === 1800, `${fmt(a5.flags)} · ${fmt(a5.unl)} · ₪${a5.money}`);
   ok('סוף הפרק: חמש המשימות ב-done', ['m01', 'm02', 'm03', 'm04', 'm05'].every((x) => a5.done.includes(x)), fmt(a5.done));
   const types = a5.own.map((o) => o.type);
-  ok('סוף הפרק: אין כפילויות של רכבי המשימה (טנדר אחד, גרר אחד, בלי ניידת)', types.filter((t) => t === 'pickup').length <= 1 && types.filter((t) => t === 'tow').length <= 1 && !types.includes('sedan'), fmt(types));
+  ok('סוף הפרק: אין כפילויות של רכבי המשימה (טנדר אחד, גרר אחד, בלי ניידת)', types.filter((t) => t === 'pickup_old').length <= 1 && types.filter((t) => t === 'tow').length <= 1 && !types.includes('sedan'), fmt(types));
   await point('end', null, 'end');
   fs.writeFileSync(path.join(OUT, 'ch1_points.json'), JSON.stringify([...PTS.values()], null, 1));
 }
