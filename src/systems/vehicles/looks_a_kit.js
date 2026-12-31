@@ -96,7 +96,7 @@ export function fine(h) {
   };
   const at4 = (at, v) => Array.from({ length: 9 }, (_, i) => at(i / 8, v));
   /** פנס ראשי: בית כהה שקוע, שפה, פסי יום, עדשות (מקרנים עם טבעת), איתות וכיסוי שקוף מבריק.
-   *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4, lift: 0 — הרמת כל השכבות (פנס שיושב בתוך סבכה) } */
+   *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס, הרמה נוספת?, כיוון?]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4, lift: 0 — הרמת כל השכבות (פנס שיושב בתוך סבכה) } */
   const headlamp = (lo, hi, o = {}) => { lift = o.lift || 0; headlamp0(lo, hi, o); lift = 0; };
   const headlamp0 = (lo, hi, o) => {
     const n = o.n || [10, 2]; if (!near) { ruled(h.L_HEAD, lo, hi, { n: [10, 1], off: 0.005, far: 2, uv: 1 }); for (const [P, w, m] of o.drl || []) line(m || 'drl', P, w * 1.4, { off: 0.012, far: 1, n: 4 }); return; }
@@ -106,7 +106,7 @@ export function fine(h) {
     for (const [a, b, m] of o.blades || []) ruled(m || { c: lin('#7d8388'), mr: [0.8, 0.22] }, a, b, { n: [5, 1], off: 0.012, want: w });
     for (const [a, b] of o.sq || []) { ruled({ c: lin('#2a2d31'), mr: [0.6, 0.25] }, a, b, { n: [3, 1], off: 0.012, want: w }); const f = (P, Q, k) => P.map((p, i) => { const q = Q[Math.min(i, Q.length - 1)]; return [0, 1, 2].map((j) => (p[j] == null ? null : lerp(p[j], q[j], k))); }); ruled('head', f(a, b, 0.22), f(a, b, 0.78), { n: [3, 1], off: 0.0165, want: w }); }
     for (const s of SX) { const d = w(s), l = Math.hypot(...d);
-      for (const [c, r] of o.eyes || []) { const p = snap(full(c), s), q = (k) => p.map((x, i) => x + (d[i] / l) * (k + lift)); disc(B.detail, q(0.012), d, r * 1.22, { c: lin('#060708'), mr: [0.2, 0.3] }, 14); disc(B.detail, q(0.0165), d, r * 1.1, { c: lin('#9aa1a7'), mr: [0.95, 0.16] }, 14, r * 0.86); disc(B.detail, q(0.014), d, r * 0.9, { c: lin('#23262b'), mr: [0.7, 0.12] }, 14); disc(B.lights, q(0.018), d, r * 0.62, LAMP.head, 12); }
+      for (const [c, r, e = 0, dir] of o.eyes || []) { const p = snap(full(c), s), dn = dir ? [dir[0] * s, dir[1], dir[2]] : d, q = (k) => p.map((x, i) => x + (d[i] / l) * (k + lift + e)); disc(B.detail, q(0.012), dn, r * 1.22, { c: lin('#060708'), mr: [0.2, 0.3] }, 14); disc(B.detail, q(0.0165), dn, r * 1.1, { c: lin('#9aa1a7'), mr: [0.95, 0.16] }, 14, r * 0.86); disc(B.detail, q(0.014), dn, r * 0.9, { c: lin('#23262b'), mr: [0.7, 0.12] }, 14); disc(B.lights, q(0.018), dn, r * 0.62, LAMP.head, 12); }
       const g = o.glowAt ? snap(full(o.glowAt), s) : snap(full((o.eyes && o.eyes[0][0]) || run(mid)(0.5)), s); if (o.glow !== 0) glows.push({ p: g.map((x, i) => x + (d[i] / l) * 0.03), n: nF, size: o.glow || 0.4, g: LG.head, col: '#fff3dc' }); }
     for (const [P, wd, m] of o.drl || []) line(m || 'drl', P, wd, { off: 0.019, n: Math.max(4, P.length * 3), want: w });
     if (o.amber) ruled('amber', o.amber[0], o.amber[1], { n: [4, 1], off: 0.018, want: w });
@@ -154,3 +154,14 @@ export function fine(h) {
 }
 // לפי מספר הנקודה — לשני קווים שמתאימים נקודה לנקודה
 function byIdx(P) { const n = P.length - 1; return (u) => { const q = Math.min(n - 1e-6, Math.max(0, u) * n), i = Math.floor(q), t = q - i; return [0, 1, 2].map((k) => lerp(P[i][k], P[i + 1][k], t)); }; }
+// קו שעוטף את הפינה: const P = wrapper(K, at); P(x0, d1, y0, y1) — מהנקודה x0 על החזית (at 'R' — על האחור) ועד המרחק d1 על הצד. הנקודות מהפח עצמו
+export function wrapper(K, at) {
+  const G = at === 'R' ? K.R : K.F, sg = at === 'R' ? -1 : 1, D = (q) => q[2] + K.hL, e = K.S.W / 2;
+  return (x0, d1, y0, y1 = y0, n = 5) => {
+    const P = []; let d = 0;
+    for (let i = 0; i <= n; i++) { const x = x0 + (e * 0.85 - x0) * i / n; if (x < x0) break; const q = G(x, y0); d = D(q); P.push([x, y0, d]); }
+    for (let i = 1; i <= n; i++) { const dd = d + (d1 - d) * i / n; if ((dd - d) * sg < 0) break; const q = K.SD(dd, y0, 1); P.push([q[0], y0, dd]); }
+    const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); const l = s[s.length - 1] || 1;
+    return P.map((p, i) => [p[0], y0 + (y1 - y0) * s[i] / l, p[2]]);
+  };
+}

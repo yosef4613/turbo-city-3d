@@ -1,5 +1,5 @@
 // r9-cars-a: סטיישנים ומונית המיניוואן (הפורמט — looks_a.js)
-import { fine } from './looks_a_kit.js';
+import { fine, wrapper } from './looks_a_kit.js';
 // מסילת גג: מוט רציף מעל שפת הגג, ורגליים (feet — מרחקים מהחרטום)
 function rail(h, d0, d1, o) {
   if (h.lod) return;
@@ -23,18 +23,6 @@ function lampCollar(h) {
       const g = F(p[0] + (a[0] - p[0]) * 1.22, p[1] + (a[1] - p[1]) * 1.22); return [0, 1, 2].map((i) => a[i] + (g[i] - a[i]) * v);
     }, 18, 1, 0, paint, FW);
   }
-}
-// קו שעוטף את הפינה: מהנקודה x0 על החזית (או האחור) ועד המרחק d1 על הצד. y0 → y1 לאורכו. הנקודות מהפח עצמו
-function wrapper(K, at) {
-  const G = at === 'R' ? K.R : K.F, L = K.S.L, sg = at === 'R' ? -1 : 1, D = (q) => q[2] + K.hL, e = K.S.W / 2;
-  return (x0, d1, y0, y1 = y0, n = 5) => {
-    const P = []; let d = 0;
-    for (let i = 0; i <= n; i++) { const x = x0 + (e * 0.85 - x0) * i / n; if (x < x0) break; const q = G(x, y0); d = D(q); P.push([x, y0, d]); }
-    if (x0 >= e * 0.85) { d = D(G(x0, y0)); P.push([x0, y0, d]); }
-    for (let i = 1; i <= n; i++) { const t = i / n, dd = d + (d1 - d) * t; if ((dd - d) * sg < 0) break; const q = K.SD(dd, y0, 1); P.push([q[0], y0, dd]); }
-    void L; const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); const l = s[s.length - 1] || 1;
-    return P.map((p, i) => [p[0], y0 + (y1 - y0) * s[i] / l, p[2]]);
-  };
 }
 function allroad(h) {
   const K = fine(h), { near, lod, S, B, A, lin, SX, patch, disc, ruled, line, nR, lerp } = K, one = 1, FW = wrapper(K), RW = wrapper(K, 'R'), at = 'R';
