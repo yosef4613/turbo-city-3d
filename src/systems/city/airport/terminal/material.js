@@ -217,7 +217,7 @@ export function bakeMap(b) {
 }
 /** בכל כניסה: המפה והמיקום של הבניין → החומרים */
 export function bindTerm(U, bake, group) {
-  applyBake(U.up, bake, { ceil: 11.4 }); U.up.uBkF.value.z = 52; // קו החלונות הדרומי: משתקף ברצפה המלוטשת
+  applyBake(U.up, bake, { ceil: 11.4 }); U.up.uYard.value.set(65, 130, 1.5); U.up.uBkF.value.z = 52; // קו החלונות הדרומי: משתקף ברצפה המלוטשת
   applyBake(U.low, bake, { ceil: 5.6 });
   group.updateMatrixWorld(true);
   U.up.uInv.value.copy(group.matrixWorld).invert(); U.low.uInv.value.copy(U.up.uInv.value);

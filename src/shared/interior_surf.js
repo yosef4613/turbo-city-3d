@@ -156,7 +156,7 @@ export function createSurfUniforms() {
     uBkR: { value: new THREE.Vector4(0, 0, 1, 1) }, uBkF: { value: new THREE.Vector4(1, 3, 0, 0) }, // (מספר הקומות, גובה התקרה, -, -)
     uBkY: { value: new Float32Array(10) },
     uInv: { value: new THREE.Matrix4() },                       // עולם → מקומי של המבנה
-    uDay: { value: 1 }, uTime: { value: 0 },
+    uDay: { value: 1 }, uTime: { value: 0 }, uYard: { value: new THREE.Vector3(65, 0, 0) }, // עמודי תאורה בחוץ: מרווח x, קו z, עוצמה (0 — אין)
     uAmb: { value: new THREE.Color(0.55, 0.555, 0.57) },          // אור כללי מלמעלה
     uAmbG: { value: new THREE.Color(0.34, 0.315, 0.285) },         // אור חוזר מהרצפה
     uLampC: { value: new THREE.Color(1.0, 0.86, 0.66) },
@@ -204,6 +204,7 @@ uniform sampler2D uDt;
 uniform vec4 uBkR;
 uniform vec4 uBkF;
 uniform float uDay;
+uniform vec3 uYard;
 uniform float uTime;
 uniform float uGain;
 uniform vec3 uAmb;
@@ -273,7 +274,7 @@ else if (k < 21.5) { // אבן ירושלמית
   float r = floor(uv.y / 0.3), len = 0.45 + 0.3 * sh1(vec2(r, 3.1)), s = sh1(vec2(r, 9.7)) * len; base *= 0.84 + 0.26 * sh1(vec2(floor((uv.x + s) / len), r)); base *= 0.8 + 0.3 * ta.r + 0.14 * ta.g; base *= 1.0 - 0.35 * seam(vec2(uv.x + s, uv.y), vec2(len, 0.3), 0.012, px);
 } else if (k < 22.5) { // חזית ממול (מבעד לדלת): חלונות
   vec2 q = uv / vec2(2.6, 3.0), w = fract(q); float win = step(0.28, w.x) * step(w.x, 0.72) * step(0.3, w.y) * step(w.y, 0.78); base *= 0.85 + 0.25 * ta.r; base *= mix(0.12, 1.0, uDay); base = mix(base, vec3(0.13, 0.19, 0.24) * uDay, win); emis = vec3(1.0, 0.75, 0.42) * win * (1.0 - uDay) * step(0.5, sh1(floor(q))) * 0.8 + base * 0.75;
-} else if (k < 23.5) { base *= 0.8 + 0.3 * ta.r + 0.25 * (ta.g - 0.5); base *= mix(0.12, 1.0, uDay); emis = base * 0.7; }
+} else if (k < 23.5) { base *= 0.8 + 0.3 * ta.r + 0.25 * (ta.g - 0.5); vec2 yd = vec2(mod(vLoc.x + uYard.x * 0.5, uYard.x) - uYard.x * 0.5, (vLoc.z - uYard.y) * 0.62); vec3 yl = vec3(1.0, 0.8, 0.54) * uYard.z * (1.0 - uDay) / (1.0 + dot(yd, yd) * 0.0045); emis = base * 0.7 * (vec3(mix(0.12, 1.0, uDay)) + yl); base *= mix(0.12, 1.0, uDay); }
 else if (k < 24.5) { // טרצו
   float c = ta.g; base *= 0.93 + 0.1 * ta.r; base *= 1.0 - 0.3 * smoothstep(0.62, 0.7, c); base *= 1.0 + 0.14 * smoothstep(0.38, 0.3, c); base *= 1.0 - 0.3 * seam(uv, vec2(1.2), 0.006, px); gl = 0.55;
 } else if (k < 25.5) { base *= 0.82 + 0.3 * ta.g; gl = 0.24; }

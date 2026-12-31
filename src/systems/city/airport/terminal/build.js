@@ -832,10 +832,10 @@ function outside(B, P, L) {
     }
     for (const g of P.gates) up(g.x - 3, ZWIN + 6, g.x + 3, ZWIN + 6.4, -0.025, '#f2f2f0', S.asphalt);
     // עמודי תאורה ברחבה, ואורות כחולים בשולי מסלול ההסעה
-    for (let x = -260; x <= 260; x += 65) { const z = zTaxi - 16; B.cyl(x, 0, z, 0.25, 24, '#9aa3ab', S.asphalt, 8, O); box(x - 1.6, 23.6, z - 0.5, x + 1.6, 24.4, z + 0.5, '#fff1d0', S.glow); }
-    for (let x = -290; x <= 290; x += 20) box(x - 0.3, 0, zA1 + 0.6, x + 0.3, 0.5, zA1 + 1.2, '#3f7fff', S.glow);
+    for (let x = -260; x <= 260; x += 65) { const z = zTaxi - 16; B.cyl(x, 0, z, 0.25, 24, '#9aa3ab', S.asphalt, 8, O); box(x - 2.6, 23.4, z - 0.6, x + 2.6, 24.8, z + 0.6, '#fff1d0', S.glow); }
+    for (let x = -290; x <= 290; x += 20) box(x - 0.5, 0, zA1 + 0.6, x + 0.5, 0.9, zA1 + 1.6, '#3f7fff', S.glow);
     // אורות המסלול: שוליים לבנים, קו אמצע, וירוק/אדום בקצוות
-    for (let x = -600; x <= 600; x += 30) for (const s of [-1, 1]) box(x - 0.5, 0, zRw + s * (rwW / 2) - 0.5, x + 0.5, 0.8, zRw + s * (rwW / 2) + 0.5, '#fff0cf', S.glow);
+    for (let x = -600; x <= 600; x += 30) for (const s of [-1, 1]) box(x - 0.8, 0, zRw + s * (rwW / 2) - 0.8, x + 0.8, 1.3, zRw + s * (rwW / 2) + 0.8, '#fff0cf', S.glow);
     for (let x = -585; x <= 585; x += 30) box(x - 0.4, 0, zRw - 0.4, x + 0.4, 0.25, zRw + 0.4, '#fff6e0', S.glow); for (let i = -6; i <= 6; i++) { box(-610, 0, zRw + i * 3 - 0.6, -608.6, 0.9, zRw + i * 3 + 0.6, '#3fe07a', S.glow); box(608.6, 0, zRw + i * 3 - 0.6, 610, 0.9, zRw + i * 3 + 0.6, '#ff4a38', S.glow); }
     // ההאנגרים ומגדל הפיקוח (מהפריסה), בניינים רחוקים מצפון
     if (L.tower) {
