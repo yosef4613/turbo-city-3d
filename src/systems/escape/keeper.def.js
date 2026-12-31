@@ -20,7 +20,12 @@ export default {
   photo: { place: 'keepernight', storey: 1, cam: { x: 1.9, y: 1.95, z: -1.5, fov: 68 }, look: { x: -1.4, y: 1.05, z: -7.4 },
     prep(W) { W.U.uLamp.value.setRGB(1.35, 1.0, 0.6); for (const Q of W.ST) for (const q of Q.props) if (/^(shell|jug|clockKey)/.test(q.p.id)) q.me.visible = false; } }, poster, // אור פנסים, ובלי לגלות את הצדפים
   modes: [{ id: 'easy', name: 'קל', text: 'כל הרמזים בחינם, והחידות קצרות יותר' }, { id: 'medium', name: 'בינוני', text: 'מומלץ. הרמז הראשון בכל שלב חינם' }, { id: 'hard', name: 'קשה', text: 'חידות ארוכות ופחות רמזים' }],
-  state(ctx, saved) { this.text = open(ctx) ? FULL : HINT; const k = keeper(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${NAMES[s.lv] || ''} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
+  state(ctx, saved) { this.text = open(ctx) ? FULL : HINT; const k = keeper(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${NAMES[s.lv] || ''} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL, n, of: TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
+  side: { // משימת צד, רק אחרי סוף הסיפור: זלמן בתוך המגדלור (rooms/lighthouse.js · keeper)
+    after: ['m30'], pay: 2500, who: { name: 'זלמן השומר', inside: 'lighthouse', person: 'keeper' },
+    lines: ['יש לילה אחד שאני לא שוכח. סערה, ברק, והאור כבה. ואני בכלל הייתי בים.', 'רוצה לראות איך זה היה? תדליק אותו במקומי. אני כבר יודע איך זה נגמר, אתה עוד לא.'],
+    back: 'הסערה עוד לא נגמרה. האור מחכה לך.', sms: 'אני במגדלור. יש לי סיפור על לילה אחד בלי אור. בוא כשיהיה לך זמן.',
+  },
   shut(ctx) {
     if (!open(ctx)) return 'ייפתח אחרי סוף הסיפור.';
     return gate(ctx);
