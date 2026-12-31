@@ -344,6 +344,12 @@ export function createHud(U) {
     clearTimeout(notifTimer);
     notifTimer = setTimeout(() => { notif.classList.remove('on'); if (S.notifQ.length && !S.toastLive.length && !S.toastQ.length) setTimeout(() => { if (S.notifQ.length) showNotif(...S.notifQ.shift()); }, 300); }, 4600);
   }
+  /** המשימה כבר התחילה: ההזמנה שלה ("לחץ G כדי לענות") יורדת מהמסך ומהתור. fits(טקסט) */
+  function dropNotif(fits) {
+    S.notifQ = S.notifQ.filter((q) => !fits(q[2] || ''));
+    const t = notif.querySelector('.txt');
+    if (notif.classList.contains('on') && t && fits(t.textContent)) notif.classList.remove('on');
+  }
   function setHandsfree(ch, name, secs) {
     if (!ch) { handsfree.classList.remove('on'); return; }
     notif.classList.remove('on');
@@ -564,7 +570,7 @@ export function createHud(U) {
 
   return {
     root, status, toast, setMoney, setWanted, setSearching, showObjective, hideObjective, setObjHint, setObjTime, setClock, showDistrict,
-    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, bannerOn, rankBanner, pumpRank, showNotif, setHandsfree, frame,
+    setRadio, setListening, setSong, setTicker, stationCard, pumpToasts, showBanner, hideBanner, bannerOn, rankBanner, pumpRank, showNotif, dropNotif, setHandsfree, frame,
     setSearch(a) { S.search = a; },
     setPrompt,
     get state() { return S; },

@@ -581,6 +581,10 @@ export function createScenes(host) {
     if (c.y < g + 0.45) c.y = g + 0.45;
     if (!S.st.open(c.x, c.z, 0.28)) return -50;
     if (carAt(c.x, c.z, c.y - 0.12, 0.2)) return -40;
+    for (const q of S.cars) if (q.vid === null && c.y < q.top) { // עמוד של המשימה צמוד לעדשה מכסה רבע תמונה
+      const dx = c.x - q.x, dz = c.z - q.z, u = Math.max(0, Math.abs(dx * q.c + dz * q.s) - q.hw), w = Math.max(0, Math.abs(-dx * q.s + dz * q.c) - q.hl);
+      if (Math.hypot(u, w) < 1.5) s -= 5;
+    }
     // קיר בין נקודת המבט למצלמה — מתקרבים עד שהקיר מאחורי המצלמה
     const t = rayClear(c.tx, c.ty, c.tz, c.x, c.y, c.z);
     if (t < 0.985 && kind !== 'prop') {
