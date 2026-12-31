@@ -2789,13 +2789,19 @@ function g6uniCar(h) {
     D.cbox(0, 0.455, zf + 0.05, 1.5, 0.05, 0.16, 0.012, M.alu); for (const s of G6S) D.cbox(s * 0.855, 0.49, zf + 0.065, 0.25, 0.05, 0.15, 0.012, M.alu, { rz: s * 0.32 });
     D.cbox(0, 0.565, zf - 0.012, 0.56, 0.13, 0.04, 0.012, M.black); for (const x of [-0.2, 0.2]) D.cyl(x, 0.565, zf - 0.042, 0.026, 0.026, 0.03, 'z', M.chrome, 8);
   } else { g6box(D, -0.98, 0.98, 0.47, 0.655, zf, zb, M.grey, 'n'); if (level === 1) { g6box(D, -0.98, 0.98, 0.88, 0.925, zf + 0.02, zb, M.grey, 'n'); g6box(D, -0.96, 0.96, 0.43, 0.48, zf - 0.03, zf + 0.1, M.alu, 'n'); for (const s of G6S) side(D, s, 0.94, 0.98, 0.65, 0.88, zf + 0.02, zb, M.grey, 'tbn'); } }
+  // ---- הקו שבין מכסה המנוע לשמשה: תעלת מגבים כהה, ושפה מורמת בקצה המכסה ----
+  if (level < 2) {
+    const X = 0.8, at = (d, x, o) => { const p = sf.T(d, x); return [p[0], p[1] + o, p[2]]; }, a = S.k0 - 0.085, b = S.k0 + 0.045, nu = full ? 10 : 4;
+    g6T.patch(D, (u, v) => at(g6mix(a, b, v), (u - 0.5) * 2 * X, full ? 0.006 : 0.016), nu, 1, 0, M.black, [0, 1, -0.3]);
+    if (full) for (const [y0, y1, n] of [[0.004, 0.026, [0, 0.2, -1]], [0.026, 0.024, [0, 1, 0]], [0.024, 0.006, [0, 0, 1]]]) g6T.patch(P, (u, v) => at(a - 0.014 + (n[1] === 1 ? v * 0.02 : n[2] > 0 ? 0.02 : 0), (u - 0.5) * 2 * X, g6mix(y0, y1, v)), nu, 1, 0, G6P, n);
+  }
   // ---- גשר האורות הכתום ----
   const yR = sf.topY(S.k1 + 0.3, 0.4) + 0.005, zl = z(S.k1 + 0.32);
   if (full) { D.cbox(0, yR + 0.035, zl, 1.42, 0.04, 0.2, 0.012, M.black); for (const s of G6S) D.cbox(s * 0.5, yR + 0.008, zl, 0.08, 0.04, 0.16, 0.01, M.black); D.cbox(0, yR + 0.09, zl, 0.3, 0.075, 0.17, 0.015, M.black); }
   for (const s of G6S) { const x = s * 0.435; if (full) { B.lights.cbox(x, yR + 0.1, zl, 0.54, 0.095, 0.19, 0.03, G6L.amb); } else g6box(B.lights, x - 0.27, x + 0.27, yR, yR + 0.14, zl - 0.09, zl + 0.09, G6L.amb, 'b'); glows.push({ p: [x, yR + 0.11, zl], n: [0, 1, 0], size: 0.55, g: g6LG.aux, col: '#ffa020', omni: true }); }
   // ---- מראות שחורות גדולות על הדלת, ומדרגות ----
   for (const s of G6S) {
-    const p = sf.S(1.42, 1.5, s), mx = s * (W / 2 + 0.13), mz = p[2] - 0.04, from = g6T.nowAt(B);
+    const p = sf.S(1.34, 1.5, s), mx = s * (W / 2 + 0.13), mz = p[2] - 0.04, from = g6T.nowAt(B);
     if (full) {
       for (const y of [1.52, 1.86]) D.sweep([[p[0] - s * 0.02, y - 0.02, p[2] + 0.02], [mx, y, mz]], 0.015, M.black, { seg: 6 });
       D.cbox(mx, 1.72, mz, 0.17, 0.34, 0.09, 0.03, M.black); g6q(D, [mx - 0.065, 1.58, mz + 0.047], [mx + 0.065, 1.58, mz + 0.047], [mx + 0.065, 1.86, mz + 0.047], [mx - 0.065, 1.86, mz + 0.047], [0, 0, 1], g6m('#a9b8c4', 0.55, 0.06));
