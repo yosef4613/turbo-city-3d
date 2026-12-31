@@ -258,8 +258,9 @@ if (ONLY.includes('fork')) {
     // קדימה אל נקודה (רק כדי להגיע לקו); ואז לאורך קו ישר (x, z, h) עד המרחק stop מהנקודה
     // מקשי ההגה לפי הסטייה פחות קצב הסיבוב (הגלגלים האחוריים מגיבים באיחור)
     let ph = 0; const turn = (e, n) => { const h = H.f().h, w = H.wrap(h - ph) / (n / 60); ph = h; return Math.abs(w) < 6 ? e - w * 0.3 : e; };
-    let still = 0, back = 0, side = 0; // נתקע (8 שנ' קדימה בלי לזוז; פחות מזה — לפעמים הוא מחליק לאורך המכשול ועובר) — אחורה בסיבוב, כל פעם לצד אחר, ומנסה שוב
-    H.go = (x, z, r = 0.8, sec = 70) => { still = back = 0; const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; if (back > 0) { back--; H.keys(side % 2 ? { down: 1, right: 1 } : { down: 1, left: 1 }); return false; } still = Math.abs(f.speed) < 0.05 ? still + 1 : 0; if (still > 240) { still = 0; back = 70; side++; } H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
+    H.go = (x, z, r = 0.8, sec = 40) => { const ok = H.until(() => { const f = H.f(), dx = x - f.x, dz = z - f.z, e = turn(H.wrap(Math.atan2(dx, -dz) - f.h), 2); if (Math.hypot(dx, dz) < r) return true; H.keys({ up: Math.abs(f.speed) < 2 || Math.abs(e) < 0.3, right: e > 0.05, left: e < -0.05 }); return false; }, sec, 2); return ok; };
+    // בין המשטחים (צפון) לסימונים (דרום) עומד מבנה, ‏x 1255–1270, ‏z 2702–2714: עוקפים אותו ממזרח. בלי זה הנהג נוסע אל הקיר, ועובר רק כשהוא מחליק עד הפינה
+    H.round = (z) => { if ((H.f().z > 2714) !== (z > 2714)) H.go(1277, 2718, 1.5); };
     // לאורך הקו; לא מיושרים כשכבר קרובים — חוזרים אחורה תוך כדי יישור ומנסים שוב, כמו נהג
     H.line = (x, z, h, stop_, sec = 90) => {
       const fx = Math.sin(h), fz = -Math.cos(h); let rev = false;
@@ -285,7 +286,7 @@ if (ONLY.includes('fork')) {
       if (!(await ev(() => !!(window.__S.act() && window.__S.s().next)))) break;
       const r = await ev(() => {
         const H = window.__S, q = H.s().next, fx = Math.sin(q.h), fz = -Math.cos(q.h);
-        const a = H.go(q.x - fx * 10, q.z - fz * 10), b = H.line(q.x, q.z, q.h, 1.86); H.st(6);
+        H.round(q.z); const a = H.go(q.x - fx * 10, q.z - fz * 10), b = H.line(q.x, q.z, q.h, 1.86); H.st(6);
         return { a, b, hint: H.s().hint };
       });
       if (round === 1 && i === 0) await shot('fork_2_in');
@@ -295,7 +296,7 @@ if (ONLY.includes('fork')) {
       const d = await ev(() => {
         const H = window.__S; H.back(3);
         const q = H.s().drop, h = q.h, fx = Math.sin(h), fz = -Math.cos(h);
-        const a = H.go(q.x - fx * 11, q.z - fz * 11, 1.2), b = H.line(q.x, q.z, h, 1.86); H.st(6);
+        H.round(q.z); const a = H.go(q.x - fx * 11, q.z - fz * 11, 1.2), b = H.line(q.x, q.z, h, 1.86); H.st(6);
         return { a, b, hint: H.s().hint };
       });
       if (round === 1 && i === 0) await shot('fork_4_drop');
