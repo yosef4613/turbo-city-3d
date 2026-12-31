@@ -12,17 +12,21 @@ const VAN = { cargovan: 1, longvan: 1, citivan: 1, turbo_bus: 1 };
 /** הכלי במקום q: הפריט ברשת החונים, ומרחוק (מעבר לטווח הציור שלו) צורה פשוטה באריח, שמוסתרת בתוך הדגם מקרוב */
 export function heavyCar(q, list, { env, rect, C, PM, ASPH, quadOut }) {
   const van = !!VAN[q.type] || q.type === 'workpickup', c = CARS[q.type]; if (!c) return; q.half = c.L / 2;
-  list.push({ lot: true, near: van ? 3.4 : 2.6, cut: van ? 9 : 5, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
+  list.push({ lot: true, near: van ? 3.4 : 3.2, cut: van ? 9 : 5, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
   if (!q.full) return;
   const f = Math.round(Math.sin(q.h)), g = env.geo(q.x, q.z, 'marks'), y = SITE.y, hex = col(q.hex), L = c.L / 2, W = c.W, H = c.H;
   const bx = (u0, u1, w, y0, y1, k, o) => g.box(q.x + (f * (u0 + u1)) / 2, y + y0, q.z, u1 - u0, w, y1 - y0, 0, k, PM, o), P = (u, w, h) => [q.x + f * u, y + h, q.z + f * w];
   rect(g, q.x - L - 0.1, q.x + L + 0.1, q.z - W / 2 - 0.08, q.z + W / 2 + 0.2, y + 0.008, C.under, ASPH);
   // תא משופע: a0/a1 — הקצוות למטה, b0/b1 — למעלה
   const cab = (a0, a1, b0, b1, y0, y1, w0, w1, side) => { const lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P((a0 + a1) / 2, 0, y0); for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; quadOut(g, lo[k], lo[n], up[n], up[k], k === 0 ? C.black : side, mid); } quadOut(g, up[0], up[1], up[2], up[3], hex, mid); };
+  // מהחתכים של הדגם (parked_data.js): מדבקת ברקוד על השמשה, או ניילון על המכסה
+  { const T = c.sec, n = q.lane * 5 + q.ord * 3, zAt = (h) => { for (let i = 0; i + 1 < T.length && T[i][0] < 0; i++) if (T[i][4] <= h && T[i + 1][4] > h) return T[i][0] + ((T[i + 1][0] - T[i][0]) * (h - T[i][4])) / (T[i + 1][4] - T[i][4]); return null; };
+    if (n % 7 < 3) { const h0 = H * 0.7, h1 = h0 + 0.24, za = zAt(h0), zb = zAt(h1); if (za != null && zb != null) { const s0 = q.ord % 2 ? 1 : -1, Q = (w0, w1, a, b, o, k) => { const u = (t) => -(za + (zb - za) * t) + o, y2 = (t) => h0 + (h1 - h0) * t + o * 0.6; g.quadAuto(P(u(a), s0 * w0, y2(a)), P(u(a), s0 * w1, y2(a)), P(u(b), s0 * w1, y2(b)), P(u(b), s0 * w0, y2(b)), k, PM); g.quadAuto(P(u(a), s0 * w0, y2(a)), P(u(b), s0 * w0, y2(b)), P(u(b), s0 * w1, y2(b)), P(u(a), s0 * w1, y2(a)), k, PM); }; Q(0.32, 0.66, 0, 1, 0.045, C.white); for (const w of [0.38, 0.46, 0.51, 0.58]) Q(w, w + 0.03, 0.35, 0.9, 0.055, C.black); } }
+    else if (van && n % 7 < 5) { const hood = T.filter((k) => k[0] < 0 && k[4] < H * 0.62); let prev = null; for (let i = 1; i < hood.length; i++) { const k = hood[i]; if (k[0] < -L + 0.3) continue; const w = Math.min(k[7], W / 2) * 0.7, r = [P(-k[0], -w, k[4] + 0.05), P(-k[0], w, k[4] + 0.05)]; if (prev) { g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); } prev = r; } } }
   if (/bus$/.test(q.type) && c.L > 9) { bx(-L + 0.25, L - 0.25, W - 0.3, 0.4, 1.08, hex, { noTop: true }); bx(-L + 0.3, L - 0.3, W - 0.28, 1.08, H - 0.3, C.black, { noTop: true }); bx(-L + 0.25, L - 0.4, W - 0.3, H - 0.3, H - 0.12, q.type === 'bus' ? WHITE : YEL); return; }
   if (VAN[q.type]) { const y1 = H * 0.5, win = q.type === 'turbo_bus' ? C.black : hex; bx(-L + 0.25, L - 0.3, W - 0.34, 0.35, y1, hex); cab(L - c.L * 0.17, -L + 0.3, L - c.L * 0.17 - 0.75, -L + 0.36, y1, H * 0.93, W * 0.41, W * 0.35, win); return; }
   if (q.type === 'workpickup') { bx(-L + 0.25, L - 0.25, W - 0.34, 0.35, H * 0.52, hex); cab(L * 0.42, -L * 0.18, L * 0.12, -L * 0.12, H * 0.52, H * 0.93, W * 0.4, W * 0.31, C.black); return; }
-  const semi = q.type === 'semi', lc = semi ? 2.5 : 1.75, hc = Math.min(H * 0.84, 2.6), zc = L - lc - 0.1; // הקבינה: גוף, פס שמשות וגג
+  const semi = q.type === 'semi', win = c.sec.filter((k) => k[3] - k[2] > 0.14 && k[4] > H * 0.6), back = win.length ? -win[win.length - 1][0] : L - 1.75, lc = Math.max(1.4, Math.min(3, L - back + (semi ? 1 : 0.1))), hc = Math.min(H * 0.84, 2.6), zc = L - lc - 0.1; // הקבינה: גוף, פס שמשות וגג
   bx(zc, L - 0.12, W - 0.34, 0.55, hc * 0.58, hex, { noTop: true }); bx(zc + 0.1, L - 0.62, W - 0.42, hc * 0.58, hc * 0.86, C.black, { noTop: true }); bx(zc, L - 0.95, W - 0.46, hc * 0.86, semi ? H * 0.88 : hc * 0.97, hex); // השמשה משופעת: למעלה נסוגים, שלא יבצבץ מהדגם
   if (q.type === 'truck') bx(-L + 0.1, zc - 0.35, W - 0.12, 1.02, H - 0.08, WHITE);
   else if (q.type === 'tanker') { bx(-L + 0.4, zc - 0.5, 1.5, 0.9, 2.78, WHITE); bx(-L + 0.4, zc - 0.5, 2.1, 1.25, 2.4, WHITE); }
@@ -49,7 +53,7 @@ export function buildImportHeavy({ env, board, rect, arrow, top, flat, lift, M, 
     g.cyl(e, Y - 0.05, z, 0.07, 0.07, 3.1, 6, C.steel, PM, { noTop: true }); g.box(e, Y + 3.0, z, 1.2, 0.08, 1.2, 0, C.navy, PM, { bottom: true }); plate(t, 1.1, 1.1, e, Y + 3.6, z - 0.05, Math.PI); plate(t, 1.1, 1.1, e, Y + 3.6, z + 0.05, 0); solid(e - 0.1, e + 0.1, z - 0.1, z + 0.1, 3, 'sign-' + b.id); }
   for (const x of [SPINE.x0 + 1.65, SPINE.x1 - 1.65]) line(x - 0.07, x + 0.07, S.z0 + 6, S.z1 - 1);
   for (let z = S.z0 + 8; z < S.z1 - 4; z += 8) line(SPINE.x - 0.08, SPINE.x + 0.08, z, z + 3.6, C.yellow);
-  for (let z = S.z0 + 22; z < S.z1 - 8; z += 34) { arrow(SPINE.x - 2.7, z, 1, 'z', my); arrow(SPINE.x + 2.7, z + 12, -1, 'z', my); }
+  for (const z of [2836, 2888, 2908, 2960, 2990]) { arrow(SPINE.x - 2.7, z, 1, 'z', my); arrow(SPINE.x + 2.7, z + 12, -1, 'z', my); }
 
   // ---------- הגדרות: מסביב, ובין מגרש למגרש ----------
   const xw = S.x0 + 0.15, xe = S.x1 + 0.15, zn = S.z0 + 0.15, zs = S.z1 - 0.15;
@@ -69,11 +73,11 @@ export function buildImportHeavy({ env, board, rect, arrow, top, flat, lift, M, 
   gantry(SPINE.x, LOTS[0].z1, 7, true, 'vans', 'buses'); gantry(SPINE.x, LOTS[1].z1, 7, true, 'trucks', 'vans'); gantry(GATE_TRUCK.x, zs, GATE_TRUCK.hw + 0.4, true, 'main', 'trucks');
   gantry(xe, GATE_BUS.z, GATE_BUS.hw + 0.3, false, 'buses', 'main', 7.6); gantry(xe, GATE_VAN.z, GATE_VAN.hw + 0.25, false, 'vans', 'main', 5);
   // שם המגרש צבוע על האספלט, למי שנכנס מצפון
-  for (const [L, z] of [[LOTS[0], S.z0 + 5.2], [LOTS[1], LOTS[0].z1 + 5], [LOTS[2], LOTS[1].z1 + 5]]) { const t = cell(640, 160, (c, W, H) => { c.fillStyle = '#4a4d50'; c.fillRect(0, 0, W, H); rtl(c, L.name.replace('יבוא ', ''), W / 2, H / 2 + 6, 124, '#e9ecea', 900, W - 30); }, 512); if (board && t) { const p = new THREE.PlaneGeometry(7.4, 1.85); p.rotateX(-Math.PI / 2); p.rotateY(Math.PI); board.add(t, p, SPINE.x, my + 0.004, z, 0, [0.02, 0.2]); } }
+  for (const [L, z] of [[LOTS[0], S.z0 + 5.2], [LOTS[1], LOTS[0].z1 + 5], [LOTS[2], LOTS[1].z1 + 5]]) { const t = cell(640, 160, (c, W, H) => { c.fillStyle = '#173f6b'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e9ecea'; c.lineWidth = 6; c.strokeRect(7, 7, W - 14, H - 14); rtl(c, L.name.replace('יבוא ', ''), W / 2, H / 2 + 6, 124, '#e9ecea', 900, W - 30); }, 512); if (board && t) { const p = new THREE.PlaneGeometry(7.4, 1.85); p.rotateX(-Math.PI / 2); p.rotateY(Math.PI); board.add(t, p, SPINE.x, my + 0.004, z, 0, [0.02, 0.2]); } }
   // השלט הגדול אל רחוב הרציף
   { const x = S.x0 - 0.35, z = 2905, g = env.geo(x, z, 'walls'), t = cell(1024, 256, (c, W, H) => { c.fillStyle = '#173f6b'; c.fillRect(0, 0, W, H); c.fillStyle = '#f0b818'; c.fillRect(0, H - 14, W, 14); rtl(c, 'מגרש היבוא', W / 2, 78, 118, '#ffffff', 900, W - 50); rtl(c, 'מסחריות · משאיות · אוטובוסים', W / 2, 182, 70, '#ffd24a', 700, W - 50); }, 1024);
-    for (const e of [-3.8, 3.8]) { g.box(x, Y - 0.3, z + e, 0.24, 0.24, 5.6, 0, C.navy, PM); solid(x - 0.15, x + 0.15, z + e - 0.15, z + e + 0.15, 4, 'hboard' + e); } g.box(x, Y + 2.9, z, 0.16, 10.2, 2.7, 0, C.navy, PM, { bottom: true }); plate(t, 10, 2.5, x - 0.1, Y + 4.25, z, -Math.PI / 2); plate(t, 10, 2.5, x + 0.1, Y + 4.25, z, Math.PI / 2);
-    for (const e of [-3, 0, 3]) g.box(x - 0.5, Y + 5.66, z + e, 0.5, 0.9, 0.09, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM }); }
+    for (const e of [-3.8, 3.8]) { g.box(x, Y - 0.3, z + e, 0.24, 0.24, 4.95, 0, C.navy, PM); solid(x - 0.15, x + 0.15, z + e - 0.15, z + e + 0.15, 4, 'hboard' + e); } g.box(x, Y + 4.6, z, 0.16, 10.2, 2.7, 0, C.navy, PM, { bottom: true }); plate(t, 10, 2.5, x - 0.1, Y + 5.95, z, -Math.PI / 2); plate(t, 10, 2.5, x + 0.1, Y + 5.95, z, Math.PI / 2);
+    for (const e of [-3, 0, 3]) g.box(x - 0.5, Y + 7.36, z + e, 0.5, 0.9, 0.09, 0, C.cool, LAMP, { bottom: true, topCol: C.dark, topPar: PM }); }
 
   // ---------- ביתן קטן לכל מגרש ----------
   for (const [x, z, id] of [[1355, 2865.9, 'buses'], [1355, 2939.4, 'vans'], [1355.6, 2981.1, 'trucks']]) { const g = env.geo(x, z, 'walls'), w = 3, d = 2.2;

@@ -138,7 +138,8 @@ export const POSTS = [
   ['cars', 1351, 2864.2, W, [1350.5, 1351.6, 2862.8, 2867]], ['cars', 1351, 2938.2, W, [1350.5, 1351.6, 2934.5, 2940]], ['cars', 1351, 2980.2, W, [1350.5, 1351.6, 2977.6, 2983.6]],
 ];
 /** מסלולי ההולכים: הלוך ושוב על קו ישר ובטוח [x, z0, z1, מהירות, עוצר כל כמה מטרים (0 — לא)] */
-export const WALKS = [['walk', 1198, 2592, 2799, 1.25, 0], ['walk', 1233.1, 2807, 2962, 1.2, 0], ['survey', 1250.5, 2606, 2681, 0.95, 17]];
+export const WALKS = [['walk', 1198, 2592, 2799, 1.25, 0], ['walk', 1233.1, 2807, 2962, 1.2, 0], ['survey', 1250.5, 2606, 2681, 0.95, 17],
+  ['survey', 1339.4, 2946, 3010, 0.9, 9], ['survey', 1350.5, 2874, 2918, 0.9, 7.2]]; // בודקים עם לוח רשימות לאורך שורות המשאיות והמסחריות (r9-import-heavy)
 function createMen(sim) {
   const men = [];
   const add = (role, x, z, yaw, box) => { const m = { role, x, z, hx: x, hz: z, yaw, yaw0: yaw, box, ox: 0, oz: 0, pose: 0, amp: 0, ph: 0, clip: role === 'survey' || role === 'cars', k: men.length, w: 0, dir: 1, halt: 0, c: null }; men.push(m); return m; };

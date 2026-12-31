@@ -8,6 +8,7 @@ import { makeRoute, at } from './plan.js';
 import { mk } from './mesh.js';
 import { spinWheel } from './trailer_mesh.js';
 import { CARS } from '../city/street/parked_data.js';
+import { NO_PLATE } from '../../shared/importheavy.js';
 import { createSale } from './import_sale.js';
 
 const NEAR = 330, V_MAX = 6.4, ACC = 1.6, BRAKE = 3.2, FIRST = 9, GAP = [65, 110], LEN = 4.8;
@@ -40,7 +41,7 @@ export function createImports({ ctx, sim, road, roadAt, crossClear }) {
     const H = L.filter((o) => o.lot), T = H.length && (H.length === L.length || rng() < 0.35) ? H : L.filter(main); // כל רכב שלישי — ואן או משאית קטנה
     const q = T[Math.floor(rng() * T.length)], R = makeRoute(arrivePath(q), 5); held.add(q);
     S.car = { q, R, s: 0, v: 0, item: YARD.movers.get(q.type) }; S.n++;
-    const c = new THREE.Color(q.hex); YARD.set.setTint(S.car.item, c.r, c.g, c.b); pose(S.car); YARD.set.setOff(S.car.item, false);
+    const c = new THREE.Color(q.hex); YARD.set.setTint(S.car.item, c.r, c.g, c.b + NO_PLATE * 2); pose(S.car); YARD.set.setOff(S.car.item, false);
   }
   function pose(c) {
     at(c.R, c.s, P); at(c.R, Math.max(0, c.s - 1.4), Q); const bx = Q.x, bz = Q.z; at(c.R, Math.min(c.R.L, c.s + 1.4), Q);

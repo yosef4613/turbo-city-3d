@@ -6,7 +6,7 @@ import { K } from '../materials.js';
 import { mkInfo } from '../../vehicles/specs.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0], g3 = (v) => [v, v, v], GL = [0.010, 0.013, 0.017], W1 = g3(1);
-const RUB = g3(0.014), HUB = g3(0.34), FR = g3(0.03), DARK = g3(0.016), HEAD = g3(0.72), TAIL = col('#A3130F'), WHITE = col('#eceeed'), GREY = col('#a9afb3'), NAVY = col('#1b3a66'), AMB = col('#e7a21a'), PLATE = col('#F2C21B'), WOOD = col('#b98f58'), YEL = col('#f5b700');
+const RUB = g3(0.014), HUB = g3(0.34), FR = g3(0.03), DARK = g3(0.016), HEAD = g3(0.72), TAIL = col('#A3130F'), WHITE = col('#eceeed'), GREY = col('#a9afb3'), NAVY = col('#1b3a66'), AMB = col('#e7a21a'), WOOD = col('#b98f58'), YEL = col('#f5b700');
 
 /** b — Fb · c — CARS[type] · S — החתכים הנקיים (parked_kinds.js sections) */
 /** cell(name) — [u0, v0, u1, v1] של כיתוב באטלס התפאורה */
@@ -18,6 +18,7 @@ export function heavyFar(b, type, c, S, cell) {
   // כיתוב על שתי הדפנות (נקרא מימין לשמאל לשני הכיוונים)
   const logo = (name, x, zc, y0, w, h) => { const q = cell(name); for (const s of [1, -1]) b.q([s * x, y0, zc + (s * w) / 2], [s * x, y0, zc - (s * w) / 2], [s * x, y0 + h, zc - (s * w) / 2], [s * x, y0 + h, zc + (s * w) / 2], [s, 0, 0], W1, q, PL); };
   const end = (e, z, x, y0, y1, k, par = PL, x0 = -x) => b.q([x0, y0, z], [x, y0, z], [x, y1, z], [x0, y1, z], [0, 0, e], k, null, par);
+  const plate = (e, z, y0, y1) => b.q([-e * 0.27, y0, z], [e * 0.27, y0, z], [e * 0.27, y1, z], [-e * 0.27, y1, z], [0, 0, e], W1, cell('plate'), PL, [[77, 0], [77, 0], [77, 0], [77, 0]]); // 77 — PLF: המספר של המופע, או מסגרת ריקה ברכב יבוא
   const wheel = (z) => { for (const s of [1, -1]) { const r = I.r, X = s * (W2 + 0.012), Q = (R, x, k) => { const a = R * 0.414, q = (y0, w0, y1, w1) => b.q([x, r + y0, z - w0], [x, r + y0, z + w0], [x, r + y1, z + w1], [x, r + y1, z - w1], [s, 0, 0], k); q(-R, a, -a, R); q(-a, R, a, R); q(a, R, R, a); }; Q(r, X, RUB); Q(r * 0.56, X + s * 0.012, HUB); } };
   const zf = c.wh[0][2], zr = c.wh[2][2], tan = I.tandem || (I.spec && I.spec.tandem) || 0; wheel(zf); if (tan) { wheel(zr - tan / 2); wheel(zr + tan / 2); } else wheel(zr);
   b.q([-W2, 0.025, -L2 + 0.1], [W2, 0.025, -L2 + 0.1], [W2, 0.025, L2 - 0.1], [-W2, 0.025, L2 - 0.1], [0, 1, 0], g3(0.012)); // צל מגע
@@ -33,7 +34,7 @@ export function heavyFar(b, type, c, S, cell) {
     for (const s of [1, -1]) b.q([s * W2, y0, zs], [s * (W2 - 0.1), y0, zF], [s * (W2 - 0.1), yt - 0.2, zF + 0.12], [s * W2, yt, zs], [s, 0, -0.5], GL, null, GLASS);
     end(-1, zF, W2 - 0.1, y0, 0.98, W1, PAINT); b.q([-W2 + 0.1, 0.98, zF], [W2 - 0.1, 0.98, zF], [W2 - 0.1, yt - 0.2, zF + 0.12], [-W2 + 0.1, yt - 0.2, zF + 0.12], [0, 0, -1], GL, null, GLASS); b.q([-W2 + 0.1, yt - 0.2, zF + 0.12], [W2 - 0.1, yt - 0.2, zF + 0.12], [W2, yt, zs], [-W2, yt, zs], [0, 0.6, -0.6], rk, null, rp);
     for (const s of [1, -1]) { end(-1, zF - 0.015, s > 0 ? W2 - 0.14 : -W2 + 0.56, 0.6, 0.82, HEAD, PL, s > 0 ? W2 - 0.56 : -W2 + 0.14); end(1, zB - 0.085, s > 0 ? W2 - 0.08 : -W2 + 0.34, 0.85, 1.25, TAIL, PL, s > 0 ? W2 - 0.34 : -W2 + 0.08); }
-    end(-1, zF - 0.015, 0.27, 0.46, 0.58, PLATE); end(1, zB - 0.1, W2, y0, yb, W1, PAINT); end(1, zB - 0.1, W2, yb, yt, turbo ? DARK : WHITE); end(1, zB - 0.085, 0.27, 0.6, 0.72, PLATE);
+    plate(-1, zF - 0.015, 0.46, 0.58); end(1, zB - 0.1, W2, y0, yb, W1, PAINT); end(1, zB - 0.1, W2, yb, yt, turbo ? DARK : WHITE); plate(1, zB - 0.085, 0.6, 0.72);
     return;
   }
   // ---------- הקבינה: מהחתכים, עד סוף החלון ----------
@@ -45,7 +46,7 @@ export function heavyFar(b, type, c, S, cell) {
     const lo = Math.min(p.t, q.t), hi = Math.max(p.t, q.t), sl = (q.t - p.t) / Math.max(0.05, q.z - p.z), ws = sl > 0.7 && lo > 1.4 && lo < 2.55; void hi;
     b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), ws ? [0, 0.3, -1] : [0, 1, -Math.max(0, sl)], ws ? GL : W1, null, ws ? GLASS : PAINT);
   }
-  const f = C[0], bk = C[C.length - 1]; end(-1, f.z, f.x0, f.b, f.t, W1, PAINT); end(-1, f.z - 0.012, f.x0, f.b, f.b + 0.3, DARK); end(1, bk.z, bk.x0, bk.b, bk.t, W1, PAINT); for (const s of [1, -1]) end(-1, f.z - 0.02, s > 0 ? f.x0 - 0.05 : -f.x0 + 0.42, 0.78, 0.98, HEAD, PL, s > 0 ? f.x0 - 0.42 : -f.x0 + 0.05); end(-1, f.z - 0.02, 0.27, 0.42, 0.54, PLATE);
+  const f = C[0], bk = C[C.length - 1]; end(-1, f.z, f.x0, f.b, f.t, W1, PAINT); end(-1, f.z - 0.012, f.x0, f.b, f.b + 0.3, DARK); end(1, bk.z, bk.x0, bk.b, bk.t, W1, PAINT); for (const s of [1, -1]) end(-1, f.z - 0.02, s > 0 ? f.x0 - 0.05 : -f.x0 + 0.42, 0.78, 0.98, HEAD, PL, s > 0 ? f.x0 - 0.42 : -f.x0 + 0.05); plate(-1, f.z - 0.02, 0.42, 0.54);
   // ---------- מה שמאחורי הקבינה ----------
   const z0 = bk.z + 0.12, z1 = L2 - 0.03, zm = (z0 + z1) / 2, len = z1 - z0, tail = (y, z = z1) => { for (const s of [1, -1]) end(1, z + 0.015, s > 0 ? W2 - 0.12 : -W2 + 0.48, y, y + 0.16, TAIL, PL, s > 0 ? W2 - 0.48 : -W2 + 0.12); };
   const frame = (y) => { box(0, 0.55, zm, 1.1, y - 0.55, len, FR, 'blrt'); }, slab = (y, h, k, top) => box(0, y, zm, c.W, h, len, k, 'fblrt', { top });

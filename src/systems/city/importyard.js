@@ -123,7 +123,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
   for (const q of YARD.slots) {
     if (q.lot) { heavyCar(q, list, { env, rect, C, PM, ASPH, quadOut }); continue; }
-    list.push({ lot: true, near: q.block ? 6 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    list.push({ lot: true, near: q.block ? 4.5 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
@@ -141,7 +141,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
     }
     // הפלסטיק המגן: יריעה לבנה על מכסה המנוע, לפי הגובה של הדגם, ורצועה על הדלתות
     const hood = S.filter((k) => k[4] < c.H * 0.86 && k[0] < 0), n = hood.length; let prev = null;
-    for (let i = 1; i < n; i++) { const k = hood[i], w = Math.min(k[5], c.W / 2) * 0.84, r = [P(-k[0], -w, k[4] + 0.03), P(-k[0], w, k[4] + 0.03)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
+    for (let i = 1; i < n; i++) { const k = hood[i]; if (k[0] < -c.L / 2 + 0.5) continue; /* מאחורי הפנסים */ const w = Math.min(k[5], c.W / 2) * 0.66, r = [P(-k[0], -w, k[4] + 0.04), P(-k[0], w, k[4] + 0.04)]; if (prev) g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); if (prev) g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); prev = r; }
   }
   // המוביל שעומד ליד גוש ההעמסה, עמוס
   { const x = 1402.6, z = 3062.6, c = CARS.carrier; list.push({ lot: true, type: 'carrier', hex: '#1f5fa8', x, y, z, h: Math.PI / 2 }); solid(x - c.L / 2, x + c.L / 2, z - c.W / 2, z + c.W / 2, 3.4, 'carrier'); }
