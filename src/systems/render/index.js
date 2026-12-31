@@ -1344,8 +1344,10 @@ export default function createRender() {
       wx.step(dt);
       if (seaLast !== ctx.clock.day) { // החלפת עונה (בחצות): הודעה בטלפון, ברדיו ובחדשות. בטעינה ובקפיצה בזמן — בלי הודעה
         const was = seaLast, q = seasonAt(ctx.clock.day, 12); seaLast = ctx.clock.day;
-        if (was != null && ctx.clock.day - was > 0 && ctx.clock.day - was <= 2) { const p = seasonAt(was, 12); if (p.id !== q.id) ctx.emit('season:changed', { id: q.id, name: q.name, prev: p.id }); }
+        if (was != null && ctx.clock.day - was > 0 && ctx.clock.day - was <= 2) { const p = seasonAt(was, 12); if (p.id !== q.id) { if (wx.S.hold > 0) wx.S.seaWait = wx.S.seaWait || p.id; else ctx.emit('season:changed', { id: q.id, name: q.name, prev: p.id }); } }
       }
+      // השלג של הסיפור יורד (פרק 8): "מתחיל הקיץ" מחכה עד שהוא נגמר
+      if (wx.S.seaWait && !(wx.S.hold > 0)) { const q = seasonAt(ctx.clock.day, 12), prev = wx.S.seaWait; wx.S.seaWait = null; if (q.id !== prev) ctx.emit('season:changed', { id: q.id, name: q.name, prev }); }
       // רק כשיש ממה (כביש רטוב, או קשת שדועכת): lightAt בונה את כל טבלת האור מחדש בכל צעד
       if (rainbow > 0 || wx.S.wet > 0.02) { const t = rainbowTarget(wx.S, lightAt(ctx.clock.tod).sun.elevDeg); rainbow += (t - rainbow) * Math.min(1, dt / 3); if (rainbow < 0.003 && t < 0.003) rainbow = 0; } // תצוגה בלבד
       if (autoWeather) {

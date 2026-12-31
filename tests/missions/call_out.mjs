@@ -12,9 +12,12 @@ const LIST = [];
 for (const c of readJson('data/story/chapters.json').chapters) for (const m of readJson(c.file).missions) m.steps.forEach((s, i) => {
   for (const g of [].concat(s.beats || [], s.say || [])) if (g && g.kind === 'call' && /^(drive_to|pickup|deliver|follow|tow)/.test(s.type) && (g.lines || []).length >= 2 && !LIST.some((x) => x.id === m.id)) LIST.push({ id: m.id, i, ids: g.lines.map((l) => l.id) });
 });
-const CASES = (only.length ? LIST.filter((x) => only.includes(x.id)) : LIST.slice(0, 4));
+// הבדיקה מקשיבה לקול (audio:voice-start). שורה שעוד לא הוקלטה מופיעה בכתב בלבד, ולכן שיחה כזאת תיבדק כשתוקלט (m31 והלאה)
+const REC = readJson('data/voices/index.json'), recorded = (x) => x.ids.every((id) => REC[id]), MUTE = LIST.filter((x) => !recorded(x)).map((x) => x.id);
+const CASES = (only.length ? LIST.filter((x) => only.includes(x.id)) : LIST).filter(recorded).slice(0, only.length ? 99 : 4);
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 console.log('שיחות נסיעה בסיפור: ' + LIST.map((x) => `${x.id}.${x.i}(${x.ids.length})`).join(' '));
+if (MUTE.length) console.log('עוד לא הוקלטו, לא נבדקות: ' + MUTE.join(' '));
 const h = await openB({ dist: opt('dist', 'dist'), fast: false }); // משפטים באורך האמיתי שלהם
 try {
   for (const c of CASES) {
