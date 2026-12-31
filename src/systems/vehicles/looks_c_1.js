@@ -79,53 +79,6 @@ const rearParts = (h) => {
 };
 
 // ---- "שביט": קופה קטנה ורכה עם מנוע באמצע: ארבעה פנסים עגולים, רכס ושתי שקערוריות במכסה, שמשה אחורית עוטפת ----
-const comet = {
-  t: { doors: [[1.8, 3.1, 0.16, 1.1]] },
-  d: { L: 4.42, W: 1.84, H: 1.144, wb: 2.56, of: 0.9, hood: 1.2, ws: 0.74, roof: 0.76, rw: 0.92, nose: 0.58, belt: 0.79, tail: 0.76, gc: 0.1, wd: 0.66 },
-  ds: { frunk: { w: [0.3, 0.46] },
-    tumble: 0.26, fl: 1.8, feat: ['centerExhaust'], rim: 'c1sun', hl: 'round', tl: 'line', noHead: 1, noTail: 1, lid: 1, qwin: 0,
-    nu: {
-      top: [[0, 0.47], [0.2, 0.585], [0.5, 0.665], [0.92, 0.712], [1.2, 0.775, 1], [1.58, 0.965], [1.94, 1.105], [2.2, 1.142], [2.7, 1.105], [3.15, 1.01], [3.62, 0.885], [4.05, 0.795], [4.42, 0.73]],
-      sh: [[0, 0.46], [0.2, 0.575], [0.5, 0.67], [0.92, 0.705], [1.2, 0.74], [1.9, 0.77], [2.6, 0.795], [3.1, 0.82], [3.55, 0.795], [4.05, 0.725], [4.42, 0.66]],
-      wid: [[0, 0.96], [0.92, 0.985], [1.6, 0.945], [2.5, 0.945], [3.48, 1], [4.42, 0.965]],
-      fr: [[0, 0.1], [0.2, 0.025], [0.42, 0], [0.65, 0.035], [0.85, 0.1], [1, 0.19]], bk: [[0, 0.14], [0.3, 0.03], [0.48, 0], [0.7, 0.03], [0.86, 0.07], [1, 0.15]],
-      zf: 0.66, pf: 2.35, zr: 0.56, pr: 2.5, liftF: 0.02, liftR: 0.12, tuck: 0.09, waist: 0.045, side: { lo: [0.26, 0.4], hi: [0.74, 0.8], a: 0.055, haunch: 0.08 }, rC: 0.09, crown: [0.01, 0.022, 0.03], lipL: 0.3,
-      bow: 0.2, bowR: 0.17, stx: [2.24], less: [8, 5, 1], sill: 0.09,
-    },
-    face: { g: { w: 0.25, y: [0.1, 0.38], pts: [[0, 0.88], [0.5, 1], [1, 0.9]], frame: 'none', fill: 'bars', bar: 'satin', n: 2, logo: 0 }, duct: { c: [[0.33, 0.14], [0.43, 0.18], [0.35, 0.4], [0.45, 0.46]] }, plate: 0.32 }, back: { bar: 'none', low: 0.2 }, lamp: { hc: [0.66], hy: 0.6, hr: 0.09, pr: 0.43 },
-  },
-};
-const cometParts = (h) => {
-  const { put, F, R, T, SD, lod, LP, S } = h;
-  for (const sx of S2) {
-    const p = F(sx * 0.665, 0.565), q = F(sx * 0.4, 0.545);
-    podLamp(h, sx, [0.665, 0.57, p[2] - 0.016], [0.16, 0.42, -1], 0.092, { ring: 1, pod: lod ? 0 : 1, seg: 16 });
-    podLamp(h, sx, [0.4, 0.548, q[2] - 0.014], [0.06, 0.42, -1], 0.06, { ring: 1, pod: 0, ind: 0, seg: 12 });
-  }
-  plate1(h, 0.254);
-  // רכס לאורך מכסה המנוע, בין שתי השקערוריות
-  if (lod < 2) put('paint', (u, v) => { const d = lp(0.3, 1.17, u), w = lp(0.05, 0.15, u), k = (v - 0.5) * 2, a = Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.02)), p = T(d, k * w); return [p[0], p[1] + 0.003 + 0.045 * Math.pow(Math.max(0, a), 0.6) * Math.pow(1 - k * k, 1.2), p[2]]; }, lod ? 4 : 7, lod ? 2 : 4, 0, h.UP);
-  // קו החלונות נגמר בחוד שחור מאחורי הדלת
-  if (lod < 2) for (const sx of S2) put('gloss', (u, v) => { const d = lp(lod ? 2.58 : 2.622, 3.04, u), P = S.section(d).pts; return SD(d, lp(lp(P[11][1] + 0.006, 0.862, u), lp(P[16][1] - 0.004, 0.872, Math.pow(u, 0.85)), v), sx); }, lod ? 2 : 5, 1, 0.005, [sx, 0, 0]);
-  if (!lod) for (const sx of S2) onDoor(h, sx, () => put('gloss', (u, v) => { const d = lp(2.585, 2.618, u), P = S.section(d).pts; return SD(d, lp(P[11][1], P[15][1] + 0.004, v), sx); }, 1, 2, 0.005, [sx, 0, 0]));
-  // אחור: שני פנסים דקים ואופקיים
-  const x1 = LP.wAtR(0.68) * (lod ? 0.88 : 0.94), B = [[0.36, 0.67], [0.6, 0.659], [x1, 0.664]], Tt = [[0.36, 0.692], [0.6, 0.692], [x1, 0.704]];
-  for (const sx of S2) {
-    if (lod) { put('tail', span(R, sx, B, Tt), lod > 1 ? 1 : 3, 1, 0.028, h.RW); continue; }
-    put('gloss', span(R, sx, B.map(([x, y], i) => [x + (i - 1) * 0.012, y - 0.01]), Tt.map(([x, y], i) => [x + (i - 1) * 0.012, y + 0.01])), 8, 1, 0.004, h.RW);
-    put('tailLed', span(R, sx, B, Tt), 8, 1, 0.009, h.RW);
-    put(sx < 0 ? 'indL' : 'indR', q4(R, sx, [[0.62, 0.632], [x1 * 0.97, 0.634], [0.62, 0.641], [x1 * 0.97, 0.643]]), 3, 1, 0.006, h.RW);
-    put('rev', q4(R, sx, [[0.46, 0.637], [0.58, 0.633], [0.46, 0.648], [0.58, 0.643]]), 2, 1, 0.006, h.RW);
-    const p = R(sx * 0.62, 0.68); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
-  }
-  if (lod) return;
-  // מפלט אליפטי אחד באמצע (מכסה את הצינורות), וסנפירים דקים בחלק הכהה
-  const yb = S.section(Math.max(h.L - 0.12, S.dB + (h.L - S.dB) * 0.7)).yb, ey = Math.max(S.gc + 0.11, yb + 0.075), ez = R(0.05, ey + 0.05)[2] + 0.05, E = (kx, ky, t, dz) => [Math.cos(t * Math.PI * 2) * kx, ey + Math.sin(t * Math.PI * 2) * ky, ez + dz];
-  put('chrome', (u, v) => E(lp(0.13, 0.144, v), lp(0.036, 0.049, v), u, 0), 16, 1, 0, h.RW);
-  put('black', (u, v) => E(0.131 * v + 0.001, 0.037 * v + 0.001, u, -0.008), 16, 1, 0, h.RW);
-  for (let k = 0; k < 4; k++) put('chrome', (u, v) => E(0.144, 0.049, (k + u) / 4, -v * 0.12), 4, 1, 0, [k === 0 || k === 3 ? 1 : -1, k < 2 ? 1 : -1, 0]);
-  for (const x of [-0.42, -0.26, 0.26, 0.42]) { const p = R(x, yb + 0.1); h.box('trim', x, yb + 0.085, p[2] - 0.045, 0.012, 0.13, 0.13); }
-};
 
 // ---- רודסטר: מכסה ארוך, זנב קצר וקטוע, מסגרת שמשה שחורה, שני גבנונים מאחורי המושבים, ופנס אחורי לכל הרוחב שנגמר בחצים ----
 const roadster = {
@@ -176,9 +129,9 @@ const roadParts = (h) => {
   put('tailLed', (u, v) => [(u - 0.5) * 0.13, ey - 0.012 + v * 0.032, ez + 0.057], 1, 1, 0, h.RW);
   for (const x of [-0.36, 0.36]) h.box('trim', x, yb + 0.09, R(x, yb + 0.1)[2] - 0.045, 0.012, 0.13, 0.13);
 };
-export const LOOKS = { rearsport, comet, roadster };
+export const LOOKS = { rearsport, roadster };
 export const NEW = {};
-export const PARTS = { rearsport: rearParts, comet: cometParts, roadster: roadParts };
+export const PARTS = { rearsport: rearParts, roadster: roadParts };
 export const RIMS = (M, FIN) => ({
   c1ten: { ar: 0.74, lip: 0.88, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.05, wL: 0.078, dep: 0.26, th: 0.034, st: 2, pw: 1.4 }, face: FIN.gun, side: FIN.gunD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.84, lugs: 5, hub: 0.26 }, // עשרה חישורים דקים
   c1twin: { ar: 0.75, lip: 0.89, tyre: 'sport', sp: { n: 5, kind: 'twin', wH: 0.06, wL: 0.066, gap: 0.13, dep: 0.24, th: 0.036, st: 2, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 }, // חמישה זוגות
