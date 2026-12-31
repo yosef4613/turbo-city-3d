@@ -80,17 +80,15 @@ export function buildExpo({ world, env }) {
   });
   const [sx, sz] = P(20.2, 0);
   board.add(cell, new THREE.PlaneGeometry(30, 5.9), sx, y0 + 10.6, sz, Math.atan2(ox, oz), [0.15, 1.0]);
-  // רכבים מוצגים על במות עגולות (צורה פשוטה: גוף, תא, גלגלים)
+  // רכבים מוצגים על במות עגולות — הדגמים האמיתיים (street/yard_cars.js)
   const CAR = ['#C8312B', '#F5B700', '#1F5FD1', '#F2F2EE', '#1E1E24', '#1F7A5A'];
-  const car = (x, z, a, c) => {
+  const TYPE = ['sport', 'gt', 'luxury', 'evsport', 'flagship', 'luxsuv']; env.realCars = env.realCars || [];
+  const car = (x, z, a, c, t) => {
     g.cyl(x, y0, z, 3.4, 3.4, 0.45, 20, col('#E4E1DA'), [K.STONE, 0, 3, 0], { topCol: col('#3A3F44') });
     g.cyl(x, y0 + 0.3, z, 3.45, 3.45, 0.12, 20, col('#D6E8FF'), [K.LAMP, 0, 3, 0], { noTop: true });
-    const yb = y0 + 0.45, ca = Math.cos(a), sa = Math.sin(a);
-    g.box(x, yb + 0.35, z, 4.5, 1.85, 0.7, a, col(c), [K.PLAIN, 0, 3, 0]);
-    g.box(x - ca * 0.3, yb + 1.05, z - sa * 0.3, 2.3, 1.6, 0.6, a, col('#22303A'), [K.GLASS, 0, 3, 0], { topCol: col(c) });
-    for (const u of [-1.45, 1.45]) for (const v of [-0.85, 0.85]) g.box(x + ca * u - sa * v, yb, z + sa * u + ca * v, 0.75, 0.3, 0.75, a, col('#151719'), [K.PLAIN, 0, 3, 0]);
+    env.realCars.push({ x, z, heading: a + Math.PI / 2, type: t, color: c, y: y0 + 0.47, flat: true });
   };
-  [[26, -32], [26, -20], [26, 20], [26, 32], [2, -32], [2, 32]].forEach(([u, v], i) => { const [x, z] = P(u, v); car(x, z, ang + 0.6 * (i % 2 ? 1 : -1), CAR[i]); });
+  [[26, -32], [26, -20], [26, 20], [26, 32], [2, -32], [2, 32]].forEach(([u, v], i) => { const [x, z] = P(u, v); car(x, z, ang + 0.6 * (i % 2 ? 1 : -1), CAR[i], TYPE[i]); });
   // דגלי היצרנים (בדויים) לאורך הרחבה
   MAKERS.forEach(([name, bg, fg], i) => {
     const flag = board.cell(256, 384, (x2, w, h) => {

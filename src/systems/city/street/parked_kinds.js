@@ -124,8 +124,17 @@ function car(b, type, near, wheels = false) {
 // הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
 export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
+// פס האורות שעל הגג (ניידת, אמבולנס, גרר, כבאית): בדגם הנוסע הוא רק ברמה הקרובה ביותר (vehicles/trim.js, beacon) — אותו מקום ואותן מידות
+export function beacon(b, info, S) {
+  const feat = info.ds.feat || [], amber = feat.includes('beaconAmber');
+  if (!S || (!amber && !feat.includes('beacon'))) return;
+  const amb = (info.base || info.id) === 'ambulance' || info.id === 'turbo_ambulance', d = info.kind === 'car' && !amb ? S.k1 + 0.22 : Math.max(S.k1 + 0.15, 0.4), y = S.ytop(d) + 0.012, z = d - S.L / 2, w = Math.min(info.w * 0.72, 1.3);
+  b.box(0, y, z, w + 0.04, 0.04, 0.24, DARK, 'fblrt');
+  for (const s of [-1, 1]) b.box(s * w * 0.25, y + 0.04, z, w * 0.46, 0.1, 0.2, col(amber ? '#ff9a1a' : s < 0 ? '#e0201a' : '#1f55e0'), 'fblrt');
+}
 // מה שבדגם המלא הוא שיידר או פרט קטן: פסי הצי, פסי הספורט, שלט המונית, לוחיות וגריל (ברמה הבינונית), חריצי דלתות וידיות. גם לרכבים שבתוך המוסך (growth/interior/cars.js)
 export function trim(b, type, info, G, hi) {
+  beacon(b, info, G.S);
   const c = CARS[type], L2 = c.L / 2, turbo = type.startsWith('turbo'), white = [1, 1, 1];
   if (turbo && G.S) for (const B of liveryBands(G.S, info)) { // פסי הצי: רצועות על הדופן, בחתכים של הגוף
     if (B.mode || B.y0 < c.sec[0][1] + 0.05) continue; // הפס שבתחתית: שם הדופן כבר נוטה פנימה, והרצועה בלטה כמו קופסה שחורה

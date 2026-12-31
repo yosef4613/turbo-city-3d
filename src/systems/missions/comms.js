@@ -171,7 +171,7 @@ export function createComms(env) {
     } else if (silentLine) {
       // שורת סיפור שעוד לא הוקלטה: כתובית לזמן קריאה. בשיחת טלפון — גם כרטיס השיחה
       const ms = Math.round(left * 1000);
-      env.api('ui').subtitle(shown, line.text, ms);
+      env.api('ui').subtitle(shown, line.text, ms, (/בטלפון|בקשר|בשידור|ברדיו|ברמקול/.exec(line.note || '') || [])[0]);
       if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name, ring: false });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
     } else {

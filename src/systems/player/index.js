@@ -279,7 +279,7 @@ export default function createPlayer() {
         return o;
       }
     }
-    o.x = foot.x; o.y = foot.y; o.z = foot.z; o.heading = foot.heading; o.speed = foot.speed; o.kmh = Math.round(Math.abs(foot.speed) * 3.6);
+    o.x = foot.x; o.y = foot.y; o.z = foot.z; o.heading = foot.heading; const go = state === 'enter' ? 0 : foot.speed; /* בדרך אל הדלת: מד המהירות הוא של הרכב, והוא עומד */ o.speed = go; o.kmh = Math.round(Math.abs(go) * 3.6);
     return o;
   }
   function position() { return positionInto({}); }
@@ -675,6 +675,8 @@ export default function createPlayer() {
     position,
     positionInto: (o) => (o ? positionInto(o) : null),
     vehicle: () => (state === 'drive' || state === 'enter' ? vid : null),
+    /** כבר יושבים ברכב, ולא בדרך אל הדלת */
+    seated: () => state === 'drive' && !!vid,
     // הרכב שנשמר עם השחקן: זה שנוהגים בו, או האחרון אם הוא קרוב (save)
     savedVehicle: () => { const v = vid && V().get(vid), p = position(), n = v || (lastVid && V().get(lastVid)); return n && (v || Math.hypot(n.x - p.x, n.z - p.z) < 300) ? n.id : null; },
     lastVehicle: () => (lastVid && V().get(lastVid) ? lastVid : null),

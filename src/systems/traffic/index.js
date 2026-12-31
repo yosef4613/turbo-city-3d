@@ -1211,6 +1211,8 @@ export default function create() {
       V().setControls(vid, { brake: 1 });
       dropAgent(a, false);
     },
+    wakeFeed: (...a) => { if (transit && transit.wakeFeed) transit.wakeFeed(...a); },
+    shipAway: (kind) => (transit && transit.shipAway ? transit.shipAway(kind) : null), // m31
     harbourShut(names, on) { if (transit && transit.shut) transit.shut(names, on); }, // סערה: המעבורת וסירות הדייגים לא יוצאות
     fleet: () => (transit && transit.fleet ? transit.fleet() : []), // האוניות והמעבורת עצמן ({kind, x, z, L}; לקריאה בלבד) — הסקיפר נותן להן זכות קדימה
     transit: () => (transit ? transit.counts() : { buses: 0, trains: 0, planes: 0, ships: 0 }),

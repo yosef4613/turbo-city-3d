@@ -1193,8 +1193,8 @@ function m27Home(k) {
 // ---------- הבנייה ----------
 // מקום פנוי ליד המוסך (המוסך עובר למתחם בשלב 4, ולכן מחפשים): בלי בניין, כביש, מים או מדרגה, והחזית פונה לכביש
 const YARDS = new Map();
-function findYard(E) {
-  const poi = E.api('world').poi('garage_turbo'), key = Math.round(poi.x) + ',' + Math.round(poi.z);
+export function findYard(E, poi = E.api('world').poi('garage_turbo')) { // poi — גם מקום קבוע (המוסך הישן, אחרי המעבר למתחם: st7_pool.js)
+  const key = Math.round(poi.x) + ',' + Math.round(poi.z);
   if (YARDS.has(key)) return YARDS.get(key);
   const C = E.api('city'), W = E.api('world'), r = E.env().net.nearest(poi.x, poi.z, { maxDist: 90 }) || poi, bl = ((W.data() || {}).buildings || []).filter((b) => b.poly && Math.hypot(b.poly[0][0] - poi.x, b.poly[0][1] - poi.z) < 110).map((b) => b.poly);
   const inside = (x, z) => bl.some((p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; });
@@ -1586,3 +1586,5 @@ export const STAGES = {
   m26_case: m26Case, m26_drive: m26Drive, m26_sign: m26Sign,
   m27_fuel: m27Fuel, m27_turbo: m27Turbo, m27_wheels: m27Wheels, m27_chassis: m27Chassis, m27_home: m27Home, m27_build: m27Build, m27_lesson: m27Lesson,
 };
+// כלי הציור של הבמות — גם לפרק 7 (st7_*.js)
+export { batch, board, words, twoSided, hum };

@@ -1038,7 +1038,7 @@ export const install = {
       st.vid = p.vid || c.vid;
     } else {
       const far = (s.prop && s.prop.far) || s.far || 2.6;
-      const sp = s.curb === false ? { ...E.place(s.at, 'foot'), h: 0 } : sidewalkNear(E, s.at || p, far) || { x: p.x, z: p.z, h: 0 };
+      const sp = s.curb === false ? { ...E.place(s.at, 'foot'), h: s.at && Number.isFinite(s.at.h) ? s.at.h : 0 } : sidewalkNear(E, s.at || p, far) || { x: p.x, z: p.z, h: 0 };
       st.spot = { x: sp.x, z: sp.z, h: sp.h };
       st.propAt = { x: sp.x, z: sp.z, h: sp.h };
       if (s.prop) {

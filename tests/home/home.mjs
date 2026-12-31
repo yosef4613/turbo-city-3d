@@ -94,7 +94,7 @@ try {
     T.input.hold('up'); T.step(90); T.input.release('up');
     const b = T.state().home.walker;
     // לכיוון הקיר המערבי (פונים מערבה) — לא עוברים אותו
-    T.api('home').walkTo(-7.3, 1.75, -Math.PI / 2, 'basement'); // לצד הדלת — לא דרכה
+    T.api('home').walkTo(-7.3, 3.4, -Math.PI / 2, 'basement'); // רחוק מהדלת: מי שנדחק אל המשקוף יוצא (core/walkdoor.js, מ-3.3)
     T.input.hold('up'); T.step(120); T.input.release('up');
     const c = T.state().home.walker;
     return { a, b, c };

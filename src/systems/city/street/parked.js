@@ -32,13 +32,13 @@ export function fillAt(d, h) {
 // רכב שירות שחונה תמיד באותו מקום: הכבאית ברחבה שליד תחנת הכיבוי
 const SERVICE = [{ x: 1517.6, z: 1567.4, heading: -0.083, type: 'firetruck' }];
 export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] }) {
-  // (r8-bikes) שלוש רמות: עד 13 מ' (רכבי היוקרה 24) — הדגם האמיתי ברמה 1, עם הלוחית והכיתובים; עד 36 — הבינוני; משם — הצללית
+  // (r8-bikes) שלוש רמות: עד 10 מ' (רכבי היוקרה 24) — הדגם האמיתי ברמה 1, עם הלוחית והכיתובים; עד 36 — הבינוני; משם — הצללית
   const kindFor = (t) => {
     const mid = kindOf('parked:' + t, () => carPart(t, true, P)), hi = HI.has(t);
     if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : BIG.has(t) ? 90 : 36, hi);
     if (hi) return mid;
     const top = kindOf('parked-hi:' + t, () => carPart(t, 'hi', P));
-    if (set.lod[top] == null) set.setLod(top, mid, 13, true);
+    if (set.lod[top] == null) set.setLod(top, mid, 10, true);
     return top;
   };
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
@@ -153,7 +153,9 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     if (s.day != null) daily.push([s.day, it]);
   }
   const run = runtime(slots, set, env, daily);
-  return { slots, st, ...run, yard: createYard({ set, env, kindFor, basis, park: run.park }) };
+  const yard = createYard({ set, env, kindFor, basis, park: run.park });
+  yard('city', env.realCars || []); // רכבים של חלקי העיר עצמם (הנמל, הצפון, היכל התערוכות, הצד של העיר בשדה): {x, z, heading, type, color, y?, drive?, flat?}
+  return { slots, st, ...run, yard };
 }
 
 // בסיס מקומי: קדימה (−z מקומי) בכיוון fx,fz עם שיפוע dy, ימינה (+x) עם הטיה rl

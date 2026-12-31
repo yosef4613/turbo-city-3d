@@ -1,10 +1,5 @@
-// הצד של העיר — רכבים חונים (החניון, ההשכרה, מפרצי ההורדה, תור המוניות): InstancedMesh לכל סוג מרכב (hatch/sedan/suv/van/taxi) —
-// 5 קריאות ציור לכל הרכבים; צבע לכל רכב (instanceColor). הגוף: שלדה + תא מוטה (זכוכית כהה) + גלגלים + פנסים; מונית — שלט גג.
-// קדימה = ‎+x המקומי; heading בעולם: 0 = צפון (‎-Z), עם כיוון השעון — סיבוב סביב Y ב-(π/2 − h).
+// בונה קופסאות צבועות לרשתות הקטנות של הצד של העיר (זרועות המחסום — barrier.js). הרכבים החונים עצמם — street/yard_cars.js.
 import * as THREE from 'three';
-import { Geo } from '../../geo.js';
-import { K } from '../../materials.js';
-import { carPart } from '../../street/parked_kinds.js';
 
 export function builder() {
   const P = [], N = [], C = [];
@@ -59,70 +54,4 @@ export function builder() {
     return g;
   };
   return { box, cabin, wheel, quad, build, count: () => P.length / 3 };
-}
-
-// הדגמים — הצללית הרחוקה של הרכבים החונים ברחוב (street/parked_kinds.js, מהחתכים של הרכבים האמיתיים), ועליה גלגלים עם חישורים
-const MODEL = { hatch: 'hatch', sedan: 'sedan', suv: 'suv', van: 'minivan', taxi: 'turbo_taxi' };
-/** גיאומטריה של סוג מרכב. מרכז הרכב (0,0,0) על הקרקע; קדימה ‎+x. aPaint = 1 — צבע הרכב (השאר — צבע קבוע) */
-export function carGeometry(type) {
-  const g = new Geo(2048);
-  carPart(MODEL[type] || 'sedan', 'wheels', (f) => { f(g); });
-  const n = g.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), A = new Float32Array(n);
-  for (let i = 0; i < n; i++) { // קדימה שם = ‎-z; כאן ‎+x
-    P[i * 3] = -g.p[i * 3 + 2]; P[i * 3 + 1] = g.p[i * 3 + 1]; P[i * 3 + 2] = g.p[i * 3];
-    N[i * 3] = -g.n[i * 3 + 2]; N[i * 3 + 1] = g.n[i * 3 + 1]; N[i * 3 + 2] = g.n[i * 3];
-    const k = g.q[i * 4], gl = k === K.CARGLASS ? 4 : 1; A[i] = k === K.CARPAINT ? 1 : 0;
-    for (let j = 0; j < 3; j++) C[i * 3 + j] = g.c[i * 3 + j] * gl;
-  }
-  const b = new THREE.BufferGeometry();
-  b.setAttribute('position', new THREE.BufferAttribute(P, 3)); b.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  b.setAttribute('color', new THREE.BufferAttribute(C, 3)); b.setAttribute('aPaint', new THREE.BufferAttribute(A, 1));
-  return b;
-}
-
-/** יוצר את כל הרכבים כרשת אחת ממוזגת (קריאת ציור אחת, צבעים אפויים בקודקודים): cars [{x,z,h,type,color,taxi}] → { group, count, meshes }.
- *  (גרסה קודמת: InstancedMesh לכל סוג/אזור — 11 קריאות; המתאם ביקש ≤ +4 קריאות לכל הצד של העיר.) */
-export function buildCars(cars, groundY) {
-  const group = new THREE.Group();
-  group.name = 'landside-cars';
-  const geos = new Map();
-  let nv = 0;
-  const parts = cars.map((c) => {
-    const type = c.taxi ? 'taxi' : (c.type || 'sedan');
-    if (!geos.has(type)) geos.set(type, carGeometry(type));
-    const g = geos.get(type); nv += g.attributes.position.count;
-    return { c, g };
-  });
-  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Cc = new Float32Array(nv * 3);
-  const col = new THREE.Color();
-  let o = 0;
-  for (const { c, g } of parts) {
-    const pa = g.attributes.position.array, na = g.attributes.normal.array, ca = g.attributes.color.array, n = pa.length / 3;
-    col.set(c.color || '#cccccc');
-    const ang = Math.PI / 2 - c.h, cs = Math.cos(ang), sn = Math.sin(ang);
-    const y0 = (groundY ? groundY(c.x, c.z) : 3) + 0.02;
-    for (let i = 0; i < n; i++) {
-      const x = pa[i * 3], y = pa[i * 3 + 1], z = pa[i * 3 + 2];
-      // סיבוב סביב Y (three: x' = x·cos + z·sin, z' = −x·sin + z·cos)
-      P[(o + i) * 3] = c.x + x * cs + z * sn; P[(o + i) * 3 + 1] = y0 + y; P[(o + i) * 3 + 2] = c.z - x * sn + z * cs;
-      const nx = na[i * 3], nz = na[i * 3 + 2];
-      N[(o + i) * 3] = nx * cs + nz * sn; N[(o + i) * 3 + 1] = na[i * 3 + 1]; N[(o + i) * 3 + 2] = -nx * sn + nz * cs;
-      // צבע הקודקוד × צבע הרכב (לבן בגוף = צבע הרכב; זכוכית/צמיגים כהים נשארים כהים)
-      const on = g.attributes.aPaint.array[i];
-      Cc[(o + i) * 3] = ca[i * 3] * (on ? col.r : 1); Cc[(o + i) * 3 + 1] = ca[i * 3 + 1] * (on ? col.g : 1); Cc[(o + i) * 3 + 2] = ca[i * 3 + 2] * (on ? col.b : 1);
-    }
-    o += n;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
-  geo.computeBoundingSphere();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'landside-cars-merged';
-  mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.tcShadowSet = true;
-  group.add(mesh);
-  for (const g of geos.values()) g.dispose();
-  return { group, count: cars.length, meshes: 1, tris: nv / 3, material: mat };
 }

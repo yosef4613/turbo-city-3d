@@ -4,7 +4,6 @@
 import { K } from '../materials.js';
 import { ROAD_LIFT } from '../roads.js';
 import { LAMP_SODIUM } from '../lamps.js';
-import { parkedCar } from '../growth/yard.js';
 import { stepMark } from '../../../core/far_region.js';
 import { PL, LAMP, C, mul, quadC, triOut, blob, flower, blade, tube, slab } from '../parks/prims.js';
 import { NROADS, nroad, pad, HOUSES, yardOf, houseAt, northKind, shopFront, lakeEdge } from '../../../shared/north.js';
@@ -102,7 +101,7 @@ export function* dressVillage(env, kit) {
     if (car) { // חניה עם רכב
       kit.ribbon([P(cu, Y.v1 + 2.6), P(cu, Y.v1), P(cu, f - 0.5), P(cu, f - 4.4)], 1.45, C('#BBA47C'), C('#A58F66'), GRAVEL, 0.06);
       const v = f - 1.6 + 0.7 * r(), q = y3(cu, v, 0.075), T = [['oldpickup', '#4F7F92'], ['hatch', '#C7452F'], ['jeep', '#6C7A3A'], ['sedan', '#D9D4C6'], ['minivan', '#3C6FA5'], ['workpickup', '#E6E2D6'], ['polo', '#E0A020'], ['suv', '#5A4B42']][k % 8];
-      parkedCar(W(q[0], q[2]), T[0], T[1], q[0], q[1], q[2], -(a + (k % 3 ? 0 : Math.PI))); const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); collide(q[0], q[2], 0.95 * c + 2.3 * s, 0.95 * s + 2.3 * c, q[1], 1.5);
+      (env.realCars = env.realCars || []).push({ x: q[0], z: q[2], heading: a + (k % 3 ? 0 : Math.PI), type: T[0], color: T[1], y: q[1] + 0.03, drive: true }); // הדגם האמיתי (street/yard_cars.js)
     }
     // המרפסת: מדרגה, שני עמודים, גגון רעפים, דלת ומנורה
     const yb = Math.max(y3(0, f + 0.2)[1], y3(-1, f + 1.4)[1], y3(1, f + 1.4)[1]), R = (u2, v, y, w, d, hh, c, o) => { const q = P(u2, v); g.box(q[0], y, q[1], w, d, hh, a, c, PL, o); };

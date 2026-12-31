@@ -556,7 +556,7 @@ export function createPhone(U) {
     if (app && app !== 'home' && app !== 'call') { P.stack = [{ app: 'home' }]; P.app = app; P.viewArgs = { app }; render(); U.emit('ui:phone-app', { app }); }
     // פתיחה מחדש: תמיד מסך הבית, מצויר מחדש ועם מיקוד במקלדת (גם כשיש שיחה — המסך שמתחת לשיחה)
     // שיחה נכנסת שפותחת את הטלפון: כרטיס השיחה מכסה את כל המסך. מסך הבית מצויר רק אם הטלפון נשאר פתוח אחריה (settle)
-    else if (!was && app === 'call') { resetHome(); body.replaceChildren(); P.bare = true; }
+    else if (!was && app === 'call') { resetHome(); body.replaceChildren(); P.bare = true; shape('call'); /* אחרי המוסך הטלפון נשאר רחב, וכיסה את הכתובית */ }
     else if (!was || app === 'home' || !P.viewArgs) { resetHome(); render(); }
     return true;
   }

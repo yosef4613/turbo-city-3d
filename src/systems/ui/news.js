@@ -72,6 +72,6 @@ export function createNews({ api, on, clock, names, changed }) {
     get waiting() { return !!S.big; },
     due(can) { const b = S.big; if (!b) return null; if (performance.now() - b.t0 > WAIT) { S.big = null; return null; } if (!can()) return null; S.big = null; return b.row; },
     save: () => ({ rows: S.rows.slice(), best: { ...S.best }, unread: S.unread }),
-    load(q) { S.rows = Array.isArray(q && q.rows) ? q.rows.filter((r) => r && typeof r.h === 'string').slice(0, MAX) : []; S.best = { ...((q && q.best) || {}) }; S.unread = Math.min(S.rows.length, (q && q.unread) | 0); S.big = null; },
+    load(q) { S.rows = Array.isArray(q && q.rows) ? q.rows.filter((r) => r && typeof r.h === 'string' && KINDS[r.k]).slice(0, MAX) : []; S.best = { ...((q && q.best) || {}) }; S.unread = Math.min(S.rows.length, (q && q.unread) | 0); S.big = null; },
   };
 }

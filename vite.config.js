@@ -31,8 +31,8 @@ function listData() {
   return out.sort();
 }
 
-// תור ההקלטות: הוראות הקריינות (style) נחוצות רק לכלי ההקלטה, והמשחק לא קורא אותן (audio/voices.js · load). איתן הקובץ עבר את 1.3 מ"ב
-const slimQueue = (buf) => { const Q = JSON.parse(buf.toString('utf8')); for (const q of Q.queue) delete q.style; const { queue, ...head } = Q; return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map((q) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
+// תור ההקלטות: הוראות הקריינות (style) והסדר (prio) הם רק לכלי ההקלטה, ואיתם הקובץ עבר את 1.3 מ"ב. שאר השדות נשארים: בלעדיהם הסינון רואה קובץ צפוף מדי
+const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString('utf8')); return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map(({ style, prio, ...q }) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
 const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
@@ -277,7 +277,7 @@ export default defineConfig({
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
             { name: 'places-made', test: /rooms[\\/](?:entrance_make|entrance_sign|(?:metal|customs|distribution|fire|hospital|hotel|marina|mega|police|port|bakery|printhouse|library|busstation|icefactory|choco|carpentry|pitstop|squaretower|aircargo|power|community)\.place)\.js$/, priority: 9 }, // r8-rooms: הכניסות של 12 המקומות ועוד עשר שאין להן תלות — נטענות עם העיר, בקובץ משלהן (city קרוב ל-1.3 מ"ב)
             // וגם קבצים קטנים בלי תלויות שגם city-base, story-base ו-audio קוראים — כדי שלא יצטרכו את city ואת game
-            { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|north|world_edge|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|north|north8|world_edge|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
             { name: 'places', test: /src[\\/](?:shared[\\/]ramps|systems[\\/]city[\\/]stunt_ramps)\.js$/, priority: 9 }, // הרמפות של הקפיצות: בלי תלות באף מערכת
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
@@ -329,7 +329,7 @@ export default defineConfig({
             { name: 'city-base', test: cityBase, priority: 5.5, maxSize: 2_800_000 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
-            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
+            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/](ch(5|6)|st[78]_)/, priority: 6, maxSize: 2_800_000 }, // הבמות של פרקים 5–8 — טעינה עצלה (actions/stage.js). maxSize משלו, כמו city: בלעדיו התפצל לשניים במעגל, והבמות של m42 לא נטענו
             // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
             { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /props_b\.js/.test(id) ? 'side' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build|props_b)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב
