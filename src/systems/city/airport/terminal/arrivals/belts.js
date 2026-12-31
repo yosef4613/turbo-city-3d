@@ -6,61 +6,26 @@
 //   · השערים האוטומטיים בביקורת הגבולות: כנפי זכוכית שנפתחות כשמתקרבים.
 //   · הלוחות החיים של הסרטים (קנבס) והחפצים שהדמויות מחזיקות (מזוודה נגררת, עגלה, שלט של מקבל פנים).
 import * as THREE from 'three';
-import { createBuilder } from '../../../../home/geom.js';
-import { TK } from '../material.js';
+import { bagGeos, rollerGeo, cartGeo } from './bags.js';
 import { LOWER_Y, XBC, BELT_ST, beltRows, beltStatus, beltOfGate, bagsOf } from './plan.js';
 import { hhmm } from '../plan.js';
 
 export const BAG_COLORS = ['#c2333a', '#2f7fbf', '#2e9e3e', '#e8b92b', '#7a4f9e', '#d9822b', '#3b3f46', '#1f8a8a']; // S15GR_BAGC
+const LATE = 0.42;   // הסרט אף פעם לא ריק
 const LOOP_V = 0.5, FEED_V = 0.65, EVERY = 2.2, SLAT = 0.52, GAP = 0.95;
 const FONT = '"Heebo","Assistant","Rubik","Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif';
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
 
-// גאומטריה של מזוודה שוכבת (לבן — נצבע בצבע המופע), פס כהה וידית
-function bagGeometry() {
-  const B = createBuilder();
-  // גוף קשיח עם פינות קטומות, צלעות, רוכסן כהה, גלגלים, ידית ותווית טיסה
-  B.box(0.55, 0.2, 0.36, 0, 0.13, 0, '#e8e8e8', TK.fabric);
-  B.box(0.51, 0.26, 0.32, 0, 0.13, 0, '#f6f6f6', TK.fabric, 0, { bottom: 1 });
-  for (let i = 0; i < 4; i++) B.box(0.5, 0.014, 0.028, 0, 0.262, -0.105 + i * 0.07, '#c9c9c9', TK.fabric, 0, { bottom: 1 });
-  B.box(0.556, 0.02, 0.366, 0, 0.13, 0, '#2a2a2a', TK.plain, 0, { top: 1, bottom: 1 });
-  B.box(0.16, 0.035, 0.025, 0, 0.18, 0.19, '#181818', TK.plain);
-  for (const sz of [-0.13, 0.13]) B.box(0.05, 0.055, 0.035, -0.29, 0.06, sz, '#141414', TK.plain);
-  B.box(0.06, 0.004, 0.11, 0.18, 0.272, 0.04, '#ffffff', TK.plain, 0.3, { bottom: 1 });
-  return B.build();
-}
-// מזוודה עומדת על גלגלים עם ידית נשלפת (לדמות שגוררת)
-function rollerGeometry() {
-  const B = createBuilder();
-  B.box(0.4, 0.51, 0.2, 0, 0.36, 0, '#e8e8e8', TK.fabric);
-  B.box(0.36, 0.55, 0.24, 0, 0.36, 0, '#f6f6f6', TK.fabric);
-  for (let i = 0; i < 4; i++) B.box(0.026, 0.48, 0.012, -0.12 + i * 0.08, 0.36, 0.124, '#c9c9c9', TK.fabric);
-  B.box(0.406, 0.52, 0.016, 0, 0.36, 0, '#2a2a2a', TK.plain);
-  for (const sx of [-0.15, 0.15]) { B.box(0.02, 0.5, 0.02, sx * 0.6, 0.86, -0.1, '#2a2a2a', TK.metal); B.box(0.05, 0.08, 0.05, sx, 0.05, -0.08, '#111', TK.plain); }
-  B.box(0.22, 0.03, 0.03, 0, 1.11, -0.1, '#111', TK.plain);
-  return B.build();
-}
-function trolleyPropGeometry() {
-  const B = createBuilder();
-  B.box(0.56, 0.04, 0.86, 0, 0.26, 0, '#9aa3ab', TK.chrome);
-  B.box(0.56, 0.7, 0.04, 0, 0.62, 0.42, '#9aa3ab', TK.chrome);
-  B.box(0.6, 0.05, 0.05, 0, 1.02, 0.5, '#c8282c', TK.paint);
-  for (const lx of [-0.26, 0.26]) { B.box(0.04, 0.1, 0.1, lx, 0.06, -0.36, '#1e2023', TK.plain); B.box(0.04, 0.1, 0.1, lx, 0.06, 0.36, '#1e2023', TK.plain); }
-  B.box(0.5, 0.26, 0.7, 0, 0.42, -0.02, '#f2f2f2', TK.fabric);       // מזוודה גדולה (נצבעת)
-  B.box(0.38, 0.2, 0.5, 0.02, 0.65, 0.0, '#d9d4c8', TK.fabric);
-  return B.build();
-}
-
 /** createArrivalsDynamic(group, A, flights, {layer}) — הסרטים, המזוודות, השערים האוטומטיים והלוחות */
 export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMat = null } = {}) {
   const Y = LOWER_Y;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 }); mat.fog = false;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 }); mat.fog = false;
   const slatMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.82, metalness: 0 }); slatMat.fog = false;
-  const bagGeo = bagGeometry();
+  const kinds = bagGeos();
   const slatGeo = new THREE.BoxGeometry(1.18, 0.05, SLAT - 0.04);   // x — לרוחב הסרט, z — בכיוון התנועה
-  const disp = [mat, slatMat, bagGeo, slatGeo];
+  const disp = [mat, slatMat, ...kinds, slatGeo];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 
   let loopN = 0, feedN = 0, bagN = 0;
@@ -78,10 +43,9 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
   // קריאת ציור אחת לכל הלוחות של שלושת הסרטים, ואחת לכל המזוודות
   const slats = new THREE.InstancedMesh(slatGeo, slatMat, slatN);
   slats.name = 'terminal-belt-slats'; slats.frustumCulled = false;
-  const bags = new THREE.InstancedMesh(bagGeo, mat, bagN);
-  bags.name = 'terminal-belt-bags'; bags.frustumCulled = false; bags.count = 0;
-  bags.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(bagN * 3), 3);
-  group.add(slats, bags);
+  // כל סוג מזוודה — קריאת ציור אחת, רק כשיש ממנו על הסרטים
+  const bags = kinds.map((g, k) => { const m = new THREE.InstancedMesh(g, mat, bagN); m.name = 'terminal-belt-bags-' + k; m.frustumCulled = false; m.count = 0; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(bagN * 3), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return m; }), cnt = kinds.map(() => 0);
+  group.add(slats, ...bags);
   // נקודה על הלולאה (s מ-0 עד Lp): ישר מזרחי (דרומה) ← חצי עיגול דרומי ← ישר מערבי (צפונה) ← חצי עיגול צפוני
   function loopAt(b, s, out) {
     const { c, Ls, Lc } = b; s = ((s % b.Lp) + b.Lp) % b.Lp;
@@ -151,7 +115,8 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
   function addBag(b, onLoop, s, seed, fid) {
     if (b.list.length >= b.cap) return false;
     const r = rng(seed);
-    const bag = { s: onLoop ? s : 0, feed: !onLoop, f: 0, ci: Math.floor(r() * 8), sc: 0.82 + r() * 0.36, yaw: (r() - 0.5) * 0.5, fid };
+    const q = r(), k = q < 0.4 ? 0 : q < 0.62 ? 1 : q < 0.79 ? 2 : q < 0.9 ? 3 : 4; // סוג המזוודה; קשיחה — לפעמים עומדת על הצד
+    const bag = { s: onLoop ? s : 0, feed: !onLoop, f: 0, ci: Math.floor(r() * 8), sc: 0.86 + r() * 0.24, yaw: (r() - 0.5) * 0.7, k, up: k < 2 && r() < 0.35, fid };
     if (onLoop) {
       // לא על מזוודה אחרת
       for (const o of b.list) if (!o.feed && Math.abs(((o.s - bag.s + b.Lp * 1.5) % b.Lp) - b.Lp / 2) < GAP * 0.9) return false;
@@ -163,16 +128,17 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
   function prefill(now) {
     const fl = getFlights();
     for (const b of belts) {
-      b.list.length = 0;
+      b.list = b.list.filter((o) => o.own);
       for (const f of fl) {
         if (f.kind !== 'arr' || beltOfGate(f.gate) !== b.c.n) continue;
         const st = beltStatus(f, now);
         if (st !== 'belt' && st !== 'done') continue;
-        const n = st === 'done' ? 2 : Math.min(Math.floor(b.cap * 0.45), Math.round(bagsOf(f) * 0.25));
+        const n = st === 'done' ? Math.floor(b.cap * 0.25) : Math.min(Math.floor(b.cap * 0.6), Math.round(bagsOf(f) * 0.4));
         const r = rng(fnv(f.id));
         for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) if (addBag(b, true, r() * b.Lp, fnv(f.id) + tries * 31, f.id)) k++;
         emitted.set(f.id, Math.round(bagsOf(f) * 0.6));
       }
+      for (let t = 0; b.list.length < b.cap * LATE && t < 200; t++) addBag(b, true, rng(b.c.n * 71 + t * 13)() * b.Lp, b.c.n * 7001 + t * 389, 'late');
     }
   }
   // הזנה חיה: מה שעוד לא יצא מהטיסות שעל הסרט, ומה שהגיע בעגלות (pend)
@@ -192,6 +158,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
         if (n < bagsOf(f)) { emitted.set(f.id, n + 1); fid = f.id; break; }
       }
     }
+    if (!fid && b.list.length < b.cap * LATE) fid = 'late' + b.c.n;   // בין טיסה לטיסה: המזוודות האחרונות והמעבר ממטוס למטוס
     if (!fid) return;
     b.seq = (b.seq || 0) + 1;
     addBag(b, false, 0, (fnv(fid) + b.seq * 977) >>> 0, fid);
@@ -210,14 +177,17 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     }
   }
   let off = 0, lastNow = 0;
+  let seen = true;
   const api = {
+    /** מציירים את המזוודות? */
+    show(on) { seen = on; for (const m of bags) m.visible = on && m.count > 0; },
     belts,
     gates,
     tex,
     uvOf(name) { const r = RECT[name]; if (!r) return null; return [r[0] / 1024, 1 - (r[1] + r[3]) / 512, (r[0] + r[2]) / 1024, 1 - r[1] / 512]; },
     prefill,
     // כניסה חדשה לטרמינל (המקום נשאר בזיכרון): סרטים ריקים, שערים סגורים, ומונה המזוודות מתחילת הכניסה
-    reset(now) { emitted.clear(); lastNow = now; bags.count = 0; for (const b of belts) { b.list.length = 0; b.pend = 0; b.emitT = 0; b.seq = 0; } for (const g of gates) g.open = g.want = 0; },
+    reset(now) { emitted.clear(); lastNow = now; for (const m of bags) m.count = 0; for (const b of belts) { b.list.length = 0; b.pend = 0; b.emitT = 0; b.seq = 0; } for (const g of gates) g.open = g.want = 0; },
     // סרט "פעיל": יש עליו מזוודות, מזוודות בדרך מעגלה, או טיסה שנחתה ובדרך אליו — רק שם עומדים נוסעים ומחכים
     activeBelt(n) {
       const b = belts.find((x) => x.c.n === n);
@@ -247,7 +217,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       if (!phaseTab) buildPhases();
       const ph = Math.floor(((off % SLAT) / SLAT) * PH) % PH;
       if (ph !== lastPh) { lastPh = ph; slats.instanceMatrix.array.set(phaseTab.subarray(ph * loopN * 16, (ph + 1) * loopN * 16), 0); }
-      let n = 0;
+      cnt.fill(0);
       for (const b of belts) {
         feedTick(b, dt, now);
         // לוחות ההזנה (משופע)
@@ -269,29 +239,34 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
             o.s += dt * LOOP_V;
             if (tk.length) {
               loopAt(b, o.s, P);
-              for (const t of tk) {
+              if (!o.own) for (const t of tk) {
                 if (Math.hypot(P.x - t.x, P.z - t.z) < 1.25 && t.ready) { t.ready = false; t.take(BAG_COLORS[o.ci]); b.list.splice(k, 1); break; }
               }
             }
           }
         }
         for (const o of b.list) {
-          if (o.feed) { v.set(b.c.x, Y + b.fy0 + (b.fy1 - b.fy0) * o.f + 0.06, b.fz0 + (b.fz1 - b.fz0) * o.f); e.set(-ang, o.yaw, 0); }
-          else { loopAt(b, o.s, P); v.set(P.x, Y + 0.41, P.z); e.set(0, -P.a + o.yaw, 0); }
-          q.setFromEuler(e); sc.set(o.sc, o.sc, o.sc); m4.compose(v, q, sc); sc.set(1, 1, 1);
-          if (n < bagN) { bags.setMatrixAt(n, m4); col.set(BAG_COLORS[o.ci]); bags.setColorAt(n, col); n++; }
+          const lift = o.up ? 0.25 * o.sc : 0, tip = o.up ? Math.PI / 2 : 0, dy = o.up ? -0.16 * o.sc : 0;   // עומדת על הצד: מסובבת 90° סביב הציר הארוך
+          if (o.feed) { v.set(b.c.x, Y + b.fy0 + (b.fy1 - b.fy0) * o.f + 0.06 + lift, b.fz0 + (b.fz1 - b.fz0) * o.f + dy); e.set(tip - ang, o.up ? 0 : o.yaw, 0, 'YXZ'); }
+          else { loopAt(b, o.s, P); const ya = -P.a + o.yaw; v.set(P.x + Math.sin(ya) * dy, Y + 0.41 + lift, P.z + Math.cos(ya) * dy); e.set(tip, ya, 0, 'YXZ'); }
+          q.setFromEuler(e); e.order = 'XYZ'; sc.set(o.sc, o.sc, o.sc); m4.compose(v, q, sc); sc.set(1, 1, 1);
+          const B = bags[o.k], n = cnt[o.k]; if (n < bagN) { B.setMatrixAt(n, m4); col.set(o.own ? '#ff5a24' : o.k === 3 ? '#c79c66' : BAG_COLORS[o.ci]); B.setColorAt(n, col); cnt[o.k]++; }
         }
       }
       slats.instanceMatrix.needsUpdate = true;
-      bags.count = n; bags.instanceMatrix.needsUpdate = true; if (bags.instanceColor) bags.instanceColor.needsUpdate = true;
+      bags.forEach((m, k) => { m.count = cnt[k]; m.visible = seen && cnt[k] > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
     },
     // השער האוטומטי: נפתח כשמישהו בנתיב (x, z במפלס הנחיתות)
     near(x, z) { for (const g of gates) g.want = Math.abs(z - (g.zl + 0.5)) < 0.55 && Math.abs(x - XBC) < 1.8 ? 1 : 0; },
     flapBlocks(x, z) { for (const g of gates) if (g.open < 0.7 && Math.abs(z - (g.zl + 0.5)) < 0.5 && Math.abs(x - XBC) < 0.12) return true; return false; },
+    // המזוודה של יוסף (הטיול — trip.js): עולה על הסרט, נוסעים אחרים לא לוקחים אותה
+    addOwn(n) { const b = belts.find((x) => x.c.n === n); if (!b) return; if (b.list.length >= b.cap) b.list.pop(); b.list.push({ s: b.Ls * 0.4, feed: false, f: 0, ci: -1, sc: 1.12, yaw: 0, k: 0, up: false, fid: 'own', own: true }); },
+    ownAt() { for (const b of belts) for (const o of b.list) if (o.own) { loopAt(b, o.s, P); return { x: P.x, z: P.z, belt: b.c.n }; } return null; },
+    takeOwn() { for (const b of belts) { const i = b.list.findIndex((o) => o.own); if (i >= 0) { b.list.splice(i, 1); return true; } } return false; },
     stats: () => ({ bags: belts.map((b) => b.list.length), onFeed: belts.map((b) => b.list.filter((o) => o.feed).length), gates: gates.map((g) => Math.round(g.open * 100) / 100), pend: belts.map((b) => b.pend) }),
     rows: (n, now) => beltRows(getFlights(), n, now, 3).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, status: BELT_ST[r.st].he, st: r.st })),
     setLayer(l) { group.traverse((o) => o.layers.set(l)); },
-    dispose() { group.remove(slats, bags, flaps); slats.dispose(); bags.dispose(); flaps.dispose(); for (const d of disp) d.dispose(); tex.dispose(); },
+    dispose() { group.remove(slats, ...bags, flaps); slats.dispose(); for (const m of bags) m.dispose(); flaps.dispose(); for (const d of disp) d.dispose(); tex.dispose(); },
   };
   void layer; void propsMat;
   return api;
@@ -303,7 +278,7 @@ export function propFactory() {
   if (!PROP) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }); mat.fog = false;
     const signMat = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0.15 }); signMat.fog = false;
-    PROP = { mat, signMat, roller: rollerGeometry(), trolley: trolleyPropGeometry(), signGeos: new Map() };
+    PROP = { mat, signMat, roller: rollerGeo(), trolley: cartGeo(), signGeos: new Map() };
   }
   return PROP;
 }

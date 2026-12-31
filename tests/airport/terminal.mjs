@@ -194,7 +194,7 @@ try {
     go('prayerBack', Z.prayer[0], 35.3, false);
     go('c1', -150, 39.5); go('gatesW', Z.gates[0], 39.5); go('gates', Z.gates[0], 42.6, false);
     go('c1b', 18, 35.6); go('c1c', 44, 35.6); // הבאר של המדרגות לנחיתות (x 23–39) — עוקפים מצפון
-    go('c2', 100, 39.5); go('c3', 100, 35.3); go('c4', 104, 32.0);
+    go('c2', 109.7, 39.5); go('c3', 109.7, 36); go('c4', 109.7, 32.0); // המפרץ x 98–106 סגור בקיר: נכנסים בין השולחנות
     go('food', Z.food[0], 32.0, false);
     T.step(2); out.foodPrompt = H.prompt();
     T.input.tap('action'); T.step(2); out.foodOpen = H.choiceOpen();
@@ -210,7 +210,8 @@ try {
   ok('קנייה במתחם המזון', f1.length === 2, f1.map((b) => b.item + ' ₪' + b.price).join(', '));
   const s6b = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.zones();
-    const w = [H.walkIn(177.6, 32.0, 2000, 0.9, true), H.walkIn(177.6, 38.2, 800, 0.9), H.walkIn(Z.lounge[0], Z.lounge[1], 800, 0.6)];
+    const w = [H.walkIn(169, 32.0, 2000, 0.4, true), H.walkIn(169, 35.2, 800, 0.5), H.walkIn(177.6, 38.2, 800, 0.9), // המפרץ x 170–180 סגור בקיר
+      H.walkIn(Z.lounge[0], Z.lounge[1], 800, 0.6)];
     const L = tm.plan().rooms.lounge;
     return { ok: w.every((x) => x.ok), act: tm.nearAction(), blocked: tm.blocked(L.door, L.z1), w };
   });

@@ -57,6 +57,7 @@ export function beltRows(flights, belt, now, n = 3) {
   }
   // הקודמת למעלה: מה שעל הסרט עכשיו, ואחר כך לפי הזמן
   const order = { belt: 0, way: 1, done: 2, soon: 3 };
+  if (!out.length) { let L = null; for (const f of flights) if (f.kind === 'arr' && beltOfGate(f.gate) === belt && f.t + (f.late || 0) <= now && (!L || f.t > L.t)) L = f; if (L) out.push({ f: L, st: 'done' }); } // בין טיסה לטיסה: האחרונה שנחתה
   out.sort((a, b) => order[a.st] - order[b.st] || (a.f.t - b.f.t));
   return out.slice(0, n);
 }
@@ -116,7 +117,7 @@ export function makeArrivals(P) {
     cafe: { x0: 150, x1: 176, z0: 2, z1: 7, name: 'קפה הנחיתות' },
     rental: { x: 140, z: 3.2, w: 8 },
     greet: { rail: [[150, 17.4], [150, 10.5], [120, 10.5]], doorsX: [153, 174] },
-    board: { x: 120, z: 13, y: Y + 3.6, w: 9, h: 4.2 },
+    board: { x: 120, z: 13, y: Y + 3.66, w: 6.6, h: 3.08 },
     welcome: { x: 44.6, z: 39, y: Y + 3.6 },
   };
 }

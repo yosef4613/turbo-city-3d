@@ -1,0 +1,32 @@
+// ציורי האוכל לתפריטים של המזנונים (קנבס, בקוד): dish(g, name, cx, cy, r) — מנה אחת במרכז (cx, cy), רדיוס r.
+export function dish(g, name, cx, cy, r) {
+  g.save(); g.translate(cx, cy); g.scale(r / 50, r / 50); g.lineCap = 'round';
+  const E = (x, y, a, b, c, t = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, t, 0, 7); g.fill(); };
+  const P = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+  const R = (x, y, w, h, q, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x + q, y); g.arcTo(x + w, y, x + w, y + h, q); g.arcTo(x + w, y + h, x, y + h, q); g.arcTo(x, y + h, x, y, q); g.arcTo(x, y, x + w, y, q); g.fill(); };
+  const L = (pts, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  const rnd = (i) => { const q = Math.sin(i * 12.9898) * 43758.5; return q - Math.floor(q); };
+  const plate = () => { E(2, 8, 50, 40, 'rgba(0,0,0,.35)'); E(0, 2, 49, 39, '#f7f3ea'); E(0, 1, 39, 30, '#e6dfd0'); };
+  const bits = (n, a, b, cols, s, y = 0) => { for (let i = 0; i < n; i++) { const t = rnd(i) * 6.28, q = Math.sqrt(rnd(i + 50)); E(Math.cos(t) * a * q, y + Math.sin(t) * b * q, s * (0.7 + rnd(i + 9) * 0.6), s * 0.62, cols[i % cols.length], t); } };
+  const glass = (c, top, straw = true) => { E(2, 44, 24, 7, 'rgba(0,0,0,.35)'); P([[-23, -36], [23, -36], [17, 43], [-17, 43]], '#dbeef5'); P([[-20.5, -24], [20.5, -24], [15.5, 40], [-15.5, 40]], c); E(0, -24, 20.5, 5, top); if (straw) L([[6, -20], [15, -50]], '#c2333a', 4); P([[-17, -20], [-12, -20], [-10, 34], [-13, 34]], 'rgba(255,255,255,.45)'); };
+  const cup = (c, foam) => { E(3, 30, 42, 11, 'rgba(0,0,0,.3)'); E(0, 26, 44, 12, '#f4efe4'); E(0, 24, 30, 7, '#ddd5c4'); g.strokeStyle = '#f7f3ea'; g.lineWidth = 7; g.beginPath(); g.arc(30, -2, 12, -1.3, 1.6); g.stroke(); P([[-32, -18], [32, -18], [20, 25], [-20, 25]], '#f7f3ea'); E(0, -18, 32, 10, '#ece5d6'); E(0, -18, 27, 7.6, c); if (foam) { E(0, -18, 20, 5.4, foam); E(0, -17, 9, 2.8, c); } for (const x of [-10, 4]) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, -30); g.bezierCurveTo(x + 8, -38, x - 8, -44, x + 2, -52); g.stroke(); } };
+  const pizza = (x, y, a, full) => { if (full) { E(x + 2, y + 5, a + 2, a * 0.8, 'rgba(0,0,0,.35)'); E(x, y, a, a * 0.78, '#c98a45'); E(x, y - 1, a * 0.88, a * 0.68, '#d9502c'); E(x, y - 1, a * 0.84, a * 0.64, '#f2c65c'); for (let i = 0; i < 13; i++) { const t = i * 2.4, q = a * 0.72 * Math.sqrt((i + 0.5) / 13); E(x + Math.cos(t) * q, y + Math.sin(t) * q * 0.76, 4.6, 3.8, i % 3 === 2 ? '#3f7a34' : i % 3 ? '#8a2f45' : '#2a241c'); } for (let i = 0; i < 4; i++) L([[x, y], [x + Math.cos(i * 0.785) * a, y + Math.sin(i * 0.785) * a * 0.78]], 'rgba(120,60,20,.55)', 1.3), L([[x, y], [x - Math.cos(i * 0.785) * a, y - Math.sin(i * 0.785) * a * 0.78]], 'rgba(120,60,20,.55)', 1.3); } };
+  const n = name;
+  if (/משולש פיצה/.test(n)) { P([[-40, -28], [38, -34], [6, 46]], 'rgba(0,0,0,.35)'); P([[-42, -32], [36, -38], [4, 42]], '#f2c65c'); P([[-44, -38], [38, -44], [36, -31], [-41, -25]], '#c98a45'); for (const [x, y, c] of [[-20, -15, '#a5303a'], [10, -20, '#a5303a'], [-2, 4, '#a5303a'], [-8, -4, '#3f7a34'], [20, -10, '#2a241c'], [4, 22, '#2a241c']]) E(x, y, 7, 5.6, c); }
+  else if (/מגש משפחתי/.test(n)) pizza(0, 0, 49, true);
+  else if (/פחית/.test(n)) { E(2, 44, 24, 7, 'rgba(0,0,0,.35)'); R(-21, -42, 42, 86, 8, '#c2333a'); R(-21, -14, 42, 26, 0, '#ffffff'); P([[-21, 4], [21, -10], [21, 2], [-21, 16]], '#f2c230'); E(0, -41, 19, 5, '#cfd6da'); R(-16, -38, 5, 76, 2, 'rgba(255,255,255,.35)'); }
+  else if (/פיתה/.test(n)) { E(3, 34, 42, 11, 'rgba(0,0,0,.35)'); bits(26, 30, 12, ['#8a4a22', '#b5672a', '#5f9a3a', '#c2452a', '#6b3b1e'], 8, -14); g.fillStyle = '#e8c88f'; g.beginPath(); g.arc(0, -8, 43, 0, 3.142); g.fill(); g.fillStyle = '#d6ab66'; g.beginPath(); g.arc(0, -4, 36, 0.3, 2.84); g.fill(); bits(9, 26, 4, ['#f4ead2'], 5, -12); P([[-30, 8], [30, 8], [24, 40], [-24, 40]], '#f7f3ea'); }
+  else if (/לאפה/.test(n)) { g.rotate(-0.5); E(4, 16, 52, 14, 'rgba(0,0,0,.3)'); R(-48, -16, 96, 33, 15, '#e2bd80'); for (let i = 0; i < 8; i++) E(-34 + i * 10, -4 + (i % 3) * 5, 4, 2.6, '#b98443'); E(47, 0, 8, 16, '#8a4a22'); E(49, -6, 4, 4, '#5f9a3a'); E(49, 5, 4, 4, '#c2452a'); R(-50, -18, 48, 37, 6, '#f7f3ea'); L([[-40, -12], [-14, 14]], '#c2333a', 3); }
+  else if (/צ'יפס|צ\\'יפס/.test(n)) { E(2, 42, 28, 8, 'rgba(0,0,0,.35)'); for (let i = 0; i < 15; i++) { const x = -26 + i * 3.7; L([[x * 0.8, 10], [x, -28 - rnd(i) * 18]], i % 3 ? '#f2c24a' : '#dfa52e', 6.4); } P([[-31, -10], [31, -10], [22, 42], [-22, 42]], '#c2333a'); P([[-29, 2], [29, 2], [27, 12], [-27, 12]], '#ffffff'); }
+  else if (/סלט ישראלי/.test(n)) { plate(); bits(60, 35, 25, ['#c2333a', '#5f9a3a', '#d8433f', '#8ab04a', '#f4f0e6'], 6.4, -4); }
+  else if (/סלט טונה/.test(n)) { plate(); bits(34, 35, 25, ['#4d8a3a', '#6fa84a', '#3f7034'], 9, -2); bits(16, 18, 12, ['#d8b594', '#c9a07a'], 7, -6); for (const [x, y] of [[-22, 4], [22, -4], [6, 14]]) { E(x, y, 8, 6.4, '#ffffff'); E(x, y, 4, 3.4, '#f2b52e'); } for (const [x, y] of [[-8, -20], [24, 10], [-26, -8]]) E(x, y, 5, 4.4, '#c2333a'); }
+  else if (/מים/.test(n)) { E(2, 46, 18, 6, 'rgba(0,0,0,.35)'); R(-15, -26, 30, 72, 7, '#a9d8ee'); P([[-15, -20], [15, -20], [6, -38], [-6, -38]], '#a9d8ee'); R(-7, -48, 14, 11, 2, '#2f7fbf'); R(-15, -6, 30, 24, 0, '#2f7fbf'); E(0, 6, 7, 7, '#ffffff'); R(-11, -20, 4, 62, 2, 'rgba(255,255,255,.6)'); }
+  else if (/תפוזים/.test(n)) { glass('#f29a1f', '#ffc04d'); E(30, 28, 17, 16, '#f08a1a'); E(30, 28, 13, 12, '#ffcf73'); for (let i = 0; i < 6; i++) L([[30, 28], [30 + Math.cos(i * 1.047) * 12, 28 + Math.sin(i * 1.047) * 11]], '#f08a1a', 1.6); }
+  else if (/לימונדה/.test(n)) { glass('#f3e27a', '#fbf2b4'); E(-8, 6, 9, 9, '#fff6b8'); E(-8, 6, 6, 6, '#f0cf3a'); E(6, -24, 8, 4, '#5f9a3a', 0.5); E(-3, -27, 8, 4, '#4d8a3a', -0.5); }
+  else if (/שייק/.test(n)) { glass('#d9577f', '#f4b3c8'); E(-8, -28, 9, 8, '#c2333a'); E(8, -28, 7, 6, '#3f4f8a'); }
+  else if (/אספרסו/.test(n)) cup('#3a2014', '#b5783a');
+  else if (/הפוך/.test(n)) cup('#a5713f', '#f6e7cd');
+  else if (/תה/.test(n)) { glass('#c77a2c', '#dd9a4a', false); for (const [x, y, t] of [[-6, -30, 0.5], [8, -34, -0.4], [1, -40, 0.1]]) E(x, y, 10, 5, '#4d8a3a', t); }
+  else plate();
+  g.restore();
+}

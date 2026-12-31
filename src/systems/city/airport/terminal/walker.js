@@ -32,13 +32,15 @@ export function createWalker(colliders, walkways = [], extraBlock = null, opts =
   const bounds = opts.bounds || (Number.isFinite(opts.x0) ? [opts] : [HALL]);
   const ramps = opts.ramps || [];
   const grid = new Map();
+  const cams = new Map(); // חפצים גבוהים (עמודים, צמחים, קירות דלפק) — רק המצלמה נתקלת בהם: {x, z, hw, hd, top, lv?} (top — מעל רצפת המפלס)
   const key = (i, j, lv) => (i * 4099 + j) * 2 + lv;
-  const addTo = (x0, z0, x1, z1, item, lv) => {
+  const addTo = (x0, z0, x1, z1, item, lv, map = grid) => {
     for (let i = Math.floor((x0 - R) / CS); i <= Math.floor((x1 + R) / CS); i++)
-      for (let j = Math.floor((z0 - R) / CS); j <= Math.floor((z1 + R) / CS); j++) { const k = key(i, j, lv); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(item); }
+      for (let j = Math.floor((z0 - R) / CS); j <= Math.floor((z1 + R) / CS); j++) { const k = key(i, j, lv); let a = map.get(k); if (!a) map.set(k, a = []); a.push(item); }
   };
   for (const s of colliders.segs) addTo(Math.min(s[0], s[2]) - s[4], Math.min(s[1], s[3]) - s[4], Math.max(s[0], s[2]) + s[4], Math.max(s[1], s[3]) + s[4], { seg: s }, s[5] || 0);
   for (const b of colliders.boxes) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, { box: b }, b.lv || 0);
+  for (const b of colliders.cams || []) addTo(b.x - b.hw, b.z - b.hd, b.x + b.hw, b.z + b.hd, b, b.lv || 0, cams);
 
   const rampAt = (x, z) => { for (const r of ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r; return null; };
   const lvOfY = (y) => (y < MID ? 1 : 0);
@@ -65,9 +67,11 @@ export function createWalker(colliders, walkways = [], extraBlock = null, opts =
     return false;
   }
   // r3-interior-cam: חסימה למצלמה — רק קירות (רדיוס r), בלי דלפקים/מושבים (המצלמה עוברת מעליהם) ובלי גבולות לוגיים; במפלס lv (ברירת מחדל — הנוכחי)
-  function camBlocked(x, z, r = 0.2, lv = st.lv) {
+  function camBlocked(x, z, r = 0.2, lv = st.lv, h = 0) {
     const bd = bounds[lv] || bounds[0];
     if (x < bd.x0 + r || x > bd.x1 - r || z < bd.z0 + r || z > bd.z1 - r) return true;
+    const tall = h ? cams.get(key(Math.floor(x / CS), Math.floor(z / CS), lv)) : null; // h — גובה המצלמה מעל הרצפה
+    if (tall) for (const b of tall) if (h < b.top && Math.abs(x - b.x) < b.hw + r && Math.abs(z - b.z) < b.hd + r) return true;
     const list = grid.get(key(Math.floor(x / CS), Math.floor(z / CS), lv));
     if (!list) return false;
     for (const it of list) {
