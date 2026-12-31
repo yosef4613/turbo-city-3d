@@ -169,9 +169,11 @@ export function trim(b, type, info, G, hi) {
     b.box(0, y, z, 0.5, 0.05, 0.2, DARK, 'fblrt'); b.box(0, y + 0.05, z, 0.42, 0.14, 0.16, k, 'fblrt');
     if (hi) for (const e of [-1, 1]) b.q([-e * 0.18, y + 0.065, z + e * 0.082], [e * 0.18, y + 0.065, z + e * 0.082], [e * 0.18, y + 0.175, z + e * 0.082], [-e * 0.18, y + 0.175, z + e * 0.082], [0, 0, e], white, cell);
   }
+  // תחתית הגוף בכל קצה (‎±z), ליד המרכז: באוטובוסים ובמשאיות הפגוש גבוה מהסף, ופס תחתון שם היה צף באוויר
+  const low = (e) => { const P = G.shell.attributes.position; let y = 9; for (let i = 0; i < P.count; i++) if (P.getZ(i) * e > L2 - 0.12 && Math.abs(P.getX(i)) < c.W * 0.4) y = Math.min(y, P.getY(i)); return y; };
   if (!hi) for (const e of [-1, 1]) {
     const Q = (x, y0, y1, dz, k, pl) => b.q([-x * e, y0, e * (L2 + dz)], [x * e, y0, e * (L2 + dz)], [x * e, y1, e * (L2 + dz)], [-x * e, y1, e * (L2 + dz)], [0, 0, e], k, pl ? plateCellUV : null, PL, pl ? [PF, PF, PF, PF] : null);
-    const yp = sill + 0.1; Q(0.27, yp, yp + 0.12, 0.016, white, true); Q(c.W * 0.33, sill - 0.09, sill + 0.03, 0.004, DARK);
+    const yp = sill + 0.1; Q(0.27, yp, yp + 0.12, 0.016, white, true); if (!HEAVY.has(type) || low(e) < sill - 0.07) Q(c.W * 0.33, sill - 0.09, sill + 0.03, 0.004, DARK);
     if (e < 0) Q(c.W * 0.2, yp + 0.15, Math.min(yp + 0.27, at(-L2, 't') + 0.08), 0.004, DARK);
   }
   if (cab.length > 1) {
