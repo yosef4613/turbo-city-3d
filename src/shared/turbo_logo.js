@@ -6,6 +6,7 @@
 //   turboWord(g, x, y, w, h, c)   המילה בלבד; c — צבע אחיד (בלי c — זהב עם עומק, על רקע כהה)
 //   turboPlate(g, x, y, w, h)     לוח כהה מעוגל, למי שמצייר על צהוב או לבן
 // כולן מתאימות את הציור לתוך התיבה ושומרות על היחס. בגודל קטן (בפיקסלים של הקנבס) יורדים הפרטים הדקים, שלא יהפכו לרעש.
+// שלוש הראשונות מציירות את הציור המקורי (turbo_art.js) כשיש מקום לפרטים, ואת הגרסה הווקטורית שכאן בגודל קטן — שם היא קריאה יותר — או כשהקובץ לא נטען.
 // הכול וקטורי, במערכת הצירים של הציור המקורי (768×509). בלי קובצי תמונה ובלי גופן.
 export const LOGO = { gold: '#ffb400', dark: '#101114', full: [24, 6, 698, 448], word: [44, 178, 459, 194] }; // full, word — [x, y, רוחב, גובה] במקור
 
@@ -17,6 +18,12 @@ const WORD = [ // ט ו ר ב ו
   // האות האחרונה קצרה, באותה צורה כמו ה-ו' הראשונה: בציור המקורי הזנב שלה ירד מתחת לשורה, והמילה נקראה "טורבן"
   'M73 241L96 239Q112 238 108 257L83 353L47 360L68 281Q70 274 64 274L58 276Z',
 ];
+let ART = null;
+/** הציור המקורי: נטען פעם אחת, לפני שמציירים שלטים. לא נטען — ממשיכים עם הווקטור */
+export const loadLogo = () => import('./turbo_art.js').then((m) => { ART = m; }).catch(() => {});
+/** רוחב חלקי גובה של הגרסה המאורכת, כמו שתצויר עכשיו */
+export const longAspect = (h = 999) => (ART && h >= ART_LONG ? ART.aspect('long') : 3.05);
+const ART_FULL = 180, ART_LONG = 60, ART_ICON = 34; // הגודל בפיקסלים שממנו מציירים את הציור: רוחב המלא, גובה המאורך, רדיוס הסמל
 const BOLT = 'M617 147L588 221L632 217L541 321L577 241L526 250Z';
 // הברק במרכז (0,0), ביחידות של רדיוס הגלגל, y למעלה — לסמל הקטן שבנוי ממשולשים (המדים של העובדים)
 export const BOLT_PTS = [[617, 147], [588, 221], [632, 217], [541, 321], [577, 241], [526, 250]].map(([x, y]) => [(x - 579) / 127, (234 - y) / 127]);
@@ -70,6 +77,7 @@ function bolt6(g, x, y, r) { ell(g, x, y, r, r); g.fillStyle = lin(g, x - r, y -
 
 /** הלוגו המלא */
 export function turboLogo(g, x, y, w, h) {
+  if (ART) { const s = px(g), a = LOGO.full[2] / LOGO.full[3], W = Math.min(w, h * a), H = W / a; if (W * s >= ART_FULL) { ART.drawArt(g, 'main', x + (w - W) / 2, y + (h - H) / 2, W, H, s); return; } }
   fit(g, LOGO.full, x, y, w, h, (s) => {
     const fine = s > 0.35, line = (d, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.stroke(path(d)); }, area = (d, c) => { g.fillStyle = c; g.fill(path(d)); };
     // שובלי האור
@@ -98,12 +106,13 @@ export function turboLogo(g, x, y, w, h) {
 
 /** המאורך: הסמל מימין והמילה לשמאלו, יחס ~3:1 */
 export function turboLong(g, x, y, w, h) {
+  if (ART) { const s = px(g), a = ART.aspect('long'), H = Math.min(h, w / a), W = H * a; if (H * s >= ART_LONG) { ART.drawArt(g, 'long', x + (w - W) / 2, y + (h - H) / 2, W, H, s); return; } }
   const H = Math.min(h, w / 3.05), W = H * 3.05, x0 = x + (w - W) / 2, y0 = y + (h - H) / 2;
   turboWord(g, x0, y0 + H * 0.03, W - H * 1.0, H * 0.94); turboEmblem(g, x0 + W - H / 2, y0 + H / 2, H / 2);
 }
 
 /** הסמל הקטן; r — הרדיוס החיצוני */
-export function turboEmblem(g, cx, cy, r) { g.save(); g.translate(cx, cy); g.scale(r / (WR + 2), r / (WR + 2)); g.translate(-WX, -WY); g.lineJoin = 'round'; wheel(g, px(g)); g.restore(); }
+export function turboEmblem(g, cx, cy, r) { if (ART && r * px(g) >= ART_ICON) { ART.drawArt(g, 'icon', cx - r, cy - r, r * 2, r * 2, px(g)); return; } g.save(); g.translate(cx, cy); g.scale(r / (WR + 2), r / (WR + 2)); g.translate(-WX, -WY); g.lineJoin = 'round'; wheel(g, px(g)); g.restore(); }
 
 /** המילה בלבד */
 export function turboWord(g, x, y, w, h, c = null) { fit(g, LOGO.word, x, y, w, h, (s) => word(g, s, c)); }

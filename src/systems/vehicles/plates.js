@@ -166,7 +166,7 @@ function drawDecal(g, ox, oy, [text, bg, ink]) {
 // הלוגו של צוות טורבו (shared/turbo_logo.js) על לוח כהה. TURBO_WORD — איפה המילה לבדה בתוך התא הצדדי [שמאל, תחתית, רוחב, גובה],
 // חלקים של התא: משם הטרקטור גוזר אותה (mesh_tractor.js). מי שמזיז את הציור בתא מעדכן גם אותה
 const TBOX = [30, 4, 452, 248], TK = Math.min(TBOX[2] / LOGO.full[2], TBOX[3] / LOGO.full[3]);
-export const TURBO_WORD = [(TBOX[0] + (TBOX[2] - LOGO.full[2] * TK) / 2 + (LOGO.word[0] - LOGO.full[0]) * TK) / 512, 1 - (TBOX[1] + (LOGO.word[1] + LOGO.word[3] - LOGO.full[1]) * TK) / 256, (LOGO.word[2] * TK) / 512, (LOGO.word[3] * TK) / 256];
+export const TURBO_WORD = [(TBOX[0] + (TBOX[2] - LOGO.full[2] * TK) / 2 + (LOGO.word[0] - 12 - LOGO.full[0]) * TK) / 512, 1 - (TBOX[1] + (LOGO.word[1] + LOGO.word[3] - LOGO.full[1]) * TK) / 256, ((LOGO.word[2] + 12) * TK) / 512, (LOGO.word[3] * TK) / 256];
 function drawTurbo(g, ox, oy, rear) {
   const w = 512, h = 256;
   g.save();

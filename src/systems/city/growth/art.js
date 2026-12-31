@@ -1,6 +1,6 @@
 // מוסך טורבו גדל — הציורים של השלטים, שלטי החוצות והסימונים (קנבס לתוך אטלס השלטים). הכול (g, w, h) על תא ריק.
 const FONT = '"Rubik","Assistant","Heebo","Arial Hebrew","Arial","Liberation Sans","DejaVu Sans",sans-serif';
-import { LOGO, turboLogo, turboLong, turboEmblem, turboWord, turboPlate } from '../../../shared/turbo_logo.js';
+import { LOGO, longAspect, turboLogo, turboLong, turboEmblem, turboWord, turboPlate } from '../../../shared/turbo_logo.js';
 
 export const INK = '#14161a', GOLD = '#FFC21A', NAVY = '#16283a', RED = '#e8402a', SKY = '#62C8F4';
 
@@ -25,7 +25,7 @@ export const brand = memo((text, sub = '', o = {}) => (g, w, h) => {
   const word = (t, px, c) => { g.font = `900 ${px}px ${FONT}`; g.direction = 'rtl'; const tw = g.measureText(t).width; parts.push([tw, (x, k) => txt(g, t, x + (tw * k) / 2, y + H * 0.53, px * k, tw * k * 1.02, c, { sk: 0.14 })]); };
   if (hit) {
     if (hit[1]) word(hit[1], H * 0.56, '#ffffff');
-    const lw = H * (full ? 1.56 : 3.05); parts.push([lw, (x, k) => (full ? turboLogo : turboLong)(g, x, y + (H * (1 - k)) / 2, lw * k, H * k)]);
+    const lw = H * (full ? 1.56 : longAspect(H * 0.8)); parts.push([lw, (x, k) => (full ? turboLogo : turboLong)(g, x, y + (H * (1 - k)) / 2, lw * k, H * k)]);
     if (hit[2]) word(hit[2], H * 0.4, '#ffffff');
   } else { if (o.mark !== false) parts.push([H, (x, k) => turboEmblem(g, x + (H * k) / 2, y + H / 2, (H * k) / 2)]); word(text, H * 0.62, GOLD); }
   const sum = parts.reduce((q, r) => q + r[0], 0) + gap * (parts.length - 1), k = Math.min(1, room / sum);
