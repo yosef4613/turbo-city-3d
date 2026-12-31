@@ -110,7 +110,7 @@ export function createComms(env) {
     // r8: שיחת טלפון שכבר התחילה לא נחתכת כשמגיעים: היא "זנב" — ממשיכה עד הסוף, ולא מעכבת את השלב (busy). רק מי שצריך לדבר עכשיו
     // (שורה של השלב הבא, סצנה) קוטע אותה, ואחרי המשפט הנוכחי. שיחה אחרת: אם נשאלה שאלה, שומעים גם את התשובה
     const live = g.started || (cur && cur.g === g), ask = cur && cur.g === g ? cur.line : g.prev;
-    if (g.kind === 'call' && live && !g.urgent) { g.rest = g.rest.filter((l) => l.keep || !l.optional); g.tail = g.rest.length > 0; }
+    if ((g.kind === 'call' || g.met) && live && !g.urgent) { g.rest = g.rest.filter((l) => l.keep || !l.optional); g.tail = g.rest.length > 0; }
     else if (live && !g.urgent && g.rest.length && ask && /\?["”]?\s*$/.test(ask.text || '')) g.rest = g.rest.filter((l, i) => !i || l.keep);
     else g.rest = g.rest.filter((l) => l.keep);
     if (!g.rest.length && !(cur && cur.g === g)) finishGroup(g);
@@ -138,7 +138,15 @@ export function createComms(env) {
 
   // r8: הדובר עומד כאן, ליד השחקן (או יושב איתו ברכב) — לא מתקשרים אליו: מדברים. קודם שמואל התקשר מהפתח של המיון, שלושה מטרים מיוסף (m22)
   function faceToFace(g, line) {
-    if (g.kind !== 'call' || g.started || env.fast || !env.beside) return;
+    if (g.kind !== 'call' || env.fast || !env.beside) return;
+    // הגיעו אליו באמצע השיחה (m39, m40): סוגרים את הטלפון, והמשפט הבא נאמר פנים אל פנים
+    if (g.started) {
+      const id = other(line) ? line.char : onLine && onLine.who;
+      if (!id || /בקשר|בטלפון|בשידור|ברדיו/.test(line.note || '') || !env.beside(id, 12)) return;
+      g.kind = 'scene'; g.here = id; g.met = true;
+      const U = env.api('ui'), P = env.api('player'); if (U && U.callOver) U.callOver(); if (P && P.phoneCall) P.phoneCall(0);
+      return;
+    }
     const l = other(line) ? line : g.rest.find(other);
     if (l && env.beside(l.char)) { g.kind = 'scene'; g.here = l.char; }
   }

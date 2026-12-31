@@ -859,6 +859,7 @@ export default function create() {
     // שם הדובר של שורה מסוימת ("הרופא" במקום "לקוח") — missions/comms.js, לפני שהיא נאמרת
     // מאיפה השיחה ("בקשר"): במקום "בטלפון" בכתובית
     callSource(src) { st.callSrc = src || ''; },
+    callOver() { const c = st.call; if (c) { if (!c.hands) { phone.dropCall(c.byPhone); c.hands = true; } endCall(); } st.callNow = null; }, // עומדים כבר מול מי שהתקשר
     callWith(id, name, out) { st.callOut = !!out; const k = st.call && st.call.caller; if (k && (k.id !== 'client' || k.name !== resolveChar('client').name) && (k.id === 'client' || k.id !== id) && k.name !== name) endCall(); const c = resolveChar(id) || (name ? { ...resolveChar('client'), name, short: name, role: '' } : null); st.callPeer = c ? { c, t: performance.now() } : null; }, // שיחה שיוסף מדבר בה ראשון: עם מי
     lineName(id, name) { if (!id || !name) return; if (st.lineNames.size > 60) st.lineNames.clear(); st.lineNames.set(id, String(name)); },
     // args — למסך פנימי: openPhone('bizinfo', { id, title }) פותח את הנכס, ו"חזרה" חוזרת לרשימה
