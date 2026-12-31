@@ -552,12 +552,12 @@ export function buildProps(world, net, signalHeads, env, mats) {
       // ותפאורת הרחוב עד 130 מ' (היה 160); צל — רק עד 80 מ' (היה 120)
       const lo = nearK <= 0.5;
       R[0] = (lo ? 400 : 520) * nearK; R[1] = (lo ? 260 : 320) * nearK; R[2] = R[3] = nearK < 0.75 ? 1100 : 1600;
-      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK;
+      R[5] = lo ? 130 : 260 * nearK; R[6] = lo ? 60 : 90 * nearK; R[7] = lo ? 130 : 200 * nearK; R[8] = lo ? 300 : 430;
       // r5-fly: מכלי טיס הטווח נמדד באלכסון (עם הגובה) — מגובה 200 מ' אין תפאורת רחוב. במדרגות של 10 מ', כדי לא לבנות את הרשימה בכל פריים
       if (FV.on || flyH) {
         const h = Math.floor(FV.alt / 10) * 10;
         if (h !== flyH) { flyH = h; set.dirty = true; }
-        for (let q = 0; q < 8; q++) if (q < 2 || q > 4) R[q] = h < R[q] ? Math.sqrt(R[q] * R[q] - h * h) : 0;
+        for (let q = 0; q < 9; q++) if (q < 2 || q > 4) R[q] = h < R[q] ? Math.sqrt(R[q] * R[q] - h * h) : 0;
         R[2] = R[3] = R[2] * (1 - 0.35 * FV.k);
       }
       const sr = (lo ? 80 : 120) * (FV.on && FV.alt > 60 ? 0 : 1);
