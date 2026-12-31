@@ -179,7 +179,7 @@ export function createMenus(U) {
   // כמה עולה האפשרות — רק קנייה שיש לה כסף (מכירה, "כבר שלך", חסר כסף והחלטה בסיפור עוברים בלי שאלה)
   function bigCost(o) {
     if (CH.keep || isExit(o)) return 0; const q = { ...parse(o.label), ...(o.item || {}) }, p = Number(q.price) || 0;
-    return q.gain || q.state != null || /^למכור|נעול/.test(o.label) || /נעול/.test(q.verb || '') || p > (U.money() || 0) ? 0 : p;
+    return q.ask === false || q.gain || q.state != null || /^למכור|נעול/.test(o.label) || /נעול/.test(q.verb || '') || p > (U.money() || 0) ? 0 : p;
   }
   function askSmall(i) {
     const b = choiceEl.querySelectorAll('.opts button')[i], s = b && b.lastElementChild; if (!s) return;

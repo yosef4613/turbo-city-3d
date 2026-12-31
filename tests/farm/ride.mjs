@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // רכיבה על סוס, במקשים אמיתיים: E ליד סוס בחצר, טרוט, דהירה, קפיצה מעל גדר, ירידה, F שולח לאורווה, שמירה וטעינה; קנייה עם צבע ושם.
-// --no-build [--part=1|2|3|4] [--shots=<תיקייה>]
+// --no-build [--part=1|2|3|4|5] [--shots=<תיקייה>]
 import path from 'node:path';
 import fs from 'node:fs';
 import { start, ok, arg, shop, clickShop } from './lib.mjs';
@@ -20,6 +20,21 @@ if (part === 0 || part === 1) {
   await page.keyboard.up('KeyW'); await step(page, 30);
   await put(48, 145.5, WEST); await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await step(page, 230); s = await st(); ok('דהירה עם Shift', s.kmh >= 32 && s.kmh <= 46, `${s.kmh} קמ"ש ב-${uv(s).map(Math.round)}`); await shot('gallop', [3.8, 1.2, 1.7]); await shot('cam_gallop');
   await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft'); await step(page, 200); s = await st(); ok('עוזבים — הוא נעצר לבד', s.kmh < 3, s.kmh + ' קמ"ש');
+}
+if (part === 0 || part === 5) { // האף בגדר: לא נשארים תקועים (שחקן נתקע כאן, 30.12)
+  await mount('horse0'); await st(); const hd = () => E(() => __F.A('vehicles').get(__F.vid).heading), turn = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) * 57.3;
+  const nose = async () => { await put(3, 176, WEST); await page.keyboard.down('KeyW'); await step(page, 260); await page.keyboard.up('KeyW'); await step(page, 20); return st(); };
+  let a = await nose(); await page.keyboard.down('KeyS'); await step(page, 120); await page.keyboard.up('KeyS'); let b = await st(); ok('S: הולך אחורה מהגדר', uv(b)[0] - uv(a)[0] > 1.2, `${(uv(b)[0] - uv(a)[0]).toFixed(1)} מ' בשתי שניות`);
+  for (const [k, n] of [['KeyA', 'שמאלה'], ['KeyD', 'ימינה']]) { a = await nose(); const h0 = await hd(); await page.keyboard.down(k); await step(page, 90); await page.keyboard.up(k); const h1 = await hd(), d = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)); ok(`${n} במקום, עם האף בגדר`, turn(h0, h1) > 60 && (k === 'KeyD') === d > 0, `${(d * 57.3).toFixed(0)}°`); }
+  a = await nose(); await page.keyboard.down('KeyW'); await page.keyboard.down('KeyA'); await step(page, 150); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyA'); b = await st(); ok('W ו-A יחד: משתחרר והולך', Math.hypot(b.x - a.x, b.z - a.z) > 1.5, Math.hypot(b.x - a.x, b.z - a.z).toFixed(1) + " מ'");
+  a = await nose(); await page.keyboard.down('KeyW'); await step(page, 6); await page.keyboard.down('Space'); await step(page, 8); await page.keyboard.up('Space'); await step(page, 170); await page.keyboard.up('KeyW'); b = await st(); ok('W ורווח: קופץ מהמקום מעל הגדר, וממשיך', uv(b)[0] < -11, uv(b).map((q) => q.toFixed(1)).join());
+  a = await nose(); await page.keyboard.down('KeyW'); await step(page, 780); await page.keyboard.up('KeyW'); b = await st(); ok('13 שניות של W מול הגדר: לא מוחזר לכביש', Math.hypot(b.x - a.x, b.z - a.z) < 3, Math.hypot(b.x - a.x, b.z - a.z).toFixed(1) + " מ'");
+  { const L = await E(() => { __TC3D.setTime(21); __F.st(90); const t = __F.A('vehicles').telemetry(__F.vid), o = !!t.lights; return o; }); await shot('night', [4.2, 1.6, 2.2]); await E(() => { __TC3D.setTime(11); __F.st(60); }); ok('בלילה: לסוס אין פנסים', L === false, String(L)); }
+  // מאחורי האורווה ולידה: המצלמה לא בתוך המבנה, ברגל ועל הסוס
+  const cam = (list) => E((L) => { const bad = [], R = __F.A('render').camera(), Q = __F.pens.horses.shed, P = __F.A('player'); for (const [u, v] of L) for (let i = 0; i < 8; i++) { const [x, z] = __F.W(u, v), h = (i * Math.PI) / 4; if (P.vehicle()) __F.A('vehicles').teleport(P.vehicle(), { x, z, heading: h }); else P.teleport(x, z, h); __F.st(70); __TC3D.step(1); const c = Math.cos(0.0718), s = Math.sin(0.0718), a = R.position.x - 1880, b = R.position.z - 93.6, cu = a * c - b * s, cv = a * s + b * c; if (cu > Q[0] + 0.1 && cu < Q[2] - 0.1 && cv > Q[1] + 0.1 && cv < Q[3] - 0.1 && R.position.y - __F.A('world').heightAt(R.position.x, R.position.z) < 3.4) bad.push([u, v, i]); } return bad; }, list);
+  await E((q) => { __F.pens = { horses: { shed: q } }; }, [8, 195.4, 28, 202.4]); const spots = [[18, 204.2], [29.6, 199], [12, 205]]; const c1 = await cam(spots); await key(page, 'KeyE'); await step(page, 60); const c2 = await cam(spots); ok('המצלמה לא נכנסת לקיר האורווה, על הסוס וברגל', !c1.length && !c2.length, JSON.stringify([c1, c2]));
+  await mount('horse1'); await st();
+  await step(page, 120); const p0 = await st(), h0 = await hd(); await step(page, 120); const p1 = await st(); ok('בלי מקשים הוא עומד בשקט', Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.15 && turn(h0, await hd()) < 2);
 }
 if (part === 0 || part === 3) {
   await mount('horse0'); let s = await st();

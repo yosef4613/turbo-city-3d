@@ -76,7 +76,7 @@ export function createHelp(U, env) {
     const vid = api('player', 'vehicle'), inCar = !!vid;
     const veh = vid ? api('vehicles', 'get', vid) : null; // (r6-bikes) על אופניים השורה שונה: בלי ניטרו ובלי רדיו
     const air = inCar && U.airNow ? U.airNow() : null; // r5-fly
-    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', boat: !!veh && isBoat(veh.type), aboard: inCar ? null : (U.softE && U.softE()) || (api('player', 'canGetIn') ? 'כניסה לרכב' : null), /* E בשורה רק כשיש למה להיכנס */ kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
+    const s = { ctx: 'free', inCar, air, bike: !!veh && veh.type === 'bicycle', tractor: !!veh && veh.type === 'tractor', horse: !!veh && veh.type === 'horse', boat: !!veh && isBoat(veh.type), aboard: inCar ? null : (U.softE && U.softE()) || ((q) => (q === true ? 'כניסה לרכב' : q || null))(api('player', 'canGetIn')), /* E בשורה רק כשיש למה להיכנס */ kmh, mission: null, phoneCall: e.call === 'phone', menuSub: e.menuSub, nChoices: e.nChoices, shop: e.shop || e.overlay, over: e.storyHead === 'העיר ממשיכה' }; // over — הסיפור נגמר
     if (e.open === 'menu') s.ctx = e.menuKind === 'title' ? 'title' : 'menu';
     else if (e.mode === 'menu') s.ctx = 'title';
     else if (e.open === 'map') s.ctx = 'map';

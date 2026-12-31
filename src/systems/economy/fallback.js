@@ -33,6 +33,8 @@ export default function createEconomyFallback() {
     canBuyHere: () => false,
     buy: () => ({ ok: false, reason: 'העסקים לא זמינים כרגע' }),
     own: () => false,
+    branches: () => [],
+    branchDeal: () => null,
     till: () => 0,
     repairCost: () => 0,
     repair: () => false,

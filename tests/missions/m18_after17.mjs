@@ -2,7 +2,7 @@
 // m18, מחסן 228, בעולם שאחרי m01–m17 באותו דף (שם הפותר נתקע ב-30.12: הכניסה למגה־מוטורס מ-m09 עוד נטענה): הרכב עוצר על הסמן, יורדים, והולכים במקשים אל הפתח. צריך להיכנס.
 //   node tests/missions/m18_after17.mjs <בנייה> [--ids=m17]     (כל 17 המשימות: כ-4 דקות)
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
-const HERE = path.dirname(fileURLToPath(import.meta.url)), dist = process.argv[2] || 'dist', idsArg = (process.argv.find((a) => a.startsWith('--ids=')) || '').slice(6);
+const HERE = path.dirname(fileURLToPath(import.meta.url)), dist = process.argv.slice(2).find((a) => !a.startsWith('--')) || process.env.TC3D_DIST || 'dist', idsArg = (process.argv.find((a) => a.startsWith('--ids=')) || '').slice(6);
 const ids = idsArg ? idsArg.split(',') : Array.from({ length: 17 }, (_, i) => 'm' + String(i + 1).padStart(2, '0')); let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n} — ${JSON.stringify(i)}`); };
 const server = await serve(path.resolve(dist), 0), br = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = await br.newPage({ viewport: { width: 640, height: 360 } });
 await page.goto(server.url + '?test=missions'); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 200000 }); await page.addScriptTag({ content: fs.readFileSync(path.join(HERE, 'solver.js'), 'utf8') });

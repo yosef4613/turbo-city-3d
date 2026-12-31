@@ -57,7 +57,7 @@ function mkLane(net, kind, xs, zs, extra) {
     cls: undefined, off: undefined, park: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
     portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
     zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
-    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined,
+    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined, fireHeld: undefined, pedHard: undefined,
     cross: undefined, act: false, mark: 0, pedStep: -9,
   }, extra || {});
   net.lanes.push(lane);

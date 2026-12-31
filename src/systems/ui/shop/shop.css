@@ -34,6 +34,8 @@
 .tcui .sh-card .st { font-size: 17px; line-height: 27px; font-weight: 600; color: #8fd8ac; padding: 0 6px; }
 .tcui .sh-card .go { font-size: 17px; line-height: 27px; color: var(--tc-mut); }
 .tcui .sh-card.own .pic { filter: saturate(0.55) brightness(0.86); }
+.tcui .sh-card.no .pic { filter: saturate(0.35) brightness(0.72); } /* חסר משהו: לא "כבר שלך" */
+.tcui .sh-card.no .st { color: #ffb9a6; }
 .tcui .sh-card.dear .pr { color: #ff9a8c; }
 .tcui .sh-card .n { position: absolute; top: 7px; right: 7px; min-width: 25px; height: 25px; border-radius: 7px; background: rgba(11, 21, 32, 0.72); color: #fff; font-size: 16px; line-height: 25px; font-weight: 700; text-align: center; }
 .tcui .sh-card .cnt { position: absolute; top: 7px; left: 7px; padding: 0 8px; height: 25px; border-radius: 7px; background: #1f7a4a; color: #fff; font-size: 15px; line-height: 25px; font-weight: 700; }
@@ -95,3 +97,12 @@
 .tcui .choice.mid .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tcui .choice.mid.mid4 .sh-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tcui .choice.mid .sh-panel { height: min(780px, calc(100vh / var(--ui-k) - 48px)); }
+/* קניית העסק (city/inside/chain.js): כרטיס רחב בראש התפריט, ושורות של הכנסה והחזר על הכרטיס עצמו */
+.tcui .sh-card.lead { border-color: color-mix(in srgb, var(--tc-gold) 55%, transparent); background: linear-gradient(100deg, #3a3216 0%, #1b2b3a 62%); }
+.tcui .sh-card.lead .pic { width: 118px; }
+.tcui .sh-card.lead .nm { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.tcui .sh-card.lead .nm small { font-size: 18px; font-weight: 500; color: #ffe2a0; }
+.tcui .sh-card.lead .go { margin-inline-start: auto; padding-inline: 24px; font-size: 20px; font-weight: 700; color: var(--tc-gold); }
+.tcui .sh-card.facts .nm { flex-direction: column; gap: 4px; padding: 10px 8px 6px; font-size: 24px; line-height: 1.2; }
+.tcui .sh-card.facts .nm small { font-size: 18px; font-weight: 500; line-height: 1.25; color: #a8d8f0; }
+.tcui .sh-card.facts .pr { font-size: 30px; }

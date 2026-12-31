@@ -181,10 +181,10 @@ export function createAir(host) {
     const m = v.vis && v.vis.model; if (m) { parked.drop(v.vis); if (m.setLook) m.setLook({ ...n, color: v.color }); else if (m.paint) m.paint.color.set(v.color); } return true;
   }
   function current() { const P = api0('player'), id = P && P.vehicle ? P.vehicle() : null; return id && recOf(id) ? id : null; }
-  function canEnter(vid) {
+  function canEnter(vid, quiet) { // quiet — רק לשאול (שורת המקשים), בלי האירוע
     const v = recOf(vid); if (!v) return { ok: false, why: '' };
     if (v.destroyed) return { ok: false, why: 'כלי הטיס פגוע — מחזירים אותו למנחת' };
-    if (gate) { let r = true; try { r = gate({ vid, type: v.type }); } catch (e) { ctx.warn('air gate: ' + (e && e.message)); } if (r !== true && r != null) { ctx.emit('air:gate', { vid, type: v.type, why: String(r) }); return { ok: false, why: String(r) }; } }
+    if (gate) { let r = true; try { r = gate({ vid, type: v.type }); } catch (e) { ctx.warn('air gate: ' + (e && e.message)); } if (r !== true && r != null) { if (!quiet) ctx.emit('air:gate', { vid, type: v.type, why: String(r) }); return { ok: false, why: String(r) }; } }
     return { ok: true };
   }
   function enter(vid) { const r = canEnter(vid); if (!r.ok) return r.why || false; return !!api0('player').enter(vid); }

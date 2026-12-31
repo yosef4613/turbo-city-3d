@@ -375,7 +375,7 @@ export async function openGame(o = {}) {
     }
     if (/^היכנס ל.*\(E\)/.test(obj) && tg) { if (s.vid) { await h.exitCar(); return; } const vid = await ev((t) => window.__TC3D.api('vehicles').nearest(t.x, t.z, 5), tg); if (vid) { await h.enterCar(vid); return; } }
     // היעד ליד דלת של בניין שנכנסים אליו (city/rooms): הולכים אל הדלת וישר דרך הסף, כמו שחקן
-    if (tg && !s.vid && d < 40 && !(a.type === 'deliver' && (/^(load|unload)$/.test(a.phase || '') || same < 2))) { // דבר שמונח ליד דלת: קודם הולכים אליו עצמו
+    if (tg && !s.vid && d < 40 && !/^dlv_/.test(a.type) && !(a.type === 'deliver' && (/^(load|unload)$/.test(a.phase || '') || same < 2))) { // דבר שמונח ליד דלת: קודם הולכים אליו עצמו
       const D = await ev((t) => { const C = window.__TC3D.api('city'), R = C.rooms && C.rooms(); if (!R || !R.doors) return null; let b = null; for (const q of R.doors()) { const e = Math.hypot(q.x - t.x, q.z - t.z); if (e < 9 && (!b || e < b.e)) { const o = R.door(q.building, q.door); b = { e, x: q.x, z: q.z, ox: o.x, oz: o.z, name: q.name }; } } return b; }, tg);
       if (D) {
         await h.walkTo({ x: D.ox, z: D.oz }, { near: 0.8, max: 60 * 30, slow: true }); await ev(([x, z]) => window.__H.look(x, z), [D.x + (D.x - D.ox) * 2, D.z + (D.z - D.oz) * 2]); await h.hold('up', 110); await h.step(120);

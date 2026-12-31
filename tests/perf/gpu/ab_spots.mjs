@@ -5,7 +5,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { chromium } from 'playwright'; import { serve } from '../../../tools/serve.mjs';
 const [A, B, ...a] = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
-export const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], bridge: 'river_bridge_suspension', promenade: 'promenade', farm: [1880.2, 93, 3.07], palm: [285.9, 1557, 0], mall: [2260.1, 1142.8, 3.083], airport: 'airport_terminal', hills: 'hills_lookout' };
+export const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], bridge: 'river_bridge_suspension', promenade: 'promenade', farm: [1880.2, 93, 3.07], palm: [285.9, 1557, 0], mall: [2260.1, 1142.8, 3.083], airport: 'airport_terminal', hills: 'hills_lookout', port: 'port_containers', gate: 'port_gate' };
 const Q = arg('--q', 'low'), OUT = arg('--out', null), [w, h] = arg('--size', '640x360').split('x').map(Number), ids = arg('--only', Object.keys(SPOTS).join(',')).split(','), TURN = +arg('--turn', 4);
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const br = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });

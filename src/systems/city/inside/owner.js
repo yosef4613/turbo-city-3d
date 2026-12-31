@@ -31,7 +31,7 @@ function statics(g) {
 function board(g, brand, name, v) {
   const [, , w, h] = BOARD, dc = deep(brand, '#23404f'), ac = accent(brand, '#f2c230'), own = v.owned;
   g.clearRect(0, 0, w, h); g.fillStyle = '#fbf6e8'; g.fillRect(0, 0, w, h);
-  g.fillStyle = own ? dc : '#c8371f'; g.fillRect(0, 0, w, 104); text(g, own ? 'החנות שלך' : 'למכירה', w / 2, 54, w - 30, 74, own ? ac : '#fff4d8', 'center', 900);
+  g.fillStyle = own ? dc : '#c8371f'; g.fillRect(0, 0, w, 104); text(g, own ? 'החנות שלך' : v.total > 1 ? 'סניף למכירה' : 'למכירה', w / 2, 54, w - 30, 74, own ? ac : '#fff4d8', 'center', 900);
   text(g, name, w / 2, 134, w - 30, 38, '#23262b', 'center', 800); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(20, 160, w - 40, 2);
   const line = (y, a, b, c = '#1c2024') => { text(g, a, w - 20, y, 140, 30, '#5a5f66', 'right', 700); text(g, b, 20, y, 160, 36, c, 'left', 900); };
   if (own) {
@@ -40,7 +40,7 @@ function board(g, brand, name, v) {
     line(334, v.staff ? 'עובד' : `רמה ${v.lv || 1}`, v.staff || 'עובד במשמרת'); g.fillStyle = dc; g.fillRect(0, 372, w, 76); text(g, v.crates ? 'הגיעה סחורה!' : 'בבעלות יוסף יהודה', w / 2, 411, w - 30, 38, ac, 'center', 800);
   } else {
     text(g, money(v.price), w / 2, 206, w - 30, 78, '#1c2024', 'center', 900); line(270, 'לשעה', money(v.income), '#1f7a43'); line(314, 'מחזיר תוך', `${v.back} דק׳`);
-    g.fillStyle = v.reason ? '#6b6f76' : '#1f7a43'; g.fillRect(0, 350, w, 98); text(g, v.reason || 'עומדים כאן וקונים', w / 2, 400, w - 28, 36, '#ffffff', 'center', 800);
+    g.fillStyle = v.reason ? '#6b6f76' : '#1f7a43'; g.fillRect(0, 350, w, 98); text(g, v.reason || (v.total > 1 ? (v.have ? `יש לך ${v.have} מתוך ${v.total}` : `או כל הרשת: ${v.total} סניפים`) : 'עומדים כאן וקונים'), w / 2, 400, w - 28, 36, '#ffffff', 'center', 800);
   }
   g.strokeStyle = '#4e2f1a'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
 }

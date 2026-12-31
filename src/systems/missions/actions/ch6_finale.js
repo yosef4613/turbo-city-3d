@@ -105,7 +105,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
     },
     { line: 'm30.18', sec: 3, go() { const o = { x: 920, z: 1185.5, h: Math.PI / 2 + 0.35 }; crowd.clear(); portrait('nahum', o, -1); } }, // המרינה: נחום על המזח, והמגדלור באופק מאחוריו
     { line: 'm30.19', sec: 3, go() { crowd.clear(); portrait('yaakov', { x: 1300, z: 2801, h: Math.PI / 2 }, 1, 3.8, 2.1); } }, // הנמל: יעקב, המנופים והמכולות
-    { line: 'm30.20', sec: 3, go() { portrait('zeev', { x: 1409, z: 2181, h: -0.25 }, 1, 6.2, 2.7); } }, // המוסך: זאב
+    { line: 'm30.20', sec: 3, go() { portrait('zeev', { x: 1409, z: 2181, h: -0.25 }, 1, 5.6, 2.1); } }, // המוסך: זאב
     { // "שלנו." — יוסף במרפסת המגדלור, והעיר מולו
       line: 'm30.21', sec: 4.4, go() {
         ray.visible = false; crowd.clear();

@@ -87,7 +87,7 @@ export function createYtMemo(store) {
 }
 
 /* ---------- הנגן: יוטיוב / שקט (בדיקות) — אותו ממשק ---------- */
-function ytBackend(view, H) {
+export function ytBackend(view, H) {
   let p = null, ready = false, dead = false;
   const call = (fn, ...a) => { if (!p || !ready || dead || typeof p[fn] !== 'function') return undefined; try { return p[fn](...a); } catch (e) { H.warn(e); return undefined; } };
   return {
