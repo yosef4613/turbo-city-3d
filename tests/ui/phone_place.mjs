@@ -40,7 +40,7 @@ try {
     await key('KeyP');
     if ((await S()).open) noClose.push(name);
     if (s0.place) {
-      menus++; if (String(s0.place).startsWith('biz:') && s0.place !== 'biz:safari') street.push(`${name} (${s0.place})`); // המוסך של טורבו מגיע 40 מ׳, גם אל חנות שכנה; הספארי — מקום פתוח, קונים בשער
+      menus++; if (String(s0.place).startsWith('biz:') && !['biz:safari', 'biz:balloons'].includes(s0.place)) street.push(`${name} (${s0.place})`); // המוסך של טורבו מגיע 40 מ׳, גם אל חנות שכנה; הספארי והכדור הפורח — מקומות פתוחים בלי פנים, קונים במקום
       await key('KeyF');
       const s2 = await S();
       const isPhone = s2.open === 'phone';
