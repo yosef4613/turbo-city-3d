@@ -11,6 +11,7 @@ import { sceneGroup, groundY, addFx, removeFx, LOOKS } from '../jobs/fx.js';
 import { tools, lerp, seen } from './st7_kit.js';
 import { itemsFor, offerOf, GARAGE, GIFTS, tryAt, balance, level, advise, heights, COLS, LIMIT } from './st8_cargo.js';
 import { makeGood, CELL, TALL, DEEP } from './st8_goods.js';
+import { bedOff } from './st8_fetch.js';
 
 export const YARD = { x: 1333, z: 1849, h: Math.PI / 2 }; // המשאית: הפנים מזרחה, בין שתי שורות הדוכנים לדרום הכיכר
 export const TRUCK = 'north_truck';
@@ -148,7 +149,7 @@ function loadStage(k) {
   const cellF = (c, w) => REAR + (c + w / 2) * CELL, keyOf = (it) => it.kind || it.id;
   const cellY = (c, w, r) => { const o = X.C.group; o.updateWorldMatrix(true, false); return o.localToWorld(_v.set(0, DECK + r * TALL, -cellF(c, w))).y - X.S.y; };
   function begin() {
-    items = itemsFor(giftsOf(E)); const d = st.stgData; placed = (d && Array.isArray(d.placed) ? d.placed : []).filter((p) => items[p.i]); X.C.goods.splice(0).forEach((g) => g.userData.dispose()); // טעינה: בונים מחדש את מה שהונח
+    bedOff(); items = itemsFor(giftsOf(E)); const d = st.stgData; placed = (d && Array.isArray(d.placed) ? d.placed : []).filter((p) => items[p.i]); X.C.goods.splice(0).forEach((g) => g.userData.dispose()); // טעינה: בונים מחדש את מה שהונח
     for (const p of placed) { const it = items[p.i], g = X.S.good(it); X.C.put(g, it.w, p.c, p.r); p.g = g; }
     i = placed.length; H = gauge(); k.onDispose(() => H.off()); X.C.still = true; X.S.tf = slotF(0); T.stand({ ...rel(YARD, 3.4, 4.6), h: YARD.h - 1.9 }); k.lock(true);
     items.forEach((it, n) => { if (n >= i) belt.set(n, slotF(n - i) - 1.2); }); givers(true); crowdIn(); tiltNow(); st.phase = 'n' + i; mode = 'bring'; t = 0; T.say('start');

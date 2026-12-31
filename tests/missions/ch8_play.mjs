@@ -79,6 +79,17 @@ async function play(s, bad) {
     if (!d.at) { await run(40); return true; } if (d.near !== d.want) { await walk(d.at, 0.8); await run(4); return true; } await set({ action: true }); await run(d.want === 'log' ? 260 : 120); await set({}); await run(10); return true;
   }
   if (s.a.step === 'm41.s1' && d.open) { await ev(() => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[0]) b[0].click(); }); await run(30); return true; }
+  // m41.s1b: בוחרים שניים (--fetch=hay,fish — ברירת מחדל: שני הראשונים), נוסעים, עושים, ונושאים אל הרכב. bad — מפספסים במנוף, ולוקחים חבילה לא נכונה
+  if (s.a.step === 'm41.s1b') {
+    if (d.open) { const id = FETCH.find((x) => !d.got.includes(x)); await ev((i) => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[i]) b[i].click(); }, ['hay', 'fish', 'cups', 'parcel'].filter((x) => !d.got.includes(x)).indexOf(id)); await run(30); return true; }
+    if (d.mode === 'swing') { const miss = bad && d.bad < 2; if (d.over !== miss) { await tap('action'); await run(30); if (miss) await shot('cups_miss'); } else await run(4); return true; }
+    if (d.mode === 'read') { await walk(bad && d.bad < 2 ? d.wrong : d.right, 0.6); await tap('action'); await run(40); return true; }
+    if (d.mode === 'lift') { await walk(d.lift, 1.7); await tap('action'); await run(30); return true; }
+    if (d.mode === 'carry') { if (s.a.target) await walk(s.a.target, 0.9); await tap('action'); await run(30); return true; }
+    if (d.mode === 'fish') { await fishKeys(); return true; }
+    if (d.mode === 'go' && !s.vid && s.a.target && Math.hypot(s.p.x - s.a.target.x, s.p.z - s.a.target.z) > 90) { const v = await ev(() => { const T = window.__TC3D, p = T.api('player').position(), n = T.api('vehicles').nearest(p.x, p.z, 90, (o) => o.driver !== 'ai' && o.kind !== 'boat'); return n && (n.id || n); }); if (v) { await board(v); return true; } }
+    if (d.mode === 'caught') { await tap('action'); await run(40); return true; }
+  }
   if (s.a.step === 'm41.s2') {
     if (d.mode === 'fix') { await set({ down: true }); await run(5); await set({}); await run(40); return true; }
     if (d.mode === 'place') {
@@ -116,6 +127,11 @@ async function play(s, bad) {
     const fast = bad && !fastDone && d.on; const r = await steer(P, d.on ? (fast ? 42 : 14) : s.a.step === 'm41.s4' ? 34 : 30, d.on ? 40 : 90); if (d.on && !shotOn) { shotOn = 1; await shot('bridge_on'); } if (fast && r.stop) { fastDone = 1; await shot('bridge_wave'); } return true;
   }
   return false;
+}
+const FETCH = opt('fetch', 'hay,fish').split(',').concat(['hay', 'fish', 'cups', 'parcel']);
+// הדיג: מטילים (מחזיקים F ומשחררים), מושכים כשנושך, ובמאבק מושכים ומרפים
+async function fishKeys() {
+  await ev(async () => { const T = window.__TC3D, F = T.api('fishing'); for (let i = 0; i < 40; i++) { const ph = F.state().phase; if (ph === 'idle') break; if (ph === 'aim') { window.__k.set({ action: true }); T.stepOnly(50); window.__k.set({}); T.stepOnly(10); } else if (ph === 'bite') window.__k.tap('action'); else if (ph === 'fight') { window.__k.set({ action: i % 4 !== 3 }); T.stepOnly(30); } else { window.__k.set({}); T.stepOnly(20); } if (i % 5 === 4) await new Promise((r) => setTimeout(r, 5)); } window.__k.set({}); });
 }
 const cargoOk = {};
 let noE = 0, fastDone = 0, shotOn = 0, badTry = 0, roadBad = 0, waterBad = 0, logBad = 0;
@@ -173,7 +189,7 @@ async function mission(id, i) {
     const s = await st(); if (!s.a) break;
     if (s.d && s.d.mode) staged.add(s.a.step);
     const key = [s.a.step, s.a.phase, s.d && s.d.mode].join('|');
-    if (key !== last && /^m41\.s[45]/.test(s.a.step) && !cargoOk[s.a.step]) { cargoOk[s.a.step] = 1; const n = await ev(() => { let n = 0; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'st8-cargo') n += o.children.length; }); return n; }); ok(`${s.a.step}: כל המטען על המשאית`, n === 7, n + ' מתוך 7'); }
+    if (key !== last && /^m41\.s[45]/.test(s.a.step) && !cargoOk[s.a.step]) { cargoOk[s.a.step] = 1; const n = await ev(() => { let n = 0; window.__TC3D.api('render').scene().traverse((o) => { if (o.name === 'st8-cargo') n += o.children.length; }); return n; }); ok(`${s.a.step}: כל המטען על המשאית`, n === 9, n + ' מתוך 9'); }
     if (key !== last) { if (s.a.step + s.a.phase !== lastP) console.log('   ', key, '"' + s.a.obj + '"', s.d ? JSON.stringify(s.d).slice(0, 150) : ''); last = key; lastP = s.a.step + s.a.phase; same = 0; badN = (badBy[s.a.step] = (badBy[s.a.step] || 0) + (/back|bad/.test((s.d && s.d.mode) || '') ? 1 : 0)); await run(12); await shot(`${s.a.step}_${(s.d && s.d.mode) || s.a.phase || 'x'}`); if (!s.a.intro) steps.add(s.a.step); continue; }
     if (same % 40 === 39) console.log('      …', JSON.stringify({ o: s.a.obj, t: s.a.target && [s.a.target.x | 0, s.a.target.z | 0], p: [s.p.x | 0, s.p.z | 0], v: !!s.vid, say: s.say }), JSON.stringify(s.d).slice(0, 160));
     if (++same > 900) { await shot(`${s.a.step}_STUCK`); console.log('   תקוע', JSON.stringify(s).slice(0, 600)); break; }

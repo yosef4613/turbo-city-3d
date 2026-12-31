@@ -9,6 +9,7 @@ import { STAGES as final } from './ch6_final.js'; // m30 המירוץ הגדול
 import { STAGES as ship7 } from './st7_ship.js'; // m31 לילה טוב, אונייה
 import { STAGES as scope7 } from './st7_scope.js'; // m32 מישהו במגדלור
 import { STAGES as lift7 } from './st7_lift.js'; // m34 מה ששמר הים
+import { STAGES as dive7 } from './st7_dive.js'; // m34: הצלילה אל "הנשר" והקשירה
 import { STAGES as sling7 } from './st7_sling.js'; // m35 לאט, למעלה
 import { STAGES as lights7 } from './st7_lights.js'; // m36 כל האורות
 import { STAGES as pool7 } from './st7_pool.js'; // m33 הקומקום והים
@@ -19,6 +20,7 @@ import { STAGES as bridge8 } from './st8_bridge.js'; // m40 הגשר הצף
 import { STAGES as plow8 } from './st8_plow.js'; // m42 שולחן אחד: המפלסת והשיירה
 import { STAGES as table8 } from './st8_table.js'; // m42: השולחן, והאור מצפון
 import { STAGES as load8 } from './st8_load.js'; // m41 כל עסק נותן אחד: השוק וההעמסה
+import { STAGES as fetch8 } from './st8_fetch.js'; // m41: שניים מארבעה שמביאים לבד
 import { STAGES as convoy8 } from './st8_convoy.js'; // m41: השיירה, הגשר והפריקה
 export { ambient, ambientReset, ambientSave, ambientLoad, festInfo, festGuide } from './ch56_ambient.js';
 import { setsReset } from './ch6_deed.js';
@@ -27,4 +29,4 @@ import { keptReset } from './ch56_lighthouse.js';
 // טעינת שמירה: תפאורה שנשארה ממשימה אחרת (המרפאה באי, הסדנה, השולחן) לא עוברת לעולם שנטען
 export function sceneryReset() { for (const f of [setsReset, clinicReset, keptReset]) { try { f(); } catch { /* */ } } }
 export { createKit };
-export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...lift7, ...sling7, ...lights7, ...road8, ...mill8, ...drop8, ...bridge8, ...plow8, ...table8, ...load8, ...convoy8 };
+export const STAGES = { ...storm, ...island, ...secret, ...race, ...fest, ...final, ...ship7, ...scope7, ...pool7, ...lift7, ...dive7, ...sling7, ...lights7, ...road8, ...mill8, ...drop8, ...bridge8, ...plow8, ...table8, ...load8, ...fetch8, ...convoy8 };

@@ -1,5 +1,6 @@
 // m34 "מה ששמר הים" (פרק 7, מכונה 125): מפליגים אל "הנשר" עם נחום וגדעון, ומעלים מהים את העדשה של האור השני.
 //   m34_sail — ההפלגה ב"דולפין": שלוש נקודות בדרך, ושני הנוסעים מדברים.
+//   (ביניהם m34_tie — הצלילה והקשירה: st7_dive.js)
 //   m34_lift — הכננת: מחזיקים F כדי להרים, ומרפים כשהזרם מושך. באמצע הארגז נתפס בתורן, וגדעון קופץ בחליפה.
 //   m34_open — פותחים את הארגז על הסירה: שמיכות, עדשה שלמה, ופתק.
 // בלי כישלון: מי שמושך בזמן הזרם — החבל מחליק, והארגז יורד קצת. מתחת למים — אותה סצנה של m20 (createDive).
@@ -12,19 +13,19 @@ import { showMeter, sfx } from './ch34_kit.js';
 import { makeLens } from './ch7_light2.js';
 import { tools, glow, lerp, smooth, seen } from './st7_kit.js';
 
-const AT = { x: WRECK.x + START.x - 1.8, z: WRECK.z + START.z - 2.5 }, HEAD = 2.4; // איפה הסירה עוגנת
+export const AT = { x: WRECK.x + START.x - 1.8, z: WRECK.z + START.z - 2.5 }, HEAD = 2.4; // איפה הסירה עוגנת
 const WAY = [{ x: 740, z: 1330, label: 'מול הטיילת' }, { x: 690, z: 1720, label: 'מערבית למלון שבמים' }, { /* קודם הנקודה הראשונה הייתה בתוך האי של המלון, וטעינה שם קברה את הסירה בחול */ x: 748, z: 2230, label: 'מזרחית לאי' }, { x: AT.x, z: AT.z, label: 'מעל "הנשר"' }];
 const STERN = { x: 0, y: 1.02, z: 1.75 }; // הסיפון האחורי
 
 const boatOf = (k) => { const v = k.M.vehicles.boat_motor; return v && k.vehicle(v) ? v : null; };
-function getBoat(k, at) { // "הדולפין": של המשימה, ואם נעלמה — חדשה
+export function getBoat(k, at) { // "הדולפין": של המשימה, ואם נעלמה — חדשה
   const { E, M, V } = k; let b = boatOf(k);
   if (!b) { delete M.vehicles.boat_motor; b = E.ensureRole(M, 'boat_motor', k.place('marina', 'road')); }
   if (b && at) V.teleport(b, { x: at.x, z: at.z, heading: at.heading ?? at.h ?? 0 });
   return b;
 }
 // נחום ליד יוסף, וגדעון עומד מאחור ומחזיק במעקה
-function crew(k, b, o = {}) {
+export function crew(k, b, o = {}) {
   const N = k.N, p = k.pos(); if (!N || !b) return;
   const s = k.V.seat(b, 'passenger') || { x: 0.45, y: 1, z: -0.3 };
   for (const id of ['nahum', 'gideon']) if (!o.only || o.only === id) k.npc(id, { x: p.x, z: p.z, h: 0 }, { force: false });
@@ -32,7 +33,7 @@ function crew(k, b, o = {}) {
   if (!o.only || o.only === 'gideon') N.follow('gideon', o.gideon || (() => ({ vid: b, lx: -0.55, ly: STERN.y, lz: 1.35, lh: 0.25, stand: true })));
 }
 const sea = (k, c, dt) => { c.sea = (c.sea ?? 1) + dt; if (c.sea > 0.5) { c.sea = 0; seaTick(k.E.api); } };
-const diveOf = (k) => scoped(k.E, k.M, 'dive', () => createDive(k.E));
+export const diveOf = (k) => scoped(k.E, k.M, 'dive', () => createDive(k.E));
 
 // הסירה מחכה בתחילת הרציף, במקום הפנוי הראשון: קודם הלכו 90 מ' לאורך הרציף בלי שקורה כלום
 function berth(E) {

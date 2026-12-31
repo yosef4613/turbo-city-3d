@@ -1587,4 +1587,4 @@ export const STAGES = {
   m27_fuel: m27Fuel, m27_turbo: m27Turbo, m27_wheels: m27Wheels, m27_chassis: m27Chassis, m27_home: m27Home, m27_build: m27Build, m27_lesson: m27Lesson,
 };
 // כלי הציור של הבמות — גם לפרק 7 (st7_*.js)
-export { batch, board, words, twoSided, hum };
+export { batch, board, words, twoSided, hum, toTrunk, myCar };

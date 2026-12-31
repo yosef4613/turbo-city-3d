@@ -135,7 +135,7 @@ export function interior(E, D, on, S) {
   }
 }
 // הבובה: c — מרכז הגוף (עולם). השורש של הדמות בכפות הרגליים, ולכן מפצים על ההטיה
-function puppetAt(E, c, h, pitch, layer) {
+export function puppetAt(E, c, h, pitch, layer) {
   const k = 0.95, up = k * Math.cos(pitch), bk = k * Math.sin(pitch);
   P(E).puppet({ x: c.x + fwdX(h) * bk, y: c.y - up, z: c.z + fwdZ(h) * bk, heading: h, pitch, speed: 0, layer, visible: true });
 }
