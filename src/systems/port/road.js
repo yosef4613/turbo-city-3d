@@ -31,7 +31,7 @@ export const DESTS = [
   { id: 'super', name: 'סופר שיבולת שבקניון', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
   { id: 'garage', name: 'המוסך של טורבו', kind: 'curb', x: 1423, z: 2182, h: 1.479 },
   { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2421, z: 1732, h: -1.63 },
-  { id: 'dealer', name: 'סוכנות הרכב', kind: 'curb', x: DEALER_STOP.x, z: DEALER_STOP.z, h: DEALER_STOP.h },
+  { id: 'dealer', name: 'סוכנות הרכב', kind: 'curb', tight: true, x: DEALER_STOP.x, z: DEALER_STOP.z, h: DEALER_STOP.h },
   { id: 'gas_w', name: 'תחנת הדלק מערב', kind: 'curb', x: 1181, z: 1305, h: 2.798 },
   { id: 'gas_air', name: 'תחנת הדלק של שדה התעופה', kind: 'curb', x: 2499, z: 3188, h: 0.985 },
 ];
@@ -94,9 +94,9 @@ export function createRoad(E, sim, opts) {
   // עמידה לצד הדרך: מהנתיב ימינה (curb — למפרץ החניה, bay — עד קיר המחסן), ובחזרה. cz — bay: מרכז המכולה בדיוק מול הדלת
   function sideLeg(D, dm) {
     const hit = laneAt(D.x, D.z, D.h); if (!hit) return null;
-    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : 12;
-    const s1 = Math.min(ln.L - 11 - tp, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - 5, b1 = s1 + tp + 5;
-    if (a0 < 5) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
+    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : D.tight ? 5.2 : 12, pad = D.tight ? 1 : 5; // tight — קטע קצר בין שני צמתים (סוכנות הרכב): נכנסים ויוצאים בסטייה קצרה
+    const s1 = Math.min(ln.L - (D.tight ? 1.4 : 11) - tp, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - pad, b1 = s1 + tp + pad;
+    if (a0 < (D.tight ? 0.3 : 5)) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
     const pts = [], q = { lane: ln, s: 0 };
     for (let s = a0; s <= b1 + 0.01; s += 1.5) { q.s = s; const p = poseOn(q); q.s = s + 0.5; const n = poseOn(q), h = Math.atan2(n.x - p.x, -(n.z - p.z)), o = off * smooth((s - a0) / tp) * (1 - smooth((s - s1 - 4) / tp)); pts.push([p.x + Math.cos(h) * o, p.z + Math.sin(h) * o]); }
     const R = makeRoute(pts, 0.4), mid = pts[Math.round((s1 - a0) / 1.5)], st = nearS(R, mid[0], mid[1]);

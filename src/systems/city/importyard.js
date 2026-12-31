@@ -26,7 +26,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   for (const [a, b, c, d] of [[L.x0 - 0.3, L.x1 + 0.3, L.z0 - 0.3, L.z0], [L.x0 - 0.3, L.x1 + 0.3, L.z1, L.z1 + 0.3], [L.x0 - 0.3, L.x0, L.z0, L.z1], [L.x1, L.x1 + 0.3, L.z0, L.z1]]) env.geo((a + b) / 2, (c + d) / 2, 'walls').box((a + b) / 2, Y - 0.6, (c + d) / 2, b - a, d - c, 0.62, 0, C.conc, CONC);
   // כביש הגישה: מהאספלט של דרך הנמל, מעל המדרכה המונמכת, ועד השער
   { const R = ROAD_N, zs = []; for (let z = R.z0; z < R.z1; z += z < 2814 ? 0.75 : 4) zs.push(z); zs.push(R.z1 + 0.05);
-    const yy = zs.map((z) => { let y = -1e9; for (const x of [R.x0, (R.x0 + R.x1) / 2, R.x1]) y = Math.max(y, top(x, z)); return z > R.z1 - 1 ? Y : y; });
+    const yy = zs.map((z) => { let y = -1e9; for (const x of [R.x0, (R.x0 + R.x1) / 2, R.x1]) for (let d = z < 2814 && z > R.z0 ? -0.8 : 0; d <= (z < 2814 && z > R.z0 ? 0.8 : 0); d += 0.1) y = Math.max(y, top(x, z + d)); /* אבן השפה צרה: דוגמים צפוף, שלא תבלוט */ return z > R.z1 - 1 ? Y : y; });
     for (let i = 0; i + 1 < zs.length; i++) {
       const za = zs[i], zb = zs[i + 1], f = (x, z) => (Math.abs(z - za) < 1e-6 ? yy[i] : yy[i + 1]), g = env.geo((R.x0 + R.x1) / 2, (za + zb) / 2, 'ground'), m = env.geo((R.x0 + R.x1) / 2, (za + zb) / 2, 'marks'), fm = (x, z) => f(x, z) + M;
       flat(g, [[R.x0, za], [R.x1, za], [R.x1, zb], [R.x0, zb]], f, asph[i % 3], ASPH);

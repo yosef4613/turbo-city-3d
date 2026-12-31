@@ -38,7 +38,7 @@ export const CROSSING = { x0: 1284, x1: 1316, z: ZX };
 export const arrivePath = (s) => [[1187, RAMP.z], [1207.5, RAMP.z, 5], [1207.5, ZC, 6], [1277, ZC, 6], [1285, ZX, 6], [1315, ZX, 6], [1323, ZC, 6], [GATE_S.x - 0.8, ZC, 5], [GATE_S.x - 0.8, s.a === COLS[0].a ? ZC - 9 : Z_IN, 5], ...(s.a === COLS[0].a ? [] : [[s.a, Z_IN, 5]]), [s.a, s.z, 3.1], [s.x, s.z]];
 
 /** כאן עומד המוביל שמביא רכבים לסוכנות הרכב: שדרות הנהר, בנתיב שלצד המגרש שלה (shared/dealer.js: ROAD, U, V), אחרי הכניסה */
-export const DEALER_STOP = { x: 1590.7 - 0.898 * 40 + 0.44 * 2.8, z: 2362.4 + 0.44 * 40 + 0.898 * 2.8, h: 1.115 };
+export const DEALER_STOP = { x: 1590.7 - 0.898 * 31 + 0.44 * 2.8, z: 2362.4 + 0.44 * 31 + 0.898 * 2.8, h: 1.115 };
 
 // ---------- העולם ----------
 export const importPoi = () => ({ id: 'import_lot', kind: 'place', name: 'מגרש היבוא', x: 1393, z: 2850, heading: Math.PI, radius: 20, building: null });

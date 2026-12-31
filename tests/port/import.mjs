@@ -29,7 +29,8 @@ ok('שלושה רכבים בשלוש שורות, והמשמרת נגמרת עם 
 await ev(() => { __I.st(240); });
 const e1 = await begin('משלוח לסוכנות');
 if (e1.kind === 'dealer') {
-  const e2 = await ev(async () => { const { A, P, st } = __I, V = A('vehicles'), S = window.__TC3D_SHIFT, s = S(), v = V.get(s.vid), o = { stop: s.stop, at: [v.x, v.z] }; P.teleport(v.x + 3, v.z, 0); st(20); P.enter(s.vid); st(90); o.in = P.vehicle() === s.vid; V.teleport(s.vid, { x: s.stop.x, z: s.stop.z, heading: s.stop.h }); st(120); o.sub = S().sub; o.left = []; for (let i = 0; i < 60; i++) { st(60); o.left.push(S().left); if (!A('missions').active()) break; } o.done = !A('missions').active(); return o; });
+  const e2 = await ev(async () => { const { A, P, st } = __I, V = A('vehicles'), S = window.__TC3D_SHIFT, s = S(), v = V.get(s.vid), o = { stop: s.stop, at: [v.x, v.z] }; P.teleport(v.x + 3, v.z, 0); st(20); P.enter(s.vid); st(90); o.in = P.vehicle() === s.vid; V.teleport(s.vid, { x: s.stop.x, z: s.stop.z, heading: s.stop.h }); st(120); o.sub = S().sub; window.__E2 = o; return o; }); await snap('dealer');
+  Object.assign(e2, await ev(async () => { const { A, st } = __I, S = window.__TC3D_SHIFT, o = {}; o.left = []; for (let i = 0; i < 60; i++) { st(60); o.left.push(S().left); if (!A('missions').active()) break; } o.done = !A('missions').active(); return o; }));
   ok('משלוח לסוכנות: עוצרים, ארבעה רכבים יורדים, והעבודה נגמרת', e2.in && e2.sub === 'unload' && e2.done, { ...e2, left: [...new Set(e2.left)] });
 } else ok('משלוח לסוכנות: נבחרת אצל יעקב (דרגה 2)', false, e1);
 const errs = G.errors || []; ok('בלי שגיאות בקונסול', !errs.length, errs.slice(0, 3)); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
