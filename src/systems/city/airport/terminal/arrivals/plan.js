@@ -117,7 +117,7 @@ export function makeArrivals(P) {
     cafe: { x0: 150, x1: 176, z0: 2, z1: 7, name: 'קפה הנחיתות' },
     rental: { x: 140, z: 3.2, w: 8 },
     greet: { rail: [[150, 17.4], [150, 10.5], [120, 10.5]], doorsX: [153, 174] },
-    board: { x: 120, z: 13, y: Y + 3.6, w: 9, h: 4.2 },
+    board: { x: 120, z: 13, y: Y + 3.66, w: 6.6, h: 3.08 },
     welcome: { x: 44.6, z: 39, y: Y + 3.6 },
   };
 }

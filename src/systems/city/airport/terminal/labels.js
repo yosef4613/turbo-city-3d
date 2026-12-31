@@ -75,6 +75,7 @@ function cellList() {
     text(g, 'WELCOME · TURBO CITY AIRPORT', x + w - 60 - ls * 1.3, y + h * 0.78, w - 120 - ls * 1.3, 34, '#d4b376', 'right', 600);
   });
   add('exit', 320, 100, (g, x, y, w, h) => { g.fillStyle = '#0f7a3b'; g.fillRect(x, y, w, h); text(g, 'יציאה ⟵', x + w / 2, y + h / 2 + 2, w - 20, 60, '#ffffff', 'center', 800); });
+  add('staff-only', 300, 80, (g, x, y, w, h) => { g.fillStyle = '#a3161b'; g.fillRect(x, y, w, h); text(g, 'לצוות בלבד', x + w / 2, y + h / 2 + 2, w - 24, 46, '#ffffff', 'center', 800); });
   add('info', 380, 124, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'מודיעין', 'INFORMATION', 'i'));
   add('security', 1250, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'בידוק ביטחוני · שערים 1–8', 'SECURITY CHECK · GATES 1–8', '↓'));
   add('dutyfree-in', 1250, 100, (g, x, y, w, h) => wayfind(g, x, y, w, h, 'שערים 1–8 · דיוטי פרי · מזנונים', 'GATES · DUTY FREE · FOOD', '↓'));

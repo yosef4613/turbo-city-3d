@@ -50,7 +50,10 @@ const SHOTS = [
   ['25_night_gate', 21.5, 20, 41, 2.5, 0.05, 0],
 ];
 const ONLY = (process.env.TC3D_ONLY || '').split(',').filter(Boolean);
-const LIST = SHOTS.filter((q) => !ONLY.length || ONLY.some((o) => q[0] === o || q[0].split('_')[0] === o));
+// TC3D_CORNERS — הפינות והצדדים: מכל נקודה ארבעה כיוונים, מעט למעלה (מה חסר: קיר, תקרה, גב של שלט). [שם, x, z, מפלס]
+const CORNERS = [['west_wall', -201, 38, 0], ['west_bay', -186, 36.5, 0], ['prayer_side', -149, 36, 0], ['kids_side', -129, 36.2, 0], ['alley', -77, 35.4, 0], ['corner_w', -28, 31, 0], ['corner_e', 28, 31, 0], ['bakery_side', 101, 36.4, 0], ['food_side', 175, 36, 0], ['lounge_side', 204, 40, 0], ['behind_checkin', -56.5, 19.6, 0], ['west_land', -143, 18.4, 0], ['east_land', 143, 18.4, 0], ['cafe_back', -102, 3, 0], ['east_wc', 148, 6, 0],
+  ['landing_back', 21.6, 34, 1], ['under_a', 21.6, 44, 1], ['corridor_w', 24, 4.2, 1], ['corridor_e', 66, 4.2, 1], ['under_b', 86, 13, 1], ['wc_arr', 72, 4, 1], ['belt_back', 97, 47.5, 1], ['bag_corner', 72, 48.5, 1], ['customs_red', 169, 42, 1], ['customs_green', 154, 22, 1], ['hall_east', 173, 9, 1]];
+const LIST = process.env.TC3D_CORNERS ? CORNERS.filter((q) => process.env.TC3D_CORNERS === '1' || process.env.TC3D_CORNERS.split(',').includes(q[0])).flatMap(([n, x, z, lv]) => [0, 1, 2, 3].map((k) => [n + '_' + 'nesw'[k], 12, x, z, k * Math.PI / 2, 0.14, lv])) : SHOTS.filter((q) => !ONLY.length || ONLY.some((o) => q[0] === o || q[0].split('_')[0] === o));
 const TOD = process.env.TC3D_TOD ? Number(process.env.TC3D_TOD) : null;
 const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -74,15 +77,15 @@ try {
   if (process.env.TC3D_NOUI) await page.addStyleTag({ content: '.tcui{display:none!important}' });
   for (const [name, tod0, x, z, yaw, pitch, lv] of LIST) {
     const tod = TOD ?? tod0;
-    await page.evaluate(([tod, x, z, yaw, pitch, lv]) => {
+    await page.evaluate(([tod, x, z, yaw, pitch, lv, steps]) => {
       const T = window.__TC3D, tm = T.api('city').terminal();
       T.setTime(tod);
       tm.walkTo(x, z, yaw, pitch, lv);
-      T.step(lv === 1 ? 420 : 60); // האנשים משובצים לנקודות הקרובות, הלוח מתעדכן (במפלס הנחיתות — גם המזוודות נעות)
+      T.step(steps); // האנשים משובצים לנקודות הקרובות, הלוח מתעדכן (במפלס הנחיתות — גם המזוודות נעות)
       tm.walkTo(x, z, yaw, pitch, lv);
       T.step(2);
-    }, [tod, x, z, yaw, pitch, lv == null ? null : lv]);
-    await page.waitForTimeout(600);
+    }, [tod, x, z, yaw, pitch, lv == null ? null : lv, process.env.TC3D_CORNERS ? 8 : lv === 1 ? 420 : 60]);
+    await page.waitForTimeout(process.env.TC3D_CORNERS ? 60 : 600);
     await page.evaluate(() => { window.__TC3D.render(); });
     const f = path.join(OUT, name + '.jpg');
     await page.screenshot({ path: f, type: 'jpeg', quality: 84 });

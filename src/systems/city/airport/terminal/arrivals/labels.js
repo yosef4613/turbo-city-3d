@@ -47,6 +47,7 @@ function drawCell(name, g, x, y, w, h) {
   const n = name;
   if (n.startsWith('pic-')) { cityArt(n.split('-')[1], g, x, y, w, h); return; }
   if (n.startsWith('arr-num-')) { g.fillStyle = '#f2c230'; g.fillRect(x, y, w, h); text(g, n.slice(8), x + w / 2, y + h * 0.5, w, h * 0.92, '#14202c', 'center', 800); return; }
+  if (n === 'bc-main') { way(g, x, y, w, h, 'ביקורת גבולות · דרכונים     PASSPORT CONTROL', null, '#14324a', '#ffffff'); return; }
   if (n === 'arr-flowers') { way(g, x, y, w, h, 'פרחים לקבלת הפנים', null, '#2a5a3a'); return; }
   if (n === 'arr-clocks') { // שעוני עולם: העיר ועוד שלושה יעדים
     g.fillStyle = '#10161e'; g.fillRect(x, y, w, h);
