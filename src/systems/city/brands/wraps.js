@@ -68,11 +68,11 @@ export function createWraps({ ctx }) {
     if (!sh.boundingBox) sh.computeBoundingBox();
     const bb = sh.boundingBox, xw = Math.max(Math.abs(bb.min.x), bb.max.x) + 0.02;
     if (type === 'bus') {
-      // צד הדלתות (x חיובי): לוח בין הדלת הקדמית לאמצעית; הצד השני: לוח ארוך. התחתית מעל קשת הגלגל (r ≈ 0.5)
-      const y0 = 1.14, h = Math.min(bb.max.y - 0.38 - y0, 1.56), yc = y0 + h / 2;
-      B.panel(xw, yc, -2.66, 3.42, h, 1, 0, crop(ub, 3.42 / h));
-      B.panel(-xw, yc, 0.7, h * 4, h, -1, 0, ub);
-      if (us) B.panel(0, yc, bb.max.z + 0.025, h * 0.8, h, 0, 1, us);
+      // שלטים על הפח שמתחת לחלונות, צמודים לדופן ובין שתי קשתות הגלגלים; בצד הדלתות (x חיובי) — עד הדלת האמצעית. מאחור — בתוך מסגרת החלון
+      const y0 = 0.44, h = 0.55, x = xw - 0.012;
+      B.panel(x, y0 + h / 2 + 0.02, -1.77, 1.76, 0.44, 1, 0, ub);
+      B.panel(-x, y0 + h / 2, -0.35, h * 4, h, -1, 0, ub);
+      if (us) B.panel(0, 2.03, bb.max.z - 0.012, 0.75, 0.94, 0, 1, us);
     } else if (type === 'truck') {
       // ארגז המטען: בתוך מסגרת האלומיניום
       const z0 = -1.72, z1 = bb.max.z - 0.17, L = z1 - z0, h = 2.0, yc = 2.2;

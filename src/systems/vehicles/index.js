@@ -1285,6 +1285,8 @@ export default function create() {
   const RAMP = 3.1, _tw = { p: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   // האורך הגדול ביותר שנכנס: רגיל — 6 מ'. גרר עם משטח ארוך (turbo_flatbed, ‏6.3 מ' מהכננת ועד הקצה) נושא גם אמבולנס, עד 6.6 מ'
+  // BED_NOSE — מהתחלת המשטח ועד חזית הרכב הטעון (לפי האורך הרשום). פגושים בולטים עד 15 ס"מ ממנו, ולכן נשאר רווח של 10 ס"מ לפחות מהכננת ומהארגזים
+  const BED_NOSE = 0.86;
   const bedMax = (t) => { const d = t.info.d, room = d.L - (d.hood + d.ws + d.roof + 0.1 + 0.62); return room >= 6.2 ? Math.min(6.6, room + 0.3) : 6; };
   const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
   // מלבן פנוי? hw, hl — חצי רוחב וחצי אורך. קירות, מעקות, עצים, רכבים אחרים, מים ומדרגה בקרקע
@@ -1309,7 +1311,7 @@ export default function create() {
   // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן לא יותר מאורך ההחלקה (ועוד מה שרכב ארוך בולט מאחור)
   function towRoom(t, v) {
     const o = originOf(t, new THREE.Vector3()), h = t.heading, fx = Math.sin(h), fz = -Math.cos(h), half = t.info.len / 2, d = t.info.d;
-    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
+    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
     const back = (r) => { const m = (half + tail) / 2 - r; return boxFree(o.x - fx * m, o.z - fz * m, h, v.info.w / 2 + 0.15, (tail - half) / 2, o.y, t, v); };
     if (back(0)) return 0;
     for (let r = 0.5; r < max + 0.5; r += 0.5) {
@@ -1327,7 +1329,7 @@ export default function create() {
   }
   function stepTow(t, v) {
     const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;
-    const zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
+    const zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
     const k = t.towK == null ? 1 : t.towK, wb = v.info.wb;
     let x = 0, y = deckY, z = zs, pitch = 0;
     if (k < 1) {

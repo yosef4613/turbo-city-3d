@@ -95,7 +95,7 @@ export function finishDoors(S, info, B, nTrim, K) {
   const P = doorPlan(S, info);
   if (!P) return;
   const sf = surf(S), h = S.L / 2, dm = info.d, list = P.list;
-  const row = (d, i) => { const [a, b, t] = S.tableAt(d); if (i === 16 && S.nu && S.nu.winTop && S.nu.lip) { const p = row(d, 15); return [p[0], p[1] + 0.035]; } return [a.pts[i][0] + (b.pts[i][0] - a.pts[i][0]) * t, a.pts[i][1] + (b.pts[i][1] - a.pts[i][1]) * t]; };
+  const row = (d, i) => { const [a, b, t] = S.tableAt(d); if (i === 16 && S.nu && S.nu.winTop && S.nu.lip) { const p = row(d, 15); return [p[0], p[1] + 0.035]; } const low = i > 14 && info.ds.hull ? 0.14 : 0; return [a.pts[i][0] + (b.pts[i][0] - a.pts[i][0]) * t, a.pts[i][1] + (b.pts[i][1] - a.pts[i][1]) * t - low]; }; // hull: שפת הגג המעוגלת מתחילה נמוך יותר
   // רכב פתוח מ-looks_c: עמוד השמשה מעל הדלת נשאר בגוף
   const onSide = (x, y, d) => d > P.front.c0 - 0.5 && d < S.L - 0.2 && y > P.y0 - 0.1 && y < row(d, S.nu && S.nu.top && P.open ? 11 : S.nu && S.nu.winTop ? 15 : 16)[1] - 0.004 && x > sf.sideX(d, y) - 0.03 && x < sf.sideX(d, y) + 0.05;
   const far = (code, g) => g + 100 * code, own = (code) => code, all = () => true;
