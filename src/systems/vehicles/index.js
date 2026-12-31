@@ -878,6 +878,9 @@ export default function create() {
       ctx.emit('vehicle:damaged', { vid: id, damage: 0 });
       return true;
     },
+    // wash(vid) → bool: הלכלוך של הדרך יורד מהצבע (המכות נשארות), וחוזר לאט בנסיעה · dirt(vid) — 0 נקי, 1 רגיל, עד 1.35 (r9-depots)
+    wash(id) { const v = list.get(id); if (!v || v.ph.boat) return false; v.mud = 0; v.washed = true; return true; },
+    dirt: (id) => { const v = list.get(id); return v ? v.mud ?? 1 : null; },
     // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
     saveState(id) {
       const v = list.get(id);
@@ -1500,7 +1503,7 @@ export default function create() {
       if (!v) continue;
       if (v.sleep || v.kin || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
       collideStatic(v, statics, E, staticExtra(v));
-      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else hitTrains(v); }
+      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else { hitTrains(v); if (v.speed) { const m = v.mud ?? 1; v.mud = Math.min(1.35, m + (Math.abs(v.speed) * dt) / (m < 1 ? 4000 : 20000)); } } }
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
       else if (v._sk === 1) { readSlow(v, v._s1 || (v._s1 = new Float64Array(8))); showSlow(v, 1); }
     }
@@ -1839,6 +1842,7 @@ export default function create() {
       if (vis.paint.envMapIntensity !== eI) vis.paint.envMapIntensity = eI;
       const wear = Math.max(0, v.damage - 0.3) * (v.destroyed ? 2 : 1), uw = vis.paint.userData.U.uWear;
       if (uw.value !== wear) uw.value = wear;
+      if (v.mud != null) { const L = vis.paint.userData.U.uLook.value; if (L.w > 0 || v.washed) { const q = Math.round(v.mud * 40) / 40; if (L.w !== q) L.w = q; } }
       if (v.destroyed && !vis.burnt) { vis.paint.color.set('#2a2624'); vis.burnt = true; }
       // גלגלים — r6-cpu: רחוק מ-150 מ' (כמה פיקסלים על המסך) מספיק כל פריים שלישי
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {

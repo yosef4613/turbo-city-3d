@@ -202,6 +202,7 @@ function runtime(slots, set, env, daily = []) {
     if (live.length >= MAX_LIVE) { const o = live.find((q) => !q.moved && q.idle > 2); if (o) back(V, o); }
     const vid = V.spawn(s.type, { x: s.x, z: s.z, heading: s.h }, { driver: 'none', color: s.hex, plate: s.plate });
     if (!vid) return;
+    if (s.place) { const o = V.object3d && V.object3d(vid); if (o) o.userData.noWrap = true; } // (r9-depots) בצבע של התפאורה, בלי פרסומת שמופיעה פתאום
     s.vid = vid; s.look = look; s.locked = false; if (look) lock(V, s, true);
     s.moved = false; s.idle = 0; s.p0 = null; s.still = 0; show(s, false); live.push(s);
   }

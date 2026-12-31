@@ -429,9 +429,10 @@ const PAINT_BASE = /* glsl */`
 	// לכלוך כביש: פס תחתון + התזה מאחורי הגלגלים; אבק על המשטחים העליונים כשהרכב שחוק
 	float tcLow = 1.0 - smoothstep( 0.02, 0.5, vOP.y - uLook.x + ( tcNz - 0.5 ) * 0.2 );
 	float tcSpray = max( max( tcArch( uArch[ 0 ], vOP ), tcArch( uArch[ 1 ], vOP ) ), max( tcArch( uArch[ 2 ], vOP ), tcArch( uArch[ 3 ], vOP ) ) );
-	float tcAmt = 0.1 + 0.9 * tcW;
-	float tcDirt = smoothstep( 0.1, 0.75, max( tcLow, tcSpray ) * tcAmt * 1.4 + ( tcNz - 0.5 ) * 0.55 * tcAmt ) * uLook.w * ( 1.0 - tcOcc );
-	float tcTop = smoothstep( 0.45, 0.9, tcN0.y ) * tcW * ( 0.25 + 0.3 * tcN1 ) * uLook.w * ( 1.0 - tcOcc );
+	// uLook.w (r9-depots): 0 — אחרי שטיפה, 1 — רגיל, מעל 1 — אבק דרכים שהצטבר בנסיעה (vehicles.wash)
+	float tcMud = min( uLook.w, 1.0 ), tcAmt = 0.1 + 0.9 * max( tcW, max( uLook.w - 1.0, 0.0 ) );
+	float tcDirt = smoothstep( 0.1, 0.75, max( tcLow, tcSpray ) * tcAmt * 1.4 + ( tcNz - 0.5 ) * 0.55 * tcAmt ) * tcMud * ( 1.0 - tcOcc );
+	float tcTop = smoothstep( 0.45, 0.9, tcN0.y ) * tcW * ( 0.25 + 0.3 * tcN1 ) * tcMud * ( 1.0 - tcOcc );
 	// מכות: אזור משופשף, שריטות, צבע יסוד וברזל חשוף במרכז
 	float tcDz = smoothstep( 0.12, 0.55, vDent + ( tcN2 - 0.5 ) * 0.25 ) * ( 1.0 - tcOcc );
 	float tcPr = smoothstep( 0.55, 0.82, vDent + ( tcN1 - 0.5 ) * 0.3 ) * ( 1.0 - tcOcc );

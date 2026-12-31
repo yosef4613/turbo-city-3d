@@ -70,6 +70,13 @@ export const bayU = (i) => STATION.bay0 + i * STATION.pitch;
 export const stationBay = (i, len = 12) => { const [x, z] = stW(bayU(i), STATION.nose + len / 2); return { x, z, heading: stH(0) }; };
 export const STATION_BUSES = [B('#1F8A70'), T, null, B('#2F7FD1'), B('#2AA6B8'), null, T, B('#1F8A70')].map((q, i) => (q ? { type: q[0], color: q[1], ...stationBay(i) } : null));
 
+/** פתחי הכניסה לרכב (x, z, רדיוס): בלי ספסלים, פחים, עצים ומכוניות חונות */
+export const DEPOT_MOUTHS = [[1044, 2498, 8], [1984.5, 1095.5, 7.5], [1990, 1095.5, 7.5], [2023, 1837.3, 8.5], [2028, 1837, 8]];
+/** המחסומים שבשערים: הציר על האי שבאמצע (x, z), yaw — כיוון הזרוע הסגורה, len — עד העמוד. הראשון — נכנסים, השני — יוצאים */
+export const GATE_ARMS = [
+  { id: TRUCKS.id, x: TRUCKS.gate.x, z: TRUCKS.gate.z, arms: [[1, 2.6, PI / 2], [-1, -2.6, -PI / 2]].map(([s, u, yaw]) => ({ x: TRUCKS.gate.x + s * 0.8, z: TRUCKS.gate.z + u, yaw })), len: TRUCKS.gate.half - 0.6 },
+  { id: BUSES.id, x: BUSES.gate.x, z: BUSES.gate.z, arms: [[1, -2.6, 0], [-1, 2.6, PI]].map(([s, u, yaw]) => ({ x: BUSES.gate.x + u, z: BUSES.gate.z + s * 0.8, yaw })), len: BUSES.gate.half - 0.6 },
+];
 /** האזורים הסלולים: [מזהה, שם, מצולע] */
 export const lots = () => {
   const a = TRUCKS, b = BUSES, s = STATION.lot, q = (l) => [l.x0, l.z0, l.x1, l.z1];
