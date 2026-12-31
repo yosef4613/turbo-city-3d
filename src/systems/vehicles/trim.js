@@ -593,7 +593,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const [p, n] of tailAt) flare(p, n, 0.3, LG.tail, LIGHT_COLORS[1]);
     // פנס בלימה עליון (על קצה הגג / הספוילר)
-    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop')) {
+    if (kind === 'car' && !big && !feat.has('oldCargo') && !feat.has('tonneau') && !feat.has('openTop') && !ds.noThird) { // noThird — הפנס ב-PARTS
       const d = S.boxy ? L - 0.03 : S.k2 + 0.02;
       if (S.boxy) { const p = R(0, dm.H - 0.08); patch(B.lights, (u, v) => R((u - 0.5) * 0.36, dm.H - 0.09 + v * 0.025) || p, 4, 1, 0.006, L_TAILLED, RW); }
       else patch(B.lights, (u, v) => T(d + v * 0.02, (u - 0.5) * 0.34), 4, 1, 0.005, L_TAILLED, UP);
@@ -723,11 +723,11 @@ export function carTrim(S, info, B, glows, sf) {
       const x = sx * (W / 2 - info.tw - 0.07);
       let top = Math.min(S.r * 2 + 0.06, S.ytop(da) - 0.08);
       for (let q = -1; q <= 1; q += 0.25) top = Math.min(top, sf.topY(Math.max(0.01, Math.min(L - 0.01, da + q * S.ra)), Math.abs(x) + 0.02) - 0.05);
-      const bot = S.r * 0.3;
+      const bot = S.nu && S.nu.liner ? S.nu.liner : S.r * 0.3; // liner — תחתית הציפוי, כשהסרנים גלויים מתחת
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
-  if (kind === 'car' && !info.cabOnly && !(S.nu && S.nu.y0)) archLips(S, info, B, sf);
+  if (kind === 'car' && !info.cabOnly && !(S.nu && (S.nu.y0 || S.nu.liner))) archLips(S, info, B, sf);
   // מגבים על בסיס השמשה
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;
