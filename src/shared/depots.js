@@ -104,7 +104,7 @@ export function applyDepots(world) {
   const f = TRUCKS.fuel.poly, id = Bl.reduce((m, b) => Math.max(m, b.id + 1), 0), c = [(f[0][0] + f[2][0]) / 2, (f[0][1] + f[2][1]) / 2];
   Bl.push({ id, block: null, district: 'port_airport', poly: f, h: 6, floors: 2, style: 'gas', use: 'commercial', poi: 'gas_station_5', brand: null });
   // עצים, פנסים ומכוניות יוצאים מהשטח ומהפתחים אל הכביש
-  const mouth = [[1044, 2501, 12], [1981, 1095.5, 10], [2024.5, 1837, 10]], open = (x, z) => !inside2(x, z) && !mouth.some((m) => Math.hypot(x - m[0], z - m[1]) < m[2]), boxes = L0.map((l) => l[2]);
+  const mouth = [[1044, 2501, 12], [1981, 1095.5, 12.5], [2024.5, 1837, 10]], open = (x, z) => !inside2(x, z) && !mouth.some((m) => Math.hypot(x - m[0], z - m[1]) < m[2]), boxes = L0.map((l) => l[2]);
   function inside2(x, z) { for (const P of boxes) if (inside(P, x, z, 1.5)) return true; return false; }
   const pr = world.props || {}; for (const k of ['trees', 'lamps']) if (Array.isArray(pr[k])) pr[k] = pr[k].filter((q) => open(q[0], q[1]));
   if (Array.isArray(pr.billboards)) pr.billboards = pr.billboards.filter((q) => !Number.isFinite(q.x) || open(q.x, q.z));
