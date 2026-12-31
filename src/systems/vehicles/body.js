@@ -356,7 +356,8 @@ export function makeShape(dm, ds, kind) {
       const hiF = hiF0;
       const [loR, hiR] = d > L - recTopR - 0.6 ? spanR(d) : [-1, 1e9];
       const lo = Math.max(loF, loR), hi = Math.min(hiF, hiR);
-      if (nu && nu.smooth && hi < pts[25][1]) { // r9-cars-a: קצה עגול — השורות שמעל הגובה הזה מתחלקות על קו המתאר, ולא מתכווצות כולן לנקודה אחת באמצע (קפל בצורת V)
+      if (nu && nu.smooth && hi < pts[25][1] && !(nu.sq && d > L / 2)) { // sq: 1 — זנב מרובע (דלת ארגז): בלי העיגול של smooth מאחור
+        // r9-cars-a: קצה עגול — השורות שמעל הגובה הזה מתחלקות על קו המתאר, ולא מתכווצות כולן לנקודה אחת באמצע (קפל בצורת V)
         let a = 10; while (a > 5 && pts[a][1] > hi - 0.004) a--;
         const [x0, y0] = pts[a], w = Math.max(x0, hw * 0.96);
         for (let k = a + 1; k < NS; k++) { const t = Math.min(1, (k - a) / 6), q = Math.min(1, k - a); pts[k] = [t < 1 ? lerp(x0, w, q) : 0, t < 1 ? y0 + (hi - y0) * (1 - (1 - t) * (1 - t)) : hi]; }
