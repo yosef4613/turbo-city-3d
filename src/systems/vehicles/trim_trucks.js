@@ -400,22 +400,29 @@ function cargoCar(P, type, x0, y0, zc, pitch, color, level, back, k = 1) { // k 
 // עמודים ופנסים במקום של הדגם. L0 ו-L1; ברמה הרחוקה — הצללית הפשוטה (cargoCar)
 function realCar(P, type, y0, zc, color, level, k) {
   const info = mkInfo(type), q = info.d, S = makeShape(q, info.ds, info.kind), L = q.L, body = fixed(color), low = { ...body, ao: 0.45 }, near = level === 0;
-  const J = near ? [4, 9, 11, 15, 18, 25] : [4, 11, 15, 18, 25], ra = S.ra;
-  const raw = near ? [0, 0.018, S.recF(q.nose) + 0.02, S.dA - ra, S.dA - ra * 0.6, S.dA, S.dA + ra * 0.6, S.dA + ra, S.k0, S.k1, (S.k1 + S.k2) / 2, S.k2, S.k3, S.dB - ra, S.dB, S.dB + ra, L - S.recR(S.topR) - 0.012, L - 0.018, L]
-    : [0, 0.08, S.dA, S.k0, S.k1, S.k2, S.k3, S.dB, L - 0.03];
+  const J = near ? [0, 4, 9, 11, 15, 18, 25] : [0, 4, 11, 15, 18, 25], ra = S.ra;
+  const lowF = S.recF(S.gc + 0.04) + 0.02, lowR = S.recR(S.gc + 0.04) + 0.02;
+  const raw = near ? [0, 0.018, 0.06, 0.13, lowF, L - lowR, L - 0.07, S.recF(q.nose) + 0.02, S.dA - ra, S.dA - ra * 0.6, S.dA, S.dA + ra * 0.6, S.dA + ra, S.k0, S.k1, (S.k1 + S.k2) / 2, S.k2, S.k3, S.dB - ra, S.dB, S.dB + ra, L - S.recR(S.topR) - 0.012, L - 0.018, L]
+    : [0, 0.03, Math.max(0.1, lowF), L - Math.max(0.1, lowR), S.dA, S.k0, S.k1, S.k2, S.k3, S.dB, L - 0.03];
   const st = raw.sort((a, b) => a - b).filter((d, i, l) => d >= 0 && d <= L && (!i || d - l[i - 1] > 0.014 || d === L)), n = st.length, m = J.length;
   const z = (d) => zc + (d - L / 2) * k, G = st.map((d) => { const p = S.section(d).pts; return J.map((j) => [p[j][0], p[j][1] + y0, z(d) + (S.shift ? S.shift(j, d, p[j][0], p[18][0]) : 0)]); });
   const N = G.map((r, i) => r.map((_, j) => {
     const a = G[Math.max(0, i - 1)][j], b = G[Math.min(n - 1, i + 1)][j], c = r[Math.max(0, j - 1)], d = r[Math.min(m - 1, j + 1)], u = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w);
     if (l < 1e-6) return i < n / 2 ? [0, 0, -1] : [0, 0, 1];
-    const s = (w[0] * Math.max(0.01, r[j][0]) + w[1] * (r[j][1] - y0 - q.gc - 0.2)) < 0 ? -1 : 1; return w.map((x) => (x * s) / l);
+    const s = (w[0] * Math.max(0.01, r[j][0]) + w[1] * (r[j][1] - y0 - q.gc - 0.2) + w[2] * (r[j][2] - zc)) < 0 ? -1 : 1; return w.map((x) => (x * s) / l);
   }));
   for (let i = 0; i + 1 < n; i++) for (let j = 0; j + 1 < m; j++) {
     const d = (st[i] + st[i + 1]) / 2, a = J[j], g = d > S.k0 && (d < S.k3 || S.boxy), win = a === 11 ? g && d < (S.boxy ? L - 0.3 : S.k3 - 0.02) : a === 18 && ((d > S.k0 && d < S.k1) || (!S.boxy && d > S.k2 && d < S.k3));
+    if (!a && [S.dA, S.dB].some((c) => Math.abs(d - c) < ra)) continue; // בלי תחתית בתוך הקשת
     const mt = win ? F.glass : body, e = [G[i][j], G[i][j + 1], G[i + 1][j], G[i + 1][j + 1]], ne = [N[i][j], N[i][j + 1], N[i + 1][j], N[i + 1][j + 1]];
     if (Math.hypot(e[0][0] - e[1][0], e[0][1] - e[1][1]) + Math.hypot(e[2][0] - e[3][0], e[2][1] - e[3][1]) < 1e-4) continue;
-    for (const s of SIDES) for (const o of s > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(s * e[o][0], e[o][1], e[o][2], s * ne[o][0], ne[o][1], ne[o][2], a === 4 && !(o & 1) ? low : mt);
+    for (const s of SIDES) for (const o of s > 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(s * e[o][0], e[o][1], e[o][2], s * ne[o][0], ne[o][1], ne[o][2], a === 0 || (a === 4 && !(o & 1)) ? low : mt);
+  }
+  for (const i of [0, n - 1]) for (let j = 0; j + 1 < m; j++) { // קצה החרטום והזנב סגורים מצד לצד
+    const A = G[i][j], C = G[i][j + 1], V = [[-A[0], A[1], A[2]], A, [-C[0], C[1], C[2]], C];
+    if (Math.abs(A[1] - C[1]) < 0.004 || A[0] + C[0] < 0.02) continue;
+    for (const o of !!i === C[1] > A[1] ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]) P.vert(V[o][0], V[o][1], V[o][2], 0, 0, i ? 1 : -1, body);
   }
   const r = q.wd / 2, nw = 8, x0 = q.W / 2 - 0.012;
   for (const d of [q.of, q.of + q.wb]) for (const s of SIDES) for (const [R, x, a] of near ? [[S.ra, x0 - 0.01, F.black], [r * 0.68, x0 + 0.004, F.hub]] : [[S.ra, x0 - 0.01, F.black]]) for (let t = 0; t < nw; t++) {
@@ -423,15 +430,15 @@ function realCar(P, type, y0, zc, color, level, k) {
   }
   if (!near) return;
   const sf = surfOf(S), ht = q.nose - 0.05, rt = Math.min(q.tail, S.topR) - 0.03;
-  for (const s of SIDES) for (const [f, x1, x2, ya, yb, dz, a, w] of [[sf.F, 0.24, 0.4, ht - 0.12, ht, -0.02, F.lampW, [0, 0, -1]], [sf.R, 0.26, 0.42, rt - 0.14, rt, 0.02, F.lampR, [0, 0, 1]]]) patch(P, (u, v) => { const p = f(s * lerp(x1, x2, u) * q.W, lerp(ya, yb, v)); return p && [p[0], p[1] + y0, zc + (p[2] + dz) * k]; }, 1, 1, 0, a, w);
+  for (const s of SIDES) for (const [f, x1, x2, ya, yb, dz, a, w] of [[sf.F, 0.24, 0.4, ht - 0.1, ht, -0.05, F.lampW, [0, 0, -1]], [sf.R, 0.26, 0.42, rt - 0.12, rt, 0.05, F.lampR, [0, 0, 1]]]) patch(P, (u, v) => { const p = f(s * lerp(x1, x2, u) * q.W, lerp(ya, yb, v)); return p && [p[0], p[1] + y0, zc + (p[2] + dz) * k]; }, 1, 1, 0, a, w);
 }
 // הפריסה: הקומה התחתונה (מעל השלדה), העליונה (מעל הקבינה) והמכוניות — [דגם, קומה, מרכז z, צבע, הפוכה]
 function carrierPlan(info) {
   const p = truckPlan(info), L = info.d.L, a = p.z0 + 0.12, b = L / 2 - 0.12;
-  return { ...p, lo: 0.94, hi: 2.52, a, b, front: -L / 2 + 0.62, cars: [
-    ['hatch', 0, a + 0.05 + 1.93, '#c8312b'], ['polo', 0, b - 0.09 - 1.963, '#e9ecee'],
-    ['sedan', 1, -L / 2 + 0.75 + 2.4, '#2468b4'], ['crossover', 1, b - 2.25 - 0.02, '#e0a01c'],
-  ] };
+  // לכל מוביל מטען אחר: למטה מכוניות נמוכות (עד 1.5 מ'), למעלה גם גבוהות. המקום לפי האורך של כל דגם
+  const M = info.livery === 'turbo' ? [['sport', '#d8432b'], ['evhatch', '#e9ecee'], ['ev', '#23272c'], ['minisuv', '#1f8a8c']] : [['hatch', '#c8312b'], ['comet', '#e9ecee'], ['sedan', '#2468b4'], ['crossover', '#e0a01c']];
+  const h = M.map(([t], i) => (mkInfo(t).d.L / 2) * (i < 2 ? 0.965 : 1)), Z = [a + 0.05 + h[0], b - 0.06 - h[1], -L / 2 + 0.75 + h[2], b - 0.02 - h[3]];
+  return { ...p, lo: 0.94, hi: 2.52, a, b, front: -L / 2 + 0.62, cars: M.map(([t, c], i) => [t, i < 2 ? 0 : 1, Z[i], c]) };
 }
 function carrierCars(info, P, level) {
   const q = carrierPlan(info);

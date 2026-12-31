@@ -63,7 +63,7 @@ export function makeShape(dm, ds, kind) {
   const isCar = kind === 'car', nu = ds.nu || null; // קבינות של משאיות מקבלות nu כמו מכוניות (cab — חלון צד עם מסגרת ושמשה מעל לוח חזית)
   const nv = (k, d) => (nu && nu[k] != null ? nu[k] : d);
   const big = !isCar || (H > 2.2 && !(nu && nu.small));
-  const AX = nu && nu.ax ? nu.ax : [dA, dB], topP = nu && nu.top && nu.top[0][0] < 0.35 ? pchip(nu.top) : null, shP = nu && nu.sh ? pchip(nu.sh) : null, widP = nu && nu.wid ? pchip(nu.wid) : null; // r9-cars-c: קווים מפורשים
+  const AX = nu && nu.ax ? nu.ax : [dA, dB], topP = nu && nu.top && nu.top[0][0] < Math.min(0.35, k0) ? pchip(nu.top) : null, shP = nu && nu.sh ? pchip(nu.sh) : null, widP = nu && nu.wid ? pchip(nu.wid) : null; // r9-cars-c: קווים מפורשים
   const gc = nv('y0', dm.gc), belt = dm.belt, nose = dm.nose, tail = dm.tail; // y0 — תחתית הגוף גבוהה מהשלדה (מפלצת גלגלים, r9-cars-c)
   // רדיוס הקשת: הגלגל + מרווח (רכבי שטח — מרווח גדול יותר)
   const gap = big ? 0.055 : H > 1.6 ? 0.06 : 0.04;
