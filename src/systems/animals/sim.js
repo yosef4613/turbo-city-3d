@@ -118,7 +118,7 @@ export function createAnimals(ctx) {
       f: h, x: h, y: h, z: h, px: h, py: h, pz: h, yaw: h, pyaw: h, vx: h, vy: h, vz: h, pitch: h, roll: h, t: h, ph: h, amp: h, mix: h, hp: h, hy: h, ex: h, tail: h, tx: h, ty: h, tz: h, wing: h, size: h, hop: h, look2: h, lt: h, sx: h, sy: h, sz: h, up: h, hx: h, hz: h };
     for (const k in a) if (a[k] === h) a[k] = 0;
     a.f = f; a.x = a.px = a.tx = x; a.y = a.py = a.ty = y; a.z = a.pz = a.tz = z; a.yaw = rnd() * TAU; a.t = rnd() * 3; a.ph = f * 60; a.size = 0.94 + 0.14 * f;
-    const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); if (kind === 'songbird') { const bee = g && hash(Math.round(g.x) * 3 + Math.round(g.z) * 7) < 0.34; a.look = bee ? BEE : a.look % BEE; } // להקה שלמה מאותו מין a.pyaw = a.yaw;
+    const L = LOOK[kind]; if (L) a.look = Math.floor(rnd() * L.length); if (kind === 'songbird') { const bee = g && hash(Math.round(g.x) * 3 + Math.round(g.z) * 7) < 0.34; a.look = bee ? BEE : a.look % BEE; /* להקה שלמה מאותו מין */ } a.pyaw = a.yaw;
     return a;
   }
   function add(kind, x, y, z, g, st) { const a = fresh(kind, x, y, z, g, st); agents.push(a); stat.spawned++; return a; }
