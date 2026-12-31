@@ -87,6 +87,32 @@ export function withHomes(lm, { env, ctx }) {
       V().moor(e.vid, poseOf(s)); const st = V().saveState(e.vid); boats[h.id] = { type: st.type, color: st.color, custom: st.custom || undefined }; live.set(h.id + ':dock', e.vid); toast(`הסירה קשורה במזח של ${h.name}, ותחכה לך כאן`, 'anchor'); return; }
   });
 
+  // ---------- בחצר: מנגל, ג'קוזי, חטיבת עצים. רשת קטנה אחת (להבות / בועות / שבבים), רק בזמן הפעולה ----------
+  const YARD = {
+    grill: { r: 1.9, h: 0.95, dx: -0.35, text: 'להדליק את המנגל', sec: 24, say: 'הגחלים לוחשות. עוד כמה דקות, והכול מוכן', end: 'האוכל מוכן! ריח של מנגל בכל הרחוב' },
+    tub: { r: 2.1, h: 0.86, text: "להפעיל את הג'קוזי", sec: 30, say: 'המים חמים, והבועות עולות', end: null },
+    chop: { r: 1.6, h: 0.55, text: 'לחטוב עצים לאח', sec: 5, say: 'טראח! עוד בול עץ לאח', end: 'הערימה גדלה. האח תדלק כל הלילה' },
+  };
+  let acted = false, fx = null, fxT = 0, fxK = null, hint = ''; const fxGeo = {};
+  const prompt = (h) => { const k = h ? h.text : ''; if (k === hint) return; hint = k; call('ui', 'prompt', h || null); };
+  function fxGeometry(k) {
+    if (fxGeo[k]) return fxGeo[k]; const g = new Geo(512), L = [K.LAMP, 0, 3, 0], P = [K.PLAIN, 0, 3, 0];
+    if (k === 'grill') for (let i = 0; i < 9; i++) { const x = -0.3 + (i % 5) * 0.15, z = i < 5 ? -0.1 : 0.12; g.cyl(x, 0, z, 0.06, 0.01, 0.16 + ((i * 7) % 4) * 0.05, 5, col(i % 2 ? '#ff8a2a' : '#ffb347'), L); }
+    else if (k === 'tub') for (let i = 0; i < 22; i++) { const a = i * 2.4, r = Math.sqrt(i / 22) * 0.78; g.cyl(Math.cos(a) * r, 0, Math.sin(a) * r, 0.05, 0.07, 0.05, 6, col('#f2feff'), L); }
+    else for (let i = 0; i < 10; i++) { const a = i * 2.4; g.box(Math.cos(a) * 0.3, 0.05 + (i % 3) * 0.12, Math.sin(a) * 0.3, 0.1, 0.05, 0.03, a, col(i % 2 ? '#e0bd88' : '#c08a4e'), P); }
+    const q = g.build(); q.computeBoundingSphere(); return (fxGeo[k] = q);
+  }
+  function stopFx() { if (fx) fx.visible = false; if (acted) call('player', 'setAction', null); acted = false; fxK = null; }
+  function yardActs(p, dt) {
+    if (fxK && Math.abs(fx.position.x - p.x) + Math.abs(fx.position.z - p.z) > (fxK === 'chop' ? 6 : 90)) stopFx();
+    if (fxK) { fxT -= dt; const s = 1 + Math.sin(fxT * 9) * 0.22; fx.scale.set(1, fxK === 'tub' ? 1 + Math.abs(s - 1) * 6 : s, 1); fx.rotation.y += fxK === 'tub' ? dt * 0.7 : 0; if (fxT <= 0) { const e = YARD[fxK].end; stopFx(); if (e) toast(e); } }
+    let b = null, bh = null; if (call('player', 'mode') === 'foot' && lm.rooms && lm.rooms.state() === 'out' && call('player', 'controlEnabled') !== false) for (const h of HOMES) { if (!h.outside || Math.abs(h.door.wx - p.x) > 30 || Math.abs(h.door.wz - p.z) > 30 || !own(h.id)) continue; for (const a of h.outside) { const q = homeXZ(h, a.x, a.z); if (Math.hypot(q[0] - p.x, q[1] - p.z) < YARD[a.k].r) { b = a; bh = h; } } }
+    if (!b || fxK) { prompt(null); return; }
+    const Y = YARD[b.k]; prompt({ keys: ['F'], text: Y.text }); const I = ctx.input; if (!I || !I.pressed('action')) return; I.consume('action'); prompt(null);
+    const q = homeXZ(bh, b.x + (Y.dx || 0), b.z), base = bh.lot != null ? reg.get(bh.id).y : env.H(...homeXZ(bh, b.x, b.z)); if (!fx) { fx = new THREE.Mesh(fxGeometry(b.k), env.mats.facade); fx.name = 'home-yard-fx'; fx.castShadow = fx.receiveShadow = false; fx.userData.shadow = false; fx.userData.tcShadowSet = true; call('render', 'add', fx); }
+    fx.geometry = fxGeometry(b.k); fx.position.set(q[0], base + Y.h, q[1]); fx.rotation.y = Math.atan2(bh.door.nx, bh.door.nz); fx.visible = true; fxK = b.k; fxT = Y.sec; if (b.k === 'chop' && !call('missions', 'active')) { acted = true; call('player', 'setAction', 'work'); } call('audio', 'play', b.k === 'chop' ? 'step' : 'ding', { volume: 0.4 }); toast(Y.say); ctx.emit('homes:yard', { id: bh.id, act: b.k });
+  }
+
   // ---------- לישון, לשמור, הבית הראשי ----------
   const api = {
     list: () => HOMES.map((h) => ({ id: h.id, name: h.name, owned: own(h.id), main: main === h.id, ...stall(h, 0), door: { x: homeXZ(h, 0, 2)[0], z: homeXZ(h, 0, 2)[1] } })),
@@ -106,6 +132,7 @@ export function withHomes(lm, { env, ctx }) {
     wakeUp() { const h = HOME.get(main), R = lm.rooms; if (!h || !own(main) || !R || R.state() !== 'out') return false; R.enter(main, { force: true, room: h.wake.room, at: h.wake.at, yaw: h.wake.yaw, storey: h.wake.storey, sub: 'בוקר טוב…' }); return true; },
     save: () => ({ main, cars, boats: Object.fromEntries(Object.entries(boats).filter(([, b]) => b && !b.out)) }),
     load(s) { const o = s && typeof s === 'object' ? s : {}; main = typeof o.main === 'string' && HOME.has(o.main) ? o.main : null; cars = o.cars && typeof o.cars === 'object' ? JSON.parse(JSON.stringify(o.cars)) : {}; boats = o.boats && typeof o.boats === 'object' ? JSON.parse(JSON.stringify(o.boats)) : {}; live.clear(); mineCars.clear(); sig = null; },
+    outside: (id) => (HOME.get(id) || {}).outside || [],
     debug: () => ({ live: [...live], cars, boats, leaf: leafOf, sig }),
   };
   ctx.on('homes:bought', () => signs()); ctx.on('homes:sold', () => signs()); ctx.on('homes:loaded', () => { sig = null; });
@@ -117,7 +144,7 @@ export function withHomes(lm, { env, ctx }) {
     try {
       // טעינה ברגל, בלי משימה: קמים בבית הראשי. מי ששמר בנסיעה או באמצע משימה — ממשיך משם
       if (wake > 0 && --wake === 0 && own(main) && call('player', 'mode') === 'foot' && !call('missions', 'active')) api.wakeUp();
-      door(p);
+      door(p); yardActs(p, dt);
       if (tick++ % 30) return;
       if (sig === null || tick % 120 === 1) signs();
       for (const h of HOMES) { if (!own(h.id) || Math.abs(h.door.wx - p.x) > NEAR || Math.abs(h.door.wz - p.z) > NEAR) continue; park(h, p); harbor(h); }
