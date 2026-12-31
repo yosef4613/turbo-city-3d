@@ -325,10 +325,16 @@ export function doorLayout(S, info, lod = 0) {
       const yh = dm.nose - 0.02, xc = hw(S.k0 * 0.5) * 0.9;
       let dc = hf; while (dc < S.k0 * 0.5 && S.taperY(dc, yh) * W2(S) < xc) dc += 0.01;
       const d0 = S.recF(yh) + 0.075, d1 = Math.min(dc + 0.05, d0 + 0.3);
+      if (S.nu && S.nu.hoodCut) { // r9-cars-a: קו המכסה עוקב אחרי עיגול החרטום — שלושה קטעים לכל צד
+        const dx = (x) => { let d = S.recF(yh); while (d < S.k0 * 0.5 && S.taperY(d, yh) * W2(S) < x) d += 0.005; return Math.min(d + S.nu.hoodCut, S.k0 * 0.5); }, X = [0.36, 0.72, 1].map((k) => k * xc), D = X.map(dx);
+        gapsTop.push([-X[0], z(D[0]), X[0], z(D[0])]);
+        for (const sx of [-1, 1]) gapsTop.push([sx * X[0], z(D[0]), sx * X[1], z(D[1])], [sx * X[1], z(D[1]), sx * X[2], z(D[2])], [sx * X[2], z(D[2]), sx * hw(S.k0 - 0.1), z(S.k0 - 0.09)]);
+      } else {
       gapsTop.push([-xc * 0.6, z(d0), xc * 0.6, z(d0)]);
       for (const sx of [-1, 1]) {
         gapsTop.push([sx * xc * 0.6, z(d0), sx * xc, z(d1)]);
         gapsTop.push([sx * xc, z(d1), sx * hw(S.k0 - 0.1), z(S.k0 - 0.09)]);
+      }
       }
     }
     // מכסה תא המטען (סדאן): קצה קדמי ושני צדדים
@@ -1089,10 +1095,10 @@ export function lodTrim(S, info, B, glows, level) {
       const a = (u - 0.5) * 2, b = (v - 0.5) * 2, k = round ? 1.05 : 0.85;
       return F(sx * (x + a * k * r * (round ? Math.sqrt(1 - b * b / 2) : 1)), cy + b * k * r * (round ? Math.sqrt(1 - a * a / 2) : 1));
     }, round ? 3 : 1, round ? 3 : 1, S.nu ? 0.03 : round ? 0.022 : 0.008, { ...L_DRL, mr: [0.4, 0.1] }, FW);
-    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, S.nu && S.nu.mid ? 0.045 : round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
+    else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, S.nu && S.nu.mid ? 0.045 : S.nu && S.nu.smooth ? 0.03 : round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
-      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? (level === 2 ? 0.06 : 0.035) : 0.012, L_TAIL, RW, (u, v) => [u, v]);
+      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, S.nu && S.nu.smooth ? Math.min(TP.x1, W * 0.44) : TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? (level === 2 ? 0.06 : 0.035) : S.nu && S.nu.smooth ? 0.035 : 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
@@ -1113,7 +1119,7 @@ export function lodTrim(S, info, B, glows, level) {
     }
     luxFeat(S, info, B, sf, 1, { patch, fixed, paint, ellipsoid, A });
     const py = S.nu && info.ds.face ? dm.gc + (dm.nose - dm.gc) * (info.ds.face.plate != null ? info.ds.face.plate : 0.3) : LP.plateF != null ? LP.plateF : Math.max(dm.gc + 0.2, Math.min(gy0, hy0) - 0.14);
-    patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, S.nu ? 0.024 : 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
+    patch(B.lights, (u, v) => F((u - 0.5) * 0.52, py + v * 0.11), 1, 1, S.nu ? (S.nu.smooth ? 0.06 : 0.024) : 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW, (u, v) => [1 - u, v]);
     if (!info.cabOnly) { const ry = LP.plateR; patch(B.lights, (u, v) => R((u - 0.5) * 0.52, ry + v * 0.11), 1, 1, 0.01, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]); }
   }
 }

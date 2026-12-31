@@ -340,6 +340,11 @@ export function makeShape(dm, ds, kind) {
       const hiF = hiF0;
       const [loR, hiR] = d > L - recTopR - 0.6 ? spanR(d) : [-1, 1e9];
       const lo = Math.max(loF, loR), hi = Math.min(hiF, hiR);
+      if (nu && nu.smooth && hi < pts[25][1]) { // r9-cars-a: קצה עגול — השורות שמעל הגובה הזה מתחלקות על קו המתאר, ולא מתכווצות כולן לנקודה אחת באמצע (קפל בצורת V)
+        let a = 10; while (a > 5 && pts[a][1] > hi - 0.004) a--;
+        const [x0, y0] = pts[a], w = Math.max(x0, hw * 0.96);
+        for (let k = a + 1; k < NS; k++) { const t = Math.min(1, (k - a) / 6), q = Math.min(1, k - a); pts[k] = [t < 1 ? lerp(x0, w, q) : 0, t < 1 ? y0 + (hi - y0) * (1 - (1 - t) * (1 - t)) : hi]; }
+      }
       for (let k = 0; k < NS; k++) pts[k][1] = Math.max(lo, Math.min(hi, pts[k][1]));
     }
     for (let k = 0; k < NS; k++) pts[k][0] *= taperY(d, pts[k][1]);
@@ -470,7 +475,7 @@ export function loft(S, st, lod, emit) {
   // שורות שהתכנסו לשפת הקשת (אותה נקודה): נורמל משותף — אחרת כתמי הצללה סביב הגלגל
   const same = (s, j, k) => Math.abs(P[(s * M + j) * 2 + 1] - P[(s * M + k) * 2 + 1]) < 1e-5 && Math.abs(P[(s * M + j) * 2] - P[(s * M + k) * 2]) < 1e-5;
   for (let s = 0; s < nSt; s++) for (let j = 0; j < M - 1; j++) {
-    if (idx[j] < 4 || idx[j] > 10) continue;
+    if (idx[j] < 4 || (idx[j] > 10 && !(S.nu && S.nu.smooth))) continue;
     let k = j; while (k + 1 < M && same(s, j, k + 1)) k++;
     if (k === j) continue;
     const gN = NN[1]; let x = 0, y = 0, w = 0;
@@ -503,6 +508,7 @@ export function loft(S, st, lod, emit) {
     }
   }
   // בקו האמצע — בלי רכיב x
+  if (S.nu && S.nu.smooth) for (let s = 0; s < nSt; s++) for (let j = 1; j < M - 1; j++) if (P[(s * M + j) * 2] < 1e-5) for (const g2 of [NN[0], NN[1], LOW, UPP]) { const o = (s * M + j) * 3; g2[o] = 0; const l = Math.hypot(g2[o + 1], g2[o + 2]) || 1; g2[o + 1] /= l; g2[o + 2] /= l; }
   for (let s = 0; s < nSt; s++) for (const j of [0, M - 1]) for (const gN of NN) {
     const o = (s * M + j) * 3; gN[o] = 0; const l = Math.hypot(gN[o + 1], gN[o + 2]) || 1; gN[o + 1] /= l; gN[o + 2] /= l;
   }
