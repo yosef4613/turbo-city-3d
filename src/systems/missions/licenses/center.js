@@ -138,7 +138,10 @@ export function createCenter(ctx, eng, lic) {
       if (v && v.type === B.type) V.despawn(vid); else { const q = P.position(), o = V.nearest(q.x, q.z, 30, (w) => w.type === B.type && w.driver === 'none'); if (o) V.despawn(o); }
       P.teleport(X(BACK.u - 3), Z(BACK.v), BACK.h);
       if (B.own && B.own.type) {
-        const id = V.spawn(B.own.type, { x: X(BACK.u), z: Z(BACK.v), heading: BACK.h }, { driver: 'none', color: B.own.color, livery: B.own.livery, plate: B.own.plate });
+        // הרכב החנוי נשמר ונטען גם לבד (רכב של השחקן נשאר איפה שעצר) — אז מביאים אותו, ולא יוצרים עותק שני
+        const kept = V.list().find((w) => w.type === B.own.type && w.driver === 'none' && Math.hypot(w.x - C0.x, w.z - C0.z) < 90 && (!B.own.plate || !V.saveState || (V.saveState(w.id) || {}).plate === B.own.plate));
+        if (kept) V.teleport(kept.id, { x: X(BACK.u), z: Z(BACK.v), heading: BACK.h });
+        const id = kept ? kept.id : V.spawn(B.own.type, { x: X(BACK.u), z: Z(BACK.v), heading: BACK.h }, { driver: 'none', color: B.own.color, livery: B.own.livery, plate: B.own.plate });
         if (id) { if (B.own.damage > 0) V.setDamage(id, B.own.damage); P.enter(id); }
       }
       if (B.fee > 0) E.add(B.fee, 'license:refund');

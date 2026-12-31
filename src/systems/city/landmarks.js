@@ -22,6 +22,8 @@ import { fuelSite, buildFuelSite } from './rooms/fuel_exterior.js'; // הרחב�
 import { LAMP_LED, LAMP_SODIUM } from './lamps.js';
 import { addDry } from '../../shared/dry.js';
 import { buildPortQuay, inLiveYard, LIVE_YARD } from './portquay.js'; // הרציף, הנתיבים והערימה החיה (r5-port)
+import { hospitalLayout } from './hospital/layout.js';
+import { buildHospitalRoof, roofScopes } from './hospital/roof.js';
 import { buildStuntRamps } from './stunt_ramps.js';
 
 const PL = [K.PLAIN, 0, 3, 0], LV = [K.LOUVER, 1, 3, 0], LAMPP = [K.LAMP, 0, 3, 0], GLOWP = [K.GLOW, 0, 3, 0];
@@ -700,9 +702,11 @@ export function* buildLandmarksSteps(world, env) {
       g.fillText('בית החולים העירוני', w - 260, h / 2 + 4);
     } });
     wallSign(info, info.streetWall, 30, 7.5, info.top - 9, tex);
-    // מנחת מסוקים על הגג
-    const [cx, cz] = centroid(info.ring);
-    board.add(cellOf(helipadTexture()), new THREE.CircleGeometry(9, 32).rotateX(-Math.PI / 2), cx, info.top + 0.05, cz, 0, [0, 0]);
+    // הגג: מנחת, בית מעלית, גינה ומרפסת תצפית בצד המערבי, מול מרכז העיר (city/hospital)
+    const HL = hospitalLayout(world, env.H), RF = HL.roof, rect = (x0, x1, z0, z1, y0, y1) => env.addCollider({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h: y1 - y0, id: b.id, y0, y1 }, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+    buildHospitalRoof(info.g, HL, roofScopes(HL, world));
+    board.add(cellOf(helipadTexture()), new THREE.CircleGeometry(HL.pad.r, 32).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), HL.pad.x, RF.y + 0.03, HL.pad.z, 0, [0, 0]);
+    rect(HL.x0, RF.x1, RF.z0, RF.z1, RF.y - 1, RF.y); rect(HL.lift.x - HL.lift.w / 2, HL.lift.x + HL.lift.w / 2, HL.lift.z - HL.lift.d / 2, HL.lift.z + HL.lift.d / 2, RF.y, RF.y + 3.85);
     // בית חולים: אגפי אשפוז שבולטים מעל קומת הקרקע, פירי מעליות מזכוכית, מגדל טכני, כניסת מיון רחבה וכניסה ראשית
     const F = frameOf(info), n = info.ring.length, T = info.roofTop, Y = info.y0, L = F.L;
     const teal = '#2C7F92', WG = [K.PUNCHED, b.id + 20, 3.6, 170 + 3.75], GL = [K.CURTAIN, b.id + 30, 3.6, 22];
@@ -719,9 +723,9 @@ export function* buildLandmarksSteps(world, env) {
         for (const e of [-9, 9]) { const p = S.P(e, 6.4), q = S.P(e, 0.1); info.g.beam(p[0], Y + 4.9, p[1], q[0], Y + 9.4, q[1], 0.16, col('#D8DCDF'), PL); }
       }
     }
-    { const S = frameOf(info, (info.streetWall + 2) % n); bump(S, -11, 11, 0, 2.4, Y + 4.6, T + 0.7, '#E3EAEA', WG, { bay: 3.2, bot: [PL, '#8E9496'], top: '#C9C3B8' }); }
-    mass(F, -14, 14, -98, -78, T - 1, T + 7, '#E3EAEA', [K.RIBBON, 3, 3.8, 1], { cap: teal, out: 0.5, ch: 1.1 });
-    gear(F, 20, -32, 14, 20, T - 1, 3.4, '#B5B1AA'); gear(F, -22, -36, 10, 16, T - 1, 2.6, '#8F9396'); gear(F, 0, -88, 12, 9, T + 7.5, 3, '#8F9396');
+    { const S = frameOf(info, (info.streetWall + 2) % n); bump(S, -11, 11, 0, 2.4, Y + 4.6, T - 1.6, '#E3EAEA', WG, { bay: 3.2, bot: [PL, '#8E9496'], top: '#C9C3B8' }); }
+    mass(F, -14, 14, -58, -44, T - 1, T + 5, '#E3EAEA', [K.RIBBON, 3, 3.8, 1], { cap: teal, out: 0.5, ch: 1.1 });
+    gear(F, 20, -32, 14, 20, T - 1, 3.4, '#B5B1AA'); gear(F, -22, -36, 10, 16, T - 1, 2.6, '#8F9396'); gear(F, 0, -51, 12, 8, T + 5.5, 2, '#8F9396');
     done.add('hospital');
   });
 
