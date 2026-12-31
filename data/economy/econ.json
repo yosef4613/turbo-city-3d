@@ -325,6 +325,15 @@
     "desc": "125 סמ״ק — הכי זול להתנייד בסמטאות"
    },
    {
+    "id": "tuk",
+    "q": "TB-TK-01",
+    "name": "טוק־טוק \"טוקטורבו\"",
+    "price": 1400,
+    "chapter": 1,
+    "class": "city",
+    "desc": "חשמלי, שלושה גלגלים וספסל לשני נוסעים"
+   },
+   {
     "id": "micro",
     "q": "VH-HB-05",
     "name": "מיקרו",
@@ -1647,6 +1656,15 @@
     "kind": "business",
     "name": "שוק הדגים",
     "price": 1125,
+    "min": 44,
+    "chapter": 2,
+    "path": false
+   },
+   {
+    "key": "car:tuk",
+    "kind": "vehicle",
+    "name": "טוק־טוק \"טוקטורבו\"",
+    "price": 1400,
     "min": 44,
     "chapter": 2,
     "path": false

@@ -95,6 +95,7 @@ function bootLines(S, info, B, h, yR) {
   strip((u, v) => R((u - 0.5) * 2 * w, y0 + (v - 0.5) * 2 * e), 6, RW);
   if (q.gate) return;
   let d1 = S.L - (S.nu.smooth ? Math.max(S.recR(S.topR), S.recR(S.tail) + 0.04) : S.recR(S.topR)) - 0.02; if (S.nu.mid) while (d1 > q.d && S.section(d1).pts[18][0] < w * 0.92) d1 -= 0.02; if (S.nu.mid && S.k3 < S.L - 0.06) d1 = Math.min(d1, S.k3 - 0.02); // לא נכנס אל קו האמצע בקצה הזנב
+  if (q.d < S.k2) d1 = Math.min(d1, S.k3 - 0.01); // האצ'בק: הקווים נעצרים בתחתית השמשה
   const xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
   strip((u, v) => T(q.d + (v - 0.5) * 2 * e, (u - 0.5) * 2 * xAt(q.d)), 6, UP);
   if (d1 > q.d + 0.05) for (const s of [1, -1]) strip((u, v) => { const d = q.d + (d1 - q.d) * u; return T(d, s * xAt(d) + (v - 0.5) * 2 * e); }, 5, UP);
