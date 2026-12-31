@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // "שומר האור" (r9-keeper) — משחק את כל הלילה מההתחלה ועד הסוף, במקשים אמיתיים: עומד ליד המקום, רואה את ההנחיה, F, וכפתורי החידה.
 //   node tests/city/keeper.mjs [dist] [--mode easy|medium|hard] [--from 1] [--to 5] [--shots תיקייה] [--save] [--clean]
-//   ‎--from n — מתחיל מקומה n (מה שלפניה מסומן כפתור); ‎0 — המערה הסודית, אחרי עשרה צדפים · ‎--save — שמירה וטעינה אמיתיות בכל קומה · ‎--clean — יוצאים באמצע ובודקים שהעולם כמו קודם
+//   ‎--from n — מתחיל מקומה n (מה שלפניה מסומן כפתור); ‎0 — המערה הסודית, אחרי עשרה צדפים · ‎--save — שמירה וטעינה אמיתיות בכל קומה · ‎--clean — יוצאים באמצע ובודקים שהעולם כמו קודם · ‎--finish — אחרי קומה 5: המערה, ההדלקה, הסיום והפרסים
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
-import { PLAY } from './keeper_play.mjs'; import { toDeck } from './keeper_play/p5.mjs';
+import { PLAY } from './keeper_play.mjs'; import { toDeck } from './keeper_play/p5.mjs'; import after from './keeper_play/after.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; }, has = (k) => av.includes('--' + k);
 const DIST = av[0] && !av[0].startsWith('--') ? path.resolve(av[0]) : process.env.TC3D_DIST || path.join(ROOT, 'dist'), mode = opt('mode', 'medium'), from = +opt('from', 1), to = +opt('to', 5), SH = opt('shots'); if (SH) fs.mkdirSync(SH, { recursive: true });
 let bad = 0; const ok = (n, c, d = '') => { if (!c) { bad++; if (n !== 'ריצה' && !has('all')) { console.log('✗ ' + n + ' — ' + d); throw new Error('נעצר בכישלון הראשון'); } } console.log(`${c ? '✓' : '✗'} ${n}${d ? ' — ' + d : ''}`); return !!c; }, errs = [];
@@ -56,6 +56,6 @@ try {
     }
   }
   if (has('clean')) { await h.idle(); if (to === 5 && has('save')) await toDeck(h); await ev(() => window.__TC3D.api('city').keeper().stop()); await h.pump(60); const w1 = await world(); ok('אחרי היציאה: בלי שאריות, מזג אוויר, מקום ודגל כמו קודם', w1.left === 0 && w1.dom === 0 && w1.ctl && w1.lit === w0.lit && w1.wx === w0.wx && Math.hypot(w1.x - w0.x, w1.z - w0.z) < 3 && w1.room === 'out', JSON.stringify([w0, w1])); }
-  if (PLAY.after && to >= 5) await PLAY.after(h);
+  if (has('finish')) await after(h, w0, world);
 } catch (e) { ok('ריצה', false, e.message.slice(0, 600)); await shot('fail'); }
 ok('0 שגיאות', !errs.length, errs.slice(0, 4).join(' | ')); await browser.close(); console.log(bad ? `נכשלו ${bad}` : 'הכול עבר'); process.exit(bad ? 1 : 0);
