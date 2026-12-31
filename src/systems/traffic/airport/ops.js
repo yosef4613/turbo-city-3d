@@ -108,7 +108,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   // כללי העצירה הרגילים (groundTarget, runwayBlocked) נשארים. בסוף המשמרת כולם מקבלים הכול, והשדה חוזר לעצמו.
   let atc = null;
   const needs = (p, what) => !!(atc && p.atc && !p.ok[what]);
-  const exitS = (path) => { for (const q of path) if (q.x > T.x1 - 1 && q.z <= RW.z - RW.w / 2 - 16) return q.s; return path[path.length - 1].s; };
+  const exitS = (path) => { for (const q of path) if (q.x > T.x1 - 12 && q.z <= RW.z - RW.w / 2 - 16) return q.s; return path[path.length - 1].s; };
   const atcApi = {
     on: () => !!atc,
     start() { atc = { t0: simT, block: false }; 
@@ -305,11 +305,18 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
     for (const q of planes) {
       if (q === p || q.phase === 'gone' || q.y - gY > 30) continue;
+      // r9-planes: במשמרת — מי שאושרה לו דחיפה עומד להיכנס לציר: עוצרים לפני המקום שבו יעמוד, ולא רק כשהוא כבר על הציר
+      if (atc && q.atc && p.atc && p.phase === 'taxi_in' && p.nz < RW.z - RW.w / 2 && p.nz > T.z - 8 && (q.phase === 'undock' || q.phase === 'pushback')) {
+        const ex = q.phase === 'pushback' ? q.path[q.path.length - 1].x : q.x + 44, gap = p.nx - ex - q.info.L * 0.5 - 22;
+        if (p.nx > ex && !(p.stand && p.stand.x > ex + q.info.L * 0.5 + p.info.span * 0.5)) v = Math.min(v, Math.sqrt(2 * TAXI_DEC * 0.7 * Math.max(0, gap)));
+      }
       if (q.phase === 'parked' || q.phase === 'docking' || q.phase === 'undock') continue;
       const dx = q.x - p.nx, dz = q.z - p.nz;
       const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       const need = 18 + (q.info.L + p.info.L) * 0.35;
       if (p.atc && p.phase === 'rollout' && ahead > 0 && ahead < 420 && side < 30) v = Math.min(v, Math.sqrt(2 * 1.9 * Math.max(0, ahead - need - 12))); // משמרת: בולמים מהר יותר — רואים רחוק יותר
+      // r9-planes: במשמרת מסיעים מהר יותר (15 מ'/שנ׳) — בולמים לפי מרחק הבלימה האמיתי, ורואים גם את מי שמחכה ביציאה מהמסלול
+      if (p.atc && ahead > 0 && ahead < need + 140 && side < Math.max((q.info.span + p.info.span) * 0.42, q.phase === 'gatewait' ? 42 : 0)) v = Math.min(v, Math.sqrt(2 * TAXI_DEC * 0.7 * Math.max(0, ahead - need)));
       if (ahead > 0 && ahead < need + 60 && side < (q.info.span + p.info.span) * 0.42) v = Math.min(v, Math.max(0, (ahead - need) * 0.25));
     }
     return v;
@@ -506,13 +513,13 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         }
         const roll = p.atc && p.nx < T.x1 - 470 ? 46 : 13; // במשמרת המטוסים מפנים את המסלול מהר
         const target = groundTarget(p, p.phase === 'rollout' ? roll : p.atc ? 15 : TAXI_V, true);
-        if (p.phase === 'rollout') { p.v = towards(p.v, Math.min(target, roll), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
+        if (p.phase === 'rollout') { const lim = needs(p, 'gate') ? Math.sqrt(2 * TAXI_DEC * 0.75 * Math.max(0, exitS(p.path) - p.s)) : roll; /* r9-planes: גם הענק נעצר ביציאה וממתין לשער */ p.v = towards(p.v, Math.min(target, roll, lim), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
         else {
           // בכניסה לעמדה (מצפון לציר ההסעה): כלי שירות בדרך — עוצרים עד שיפנה
           let tgt = ground && p.nz < T.z - 4 && !ground.clearFor(p) ? 0 : target;
           // מחוץ למסלול, בקישור המזרחי: ממתין לשער (משמרת במגדל)
           if (needs(p, 'gate')) { const se = exitS(p.path); if (p.s < se + 6) { tgt = Math.min(tgt, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (se - p.s)))); if (se - p.s < 1.2 && p.v < 0.3) { p.v = 0; p.phase = 'gatewait'; break; } } }
-          p.v = towards(p.v, tgt, dt, TAXI_ACC, TAXI_DEC);
+          p.v = towards(p.v, tgt, dt, TAXI_ACC, needs(p, 'gate') ? Math.max(TAXI_DEC, I.dec) : TAXI_DEC);
         }
         p.s += p.v * dt;
         trail(p);

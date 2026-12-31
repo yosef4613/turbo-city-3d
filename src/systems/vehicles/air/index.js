@@ -299,7 +299,7 @@ export function createAir(host) {
     const M = v.vis.model, fold = M.gear ? gearOf(v) : null; if (M.gear && (!v.vis.gearOn || (v.driver === 'none' && A.spool < 0.02))) { M.gear(fold); v.vis.gearOn = true; }
     if (v.info.amph && A.water && A.ground) { const b = bob(api0('render'), v, d < 240); g.position.y += b.y; _e.set(b.p, 0, b.r); g.quaternion.multiply(_qb.setFromEuler(_e)); }
     v.vis.lookKey = lookKey(v) + (fold === 0 ? '|up' : ''); if (parked.frame(v.vis, d, v.driver === 'none' && A.ground && A.spool < 0.02 && !v.destroyed, t)) return;
-    if (M.wantInside) { const q = v.driver === 'player' && d < 4.8; if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
+    if (M.wantInside) { const E = (v.vis.eye9 ||= SEATS[v.type].eye), q = v.driver === 'player' && d < Math.max(4.8, Math.hypot(E.x, E.y, E.z) + 1.2); /* r9-planes: בתובלה התא 6 מ' ממרכז הכלי */ if (q !== !!v.vis.inCab) { v.vis.inCab = q; M.cockpit(q); } }
     v.vis.model.anim({ spool: A.spool, dt, t, pitch: A.pitch, roll: A.roll, yawR: A.yawR, thr: A.thr, ground: A.ground, vs: A.vs, vf: A.vf, alt: v.p.y, yaw: A.yaw, far: d > 160, gear: fold });
     v.vis.model.lights({ on: A.spool > 0.05, night, landing: A.spool > 0.5 && A.agl < 60, t });
     if (v.destroyed && !v.vis.burnt) { v.vis.paint.color.set('#2a2624'); v.vis.burnt = true; }

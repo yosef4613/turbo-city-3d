@@ -160,7 +160,7 @@ export function createGroundSim({ layout, rng, emit }) {
     for (const v of vehicles) {
       if (v.state === 'gone' || v.state === 'work' || v.state === 'hooked') continue;
       if (v.kind === 'push' && v.ta && v.ta.plane === p) continue;
-      if (v.state === 'drive' && v.s < 0.5 && v.blocked > 20 && !sweeps(p, v)) continue;
+      if (v.state === 'drive' && v.v < 0.05 && v.blocked > 20 && !sweeps(p, v)) continue;
       if (inPlaneBox(p, v.x, v.z, 1.5)) return false;
     }
     return true;
@@ -380,6 +380,8 @@ export function createGroundSim({ layout, rng, emit }) {
     }
     for (const ta of tas.values()) stepTA(ta, dt);
     for (const v of vehicles) {
+      // r9-planes: המטוס שלו הוסר באמצע דחיפה (תחילת משמרת במגדל) — הגורר לא נשאר על הציר וחוסם את כולם
+      if (v.kind === 'push' && (v.state === 'push' || v.state === 'hooked' || v.state === 'pivot') && v.ta && v.ta.plane.phase === 'gone') { v.state = 'gone'; continue; }
       if (v.state === 'drive' || v.state === 'leave') { if (v.legs.length && v.state !== 'gone') stepDrive(v, dt, planes); }
       else if (v.state === 'work') stepWork(v, dt);
       else if (v.state === 'push') stepPush(v, dt);
