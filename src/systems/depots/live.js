@@ -36,7 +36,7 @@ function smooth(P) {
 }
 
 // בלי פרסומת על הדופן (city/brands/wraps.js): מה שנראה בחניה הוא מה שנוסע
-const RUN_R = 120, FOLK_R = 180, [SX, SZ] = stW(20, 24); // הרציפים: אוטובוסים יוצאים ונכנסים רק כשהשחקן עד 120 מ' (הכיכר שממערב — בחוץ); הנוסעים נראים עד 150 מ' (peds/standers.js)
+const FOLK_R = 180, [SX, SZ] = stW(20, 24), RUN_AT = { [STATION.id]: [SX, SZ, 120], [TRUCKS.id]: [1040, 2436, 150], [BUSES.id]: [2060, 1080, 140] }; // רכבים יוצאים ונכנסים רק כשהשחקן קרוב (הכיכר שממערב לרציפים — בחוץ); הנוסעים נראים עד 150 מ' (peds/standers.js)
 const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null; if (o) o.userData.noWrap = true; return vid; };
 
 /** הרכבים שבעולם, לתוך מערך קבוע (בלי הקצאה לכל רכב בכל צעד) */
@@ -117,9 +117,9 @@ export function createLive(ctx) {
     runs: () => runs.map((r) => ({ site: r.id, dir: r.dir, vid: r.vid, x: r.x, z: r.z, h: r.h, v: r.v, k: r.k, i: r.i, n: r.legs[r.k].p.length, stuck: r.stuck, sx: r.slot.x, sz: r.slot.z })), send, people: () => (folk ? folk.n : 0), clear,
     update(dt, site) {
       time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
-      if (runs.length) { if (--seenT <= 0) { seenT = 5; cars(V(), buf); } /* מי בדרך: פעם ב-5 צעדים */ const list = buf, p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) step(r, dt, list, foot); }
+      if (runs.length) { if (--seenT <= 0) { seenT = 5; cars(V(), buf); } /* מי בדרך: פעם ב-5 צעדים */ const list = buf, p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) { if (p && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 > 19600) { r.lag = (r.lag || 0) + dt; if (r.lag < dt * 1.5) continue; const d = r.lag; r.lag = 0; step(r, d, list, foot); } else { r.lag = 0; step(r, dt, list, foot); } } } // מעל 140 מ' — כל צעד שני
       if (!site || off) return; if (site === STATION.id && !folk) people();
-      if ((next -= dt) <= 0) { const p = call('player', 'position'); if (site === STATION.id && p && Math.hypot(p.x - SX, p.z - SZ) > RUN_R) { next = 1; return; } const S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
+      if ((next -= dt) <= 0) { const p = call('player', 'position'); const A = RUN_AT[site]; if (p && Math.hypot(p.x - A[0], p.z - A[1]) > A[2]) { next = 1; return; } const S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
         const dir = E.length && (E.length > 1 || rng.next() < 0.6) ? 'in' : 'out', f = SITES[site].in({ x: 0, z: 0, h: 0, L: 6 })[0].p[0]; if (dir === 'in' && p && Math.hypot(p.x - f[0], p.z - f[1]) < 45) { next = 8; return; } send(site, dir, p); }
     },
     frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), d = cam ? Math.hypot(cam.position.x - SX, cam.position.z - SZ) : 1e9, near = last === STATION.id && d < FOLK_R && cam.layers.isEnabled(0), was = folk.group.visible; folk.group.visible = near; if (near && (d < 70 || !was || ++folkN % 4 === 0)) folk.frame( /* רחוק: פעם ב-4 פריימים */call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },
