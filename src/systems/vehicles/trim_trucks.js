@@ -149,7 +149,7 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
 }
 // מרווחי הפחים של הדלת (בשיידר הצבע — LOOK.gapsSide): במערכת הרכב השלם
 export function cabGaps(info) {
-  const dm = info.d, z = (d) => d - dm.L / 2, d0 = 0.2, d1 = (dm.cabWin || 1.4) + 0.03, y0 = dm.wd + 0.13, y1 = dm.belt + 0.01, yt = (dm.cabH || dm.H) - 0.1, back = dm.hood + dm.ws + dm.roof + 0.1;
+  const dm = info.d, z = (d) => d - dm.L / 2, dv = info.ds.door || {}, d0 = dv.c0 || 0.2, d1 = dv.c1 || (dm.cabWin || 1.4) + 0.03, y0 = dv.y0 || dm.wd + 0.13, y1 = dm.belt + 0.01, yt = (dm.cabH || dm.H) - 0.1, back = dm.hood + dm.ws + dm.roof + 0.1;
   const G = [[z(d0), y0, z(d0), y1], [z(d1), y0, z(d1), yt], [z(d0), y0, z(d1), y0]];
   if (back - d1 > 0.5) G.push([z(d1 + 0.12), y0 + 0.02, z(back - 0.1), y0 + 0.02], [z(d1 + 0.12), y0 + 0.02, z(d1 + 0.12), y0 + 0.44], [z(d1 + 0.12), y0 + 0.44, z(back - 0.1), y0 + 0.44], [z(back - 0.1), y0 + 0.02, z(back - 0.1), y0 + 0.44]); // תא הציוד מתחת לדרגש
   return G;

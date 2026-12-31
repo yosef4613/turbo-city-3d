@@ -15,6 +15,7 @@
 import { rimsC } from './looks_c.js';
 import { GeoBuilder, lin } from './geo.js';
 import { rimsA } from './looks_a_rims.js';
+import { rimsB } from './looks_b.js';
 
 const TAU = Math.PI * 2;
 const M = (hex, metal, rough) => ({ c: lin(hex), mr: [metal, rough] });
@@ -97,6 +98,7 @@ Object.assign(ST, rimsA(FIN)); // r9-cars-a
 // ---------- החישוקים של המוסך (r8-tuning, tune.js) ----------
 // הסגנון "c:<חישוק>:<גימור>:<הסגנון של המפעל>:<רמת הצמיגים>" — שמונת החישוקים של המשחק הישן בששה גימורים, על הצמיג של הדגם עצמו
 // (שטח נשאר שטח). בלי <חישוק> — החישוק של המפעל, עם הצמיגים ששודרגו. face — הפנים, side — הדפנות, bev — השיפוע, lip — השפה
+Object.assign(ST, rimsB(FIN)); // חישוקים של מסחריות ומשאיות (looks_b.js)
 const FINISH = {
   silver: { face: FIN.silver, side: FIN.silverD, bev: FIN.mach, lip: FIN.mach },
   black: { face: M('#1b1d20', 0.35, 0.26), side: M('#0c0d0f', 0.3, 0.4), bev: M('#4a4f56', 0.7, 0.3), lip: M('#24272b', 0.45, 0.28) },
