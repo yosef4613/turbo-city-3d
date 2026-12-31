@@ -96,7 +96,7 @@ export function createDive(ctx, store) {
   function stop(quiet = false) {
     if (!S) return; const q = S; if (q.phase !== 'load') layerOn(false); S = null; P().wearParts(null); P().costume(null); P().setAction(null); P().puppet(null); P().cameraCut(null, { jump: true }); P().setControlEnabled(true); A.clear();
     if (q.spot.back) P().teleport(q.spot.back.x, q.spot.back.z, q.spot.back.h); for (const k of Object.keys(last)) delete last[k];
-    const g = q.got; if (!quiet && g.shell + g.coin + g.part) call('ui', 'toast', `מהצלילה: ${[g.shell ? `${g.shell} צדפים` : '', g.coin ? `${g.coin} מטבעות` : '', g.part ? `${g.part} חלקים מהאונייה` : ''].filter(Boolean).join(', ')} · ₪${q.earned}`, { kind: 'ok', ms: 5200 });
+    const g = q.got; if (!quiet && g.shell + g.coin + g.part) call('ui', 'toast', `מהצלילה: ${[g.shell ? (g.shell === 1 ? 'צדף אחד' : `${g.shell} צדפים`) : '', g.coin ? (g.coin === 1 ? 'מטבע אחד' : `${g.coin} מטבעות`) : '', g.part ? (g.part === 1 ? 'חלק אחד מהאונייה' : `${g.part} חלקים מהאונייה`) : ''].filter(Boolean).join(', ')} · ₪${q.earned}`, { kind: 'ok', ms: 5200 });
     if (!quiet) ctx.emit('dive:end', { ...g, earned: q.earned, sec: Math.round(q.t) }); if (store.parts.length === PARTS.length && !quiet && !store.told) { store.told = true; call('ui', 'toast', 'כל חלקי "כוכב הצפון" אצלך. הם מוצגים באקווריום הגדול', { kind: 'ok', ms: 6000 }); }
   }
   function surface() { if (S.phase !== 'swim') return; S.phase = 'out'; call('ui', 'fade', true, 260); sfx('splashSmall', 0.7); S.outT = 0; }

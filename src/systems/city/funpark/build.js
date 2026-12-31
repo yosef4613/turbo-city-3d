@@ -31,7 +31,7 @@ export function buildPark({ env, ctx, world, H }) {
   // קרשים: גלי החומר METAL לרוחב הקרש (42 ס"מ), בצבע עץ
   const wood = (x0, x1, z0, z1, y, c) => g.quadAuto([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, [K.METAL, 0, 3, 0], [x0 / 0.42, 0], [x1 / 0.42, 0], [x1 / 0.42, 9], [x0 / 0.42, 9]);
   const flat = (x0, x1, z0, z1, y, c, par) => d.quadAuto([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, par);
-  const sign = (draw, w, h, x, y, z, rot, pw = 512, em = [0.12, 0.95]) => { const cell = board.cell(pw, Math.round((pw * h) / w), draw); board.add(cell, new THREE.PlaneGeometry(w, h), x, y, z, rot, em); };
+  const sign = (draw, w, h, x, y, z, rot, pw = 512, em = [0.12, 0.95]) => { const cell = board.cell(pw, Math.round((pw * h) / w), draw, 1024, Math.max(4, 1.2 * (y - F - 1.7))); board.add(cell, new THREE.PlaneGeometry(w, h), x, y, z, rot, em); }; // near: המזח גבוה מהקרקע שהגיליון מכיר, ובלי זה השלטים מטושטשים
   const text = (t, sub, bg, fg = '#FFF6DF', edge = '#F5B51E') => (x2, w, h) => {
     x2.fillStyle = bg; x2.fillRect(0, 0, w, h); x2.strokeStyle = edge; x2.lineWidth = h * 0.05; x2.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h - h * 0.1);
     x2.direction = 'rtl'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillStyle = fg;
