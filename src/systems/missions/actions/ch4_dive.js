@@ -116,7 +116,7 @@ const race1 = {
 
 // ================= הצלילה =================
 const _c = new THREE.Vector3(), _q = new THREE.Vector3();
-function interior(E, D, on, S) {
+export function interior(E, D, on, S) {
   const R = E.api('render'), cam = R.camera && R.camera(), sc = R.scene && R.scene();
   if (on) {
     if (R.add && !D.root.parent) R.add(D.root);
@@ -533,5 +533,6 @@ const pier_chest = {
   exit(M, s, st, E) { st.cam.end(); P(E).setAction(null, { prop: null }); lockPlayer(E, false); if (REAL.cur()) REAL.setMark(REAL.cur(), null); },
 };
 
+export { mmBoat };
 export const HANDLERS = { to_boat, wreck_dive, boat_escape, pier_chest };
 export const HOOKS = { 'm20.s1': race1 };

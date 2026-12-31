@@ -1,7 +1,7 @@
 // רישיון הסירה: מי שעבר את מבחן השיט (מערכת הדיג, BOAT-B) מקבל אותו גם בתיק הרישיונות (missions.license, LIC-09/10),
 // ובלעדיו אי אפשר לעלות לבד לסירה שקנית בחנות הסירות (כמו במשחק הקודם, 074g_boatshop.js hBoard). הסירה לניסיון וההשכרה
 // עם סקיפר לא נחסמות. כשחנות הסירות או תיק הרישיונות לא קיימים — הקובץ הזה לא עושה כלום.
-export const BOAT_LOCK = 'כדי לשוט לבד צריך רישיון סירה. המבחן בבית הספר לשייט במרינה';
+export const BOAT_LOCK = 'כדי לשוט לבד צריך רישיון סירה. המבחן: בקצה המזח הרביעי במרינה (F), ₪120';
 
 export function createBoatLicence({ api, call, toast }) {
   const book = () => { const m = api('missions'); return (m && m.license) || null; };
@@ -28,8 +28,11 @@ export function createBoatLicence({ api, call, toast }) {
       if (lock !== undefined) call('vehicles', 'moor', b.vid, { x: m.x, z: m.z, heading: m.heading, v: m.v, lock });
     }
   }
+  // הקו במפה הקטנה מוביל אל קצה המזח של בית הספר (גם בפעם הבאה שלוחצים E ליד הסירה הנעולה)
+  const mark = () => { const g = call('ui', 'gps'); if (!call('missions', 'active') && !g) call('ui', 'setGps', { x: 934, z: 1185, kind: 'user', label: 'בית הספר לשייט — המזח הרביעי' }); };
   return {
     sync(how = 'history') { grant(how); locks(); },
-    bought() { if (hasExam() && !allowed()) toast(BOAT_LOCK, { icon: 'anchor', ms: 5200 }); },
+    bought() { if (hasExam() && !allowed()) { toast(BOAT_LOCK, { icon: 'anchor', ms: 6500 }); mark(); } },
+    need: () => hasExam() && !allowed(), mark,
   };
 }

@@ -64,7 +64,7 @@ try {
     await g.ev(() => { __TC3D.load('base'); __S.steps(5); });
     const r = await g.ev((k) => __S.scenes[k](), n);
     const w0 = await g.ev(() => __S.where()), p0 = await g.ev(() => __S.profile());
-    if (!r) { ok(`${n}: המצב הוקם`, false, J(r)); continue; }
+    if (!r) { ok(`${n}: המצב הוקם`, false, J(r) + ' ' + J(await g.ev(() => ({ p: __TC3D.state().police, me: __S.where() })))); continue; }
     // א. טוענים את הבסיס מתוך המצב
     const w1 = await g.ev(() => { __TC3D.save('x'); if (__S.A('player')._testHole) __S.A('player')._testHole(0); __TC3D.load('base'); __S.steps(20); return __S.where(); });
     const p1 = await g.ev(() => __S.profile());

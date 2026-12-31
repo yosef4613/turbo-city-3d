@@ -176,7 +176,7 @@
    "id": "s4",
    "type": "fish_catch",
    "hint": "הפלג לים העמוק ותפוס שם דג",
-   "water": "sea",
+   "water": "sea", "ease": 8,
    "count": 1
   },
   {

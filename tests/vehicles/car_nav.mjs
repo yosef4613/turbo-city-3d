@@ -154,8 +154,10 @@ const sea = await run(async () => {
     H.U.setGps({ x, z, label: 'המרינה', kind: 'user' }); H.run(10); const s = H.st(), p = H.P.position();
     r.push({ s: [s.mode, s.arrow, s.to], w, off: Math.abs(s.left - Math.hypot(x - p.x, z - p.z)) });
   }
-  const m = H.navs(); H.U.setGps(null);
-  return { on, sea: free.sea, free: free.mode, street: free.street, r, n: m.length, vis: m[0].visible, progs: H.R.info.programs.length };
+  const m = H.navs(), vis = m[0].visible; H.U.setGps(null);
+  // בלב ים אי אפשר לצאת מהסירה (exit מסרב) — מסירים אותה, כדי שהחלק הבא יתחיל ברגל ולא יישאר בלי רכב
+  H.V.despawn(id); for (let i = 0; i < 40 && H.P.vehicle(); i++) H.T.step(3);
+  return { on, sea: free.sea, free: free.mode, street: free.street, r, n: m.length, vis, progs: H.R.info.programs.length };
 });
 ok('סירה: המסך חי, מפת ים', sea.on && sea.sea && sea.n === 1 && sea.vis && sea.free === 'free' && !!sea.street, sea.street);
 ok('סירה: כיוון ומרחק ישר אל היעד', sea.r.every((q) => q.s[0] === 'sea' && q.s[1] === 'point' && q.s[2] === q.w && q.off < 8), JSON.stringify(sea.r));

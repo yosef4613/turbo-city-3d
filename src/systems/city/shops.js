@@ -116,6 +116,8 @@ export function buildShopMap(world) {
     map.set(b.id, rec); put(rec);
     return rec;
   };
+  // 0. בניין שהמותג שלו קבוע בהגדרה (הצפון, shared/north.js): b.shop — לא משתתף בחלוקה, ושאר העיר לא משתנה
+  const fixed = shops.filter((b) => b.shop && brandInfo(b.shop)).map((b) => [set(b, b.shop, 'fixed'), b.shopName]);
   // 1. העסקים של הכלכלה (אותו בניין → אותו מותג בשלט ובטלפון)
   for (const a of economyAnchors(world, cent)) {
     const b = byId.get(a.bid);
@@ -169,6 +171,7 @@ export function buildShopMap(world) {
     const p = placeOf(rec.brand);
     if (p) rec.place = p.name;
   }
+  for (const [rec, name] of fixed) if (name) rec.place = name;
   return map;
 }
 

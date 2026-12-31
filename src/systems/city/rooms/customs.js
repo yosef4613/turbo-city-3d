@@ -204,7 +204,7 @@ export default (place) => ({
     // המסך ברצועה הפנויה: בין לוחות הצד, מתחת לשורת המשימה ומעל חלון הבחירה
     const cy = SCREEN.y + SCREEN.h / 2 - 1.12, cam = { x: 17.35, y: cy, z: SCREEN.z, fov: 66 }, look = { x: SCREEN.x, y: cy, z: SCREEN.z };
     const next = () => { const s = R.mem.shift; C.sh = { phase: 'scan', t: 0, box: D.makeBox(s.day, s.i), n: s.i + 1 }; const T = C.train; T.x = GATE.x - 7; T.ph = 'go'; T.i = s.i % COLORS.length; T.fast = true; R.redraw('scan'); R.sfx('beep', { volume: 0.3 }); };
-    const ask = () => { const S = C.sh; S.phase = 'ask'; R.redraw('scan'); R.menu('הצללית תואמת לרשימה?', [{ label: 'הכול תואם', run: () => reply(-1) }, ...S.box.list.map((q, i) => ({ label: `לא תואם: ${i + 1}. ${D.GOODS[q.kind].name}`, run: () => reply(i) }))]); };
+    const ask = () => { const S = C.sh; S.phase = 'ask'; R.redraw('scan'); /* בצד: מסתכלים על המסך של הסורק */ R.menu('הצללית תואמת לרשימה?', [{ label: 'הכול תואם', run: () => reply(-1) }, ...S.box.list.map((q, i) => ({ label: `לא תואם: ${i + 1}. ${D.GOODS[q.kind].name}`, run: () => reply(i) }))], 'side'); };
     const reply = (i) => { const S = C.sh; if (!S || S.phase !== 'ask') return; const a = D.answer(R.mem, i); S.phase = 'show'; S.t = 0; S.last = a.last; S.right = a.right; S.msg = (a.right ? 'נכון! ' : 'פספסנו. ') + a.box.why + (a.right ? ` · ₪${a.pay}` : ''); if (a.pay + a.bonus > 0) R.earn(a.pay + a.bonus, 'xray'); R.sfx(a.right ? 'coin' : 'clank', { volume: 0.5 }); R.redraw('scan'); };
     C.begin = () => {
       const st = D.shiftState(R.mem, dayOf(R)); if (st === 'done') { R.say('tech', `${R.mem.shift.ok} מתוך ${D.PAY.count} היום. מחר יש מכולות חדשות.`); return; }

@@ -16,13 +16,13 @@ export function createBoatShop(ctx, H) {
   // אין מקום פנוי במעגן — אומרים את זה כבר על הכרטיס (שחסר כסף — המסך אומר לבד)
   const full = (m) => { const r = H.can(m.id); return r && !r.ok && (H.call('economy', 'money') || 0) >= m.price ? r.reason : null; };
   function items() {
-    const mine = H.owned();
+    const mine = H.owned(), book = (H.call('missions', 'license') || {}), need = H.call('fishing', 'licence', 'BOAT-B') === 'can' && !(book.owned && book.owned('LIC-10')); // בלי רישיון: רואים את זה לפני שמשלמים, לא אחרי
     return MODELS.map((m) => {
       const s = statsOf(m, { fishing: m.fish0 });
       return {
         id: m.id, type: m.vtype, name: m.name, desc: m.he + '. ' + m.engine, price: m.price, cat: m.type, reason: full(m), lockWord: 'אין מקום במעגן', have: mine.filter((b) => b.model === m.id).length,
         looks: m.liv.map((lv) => ({ name: colorsOf(lv), color: lv[0], c2: lv[1], lv, custom: { stripe: lv[1], up: { fishing: m.fish0 || 0 } } })), color: m.liv[0][0], custom: { stripe: m.liv[0][1], up: { fishing: m.fish0 || 0 } },
-        rows: [{ name: 'מהירות', v: (s.kmh / FAST) * 100, text: s.kmh + ' קמ״ש' }, { name: 'אורך', v: (m.len / LONG) * 100, text: m.len + ' מ׳' }, { name: 'מקומות', v: (m.seats / MANY) * 100, text: String(m.seats) }],
+        rows: [{ name: 'מהירות', v: (s.kmh / FAST) * 100, text: s.kmh + ' קמ״ש' }, { name: 'אורך', v: (m.len / LONG) * 100, text: m.len + ' מ׳' }, { name: 'מקומות', v: (m.seats / MANY) * 100, text: String(m.seats) }], need: need ? 'כדי לשוט צריך רישיון סירה. מבחן קצר, במזח הרביעי, ₪120' : null,
       };
     });
   }

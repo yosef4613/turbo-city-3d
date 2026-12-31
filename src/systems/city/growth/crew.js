@@ -44,16 +44,18 @@ function person(n, o) {
 export class Crew {
   constructor(H) { this.H = H; this.list = []; this.mesh = null; this.acc = 0; }
   add(o) { this.list.push(o); }
-  finish(mat) {
+  finish(mat) { const it = this.finishSteps(mat); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+  /** אותה בנייה, אדם אחד בכל צעד */
+  *finishSteps(mat) {
     if (!this.list.length) return null;
     const all = new Geo(4096); this.seg = [];
-    this.list.forEach((o, n) => {
+    for (const [n, o] of this.list.entries()) {
       const seg = { o, parts: [], phase: n * 1.7, s: (n * 7.3) % 5, rate: 2 + (n % 3) * 0.5 };
       if (o.path) { const p = o.path.concat([o.path[0]]); seg.acc = [0]; for (let i = 1; i < p.length; i++) seg.acc.push(seg.acc[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); seg.pts = p; seg.len = seg.acc[p.length - 1]; seg.s = (n * 11.3) % seg.len; seg.hd = null; }
       for (const g of person(n, o)) { seg.parts.push([all.count, all.count + g.count]); all.append(g); }
-      this.seg.push(seg);
-    });
-    const g = all.build(true), n = all.count;
+      this.seg.push(seg); yield;
+    }
+    const g = all.build(true), n = all.count; yield;
     this.p0 = all.p.slice(0, n * 3); this.n0 = all.n.slice(0, n * 3);
     this.P = g.attributes.position; this.N = g.attributes.normal; this.P.setUsage(THREE.DynamicDrawUsage); this.N.setUsage(THREE.DynamicDrawUsage);
     this.pose(0);

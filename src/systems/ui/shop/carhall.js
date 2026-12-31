@@ -18,6 +18,7 @@
 //   ui.carHallWarm() — כשמתקרבים אל המקום: מחמם את הצילום ברקע, כדי שהתמונות יהיו מוכנות מהר יותר
 //   ui.closeCarHall() · ui.state().hall — מה פתוח (לבדיקות)
 // מקשים: חצים / WASD — לבחור · F / Enter — לקנות או להוציא · 1–9 — הסינון · R — המיון · E / Esc — לצאת · עכבר: לחיצה מסמנת, הכפתור קונה
+import { createSure } from '../sure.js';
 import './carhall.css';
 import { h, num, fmtMoney } from '../dom.js';
 import { createNav } from '../nav.js';
@@ -69,8 +70,8 @@ export function createCarHall(U, ctx) {
 
   // ---------- המסך ----------
   function open(o = {}) {
-    if (S.on) close(true);
-    S.on = true; S.o = o; S.cat = o.mine ? 'mine' : o.tab || 'all'; S.rich = false; S.desc = false; S.cur = null; S.t = performance.now(); S.cash = null; S.bought = 0; looks.clear();
+    sure.off(); if (S.on) close(true);
+    S.on = true; S.o = o; S.cat = o.mine ? 'mine' : o.tab || 'all'; S.rich = false; S.desc = false; S.cur = null; S.t = performance.now(); S.cash = null; S.bought = 0; S.wait = 0; looks.clear();
     read();
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
     E.chips = h('div', { class: 'ch-chips' }); E.grid = h('div', { class: 'ch-grid' }); E.list = h('div', { class: 'ch-list', on: { wheel: (e) => e.stopPropagation() } }, E.grid);
@@ -141,7 +142,7 @@ export function createCarHall(U, ctx) {
     const at = (!top && S.L.find((v) => S.cur && v.id === S.cur.id)) || S.L[0] || null; // סינון או מיון חדש — מההתחלה
     nav.setScope(E.grid, at ? cards.get(at.id).el : false); pick(at);
   }
-  function pick(v) { const was = S.cur && S.cur.id; S.cur = v || null; info(); if (!v || v.id !== was) { if (was && E.msg) { E.msg.textContent = ''; E.msg.className = 'ch-msg'; } big(); } }
+  function pick(v) { const was = S.cur && S.cur.id; S.cur = v || null; if (!v || v.id !== was) sure.off(); info(); if (!v || v.id !== was) { if (was && E.msg) { E.msg.textContent = ''; E.msg.className = 'ch-msg'; } big(); } }
   function big() {
     if (!E.big) return; const v = S.cur; E.big.dataset.on = ''; root.classList.toggle('empty', !v); if (!photo) return;
     clearTimeout(S.bigT); if (!v) { photo.turn(null); return; }
@@ -164,24 +165,27 @@ export function createCarHall(U, ctx) {
       st && !same ? h('p', { class: 'cmp' }, h('u'), 'הקו והחצים: מול ', h('b', { text: me.name }), ' שלך') : null,
       h('div', { class: 'grow' }),
       v.owned ? h('p', { class: 'own' }, iconEl('check', 20, '#8fd8ac', 'ico', 2.8), 'הרכב הזה שלך') : h('div', { class: 'ch-cost' + (left < 0 ? ' short' : '') }, num(fmtMoney(v.price), 'p'), h('span', null, ...(left < 0 ? ['חסרים לך ', num(fmtMoney(-left))] : ['יישאר לך ', num(fmtMoney(left))]))),
+      v.need && !lock ? h('p', { class: 'lk' }, iconEl('lock', 18, '#f0c26a', 'ico', 2.4), h('span', { text: v.need })) : null, // לא חוסם קנייה: מה עוד צריך כדי להשתמש (רישיון)
       lock ? h('p', { class: 'lk' }, iconEl('lock', 18, '#f0c26a', 'ico', 2.4), h('span', { text: v.reason })) : null,
     ].filter(Boolean));
     const T = v.owned && !S.o.take ? eco('takeInfo', v.id) || {} : {}, off = v.owned ? !!(T.reason && !T.garage) : lock || left < 0;
-    E.buy.className = 'ch-buy tc-interactive' + (off ? ' off' : '') + (v.owned ? ' take' : '');
-    E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), v.owned ? (T.garage ? 'מחכה במוסך — לנווט לשם' : T.reason || 'להוציא אותו') : lock ? v.lockWord || 'עוד נעול' : left < 0 ? 'אין מספיק כסף' : S.o.buyWord || 'לקנות');
+    E.buy.className = 'ch-buy tc-interactive' + (off ? ' off' : '') + (v.owned ? ' take' : '') + (sure.key === v.id ? ' sure' : '');
+    E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), v.owned ? (T.garage ? 'מחכה במוסך — לנווט לשם' : T.reason || 'להוציא אותו') : lock ? v.lockWord || 'עוד נעול' : left < 0 ? 'אין מספיק כסף' : sure.key === v.id ? `בטוח? לשלם ${fmtMoney(v.price)}` : S.o.buyWord || 'לקנות');
     if (S.o.more) E.more.replaceChildren(...S.o.more.filter((q) => !q.on || q.on(v)).map((q) => h('div', { class: 'ch-act tc-interactive', role: 'button', data: { act: q.key }, on: { click: () => extra(q) } }, h('span', { class: 'keycap', text: q.cap }), q.label)));
   }
   function setLook(i) { const v = S.cur; if (!v || !v.looks || v.looks.length < 2) return; looks.set(v.id, (i + v.looks.length) % v.looks.length); info(); if (photo) photo.turn(picOf(v, lookOf(v)), E.big); }
   function extra(q) { const v = S.cur, o = S.o; if (!v || (q.on && !q.on(v))) return; const r = q.run(v, lookOf(v)); if (r === true) { if (S.o === o) close(); if (q.after) q.after(v); } else if (r && r.reason) say(r.reason, true); }
   const say = (t, bad) => { if (!E.msg) return; E.msg.textContent = t; E.msg.className = 'ch-msg'; void E.msg.offsetWidth; E.msg.className = 'ch-msg on' + (bad ? ' bad' : ''); };
+  const sure = createSure(); // מעל ₪5,000: שאלת אישור אחת
   function act() {
-    const v = S.cur; if (!v || performance.now() - S.bought < 700) return; // לחיצה כפולה על F לא מוציאה מיד את מה שנקנה עכשיו
+    const v = S.cur; if (!v || S.wait > 0 || performance.now() - S.bought < 700) return; // לחיצה כפולה על F לא מוציאה מיד את מה שנקנה עכשיו
     if (v.owned) { const o = S.o; if (o.take) { if (o.take(v)) close(); return; } if (takeCar(U, v.id, { done: () => close() }) === false && ((eco('takeInfo', v.id) || {}).garage)) close(); return; }
     if (v.reason && v.reason !== 'אין מספיק כסף') { say(v.reason, true); return; }
     if (v.price > U.money()) { say('חסרים לך ' + fmtMoney(v.price - U.money()), true); return; }
+    if (!sure.ask(v.id, v.price)) { info(); say('קנייה גדולה: F לאשר, או לבחור משהו אחר', false); return; }
     const got = S.o.buy ? S.o.buy(v, lookOf(v)) : eco('buyVehicle', v.id), ok = got && got.ok !== false;
     if (!ok) { say((got && got.reason) || 'הקנייה לא הצליחה — נסו שוב', true); return; }
-    S.bought = performance.now(); read(); const n = S.all.find((q) => q.id === v.id) || v; S.cur = n;
+    S.bought = performance.now(); S.wait = 10; const tick = () => { if (--S.wait > 0) requestAnimationFrame(tick); }; requestAnimationFrame(tick); /* וגם 10 ציורים של המסך: במחשב איטי הזמן לבדו עובר לפני שרואים שנקנה */ read(); const n = S.all.find((q) => q.id === v.id) || v; S.cur = n;
     if (S.rich) S.rich = false;
     refresh(); say('בשעה טובה! ' + v.name + ' שלך'); U.emit('ui:hall-buy', { id: v.id, vid: n.vid || null });
     if (S.o.onBuy && S.o.onBuy(n, n.vid || null) === true) close();
@@ -202,7 +206,7 @@ export function createCarHall(U, ctx) {
       if (S.o.more) { const q = S.o.more.find((x) => x.key === code); if (q) { if (!rep && performance.now() - S.t > 250) extra(q); return true; } }
       if (code === 'KeyR') { if (!rep && !S.o.mine) sort(); return true; }
       if (code === 'KeyF' || code === 'Enter' || code === 'NumpadEnter') { if (!rep && performance.now() - S.t > 250) act(); return true; }
-      if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) close(); return true; }
+      if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (!rep) { if (sure.off()) { info(); say(''); } else close(); } return true; }
       return !/^F\d+$/.test(code);
     },
     state: () => (S.on ? { place: S.o.place || '', title: S.o.title || '', cat: S.cat, rich: S.rich, desc: S.desc, n: S.L.length, all: S.all.length, ids: S.L.map((v) => v.id), cur: S.cur && { id: S.cur.id, name: S.cur.name, owned: !!S.cur.owned, price: S.cur.price, reason: S.cur.reason || null, look: S.cur.looks ? looks.get(S.cur.id) || 0 : null }, buy: E.buy.textContent, msg: E.msg.textContent, ready: [...cards.values()].filter((c) => c.el.classList.contains('ready')).length, big: E.big.dataset.on === '1', photo: photo ? photo.stats() : null } : null),

@@ -319,13 +319,14 @@ export function makeShape(dm, ds, kind) {
 export function stations(S, lod, extra = []) {
   const L = S.L, list = [];
   const n = lod === 2 ? 10 : lod === 1 ? Math.round(12 + L * 1.4) : Math.round(14 + L * 2.4);
-  for (let i = 0; i <= n; i++) list.push((i / n) * L);
+  // L0: תחנה אחידה שצמודה לקו דלת או חלון — מיותרת (כל תחנה היא ~95 משולשים)
+  for (let i = 0; i <= n; i++) { const d = (i / n) * L; if (lod || !i || i === n || !extra.some((e) => Math.abs(e - d) < 0.13)) list.push(d); }
   const fr = lod === 2 ? [0.14, 0.45] : lod === 1 ? [0.05, 0.2, 0.5] : [0.01, 0.045, 0.12, 0.26, 0.5];
   fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
   });
   const ks = [S.k0, S.k1, S.k2, S.k3];
-  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) list.push(k - 0.035, k + 0.035); }
+  for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of [S.dA, S.dB]) for (const u of au) list.push(da + u * S.ra);
   for (const e of extra) list.push(e);

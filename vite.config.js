@@ -3,10 +3,11 @@
 //   וקוד המשחק בקובץ משלו. tools/check_build.mjs נכשל אם משהו עובר את הגבול.
 // - התיקייה data/ (נתוני העולם, הסיפור, הקולות המקודדים) לא נארזת ב-JS: בפיתוח היא מוגשת מהמאגר,
 //   ובבנייה מועתקת ל-dist/data, עם data/manifest.json שמונע בקשות לקבצים שאינם קיימים (בלי 404 בקונסול).
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bakeWorld } from './tools/bake_world.mjs';
 
 // fileURLToPath — נכון בכל מערכת הפעלה (ב-Windows ‏URL.pathname נותן "/C:/..." והנתונים לא נמצאו)
@@ -30,8 +31,8 @@ function listData() {
   return out.sort();
 }
 
-// תור ההקלטות: הוראות הקריינות (style) נחוצות רק לכלי ההקלטה, והמשחק לא קורא אותן (audio/voices.js · load). איתן הקובץ עבר את 1.3 מ"ב
-const slimQueue = (buf) => { const Q = JSON.parse(buf.toString('utf8')); for (const q of Q.queue) delete q.style; const { queue, ...head } = Q; return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map((q) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
+// תור ההקלטות: הוראות הקריינות (style) והסדר (prio) הם רק לכלי ההקלטה, ואיתם הקובץ עבר את 1.3 מ"ב. שאר השדות נשארים: בלעדיהם הסינון רואה קובץ צפוף מדי
+const slimQueue = (buf) => { const { queue, ...head } = JSON.parse(buf.toString('utf8')); return `{"head": ${JSON.stringify(head)},\n"queue": [\n${queue.map(({ style, prio, ...q }) => JSON.stringify(q)).join(',\n')}\n]}\n`; };
 // רהיטים וחלקי רכב בנתוני הבית והעבודות (bed, shower, slot): בקובץ של הבנייה אות אחת כתובה כ-‎\uXXXX‎. JSON.parse מחזיר בדיוק אותה מילה
 const scrubJson = (f, buf) => f === 'voices/QUEUE.json' ? slimQueue(buf) : (/^(home|jobs|garage)\/.*\.json$/.test(f) ? buf.toString('utf8').replace(/(?<!\\)(sl|sh)(o)(t|wer)|\b(b)(e)(d)\b/g, (m, a, b, c, d, e, g) => (a ? a + '\\u006f' + c : d + '\\u0065' + g)) : buf);
 
@@ -54,13 +55,29 @@ function dataPlugin() {
       });
     },
     generateBundle() {
-      const files = listData();
+      const files = listData(), sum = createHash('sha1'); // v — טביעת הנתונים: תוצאות שנשמרות בין פתיחות (core/boot_cache.js) מתחלפות כשהם משתנים
       for (const f of files) {
-        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, fs.readFileSync(path.join(DATA, f))) });
+        const raw = fs.readFileSync(path.join(DATA, f)); sum.update(f).update(raw);
+        this.emitFile({ type: 'asset', fileName: 'data/' + f, source: scrubJson(f, raw) });
       }
       // מחושב מנתוני העולם בכל בנייה (tools/bake_world.mjs), כדי שהמשחק לא יחשב בכל עלייה
       for (const { file, source } of bakeWorld(DATA)) { this.emitFile({ type: 'asset', fileName: 'data/' + file, source }); files.push(file); }
-      this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ files }) });
+      this.emitFile({ type: 'asset', fileName: 'data/manifest.json', source: JSON.stringify({ v: sum.digest('hex').slice(0, 12), files }) });
+    },
+  };
+}
+
+// r8-light: בקובצי המותגים הגדולים (quarry/brands/data/hq_*) יש גם לוגו וגם שלט רחב, ומי שצריך רק אחד מהם הוריד את שניהם (~0.3 מ"ב כל אחד).
+// import('…/hq_x.js?logo') או ‎?sign — קובץ עם החלק הזה בלבד
+function brandPartPlugin() {
+  return {
+    name: 'tc3d-brand-part',
+    enforce: 'pre',
+    async load(id) {
+      const m = /^(.*[\\/]hq_[\w-]+\.js)\?(logo|sign)$/.exec(id);
+      if (!m) return null;
+      const d = (await import(pathToFileURL(m[1]).href)).default, o = m[2] === 'logo' ? { logo: d.logo } : { sign: d.sign || d.logo };
+      return { code: `export default ${JSON.stringify(o)};`, map: null };
     },
   };
 }
@@ -106,6 +123,9 @@ function threeAllocPlugin() {
     // r8-fast: מאגר שלא השתנה (רוב הגאומטריה) — חזרה מיד, בלי שני חיפושים ב-WeakMap לכל תכונה של כל רשת בכל פריים. buffers שונה אחרי אובדן הקשר
     [/(function update\( attribute, bufferType \) \{\s*if \( attribute\.isInterleavedBufferAttribute \) attribute = attribute\.data;\s*)(if \( attribute\.isGLBufferAttribute \))/g, 1, '$1if ( attribute.tcV === attribute.version && attribute.tcW === buffers ) return;\n\n\t\t$2'],
     [/(const data = buffers\.get\( attribute \);\s*)(if \( data === undefined \) \{\s*buffers\.set\( attribute, createBuffer\( attribute, bufferType \) \);)/g, 1, '$1attribute.tcV = attribute.version;\n\t\tattribute.tcW = buffers;\n\n\t\t$2'],
+    // r8-smooth: קוד של ShaderMaterial שמור לפי מספר סידורי; כשהחומר האחרון שלו משתחרר המספר נמחק, ואותו קוד מקבל מספר חדש ומהודר שוב.
+    // המספר נשאר (התוכניות עצמן נשארות דרך pin ב-render/variants.js)
+    [/if \( shaderStage\.usedTimes === 0 \) this\.shaderCache\.delete\( shaderStage\.code \);/g, 1, ''],
     [/(gl\.deleteBuffer\( data\.buffer \);\s*)(buffers\.delete\( attribute \);)/g, 1, '$1attribute.tcW = undefined;\n\n\t\t\t$2'],
   ];
   const HEAD = `
@@ -211,7 +231,7 @@ const cityBase = closedGroup('city', ['street/furniture_kinds.js', 'island/resor
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [dataPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
+  plugins: [dataPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
   worker: { format: 'es', plugins: () => [hlsScrubPlugin()] },
   server: { port: 5173, strictPort: false },
@@ -255,29 +275,41 @@ export default defineConfig({
             // (r4-bridges) הפירוט של הגשרים הגדולים — נטען רק כשמתקרבים (import() מ-bigbridges)
             { name: 'bridges-near', test: /src[\\/]systems[\\/]city[\\/]bigbridges[\\/](tower|cable)[\\/]near[^\\/]*\.js$/, priority: 6 },
             // r4-fortress: הקרקע והפריסות המשותפות (בלי תלות באף מערכת) — בקובץ משלהן: city קורא אותן כבר בטעינת המודול, ומ-game זה מעגל
+            { name: 'places-made', test: /rooms[\\/](?:entrance_make|entrance_sign|(?:metal|customs|distribution|fire|hospital|hotel|marina|mega|police|port|bakery|printhouse|library|busstation|icefactory|choco|carpentry|pitstop|squaretower|aircargo|power|community)\.place)\.js$/, priority: 9 }, // r8-rooms: הכניסות של 12 המקומות ועוד עשר שאין להן תלות — נטענות עם העיר, בקובץ משלהן (city קרוב ל-1.3 מ"ב)
             // וגם קבצים קטנים בלי תלויות שגם city-base, story-base ו-audio קוראים — כדי שלא יצטרכו את city ואת game
-            { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/](shared[\\/](terrain|palm|north|north8|world_edge|volumes|fortress|clocktower|slice|turbo_mark|hypot)|core[\\/]interior_(offload|pack)|systems[\\/](economy[\\/]assets|city[\\/]synagogue[\\/](layout|rides)))\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/](?:shared[\\/]ramps|systems[\\/]city[\\/]stunt_ramps)\.js$/, priority: 9 }, // הרמפות של הקפיצות: בלי תלות באף מערכת
             { name: 'shuls-out', test: /rooms[\\/]shuls_exterior\.js$/, priority: 9 }, // בתי הכנסת בשכונות והישיבה (r8-shuls), כמו dealer-out
             { name: 'places', test: /src[\\/]shared[\\/]shuls\.js$/, priority: 9 },
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
+            { name: 'safari-wild', test: /src[\/]systems[\/]animals[\/]wild[a-z0-9_]*\.js$/, priority: 7 }, // r8-safari: דגמי החיות שלו בקובץ משלהם — game הגיע ל-1.3 מ"ב. לא לצרף את safari/ עצמו: המשחק לא עולה (מעגל עם fx)
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
-            { name: 'places', test: /src[\\/](?:shared[\\/]dealer|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 }, // סוכנות הרכב: בלי תלות באף מערכת
+            { name: 'aquarium-out', test: /rooms[\\/]aquarium_exterior\.js$/, priority: 9 }, // r8-reef: כמו סוכנות הרכב
+            { name: 'places', test: /src[\\/](?:shared[\\/](?:dealer|aquarium)|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/]systems[\\/]city[\\/](?:street[\\/]parked_data|rooms[\\/]aquarium\.place)\.js$/, priority: 9 }, // r8-reef: טבלאות בלי ייבוא — city הגיע ל-1.3 מ"ב // // סוכנות הרכב: בלי תלות באף מערכת
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
             // maxSize משלו, כמו city: המקור חצה 1,000,000 (r5-shops), הקובץ התפצל לשניים במעגל, והקניון וכל החנויות לא נבנו. אחרי כיווץ ~0.65 מ"ב
             { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 2_400_000 },
             // איחוד 2.1: דגמי הרכבת והמטוסים, המכוניות הרחוקות והפיזיקה של הרכב (קבצים שתלויים רק ב-three) — game עבר שוב את 1.3 מ"ב
             { name: 'traffic-mesh', test: /src[\\/]systems[\\/](?:traffic[\\/](?:train_(?:mesh|car|kit|ic|steam|freight)|planes_q|farcars)|vehicles[\\/]physics)\.js$/, priority: 7 },
+            // איחוד 3.3: דגמי האוניות (עם הסירות של quarry והאטלס) — game עבר שוב את 1.3 מ"ב
+            { name: 'traffic-ships', test: /(?:src[\\/]systems[\\/](?:traffic[\\/](?:ships_q|ships_atlas|geo|airport[\\/]tex_patch)|port[\\/](?:sizes|ferry_mesh))|quarry[\\/]vehicles[\\/]boats)\.js$/, priority: 7 },
             // r5-air-shop: הגאומטריה של ששת כלי הטיס (r5-fly + טורבו אוויר) — קובץ משלה; בתוך game הוא עבר את 1.3 מ"ב
             { name: 'aircraft', test: /src[\\/]systems[\\/]vehicles[\\/]air[\\/](mesh_|models_shop|cockpit_air|hud|shadow|look_base)[^\\/]*\.js$/, priority: 6 },
             // r4-island: אי הדקל מקרוב (וילות, מזחים, מלון, פנס המפרץ) — קובץ משלו, נטען רק כשמתקרבים; הקרקע, הגשר והטבלאות (villaspec, decks, light, resort) משותפים לצללית הרחוקה (city)
             { name: 'island-near', test: /src[\\/](systems[\\/]city[\\/]island[\\/](?!index|far|ground|bridge|villaspec|decks|light|resort|door|ramp|west|boatspec)|systems[\\/]vehicles[\\/]boat_drawn\.js$|shared[\\/]villa_boats\.js$)/, priority: 6 }, // r7-villas: גם ציור הסירות והטבלה שלהן — בלי זה נוצר מעגל בין שני קבצים והמשחק לא עולה
+            { name: 'places', test: /src[\\/]systems[\\/]city[\\/](?:funpark[\\/](?:plan|track)|skytower[\\/]layout)\.js$/, priority: 9 }, // r8-park: התוכנית — נקראת גם מ-world
+            { name: 'funpark', test: /src[\\/]systems[\\/]city[\\/]funpark[\\/]/, priority: 6 }, // פארק הטיילת — קובץ משלו, נטען עם העיר
             { name: 'synagogue-in', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/]interior[\\/](?!plan|kinds|place)/, priority: 6 }, // הפנים — רק כשמתקרבים לדלת
             { name: 'synagogue-near', test: /src[\\/]systems[\\/]city[\\/]synagogue[\\/](?:exterior|crowd)\.js$/, priority: 6 }, // החזית המפורטת והמתפללים בחוץ
             // r3-skytower-in: מגדל הרקיע מבפנים (הלובי, המעלית, התצפית) — קובץ משלו, נטען רק בכניסה הראשונה
             { name: 'skytower-in', test: /src[\\/]systems[\\/]city[\\/]skytower[\\/]interior(?:_props|_link|_signs)?\.js$/, priority: 6 },
             // r4-fortress: מגדל השעון מבפנים והמבצר מקרוב — קבצים משלהם, נטענים רק כשמתקרבים
             { name: 'clocktower-in', test: /src[\\/]systems[\\/]city[\\/]clocktower[\\/]inside\.js$/, priority: 6 },
+            // הפארקים — קובץ משלהם (r8-north): city הגיע ל-1.3 מ"ב. נטענים ב-import() מ-city/index.js; ‏prims.js נשאר ב-city (הקניון ושדה התעופה מייבאים אותו)
+            { name: 'city-parks', test: /src[\\/]systems[\\/]city[\\/]parks[\\/](?!prims)[a-z_]+\.js$/, priority: 6 },
+            { name: 'north-area', test: /src[\\/]systems[\\/]city[\\/]north[\\/](?:build|water|village|rallysite|people|edge)\.js$/, priority: 6 }, // r8-north: האגם, המצפה והראלי — קובץ משלהם (הגודל של city)
             { name: 'fortress-near', test: /src[\\/]systems[\\/]city[\\/]fortress[\\/](?!index)[a-z_]+\.js$/, priority: 6 },
             // r4-inside-kit: ערכת החדרים (kit*) בקובץ אחד, וכל מבנה בקובץ משלו — נטענים רק בכניסה הראשונה (import() ב-rooms/index.js)
             { name: 'rooms-kit', test: /src[\\/]systems[\\/]city[\\/]rooms[\\/]kit[^\\/]*\.js$/, priority: 8 },
@@ -297,7 +329,7 @@ export default defineConfig({
             { name: 'city-base', test: cityBase, priority: 5.5, maxSize: 2_800_000 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
-            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/]ch(5|6)/, priority: 6 }, // הבמות של פרקים 5–6 — טעינה עצלה (actions/stage.js)
+            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/](ch(5|6)|st[78]_)/, priority: 6, maxSize: 2_800_000 }, // הבמות של פרקים 5–8 — טעינה עצלה (actions/stage.js). maxSize משלו, כמו city: בלעדיו התפצל לשניים במעגל, והבמות של m42 לא נטענו
             // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
             { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /props_b\.js/.test(id) ? 'side' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build|props_b)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב

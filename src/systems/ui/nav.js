@@ -27,7 +27,7 @@ export function createNav() {
       const bx = b.left + b.width / 2, by = b.top + b.height / 2;
       const vx = bx - ax, vy = by - ay;
       const along = vx * dx + vy * dy;
-      if (along <= 2) continue;
+      if (along <= Math.max(2, 0.3 * (dy ? Math.min(a.height, b.height) : Math.min(a.width, b.width)))) continue; // אותה שורה: כרטיס נבחר מתרומם בכמה פיקסלים, וחץ למטה זז הצידה במקום לרדת
       // הצידה: הרווח בין הקצוות, לא בין המרכזים — כפתור רחב שנמצא ממש מתחת לא מדולג (המרכז רק שובר שוויון)
       const across = Math.abs(vx * dy - vy * dx), gap = Math.max(0, across - (dy ? a.width + b.width : a.height + b.height) / 2);
       const d = along + gap * 2.2 + Math.min(across, 60) * 0.25;

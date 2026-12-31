@@ -107,6 +107,7 @@ export default function create() {
       const sp = V().spec(v.type);
       const d = moorDist({ x: v.x, z: v.z, h: v.heading, L: sp.len, B: sp.w }, x, z);
       if (d < (best ? best.d : REACH)) best = { v, d };
+      else if (!best && Math.hypot(v.x - x, v.z - z) < 13) best = { v, d }; // ירדו ממנה לחוף: יורדים מעד 11 מ', אז גם חוזרים מאותו מקום
     }
     return best;
   }

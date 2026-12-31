@@ -12,6 +12,7 @@ import { prebuildNpc, takeNpc } from './pool.js';
 import { createNpcAnim } from './anim.js';
 import { findSpot, spotFree, ringPts, buildStudio, buildBlueprints } from './scene.js';
 import { createDirector } from './converse.js';
+import { CONDUCT } from '../gestures.js';
 import { createRiders } from './riders.js';
 import { createCompanion } from './companion.js';
 import { createSurface } from '../surface.js'; // הנעליים על המדרכה שרואים, לא בתוכה
@@ -822,6 +823,14 @@ export function createNpc(ctx) {
       if (!n || !n.anim.gesture) return false;
       return n.anim.gesture(kind, sec) !== false;
     },
+    /** ניצוח על מקהלה: beat — הפעימה עכשיו, big — גודל התנועה 0..1, n — פעימות בתיבה (3 / 4). לקרוא בכל צעד; null — מפסיק */
+    conduct(id, beat, big = 0.5, n = 4) {
+      const q = npcs.get(id);
+      if (!q || !q.anim.gesture) return false;
+      if (beat == null) return q.anim.gesture(null);
+      CONDUCT.b = beat; CONDUCT.big = big; CONDUCT.n = n;
+      return q.anim.gesture('conduct', 1);
+    },
     // חפץ ביד ימין (Object3D): נתלה בנקודת האחיזה של כף היד — ציר Y לאורך האצבעות (‎-Y אל הקצות), ‎-X אל כף היד. המיקום והסיבוב
     // של החפץ עצמו נשמרים (יחסית לנקודה). null — מורידים. הגאומטריה והחומרים נשארים של מי שהעביר (לא משחררים אותם)
     hold(id, obj) {
@@ -932,6 +941,7 @@ export function createNpc(ctx) {
       ctx.on('audio:voice-start', onVoiceStart);
       ctx.on('mission:started', onMStart); ctx.on('mission:completed', onMDone); ctx.on('mission:failed', onMFail);
       await comp.init();
+      if (!(ctx.sync ?? ctx.test) && ctx.defer) ctx.defer(() => { if (!bgrid) buildGrid(); }, { key: 'npc-grid', maxWaitMs: 8000 }); // קודם: בתוך הפריים של השיחה הראשונה
       // r6-cpu (בקשת r6-flow): דמות LOD0 אחת מתחת לעיר (מחוץ לכל חרוט ראייה — לא מצוירת), כדי שהקומפילציה מראש של
       // render (renderer.compile — רק עצמים "נראים") תכיר את התוכניות של הדמויות, בלי עצירה בהופעה הראשונה במשימה.
       // מוסרת בצעד הראשון אחרי הטעינה

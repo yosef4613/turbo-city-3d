@@ -135,6 +135,23 @@ export function incomeOf(cfg, a, s) {
   return n;
 }
 
+// ---------- רשת סניפים: כל סניף שלך ברמה של העסק ועם אותו עובד, ולכן סניף נוסף עולה לפי מה שהוא מכניס ברמה הזאת ----------
+/** מה ששולם על סניף אחד: המחיר והשדרוגים (בלי העובד) — ממנו מחושבת המכירה */
+export function branchValue(cfg, a, s) {
+  let v = priceOf(cfg, a);
+  for (let l = 2; l <= ((s && s.lv) || 1); l++) v += upgradeOf(cfg, a, l).price;
+  return v;
+}
+/** המחיר של סניף נוסף עכשיו: כולל הרמה והעובד (אחרת קונים סניפים בזול אחרי השדרוג) */
+export function branchPrice(cfg, a, s) {
+  const c = s && s.w ? candidatesOf(cfg, a).find((x) => x.id === s.w) : null;
+  return branchValue(cfg, a, s) + (c ? c.fee : 0);
+}
+/** ההכנסה לשעה מ-n סניפים */
+export const chainIncome = (cfg, a, s, n) => incomeOf(cfg, a, s) * n;
+/** המחיר של n הסניפים שנשארו עד כל הרשת — chain.discount פחות מסכום הסניפים */
+export const chainPrice = (cfg, a, s, n) => Math.round(branchPrice(cfg, a, s) * n * (1 - cfg.businesses.chain.discount));
+
 /** ההשפעה של רמה על המדדים (באחוזים, לתצוגה): {power, vmax, brake, grip, boost, capacity} */
 export function partEffect(cfg, part, level) {
   const e = cfg.upgrades.parts[part].effect;
@@ -166,12 +183,13 @@ export function statBars(spec, up, cfg) {
 
 // ניסיון מהסיפור: כל משימה של פרק נותנת חלק שווה, כך שבסוף הפרק מגיעים לפחות לסכום הזה (הדרגות: 300 · 900 · 2,000 · 4,000).
 // נספר מהמשימות שהסתיימו, ולכן גם שמירות ישנות מקבלות אותו, ומשחק חוזר לא נותן פעמיים. רק לדרגה הכללית, לא לבונוס של עבודה.
-export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000];
+export const STORY_XP = [0, 300, 900, 1400, 2000, 3000, 4000, 4600, 5200];
+const xpAt = (ch) => STORY_XP[Math.max(0, Math.min(STORY_XP.length - 1, +ch || 0))]; // פרק שאין לו ערך לא מוריד ניסיון (פרק 7 הוריד מ"אגדה" ל"מתחיל")
 /** done: Set של מזהים · chapters: Map מזהה → פרק */
 export function storyXp(done, chapters) {
   const n = {}, all = {};
   for (const [id, ch] of chapters) { all[ch] = (all[ch] || 0) + 1; if (done.has(id)) n[ch] = (n[ch] || 0) + 1; }
   let xp = 0;
-  for (const ch of Object.keys(n)) xp += ((STORY_XP[ch] || 0) - (STORY_XP[ch - 1] || 0)) * (n[ch] / all[ch]);
+  for (const ch of Object.keys(n)) xp += (xpAt(ch) - xpAt(ch - 1)) * (n[ch] / all[ch]);
   return Math.round(xp);
 }

@@ -101,7 +101,8 @@ if (only.some((o) => o !== 'rules')) {
     await ev(() => window.__TC3D.api('boats').hurryTry(4)); await step(60 * 5); s = await st();
     ok('הזמן נגמר — חוזרים למזח ברגל, והסירה במקומה', s.mode === 'foot' && Math.abs(s.x - showB('M-650').x) < 3 && s.y > 1.5, { x: +s.x.toFixed(1), z: +s.z.toFixed(1) });
     await at(showB('F-600').x, 1051.7, Math.PI); await tap('KeyF'); await step(4);
-    const m0 = (await st()).money; await tap('KeyF'); s = await st();
+    const m0 = (await st()).money; await tap('KeyF'); await step(4); s = await st(); // מעל ₪5,000 המסך שואל "בטוח?", ועוד F מאשר
+    if (s.money === m0) { ok('קנייה גדולה: שואלים לפני שמשלמים', !s.owned.length); await tap('KeyF'); s = await st(); }
     ok('קנייה: הכסף ירד במחיר של הקטלוג, והסירה בדרך', m0 - s.money === 6800 && s.owned.length === 1 && s.owned[0].at === 'way', s.owned[0] && s.owned[0].at);
     await step(60 * 3); await shot('02b_arrives'); await hurry(90); s = await st();
     const o = s.owned[0], q = o && berthPose(BERTHS.find((b) => b.n === o.berth), 6), v = o && o.vid ? await ev((i) => window.__TC3D.api('vehicles').get(i), o.vid) : null;

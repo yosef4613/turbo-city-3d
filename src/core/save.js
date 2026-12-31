@@ -86,6 +86,7 @@ export function createSaveManager({ storage, systems, clock, bus }) {
     t(() => { const H = A('home'); if (H.peeking && H.peeking()) H.endPeek(); if (H.inside()) H.exit(); });
     for (const get of [() => A('city').terminal(), () => A('city').mall(), () => A('city').skytower(), () => A('growth').interior()]) t(() => { const I = get(); if (I && I.inside && I.inside()) I.exit(); });
     t(() => { const C = A('city').cablecar(); if (C && C.riding()) C.abort('load'); });
+    t(() => { const K = A('city').funpark(); if (K && K.riding()) K.abort('load'); });
     t(() => { if (A('npc').conversing()) A('npc').converse(null); });
     t(() => A('economy').endPreview());
   }
@@ -144,6 +145,11 @@ export function createSaveManager({ storage, systems, clock, bus }) {
       return true;
     },
     has(slot = 'auto') { return !!resolve(slot).data; },
+    // איפה השחקן עומד בשמירה הזאת ({x, z} או null) — בטעינה, לפני שהמערכות מקבלות אותה
+    where(slot = 'auto') {
+      const d = resolve(slot).data, p = d && d.systems && d.systems.player;
+      return p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null;
+    },
     info(slot = 'auto') {
       const d = resolve(slot).data;
       return d ? { at: d.at, day: d.clock && d.clock.day } : null;

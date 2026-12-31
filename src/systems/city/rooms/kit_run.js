@@ -119,7 +119,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const props = {}; for (const q of ST) for (const p of q.props) props[p.id] = p.me;
   const toast = (t, icon = 'info', msx = 3800) => call('ui', 'toast', t, { icon, ms: msx });
   const R = {
-    ctx, call, api: A, world, B, plan, mem, people, props, walker, nav, st, U, THREE, doorId: null,
+    ctx, call, api: A, world, B, photo: (v) => photo(v), plan, mem, people, props, walker, nav, st, U, THREE, doorId: null,
     tod: () => (ctx.clock ? ctx.clock.tod : 12), t: () => S.t, room: () => S.room, storey: () => st.si, quality, toast,
     emit: (type, p) => ctx.emit(type, p),
     sfx(id, o) { return call('audio', 'play', id, o || { volume: 0.6 }); },
@@ -140,7 +140,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     move(p, storey) { walker.place(p.x, p.z, p.yaw, storey ?? st.si); S.vsi = -1; },
     /** מעבר קומה עם החשכה קצרה ("המעלית") */
     travel(p, storey, text = 'מעלית…') { fade(text, () => { R.move(p, storey); R.sfx('ding', { volume: 0.6 }); }); },
-    lift(stops) { const me = stops.find((q) => q.storey === st.si); R.menu(me ? `המעלית · עכשיו ב${me.label.split(/ [—·] /)[0].replace(/^ה(?=גג|לובי)/, '')}` : 'המעלית', stops.filter((q) => q.storey !== st.si).map((q) => ({ label: q.label, run: () => R.travel(q.at, q.storey, q.label) }))); },
+    lift(stops) { const me = stops.find((q) => q.storey === st.si); R.menu(me ? `המעלית · עכשיו ב${me.label.split(/ [—·] /)[0].replace(/^ה(?=גג|לובי)/, '')}` : 'המעלית', stops.filter((q) => q.storey !== st.si).map((q) => ({ label: q.label, item: { art: { view: q.view || { storey: q.storey, at: q.at } } }, run: () => R.travel(q.at, q.storey, q.label) }))); },
     alarm(on) { S.alarm = on ? 1 : 0; }, isAlarm: () => S.alarm > 0,
     /** הפסקת חשמל: false — חושך כחלחל, רק מסכים וחלונות; true — חוזר */
     power(on, room) {
@@ -323,7 +323,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     if (S.closed) return; if (live) follow();
     const mo = ctx.input.mouse ? ctx.input.mouse() : null; if (mo && (mo.dx || mo.dy) && !S.menu && !S.cut) walker.look(mo.dx * 0.0025, -mo.dy * 0.0022);
     if (S.cut) { const c = S.cut, k = Math.min(1, c.t / c.sec), e = k * k * (3 - 2 * k), p = c.cam, q = c.to || p; root.localToWorld(lookV.set(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, p.z + (q.z - p.z) * e)); const l = c.look, W = root.localToWorld(new THREE.Vector3(l.x, l.y, l.z)); call('render', 'setCameraOverride', { x: lookV.x, y: lookV.y, z: lookV.z, lx: W.x, ly: W.y, lz: W.z, fov: c.fov }); camL.set(p.x, p.y, p.z); }
-    else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; const o = view.frame(wst, dt); S.dir = null; if (o) { const dx = o.lx - o.x, dy = o.ly - o.y, dz = o.lz - o.z, l = Math.hypot(dx, dy, dz); if (l > 0.01) S.dir = { y: Math.atan2(dx, -dz) - O.h, p: Math.asin(dy / l) }; lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
+    else { wst.x = st.x; wst.z = st.z; wst.y = st.y; wst.eyeY = st.y + (st.seated ? 1.2 : st.eyeY); wst.yaw = st.yaw; wst.pitch = st.pitch; wst.speed = st.speed; wst.run = st.speed > 3.4 ? 1 : 0; wst.seated = st.seated; wst.seatH = st.seatH; wst.far = R.eye ? R.eye.far : 0; wst.up = R.eye ? R.eye.up : 0; const o = view.frame(wst, dt); S.dir = null; S.seen = o || S.seen; if (o) { const dx = o.lx - o.x, dy = o.ly - o.y, dz = o.lz - o.z, l = Math.hypot(dx, dy, dz); if (l > 0.01) S.dir = { y: Math.atan2(dx, -dz) - O.h, p: Math.asin(dy / l) }; lookV.set(o.x, o.y, o.z); root.worldToLocal(lookV); camL.copy(lookV); } }
     if (S.carry) { S.carry.position.set(st.x + Math.sin(st.yaw) * 0.42, st.y - plan.storeys[st.si].y + 0.95, st.z - Math.cos(st.yaw) * 0.42); S.carry.rotation.y = -st.yaw; }
     U.uTimeR.value = S.t; U.uDay.value = 1 - nightOf(R.tod()); U.uAlarm.value += (S.alarm - U.uAlarm.value) * Math.min(1, dt * 4); U.uPow.value += (S.pow - U.uPow.value) * Math.min(1, dt * 7); const pw = 0.3 + 0.7 * U.uPow.value;
     if (S.lit && !S.pow && S.litSi !== st.si) R.power(true, []);
@@ -332,6 +332,23 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     const gn = live ? call('render', 'liveGain') || 1 : 1; U.uExp.value = gn; hemi.intensity = 1.5 * (1 - U.uAlarm.value * 0.35) * pw * gn; sun.intensity = pw * gn; hemi.color.setRGB(1, 0.965 - U.uAlarm.value * 0.4, 0.91 - U.uAlarm.value * 0.45);
     visibility(false); scrUpdate(st.si, S.t); const cr = S.cut ? null : walker.roomAt(camL.x, camL.z, st.si), from = cr ? (x, z, to) => sight.sees(st.si, camL.x, camL.z, cr.id, x, z, to) : null; people.frame(st, camL, S.cut ? null : call('render', 'camera'), root, S.see, from);
     if (B.frame) { try { B.frame(R, dt); } catch { /* */ } }
+  }
+  // ---------- צילום של חדר או קומה לתפריטים (ui/shop/views.js) ----------
+  /** v: { room } — מהפינה הכי פתוחה של החדר · { storey, at: {x, z, yaw} } — מה שרואים כשיוצאים מהמעלית · { cam: {x, y, z, fov?}, look: {x, y, z}, storey } — בדיוק · { now: true } — מה שרואים עכשיו, עם יוסף. מחזיר עבודה ל-render.bake */
+  function photo(v) {
+    const r0 = v.room ? plan.roomOf.get(v.room) : null, si = v.storey ?? (r0 ? r0.storey.i : st.si), S0 = plan.storeys[si]; if (!S0) return null; let c = v.cam, l = v.look, fov = (v.cam && v.cam.fov) || v.fov || 62; const now = v.now && S.seen; if (now) { const L3 = (x, y, z) => { const p = root.worldToLocal(new THREE.Vector3(x, y, z)); return { x: p.x, y: p.y - S0.y, z: p.z }; }; c = L3(now.x, now.y, now.z); l = L3(now.lx, now.ly, now.lz); fov = now.fov || 60; }
+    const Y = (q) => (!now && q > S0.y - 0.5 && S0.y > 0 ? q : S0.y + q); // גובה מהרצפה של הקומה
+    if (!c && v.at) { const a = v.at, x = a.x ?? a[0], z = a.z ?? a[1], w = a.yaw || 0, r = walker.roomAt(x, z, si), h = Math.min(2.1, (r ? r.h : 2.8) - 0.5); c = { x, y: h, z }; l = { x: x + Math.sin(w) * 4, y: h - 0.9, z: z - Math.cos(w) * 4 }; let best = -1; if (r) for (let i = 0; i < 12; i++) { const b = (i / 12) * Math.PI * 2, dx = Math.sin(b), dz = -Math.cos(b); let d = 0; while (d < 26 && x + dx * d > r.x0 && x + dx * d < r.x1 && z + dz * d > r.z0 && z + dz * d < r.z1) d += 0.5; const k = d + 5 * Math.cos(b - w); if (k > best) { best = k; l = { x: x + dx * 4, y: h - 0.8, z: z + dz * 4 }; } } }
+    if (!c) { const r = r0 || walker.roomAt(st.x, st.z, si); if (!r) return null; const h = Math.min(2.5, r.h - 0.45), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2; let best = -1; for (const [x, z] of [[r.x0 + 0.5, r.z0 + 0.5], [r.x1 - 0.5, r.z0 + 0.5], [r.x1 - 0.5, r.z1 - 0.5], [r.x0 + 0.5, r.z1 - 0.5]]) { const k = (walker.blocked(x, z, si, 0.15) ? 0 : 1) + 0.01 * Math.hypot(x - cx, z - cz) + (r.doors && r.doors.length && Math.hypot(x - (r.doors[0].x || 0), z - (r.doors[0].z || 0)) < 3 ? 0.4 : 0); if (k > best) { best = k; c = { x, y: h, z }; } } l = { x: cx + (cx - c.x) * 0.25, y: 0.9, z: cz + (cz - c.z) * 0.25 }; }
+    const cam = { x: c.x, y: Y(c.y), z: c.z }, W = (p) => root.localToWorld(new THREE.Vector3(p.x, p.y, p.z)), a = W(cam), b = W({ x: l.x, y: Y(l.y), z: l.z }); let was = null;
+    return { objs: [], layer: ROOMS_LAYER, inside: true, pose: { x: a.x, y: a.y, z: a.z, lx: b.x, ly: b.y, lz: b.z, fov, near: 0.06 }, alive: () => !S.closed,
+      before() {
+        const me = call('player', 'puppetMesh'), rm = walker.roomAt(cam.x, cam.z, si), see = sight(si, cam.x, cam.z, rm ? rm.id : (r0 && r0.id) || S0.rooms[0].id, new Set()); if (r0) see.add(r0.id); if (now) { sight(si, st.x, st.z, S.room, see); for (const id of holeRooms().split('|')) if (id) see.add(id); } was = { cl: camL.clone(), oc: OCC_UNIFORMS.uOccR.value, me, mv: me && me.visible, g: ST.map((q) => q.g.visible), hold: [], day: U.uDay.value };
+        const link = new Set(); for (const id of see) { const q = plan.roomOf.get(id); if (q && q.link) for (const k of [].concat(q.link)) link.add(k); } camL.set(cam.x, cam.y, cam.z); if (!now) { OCC_UNIFORMS.uOccR.value = 0; if (me) me.visible = false; }
+        for (const Q of ST) { const set = Q.S.i === si ? see : new Set([...link].filter((id) => { const q = plan.roomOf.get(id); return q && q.storey === Q.S; })); Q.g.visible = set.size > 0; if (set.size) Q.b.main.show(set); for (const p of Q.props) { was.hold.push([p.me, p.me.visible]); p.me.visible = !(p.hidden || p.me.hidden) && set.has(p.p.room); } }
+        for (const id in S.boxes) { was.hold.push([S.boxes[id], S.boxes[id].visible]); S.boxes[id].visible = see.has(id); }
+      },
+      after() { if (!was) return; camL.copy(was.cl); OCC_UNIFORMS.uOccR.value = was.oc; if (was.me) was.me.visible = was.mv; ST.forEach((q, i) => { q.g.visible = was.g[i]; }); for (const [o, k] of was.hold) o.visible = k; S.vsi = -1; if (!S.closed) visibility(true); } };
   }
   // ---------- יציאה ----------
   function close(doorId) {
@@ -344,7 +361,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
     dispose(); try { offChoice && offChoice(); } catch { /* */ }
     onExit(doorId || 'main'); return true;
   }
-  function dispose() { for (const Q of ST) { Q.b.main.show(new Set(Q.S.rooms.map((r) => r.id))); for (const p of Q.props) p.me.visible = !p.me.hidden; } /* המבנה נשאר מוכן: המבט מבחוץ (see_through) מצלם אותו שלם */ people.dispose(); root.removeFromParent(); for (const s2 of screens) { if (s2.me) s2.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
+  function dispose() { for (const Q of ST) { Q.b.main.show(new Set(Q.S.rooms.map((r) => r.id))); for (const p of Q.props) p.me.visible = !p.me.hidden; } /* המבנה נשאר מוכן: המבט מבחוץ (see_through) מצלם אותו שלם */ for (const e of exits) e.wd.dispose(); /* אחרת הדלת, ואיתה כל המבנה, נשארת ברשימת הדלתות של מצב הבדיקה */ people.dispose(); root.removeFromParent(); for (const s2 of screens) { if (s2.me) s2.me.removeFromParent(); s2.dispose(); } hemi.removeFromParent(); sun.removeFromParent(); sun.target.removeFromParent(); for (const o of [...extraMeshes, ...S.added]) o.removeFromParent(); for (const f of S.offs) f(); if (S.carry) S.carry = null; if (veil) veil.remove(); }
 
   // ---------- לפני שמראים ----------
   const rm = to.room ? plan.roomOf.get(to.room) : null;
@@ -371,7 +388,7 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const more = () => { if (S.closed || !rest.length) return; people.make(rest.shift().d).then(() => { if (!S.closed) (ctx.defer && !(ctx.sync ?? ctx.test) ? setTimeout(() => ctx.defer(() => { more(); }, { key: 'rooms-people', maxWaitMs: 900 }), 60) : more()); }, () => more()); }; more();
 
   return {
-    R, step, frame, close, plan, nearest, act, outs, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
+    R, step, frame, close, plan, nearest, act, outs, photo, stats: () => ({ building: B.id, ms: { ...ms }, tris: ST.reduce((n, q) => n + q.b.main.tris, 0) | 0, storeys: ST.length, rooms: plan.roomOf.size, signs: signs.list.length, people: people.count(), waiting: rest.length, vis: [...S.vis], drawn: ST.reduce((n, q) => n + (q.g.visible ? q.main.geometry.drawRange.count / 3 : 0), 0), screens: screens.reduce((n, s) => n + s.list.length, 0) }),
     actions: () => actions.map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, storey: a.si, room: a.roomId, text: val(a.text) })), exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, out: e.out, storey: e.si, w: e.w })), run: (id) => { const a = actions.find((q) => q.id === id); return a ? act(a) : false; },
     view, S, menu: () => (S.menu ? { title: S.menu.title, options: S.menu.options.map((o) => o.label) } : null), root,
     /** לבדיקות: בוחר בתפריט הפתוח את השורה שמתאימה; null — אין כזאת */

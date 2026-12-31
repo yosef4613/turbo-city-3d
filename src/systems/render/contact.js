@@ -173,7 +173,7 @@ export function createContact({ ctx, scene }) {
     const off = (V.floating && V.floating(c.id)) || (!c.s.bike && Y.y < 0.6);
     c.k += ((off ? 0 : 1) - c.k) * Math.min(1, dt * 14);
     if (c.k < 0.02) return;
-    O.copy(o.position);
+    O.copy(o.position); const up = o.userData.lift || 0; O.y -= up; if (o.userData.tilt) Z.multiplyScalar(Math.cos(o.userData.tilt)).addScaledVector(Y, Math.sin(o.userData.tilt)); // סוס בדהירה ובקפיצה (r8-herd): הצל נשאר שטוח על הקרקע
     // נקודות המגע במערכת הרכב: גובה הגלגל פחות הרדיוס. המרכב נוטה על הקפיצים — הצל נשאר על הכביש
     const w = c.wheels;
     if (w && w.instanceMatrix.array[15] === 1) {
@@ -194,7 +194,7 @@ export function createContact({ ctx, scene }) {
       }
     }
     if (c.s.bike) { X.set(Z.z, 0, -Z.x).normalize(); } // הנטייה בפנייה — של הרוכב, לא של הצל
-    put(c.s.hw + SKIRT, c.s.hl + SKIRT, k0 * c.k, 0, LIFT);
+    put(c.s.hw + SKIRT, c.s.hl + SKIRT, (k0 * c.k) / (1 + up), 0, LIFT);
   }
 
   // האם הנקודה בתוך רכב (יוסף נוהג, נוסעים)

@@ -15,7 +15,7 @@ export function mergeParts(into, part) {
 // סבב 6 (r6-flow): כל קובץ נרשם — גודל וזמן הפענוח (JSON.parse בחוט הראשי — "קפיצה" אם זה קורה באמצע נסיעה).
 // loads() — הרשימה (לדוח ?diag: מה נטען אחרי שהמשחק עלה); markPlaying() — מכאן והלאה טעינה מסומנת "בזמן משחק".
 export function createData(base = './data/') {
-  let manifest = null;
+  let manifest = null, version = '';
   const cache = new Map();
   const log = []; // { path, kb, parseMs, late }
   let playing = false;
@@ -34,7 +34,8 @@ export function createData(base = './data/') {
     if (manifest) return manifest;
     try {
       const r = await fetch(base + 'manifest.json', { cache: 'no-cache' });
-      manifest = r.ok ? new Set((await r.json()).files || []) : new Set();
+      const m = r.ok ? await r.json() : {};
+      manifest = new Set(m.files || []); version = m.v || '';
     } catch {
       manifest = new Set();
     }
@@ -96,6 +97,7 @@ export function createData(base = './data/') {
     prefetch,
     text,
     parts,
+    version: () => version, // טביעת הנתונים של הבנייה (vite.config.js), אחרי ready()
     has: (path) => !!manifest && manifest.has(path),
     list: (prefix = '') => (manifest ? [...manifest].filter((f) => f.startsWith(prefix)) : []),
     url: (path) => base + path,

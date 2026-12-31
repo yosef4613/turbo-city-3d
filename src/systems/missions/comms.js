@@ -38,7 +38,7 @@ export function createComms(env) {
 
   const charName = (id) => {
     const c = env.chars.get(id) || env.chars.get(String(id || '').split('_')[0]); // alon_home — אלון בלי המדים
-    return c ? c.short || c.name || id : id || '';
+    return c ? c.short || c.name || id : /^[a-z][a-z0-9_.]*$/i.test(id || '') ? 'האיש' : id || ''; // דמות של במה בלי שם (m21_t1): לא מראים מזהה פנימי
   };
 
   // מי על הקו. קבוצת שורות חדשה, או מישהו אחר מהצוות (crew.*) באותה קבוצה, זו שיחה חדשה — לא בתוך הכרטיס של הקודם
@@ -171,7 +171,7 @@ export function createComms(env) {
     } else if (silentLine) {
       // שורת סיפור שעוד לא הוקלטה: כתובית לזמן קריאה. בשיחת טלפון — גם כרטיס השיחה
       const ms = Math.round(left * 1000);
-      env.api('ui').subtitle(shown, line.text, ms);
+      env.api('ui').subtitle(shown, line.text, ms, (/בטלפון|בקשר|בשידור|ברדיו|ברמקול/.exec(line.note || '') || [])[0]);
       if (kind === 'call') env.api('ui').phoneMessage(shown, line.text, { app: 'call', lineId: line.id, ms, name, ring: false });
       if (kind === 'radio') env.api('audio').ticker(name + ': ' + line.text);
     } else {

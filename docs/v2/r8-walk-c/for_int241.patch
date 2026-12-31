@@ -1,0 +1,236 @@
+diff --git a/src/systems/missions/actions/ch56_credits.js b/src/systems/missions/actions/ch56_credits.js
+index e98b3138..d41cc47b 100644
+--- a/src/systems/missions/actions/ch56_credits.js
++++ b/src/systems/missions/actions/ch56_credits.js
+@@ -57,20 +57,20 @@ export function playCredits(E, { onDone } = {}) {
+   const h = {
+     done: false,
+     skip() { finish(); },
+-    close() { if (!h.done) cine(false); h.done = true; clean(); },
++    close() { h.done = true; clean(); },
+   };
+   open = h;
+   function clean() {
+     cancelAnimationFrame(raf); clearInterval(timer); clearTimeout(out); removeFx(fx);
+     window.removeEventListener('keydown', onKey, true);
+-    root.remove();
++    root.remove(); cine(false);
+     if (open === h) open = null;
+   }
+   // סיום: onDone מיד (הבמה ממשיכה), והשכבה נמוגה ונמחקת
+   function finish() {
+     if (h.done) return;
+     h.done = true;
+-    clearInterval(timer); removeFx(fx); cine(false);
++    clearInterval(timer); removeFx(fx); // לוח המחוונים חוזר רק ב-clean: לא מופיע לרגע מעל צילום העיר
+     window.removeEventListener('keydown', onKey, true);
+     root.classList.remove('on'); root.style.pointerEvents = 'none';
+     out = setTimeout(clean, 1000);
+diff --git a/src/systems/missions/actions/ch56_lighthouse.js b/src/systems/missions/actions/ch56_lighthouse.js
+index d17cf58c..a900df5f 100644
+--- a/src/systems/missions/actions/ch56_lighthouse.js
++++ b/src/systems/missions/actions/ch56_lighthouse.js
+@@ -230,12 +230,14 @@ function build(k) {
+       for (const o of [beam, prints]) if (o) o.removeFromParent(); for (const o of own) o.dispose();
+     },
+   };
++  let wantT = 0;
+   function step(dt) {
+     const inn = inside();
+     if (wasIn && !inn) { R = beam = prints = null; ext = false; back = 0; locked = false; if (L.owner) L.owner.dirty(); }
+     wasIn = inn;
+-    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים
+-    const p = pos0(), q = L.wantIn;
++    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים. way() נקראת רק כל כמה צעדים: הבקשה תקפה חצי שנייה (אחרת המונה התאפס בכל צעד)
++    if (L.wantIn) wantT = 0.6; else wantT -= dt;
++    const p = pos0(), q = wantT > 0;
+     if (!inn && q && !p.vid && RM.state() === 'out' && Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 2.2) { if ((doorT += dt) > 10) { doorT = 0; RM.enter(ROOM_ID, { force: true }); } } else doorT = 0;
+     L.wantIn = false;
+   }
+diff --git a/src/systems/missions/actions/ch6_festival.js b/src/systems/missions/actions/ch6_festival.js
+index c7e26761..35a4bae5 100644
+--- a/src/systems/missions/actions/ch6_festival.js
++++ b/src/systems/missions/actions/ch6_festival.js
+@@ -332,6 +332,8 @@ function buildWorkshop(k) {
+   const sign = textSign(['סדנת שדה התעופה', 'חרטות · גלגלי שיניים · תיקונים'], { w: 4.4, h: 0.86, bg: '#1f3d33', fg: '#ffe2a0' });
+   { const q = P(0, 2.55, 3.62); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
+   k.add(g);
++  // הקיר האחורי עוצר את המצלמה: מי שעמד ליד הגלגל עם הפנים לרחוב ראה רק פח אפור על כל המסך (נטענו באמצע, או הסתובבו)
++  { const C = k.E.api('city'), a = P(-3.7, -1.95, 0), c = P(3.7, -1.95, 3.05), box = C.addSolid ? C.addSolid({ minX: Math.min(a.x, c.x), maxX: Math.max(a.x, c.x), minZ: a.z - 0.1, maxZ: a.z + 0.1, y0: Y, y1: Y + 3.05 }) : null; if (box) k.onDispose(() => C.removeSolid(box)); }
+   return { P, Y };
+ }
+ // ניצוצות: 70 נקודות מהסכין החוצה ולמטה
+diff --git a/src/systems/missions/actions/ch6_final.js b/src/systems/missions/actions/ch6_final.js
+index cdd10250..b777f14b 100644
+--- a/src/systems/missions/actions/ch6_final.js
++++ b/src/systems/missions/actions/ch6_final.js
+@@ -419,7 +419,7 @@ function cliffStage(k) {
+     },
+     objective: () => 'על צוק המגדלור',
+     target: () => null,
+-    exit() { U.fade(false, 300); },
++    exit() { P.teleport(CLIFF.x, CLIFF.z, -Math.PI / 2); U.fade(false, 300); }, // הפנים אל דלת המגדלור: "היכנס למגדלור" — ורואים אותו
+   };
+ }
+ 
+diff --git a/src/systems/missions/actions/ch6_finale.js b/src/systems/missions/actions/ch6_finale.js
+index 85e9a8c4..ce1495f3 100644
+--- a/src/systems/missions/actions/ch6_finale.js
++++ b/src/systems/missions/actions/ch6_finale.js
+@@ -141,7 +141,7 @@ export function finale(k, { L, crowd, cliff, lines, credits, fw }) {
+       k.alive();
+     });
+   }
+-  try { music = A.placeMusic ? A.placeMusic('m30-finale', { spec: makeSong('classic', 30, 96), volume: 0 }) : null; if (music) A.musicVolume('m30-finale', 0.55); } catch { music = null; }
++  try { music = A.placeMusic ? A.placeMusic('m30-finale', { spec: makeSong('classic', 30, 140), volume: 0 }) : null; if (music) A.musicVolume('m30-finale', 0.55); } catch { music = null; }
+   next();
+ 
+   const F = {
+diff --git a/src/systems/missions/comms.js b/src/systems/missions/comms.js
+index 43ae94bc..d1c67ce8 100644
+--- a/src/systems/missions/comms.js
++++ b/src/systems/missions/comms.js
+@@ -37,7 +37,7 @@ export function createComms(env) {
+ 
+   const charName = (id) => {
+     const c = env.chars.get(id);
+-    return c ? c.short || c.name || id : id || '';
++    return c ? c.short || c.name || id : /^[a-z][a-z0-9_.]*$/i.test(id || '') ? 'האיש' : id || ''; // דמות של במה בלי שם (m21_t1): לא מראים מזהה פנימי
+   };
+ 
+   // מי על הקו. קבוצת שורות חדשה, או מישהו אחר מהצוות (crew.*) באותה קבוצה, זו שיחה חדשה — לא בתוך הכרטיס של הקודם
+diff --git a/src/systems/missions/engine.js b/src/systems/missions/engine.js
+index b5607b7d..7c31cb04 100644
+--- a/src/systems/missions/engine.js
++++ b/src/systems/missions/engine.js
+@@ -914,6 +914,7 @@ export function createEngine(ctx, story, acts) {
+     // עבודה חדשה — תמיד מההתחלה, לא מאמצע המשמרת הקודמת
+     const want = opts.from ?? (defs.has(def.id) ? resume[def.id] ?? 0 : 0);
+     const from = stepFrom(def, def.steps[want] ? want : 0) % def.steps.length;
++    const resumed = !opts.pose && (opts.from != null || resume[def.id] != null); // המשך אחרי טעינה (guard.js) או משימה שהופסקה
+     delete resume[def.id];
+     retry = null;
+     M = { id: def.id, def, index: -1, step: null, st: null, t: 0, stepT: 0, vehicles: {}, npcs: [], touched: new Set(), ckpt: null, obj: '', tkey: '', dirty: true, introWait: false, answered: flow.ringing() };
+@@ -927,7 +928,7 @@ export function createEngine(ctx, story, acts) {
+       const ch = story.chapters.find((c) => c.num === chapter);
+       ctx.emit('story:chapter', { chapter, title: ch ? ch.name : '' });
+     }
+-    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose });
++    ctx.emit('mission:started', { id: def.id, title: def.title, chapter: def.chapter || 0, kind: def.kind, retry: !!opts.pose, resumed });
+     prefetchCast(def);
+     if (def.kind === 'job' || def.kind === 'race' || def.kind === 'photo') ctx.emit('job:started', { job: def.job || def.kind, id: def.id });
+     // "נסה שוב" (r2-unstuck): קודם מזיזים את השחקן לתחילת השלב, ורק אז נכנסים לשלב — נקודת הביקורת החדשה נרשמת שם
+diff --git a/src/systems/missions/guard.js b/src/systems/missions/guard.js
+index 8075ab57..6198dc40 100644
+--- a/src/systems/missions/guard.js
++++ b/src/systems/missions/guard.js
+@@ -77,6 +77,7 @@ export function createGuard(host) {
+   const V = () => api('vehicles');
+   const P = () => api('player');
+   const npc = () => { try { const N = api('npc'); return N && typeof N.get === 'function' ? N : null; } catch { return null; } };
++  const colorOf = (vid, v) => { const V0 = V(), s = V0.saveState ? V0.saveState(vid) : null; return (s && s.color) ?? v.color ?? null; }; // get() לא מחזיר צבע: אחרי טעינה כל רכב של משימה קיבל צבע אקראי (מכונית המירוץ, m27)
+   const isBoat = (type) => { const V0 = V(), sp = V0.spec ? V0.spec(type) : null; return !!(sp && sp.kind === 'boat'); };
+   const vget = (vid) => { if (!vid) return null; const V0 = V(); return V0.getInto ? V0.getInto(vid, _v) : V0.get(vid); };
+ 
+@@ -461,7 +462,7 @@ export function createGuard(host) {
+   function vehRec(key, vid) {
+     const v = vid && V().get(vid);
+     if (!v) return null;
+-    return { key, vid, type: v.type, color: v.color ?? null, x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
++    return { key, vid, type: v.type, color: colorOf(vid, v), x: r1(v.x), z: r1(v.z), h: r3(v.heading || 0), dmg: r3(Math.min(1, Number(v.damage) || 0)), in: E.pos().vid === vid ? 1 : 0 };
+   }
+   function capture() {
+     const M = host.M;
+@@ -787,7 +788,7 @@ export function createGuard(host) {
+     if (!v) return;
+     let o = seen.get(key);
+     if (!o) seen.set(key, (o = {}));
+-    o.vid = vid; o.type = v.type; o.color = v.color; o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
++    o.vid = vid; o.type = v.type; o.color = colorOf(vid, v); o.x = v.x; o.z = v.z; o.h = v.heading; o.boat = isBoat(v.type);
+   }
+   // רכב חדש במקום זה שנעלם: איפה שהיה, ואם יוסף עומד שם או שהמקום רחוק / רטוב — על הכביש לידו
+   function remake(key) {
+diff --git a/src/systems/player/rescue.js b/src/systems/player/rescue.js
+index 9fb13aee..2fdff43a 100644
+--- a/src/systems/player/rescue.js
++++ b/src/systems/player/rescue.js
+@@ -187,7 +187,7 @@ export function createRescue({ exitNow }) {
+     dead: 'הסירה הושבתה · R — גרירה ותיקון',
+   };
+   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
+-  let shipT = 0;
++  let shipT = 0, lingerT = 0;
+   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
+   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
+   function setHint(kind, boat) {
+@@ -486,7 +486,10 @@ export function createRescue({ exitNow }) {
+         shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
+         if (shipT >= 0.75 && !dead && !tilt && !toLand()) setHint('ship', true);
+         else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
+-        else if (!stuck) setHint(null);
++        else if (!stuck) { // עזבו את הגז כדי ללחוץ R: ההנחיה נשארת עוד 4 שנ' כל עוד לא זזו (קודם נעלמה תוך רבע שנייה, ו-R החליף תחנת רדיו)
++          if (!(hint === 'stuck' && !boat && Math.abs(v.speed) < 0.6 && (lingerT += step) < 4)) setHint(null);
++        }
++        if (stuck) lingerT = 0;
+       } else { stuckT = 0; buildT = 0; setHint(null); }
+     } else {
+       setHint(null); stuckT = 0;
+diff --git a/src/systems/ui/help/index.js b/src/systems/ui/help/index.js
+index 966cd6f0..096fae82 100644
+--- a/src/systems/ui/help/index.js
++++ b/src/systems/ui/help/index.js
+@@ -178,6 +178,7 @@ export function createHelp(U, env) {
+       const act = api('missions', 'active');
+       S.pending.t += dt;
+       if (!act || act.id !== S.pending.id) { if (S.pending.t > 2) S.pending = null; }
++      else if (act.type === 'race' && act.phase === 'run') S.pending = null; // המירוץ כבר רץ: הכרטיס היה מכסה את המפה בפנייה הראשונה
+       else if (act.card === false) S.pending = null; // המשימה ביקשה בלי כרטיס
+       // משחק חדש: ההדרכה בצעדים (opening/steps.js) כבר אומרת מה עושים במשימה 1 — כרטיס שני עם אותו דבר רק מכסה. J עדיין מראה אותו
+       else if (S.pending.id === 'm01' && U.opening && U.opening.steps && U.opening.steps.on) S.pending = null;
+@@ -185,6 +186,7 @@ export function createHelp(U, env) {
+     }
+     const c = S.card;
+     if (!c) return;
++    if (!c.manual) { const a = api('missions', 'active'); if (a && a.id === c.id && a.type === 'race' && a.phase === 'run') return void closeCard('race'); }
+     const allow = cardAllowed(e);
+     if (allow !== c.visible) {
+       c.visible = allow;
+diff --git a/src/systems/ui/help/keys.js b/src/systems/ui/help/keys.js
+index 0bd1ee66..940d7bd2 100644
+--- a/src/systems/ui/help/keys.js
++++ b/src/systems/ui/help/keys.js
+@@ -129,7 +129,7 @@ export function barFor(s) {
+         else if (m.interact) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
+         else if (s.place) add('F', s.place, true);
+         else if (m.type === 'wait_time' && m.skippable) add('G', 'דלג על ההמתנה', true);
+-        else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — לברוח', true);
++        else if (m.type === 'chase' && s.inCar) add('Shift', 'ניטרו — מהר יותר', true);
+         add('J', 'הוראות המשימה');
+         if (s.inCar) { if (m.type !== 'stunt' && m.type !== 'chase' && !s.tractor) add('Shift', boost); if (m.need !== 'foot') add('E', off); }
+         else if (m.need !== 'vehicle' && m.need !== 'role') { add('Shift', 'ריצה'); add('E', 'כניסה לרכב'); }
+diff --git a/src/systems/ui/index.js b/src/systems/ui/index.js
+index d7daa696..85e3913b 100644
+--- a/src/systems/ui/index.js
++++ b/src/systems/ui/index.js
+@@ -610,7 +610,7 @@ export default function create() {
+     });
+     on('mission:started', (e) => {
+       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
+-      if (help && !again) help.missionStarted(e && e.id);
++      if (help && !again && !(e && e.resumed)) help.missionStarted(e && e.id); // המשך אחרי טעינה: השחקן כבר באמצע, והכרטיס כיסה את החץ, המפה והכתוביות (m24). J פותח אותו
+       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
+       if (e && e.retry) hud.hideBanner(); // "המשימה נכשלה" נשאר באמצע הכביש אחרי שכבר התחילו שוב
+       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
+diff --git a/src/systems/ui/places.js b/src/systems/ui/places.js
+index 3e6ac0ac..47a72db0 100644
+--- a/src/systems/ui/places.js
++++ b/src/systems/ui/places.js
+@@ -96,6 +96,8 @@ export function createPlaces(U, env) {
+     // סצנה או שליטה נעולה: F מדלג על שורה. קודם F נוסף באמצע הסצנה על המזח (m12, m20) פתח דיג, והשחקן נשאר תקוע בו כשהמשימה נגמרה
+     if (a.scene || a.locked || safe('player', 'controlEnabled') === false) return true;
+     if (a.type === 'talk' || a.intro || a.quiet) return true; // quiet על השלב: רגע של סיפור — הצעות המקום מחכות (הבנייה ב-m27, השולחן ב-m25)
++    // חפץ של המשימה בידיים ("סחוב אל…", התרופות של m23): F מיותר על המזח פתח דיג, והשחקן נעמד עם חכה באמצע ההצלה
++    if (/^(load|place|carry)$/.test(a.phase || '') || /^סחוב /.test(a.objective || '')) return true;
+     return typeof a.objective === 'string' && /^F — /.test(a.objective);
+   }
+ 

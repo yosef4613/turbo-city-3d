@@ -57,7 +57,7 @@ function mkLane(net, kind, xs, zs, extra) {
     cls: undefined, off: undefined, park: undefined, startNode: undefined, endNode: undefined, bridge: undefined, busOnly: undefined,
     portStart: undefined, portEnd: undefined, entryPort: undefined, left: undefined, right: undefined, nLanes: undefined,
     zones: undefined, rzones: undefined, minR: undefined, blocked: undefined, waiter: undefined, waitStep: undefined,
-    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined,
+    cars: undefined, ghosts: undefined, tails: undefined, inbound: undefined, holders: undefined, capMin: undefined, gateS: undefined, fireHeld: undefined, pedHard: undefined,
     cross: undefined, act: false, mark: 0, pedStep: -9,
   }, extra || {});
   net.lanes.push(lane);
@@ -207,7 +207,7 @@ export function* buildNetSteps(world, opts = {}) {
     const speed = ((classes[e.cls] && classes[e.cls].speed) || 45) / 3.6;
     let sw = SW(e.cls, dist);
     if (e.bridge) sw = e.cls === 'highway' ? 0 : Math.min(sw, 2.4);
-    const skip = ia === ib || e.tag === 'racetrack' || L < 1;
+    const skip = ia === ib || e.tag === 'racetrack' || e.tag === 'offroad' || L < 1; // offroad — דרכי העפר של הצפון (r8-north): בלי תנועה
     return { e, ei, a: ia, b: ib, pts, dists: s, L, hw: width / 2, sw, cls: e.cls, speed, dist, nF: Math.max(0, e.lanesF ?? 1), nB: Math.max(0, e.lanesB ?? 1), skip, trimA: 0, trimB: 0, marginA: 0.6, marginB: 0.6 };
   });
 
@@ -551,6 +551,19 @@ export function* buildNetSteps(world, opts = {}) {
     main: net.lanes.filter((l) => l.main).length,
     noLanes: E.filter((q) => !q.skip && !q.lanes.F.length && !q.lanes.B.length).length,
   });
+  return net;
+}
+
+// הרשת לשמירה בין פתיחות (core/boot_cache.js): בלי ההפניות לעולם (קשת, הנקודות שלה, צומת), ו-relinkLanes מחזיר אותן
+export function bareNet(net, world) {
+  const { edges, nodes } = world.roads;
+  return { ...net, E: net.E.map((q, i) => ({ ...q, e: null, pts: q.pts === edges[i].pts ? null : q.pts })), J: net.J.map((j, i) => ({ ...j, n: j.n === nodes[i] ? null : j.n })) };
+}
+export function relinkLanes(net, world) {
+  const { edges, nodes } = world.roads;
+  if (!net || !net.E || net.E.length !== edges.length || net.J.length !== nodes.length) return null;
+  net.E.forEach((q, i) => { q.e = edges[i]; if (!q.pts) q.pts = edges[i].pts; });
+  net.J.forEach((j, i) => { if (!j.n) j.n = nodes[i]; });
   return net;
 }
 

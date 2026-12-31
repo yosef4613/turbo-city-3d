@@ -74,6 +74,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     return best;
   };
   const _tmp = {};
+  let back = null; // הכרטיס מהשמירה, עד core:loaded
 
   function abort(why) {
     S.mode = 'idle'; S.ticket = null; S.rider = -1; S.ff = false;
@@ -172,7 +173,7 @@ export function withCablecar(lm, { world, env, ctx }) {
       const i = boardable(k);
       if (i >= 0) { startBoarding(k, i); return; }
       if (S.simT - S.waitCalc > 0.5 || S.waitCalc > S.simT) { S.waitCalc = S.simT; S.waitSec = nextBoardIn(k); }
-      prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים ברציף · כרטיס ל' + nameOf(S.ticket.to) });
+      prompt({ keys: [], text: 'הקרון הבא בעוד ' + Math.max(1, Math.round(S.waitSec - (S.simT - S.waitCalc))) + ' שנ\'', sub: 'ממתינים כאן ברציף, והקרון לוקח אותך · יעד: ' + nameOf(S.ticket.to) });
       return;
     }
     { const m = call('missions', 'active'); if (missionWantsF(p) || (m && m.quiet)) { if (S.ptxt) prompt(null); return; } } // F עכשיו של המשימה (שיחה, "F — צלם", המשקפת ב-m10) — לא קונים כרטיס באותה לחיצה
@@ -212,7 +213,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     // הגענו: הקרון על הרציף של תחנת היעד, דלתות פתוחות
     if (pose.st === S.to && pose.arr && pose.a > 0 && pose.a <= 13 && pose.door > 0.85) {
       S.arrT = (S.arrT || 0) + dt;
-      prompt({ keys: [keyLabel('action')], text: 'לצאת מהקרון', sub: 'מגיעים ל' + nameOf(S.to) });
+      prompt({ keys: [keyLabel('action')], text: 'לצאת מהקרון', sub: 'הגעתם אל ' + nameOf(S.to) });
       if (inp.pressed('action') || S.arrT > 4.5) { S.arrT = 0; startExit(pose); }
     } else S.arrT = 0;
     if (S.tMode > 900) abort('timeout');
@@ -270,6 +271,11 @@ export function withCablecar(lm, { world, env, ctx }) {
     exit: () => { if (S.mode === 'riding') { const pose = cabins.poses[S.rider]; startExit(pose); return true; } return false; },
     abort,
     stations: () => ({ top: { x: plan.top.x, z: plan.top.z, floor: plan.top.floor, door: { ...plan.frontDoor(plan.top), heading: (plan.top.heading + Math.PI) % (Math.PI * 2) } }, bottom: { x: plan.bottom.x, z: plan.bottom.z, floor: plan.bottom.floor, door: { ...plan.frontDoor(plan.bottom), heading: (plan.bottom.heading + Math.PI) % (Math.PI * 2) } } }),
+    /** שמירה באמצע נסיעה: איפה עומדים אחרי הטעינה — ליד הדלת של התחנה שממנה יצאו */
+    saveSpot: () => { if (S.mode === 'idle') return null; const p = stations[S.from].W(10, 6.4); return { x: p[0], z: p[1], heading: plan[S.from].heading }; },
+    /** הכרטיס ביד או בנסיעה: נשמר עם המשחק (city.save), וחוזר בטעינה */
+    cableTicket: () => { const t = S.mode !== 'idle' ? { from: S.from, to: S.to } : S.ticket; return t ? { from: t.from, to: t.to } : null; },
+    restoreTicket(t) { back = t && stations[t.from] && stations[t.to] ? { from: t.from, to: t.to } : null; },
     // נקודת עלייה לרציף של התחנה (לבדיקות): מקומית (a, b) → עולם
     platform: (k, a, b) => { const p = stations[k].W(a, b); return { x: p[0], z: p[1], y: stations[k].floor }; },
     pylons: () => plan.pylons.map((p) => ({ x: p.x, z: p.z, h: p.h, ground: p.ground, top: p.top })),
@@ -278,7 +284,7 @@ export function withCablecar(lm, { world, env, ctx }) {
     hide: (on) => { if (cabins) cabins.state.hide = !!on; },
     meshes: () => (cabins ? { body: cabins.body, people: cabins.people, rope: cabins.rope } : null),
   };
-  try { ctx.on('core:loaded', () => { if (S.mode !== 'idle') abort('loaded'); S.ticket = null; }); } catch (e) { /* */ }
+  try { ctx.on('core:loaded', () => { if (S.mode !== 'idle') abort('loaded'); S.ptxt = '-'; prompt(null); S.ticket = back ? { ...back, t: S.simT } : null; back = null; }); } catch (e) { /* */ }
   lm.cablecar = capi;
   return lm;
 }

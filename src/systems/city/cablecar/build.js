@@ -7,6 +7,7 @@ import { col, mixCol } from '../geo.js';
 import { K } from '../materials.js';
 import { FONT } from '../brands.js';
 import { heightAt } from '../../../shared/terrain.js';
+import { addDry } from '../../../shared/dry.js';
 
 const PL = [K.PLAIN, 0, 3, 0];
 const MET = [K.METAL, 1, 3, 0];
@@ -95,6 +96,7 @@ export function buildStatic(plan, { env, ctx, world }) {
     // --- גג: שתי משטחים משופעים, קורות שוליים ומנורות ---
     const eaveY = F + 6.8, ridgeY = F + 7.9, ov = hh + 0.9;
     const a0 = hallA0 - 0.4, a1 = hallA1 + 0.4;
+    addDry(id, ringOf(a0, a1, -ov, ov), gy, ridgeY - 0.3);
     for (const s of [-1, 1]) {
       face(g, P(a0, s * ov, eaveY), P(a1, s * ov, eaveY), P(a1, 0, ridgeY), P(a0, 0, ridgeY), CC.tealD, MET, [0, 1, 0]);
       face(g, P(a0, s * ov, eaveY - 0.28), P(a1, s * ov, eaveY - 0.28), P(a1, 0, ridgeY - 0.28), P(a0, 0, ridgeY - 0.28), CC.white, PL, [0, -1, 0]);

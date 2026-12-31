@@ -410,7 +410,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     g.cyl(tx, y, tz, SKY.spire[0], SKY.spire[1], SKY.spire[2], 6, col('#DDE2E6'), [K.PLAIN, 0, 3, 0]);
     const mesh = new THREE.Mesh(g.build(), env.mats.facade);
     mesh.name = 'skytower-far';
-    mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false;
+    mesh.matrixAutoUpdate = false; mesh.visible = false; // (three חותכת לפי התמונה: הגאומטריה כבר בעולם, והכדור שלה מדויק)
     mesh.userData.tcShadowSet = true; mesh.castShadow = false; mesh.receiveShadow = false;
     return { mesh };
   });
@@ -453,8 +453,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     if (SEE.off || SEE.has('skytower') || !LOAD.ready() || IN.ctl || IN.loading) return; const V = LOAD.value(), F = V && V.floors.lobby; if (!F) return;
     SEE.inside('skytower', { objs: [V.root], layer: 0, x: F.cx + F.exitSill[0], y: F.y, z: F.cz + F.exitSill[1], nx: F.sx, nz: F.sz, w: 2.96, h: 2.98, box: [-13, 13, F.H, 12], skip: 0.2, alive: () => !IN.ctl && !IN.loading && LOAD.ready() });
   }
-  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, halfW: 1.5, depth: 1.4, side: 'enter',
-    open: () => ((icall('police', 'wanted') || 0) > 0 ? 'לא עכשיו — המשטרה מחפשת אותך' : true), go: () => { enterInterior('lobby'); } });
+  const doorIn = walkDoor(ctx, { id: 'skytower', name: 'מגדל הרקיע', at: sill, out: outN, vis: 3, depth: 1.4, side: 'enter', go: () => { enterInterior('lobby'); } });
   const icall = (id, fn, ...a) => { try { const s2 = ctx.api(id); return s2 && typeof s2[fn] === 'function' ? s2[fn](...a) : undefined; } catch (e) { return undefined; } };
   // הבנייה בצעדים (core/interior_loader.js): interior.js נטען רק כשמתקרבים לדלת, ואחרי היציאה הפנים נשאר בזיכרון
   let IMOD = null;
@@ -538,6 +537,7 @@ export function withSkytower(lm, { world, env, ctx }) {
   };
   // לבדיקות ולממשק
   lm.skytower = {
+    wheel: () => (extras && extras.wheel ? extras.wheel() : null), // הגלגל הענק: הפארק מסובב אותו כשעולים (funpark/)
     // הפנים: enter('lobby'|'deck'), exit(), inside(), in() — הבקר (לבדיקות), door() — הדלת בחוץ, sill() — קו הסף
     enter: (start) => enterInterior(start),
     exit: (o) => (IN.ctl ? IN.ctl.exit(o) : false),

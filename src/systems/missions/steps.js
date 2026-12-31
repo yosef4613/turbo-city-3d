@@ -12,7 +12,7 @@ import { port } from './jobs/port.js'; // משמרות בנמל (jobs/port.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
-import { withStage, scene } from './actions/stage.js'; // במות לשלבים של פרקים 5–6 (stage: '...')
+import { withStage, scene, show } from './actions/stage.js'; // במות לשלבים של פרקים 5–6 (stage: '...')
 import { withRealDeliver, withHandoff, withCompanion, withRealCollect, inspect, install } from './actions/real.js'; // הפעולות האמיתיות (docs/v2/MISSIONS_REAL.md)
 import { KIT_HANDLERS, KIT_TYPES } from './actions/kit.js'; // give · take · put · cable · fit · open · search · peek · hide (docs/v2/story_tools.md §5)
 import { CHAPTER_HANDLERS, withChapters } from './actions/index.js'; // קובצי הפרקים (actions/ch*.js)
@@ -334,7 +334,11 @@ const race = {
     const p = E.pos();
     if (st.phase === 'gather') {
       // דריפט: מספיק להיכנס לאזור שמסומן; במירוץ — לקו הזינוק
-      if (D(p, st.start) <= (s.drift ? Math.max(25, st.zone.radius * 0.8) : 25) && p.vid) race.setup(M, s, st, E);
+      // נגד השעון (r8-north): הכרטיס נקרא לפני הזינוק ולא מכסה את הדרך — הספירה מתחילה כשסוגרים אותו, ולכל היותר אחרי 9 שניות
+      if (s.clock && E.inScene()) return null; // קודם מסיימים את השיחה עם שוקי
+      const card = s.clock && E.api('ui');
+      if (card && card.briefOpen && card.briefOpen() && (st.read = (st.read || 0) + dt) < 9) return null;
+      if (D(p, st.start) <= (s.drift ? Math.max(25, st.zone.radius * 0.8) : 25) && p.vid) { if (card && card.closeBrief) card.closeBrief({ pending: true }); race.setup(M, s, st, E); }
       return null;
     }
     if (st.phase === 'count') {
@@ -473,7 +477,7 @@ const race = {
     if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: 25, label: 'קו הזינוק' } : null;
     if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
     const cp = st.cps[st.k];
-    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
+    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true, built: cp.built } : null;
   },
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
   objective(M, s, st, E) {
@@ -485,6 +489,7 @@ const race = {
     let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
     if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;
     if (s.timeTarget) o += ` · ${fmtTime(s.timeTarget - (st.tNow || 0))}`;
+    if (s.clock) o += ` · ${fmtTime(Math.floor(st.tNow || 0))}` + (s.clock.best != null ? ` · שיא ${fmtTime(s.clock.best)}` : ` · זהב עד ${fmtTime(s.clock.medals[0])}`); // נגד השעון (ראלי היער, r8-north)
     return o;
   },
   exit(M, s, st, E) { E.api('player').setControlEnabled(true); },
@@ -569,7 +574,7 @@ const chase = {
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);
-        if (out.teleport && d > 30) E.api('vehicles').teleport(st.vid, out.teleport);
+        if (out.teleport && (d > 30 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
       } else st.drv.control(v, dt, 0);
     } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     if (!st.go) return null;
@@ -649,7 +654,7 @@ const follow = {
     if (!E.isTrafficAi(st.vid)) {
       const out = st.drv.control(v, dt, want);
       E.api('vehicles').setControls(st.vid, out.controls);
-      if (out.teleport && d > 20) E.api('vehicles').teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 20 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
     } else st.drv.control(v, dt, 0);
     if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     for (const x of st.sayAt) {
@@ -976,6 +981,6 @@ const enter = {
   target: () => null,
 };
 
-const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, port, ...KIT_HANDLERS, scene });
+const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, port, ...KIT_HANDLERS, scene, show });
 export const HANDLERS = Object.fromEntries(Object.entries(BASE).map(([k, h]) => [k, withStage(h)])); // הבמות של פרקים 5–6 — מבחוץ
-export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', 'scene', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];
+export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', 'scene', 'show', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];

@@ -6,8 +6,10 @@ export default function create(K) {
   const act = (r, good) => { if (r && r.ok) { U.toast(good, { kind: 'ok', icon: 'plane' }); K.refresh(); } else U.toast((r && r.reason) || 'לא עכשיו', { kind: 'warn', icon: 'lock' }); };
   const gps = (x, z, label) => { U.setGps({ x, z }, { user: true, label }); U.toast('GPS: ' + label, { kind: 'info', icon: 'nav' }); K.close(); };
   const shop = () => { const p = A('plan'); if (p) gps(p.doorN.x, p.doorN.z - 8, 'טורבו אוויר'); };
+  // על איזה מנחת הוא נשאר: מהגבוהים עולים במעלית של הבניין
+  const parked = (at) => { let p = null; try { p = (U.ctx.api('vehicles').air.pads() || []).find((q) => q.kind === 'heli' && Math.hypot(q.x - at.x, q.z - at.z) < 12) || null; } catch { /* */ } return p ? `חונה על ${p.name}${p.high ? ' (עולים במעלית)' : ''}` : 'חונה בחוץ'; };
   function craft(o, P, cfg) {
-    const m = A('model', o.m), at = o.at === 'bay' ? 'בהאנגר, מקום ' + (o.bay + 1) : o.at === 'home' ? 'על המנחת בבית' : 'חונה בחוץ', b = P.bays[o.bay], fee = ' · ' + fmtMoney(cfg.fees.fetch);
+    const m = A('model', o.m), at = o.at === 'bay' ? 'בהאנגר, מקום ' + (o.bay + 1) : o.at === 'home' ? 'על המנחת בבית' : parked(o.at), b = P.bays[o.bay], fee = ' · ' + fmtMoney(cfg.fees.fetch);
     const xz = typeof o.at === 'object' ? o.at : o.at === 'bay' ? b : U.poi('player_home') || b;
     return h('div', { class: 'ph-card' }, h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, h('span', { style: { width: '30px', height: '30px', borderRadius: '50%', background: o.color, boxShadow: `inset 0 0 0 5px ${o.accent}` } }), h('div', { style: { flex: 1 } }, h('b', { style: { fontSize: '16px' }, text: m.title }), h('div', { style: { fontSize: '12px', color: 'var(--tc-mut)' }, text: at }))),
       h('div', { style: { display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' } }, btn('לנווט אליו', () => gps(xz.x, xz.z, m.name), '', 'nav'), o.at !== 'bay' ? btn('להאנגר' + fee, () => act(A('bring', o.id, 'bay'), 'הכלי בהאנגר'), '', 'plane') : null, m.home && o.at !== 'home' ? btn('הביתה' + fee, () => act(A('bring', o.id, 'home'), 'המסוק על המנחת בבית'), '', 'home') : null));

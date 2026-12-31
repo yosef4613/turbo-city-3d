@@ -5,7 +5,7 @@
 // ובתוך שדה הראייה מקבל מופע; כשהמצלמה רחוקה מהרחבה — הקבוצה מוסתרת כולה.
 import * as THREE from 'three';
 import { createGroundSim, BAG_COLORS } from './sim.js';
-import { buildKits, VEH_S } from './mesh.js';
+import { buildKits, setNight, VEH_S } from './mesh.js';
 import { VEH } from './plan.js';
 
 const DETAIL = 430;          // מ' מהמצלמה: מעבר לזה — לא מצוירים
@@ -140,7 +140,7 @@ export function createGround({ ctx, root, layout }) {
   }
 
   function frame(camPos, night, t) {
-    void night; void t;
+    void t; setNight(night > 0 ? Math.min(1, +night) : 0);
     cam = testCam || camPos;
     // רחוק מהרחבה — מוסתר
     const d = cam ? Math.hypot(Math.max(0, Math.abs(cam.x - ax) - (L.apron.x1 - L.apron.x0) / 2 - 120), Math.max(0, Math.abs(cam.z - az) - 60), Math.max(0, (cam.y || 0) - 300)) : 0;
@@ -175,9 +175,12 @@ export function createGround({ ctx, root, layout }) {
       let tris = 0; for (const k of ['vehS', 'vehL', 'big', 'small', 'people', 'bags']) tris += K[k].tris();
       return { instances: { ...last }, tris: Math.round(tris + last.shadows * 2), visible: group.visible };
     },
+    /** משולשים בדגם של כל כלי, וכמה הכרטיס מעבד לכל מופע (tests/airport/ground.mjs) */
+    detail: () => ({ kinds: { ...K.vehS.kindTris(), ...K.vehL.kindTris() }, per: { vehS: K.vehS.perInstance, vehL: K.vehL.perInstance, big: K.big.perInstance } }),
     dispose() {
       root.remove(group);
       const mats = new Set(); for (const k of KITS) { const m = K[k].mesh; m.geometry.dispose(); mats.add(m.material); } for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+      for (const k of KITS) { const u = K[k].mesh.geometry.userData; if (u.tex) u.tex.dispose(); }
     },
   };
   group.userData.ground = api; // לבדיקות (מוצאים בסצנה לפי השם)

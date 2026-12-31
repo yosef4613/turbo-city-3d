@@ -8,8 +8,9 @@
 //   [bx*SB, (bx+1)*SB) (הצבע ליניארי). נקרא פעם אחת לבלוק של 128 מ', עד 2 בלוקים בפריים — עד ~2 מ"ש.
 // סוג צפוף (חיטה, ירק, כרם, מטע) מוגדר פעמיים-שלוש עם r שונה ואותה גאומטריה: מקרוב כל השורות, ומרחוק הן מתדללות
 // בהדרגה — כך המכסה של low (‏420 חתיכות) מספיקה, ואין "קו" שבו השדה נגמר.
+import { inNorth, northField, northLevel } from '../../shared/north.js';
 import * as THREE from 'three';
-import { Builder, CELL, cellUV, UV_BLOOM } from './trees.js';
+import { Builder, CELL, cellUV, UV_BLOOM, UV_SPIKE } from './trees.js';
 import { heightAt, isWater, coastSigned, noise2 } from '../../shared/terrain.js';
 import { NB, MAP } from './masks.js';
 
@@ -148,11 +149,12 @@ function flowerPatch(seed, petal, { h = 0.3, spike = false, leaf = '#6E9A45' } =
   }
   if (spike) { // תורמוס: שיבולי פרחים זקופות
     for (let i = 0; i < 11; i++) {
-      const a = i * 2.399963 + 1, d = Math.sqrt((i + 0.3) / 11) * 0.85, H = h * (1.25 + r() * 0.5), x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.075, q = r() * 3.14;
-      const s = V(Math.cos(q) * w, 0, Math.sin(q) * w), k = 0.85 + r() * 0.3;
-      const lo = V(x, h * 0.45, z), m = V(x, H * 0.7, z), top = V(x, H + 0.06, z);
-      b.tri(m.clone().sub(s), m.clone().add(s), top, UP, UP, UP, mul(p, k), mul(p, k), mul(p, 1.35 * k), 0.3, 0.3, 0.4);
-      b.tri(m.clone().add(s), m.clone().sub(s), lo, UP, UP, UP, mul(p, k), mul(p, k), mul(p, 0.75 * k), 0.3, 0.3, 0.2);
+      const a = i * 2.399963 + 1, d = Math.sqrt((i + 0.3) / 11) * 0.85, H = h * (1.25 + r() * 0.5), x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.078, q = r() * 3.14;
+      // (r8-beauty) שיבולת מצוירת באטלס (UV_SPIKE) במקום מעוין חלק — אותם 2 משולשים
+      const u = V(Math.cos(q) * w, 0, Math.sin(q) * w), k = 0.85 + r() * 0.3, y0 = h * 0.22, y1 = H + 0.08, le = (r() - 0.5) * 0.12;
+      const P = [V(x - u.x, y0, z - u.z), V(x + u.x, y0, z + u.z), V(x + u.x + le, y1, z + u.z), V(x - u.x + le, y1, z - u.z)], c0 = mul(p, 0.8 * k), c1 = mul(p, 1.45 * k), U = UV_SPIKE;
+      b.tri(P[0], P[1], P[2], UP, UP, UP, c0, c0, c1, 0.2, 0.2, 0.4, U[0], U[1], U[2]);
+      b.tri(P[0], P[2], P[3], UP, UP, UP, c0, c1, c1, 0.2, 0.4, 0.4, U[0], U[2], U[3]);
     }
     return b.geometry();
   }
@@ -482,7 +484,8 @@ export function createDecor({ world, masks, hash, groundY }) {
   if (!masks) return { block() {} };
   const pois = ((world && world.poi) || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z));
   const texB = masks.texB;
-  const chB = (x, z, c) => { const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB); return i < 0 || j < 0 || i >= NB || j >= NB ? 0 : texB[(j * NB + i) * 4 + c] / 255; };
+  const chB = (x, z, c) => { if (z < 0 && inNorth(x, z)) return c === 1 ? northField(x, z) : c === 0 ? masks.dryness(x, z) : 0; const i = Math.floor((x / MAP) * NB), j = Math.floor((z / MAP) * NB); return i < 0 || j < 0 || i >= NB || j >= NB ? 0 : texB[(j * NB + i) * 4 + c] / 255; };
+  const off = (x, z) => x < 3 || x > MAP - 3 || z > MAP - 3 || (z < 3 && !inNorth(x, Math.min(z, -1)));
   const PAL = (list) => list.map((h) => { const c = col(h); return [c.r, c.g, c.b]; });
   const P = {
     rock: PAL(['#EFE2C6', '#E0D0AF', '#F6EBD3', '#D6C5A3', '#E8D8BA']), wet: PAL(['#A8977A', '#8F8067', '#B8A584']),
@@ -490,7 +493,7 @@ export function createDecor({ world, masks, hash, groundY }) {
     drift: PAL(['#CDBFA9', '#B5A48B', '#D8CCB8']), weed: PAL(['#8A7040', '#9A8248', '#74763F']), clod: PAL(['#C09A72', '#B08A66', '#CFA97E']), white: [[1, 1, 1]],
   };
   // מקום פנוי: בלי כביש/בניין/ריצוף/keepOut ובלי מים
-  const free = (x, z, pad) => x > 3 && z > 3 && x < MAP - 3 && z < MAP - 3 && !masks.occupied(x, z, pad) && !isWater(x, z);
+  const free = (x, z, pad) => !off(x, z) && !masks.occupied(x, z, pad) && !isWater(x, z);
   let near = []; // המקומות (poi) שליד הבלוק
   const farPoi = (x, z, d) => { for (const p of near) if ((p.x - x) ** 2 + (p.z - z) ** 2 < d * d) return false; return true; };
 
@@ -524,7 +527,7 @@ export function createDecor({ world, masks, hash, groundY }) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const gi = bx * N + i, gj = bz * N + j, h1 = hash(gi, gj, 201), h2 = hash(gi, gj, 202), h3 = hash(gi, gj, 203), h4 = hash(gi, gj, 204);
       const x = (gi + 0.1 + h1 * 0.8) * ST, z = (gj + 0.1 + h2 * 0.8) * ST;
-      if (x < 3 || z < 3 || x > MAP - 3 || z > MAP - 3) continue;
+      if (off(x, z)) continue;
       const verge = chB(x, z, 3), fld = chB(x, z, 1);
       if (masks.occupied(x, z, 0.9)) continue;
       const lawn = masks.at(masks.lawn, x, z) > 0.5, sand = masks.at(masks.sand, x, z) > 0.4;
@@ -533,7 +536,7 @@ export function createDecor({ world, masks, hash, groundY }) {
       if (sand) { continue; }
       if (riv > 0.25 || coast > 0.55) {
         if (isWater(x, z)) continue;
-        const h = heightAt(x, z);
+        const h = heightAt(x, z) - (z < 0 ? northLevel(x, z) - 0.3 : 0); // מעל פני המים שלידם
         if (riv > 0.25) { bank(x, z, h, gi, gj, h3, h4, rot, lawn, put); continue; }
         if (h < 2.4) { shore(x, z, h, gi, gj, h3, h4, rot, put); continue; }
       }
@@ -685,7 +688,7 @@ export function createDecor({ world, masks, hash, groundY }) {
   // ---------- רצועת החוף של הטיילת: שלוש שורות שמשיות, מגבות, סירות, סוכות מציל ----------
   // המידה לרוחב — המרחק מקו המים (coastSigned); לאורך — z. פנוי: פס ליד המים, פס ליד הטיילת ומקומות המשימה
   function beach(X0, Z0, X1, Z1, inB, put) {
-    const clear = (x, z, m) => { for (const [a, c, r] of BEACH_FREE) if ((a - x) ** 2 + (c - z) ** 2 < (r + m) ** 2) return false; return farPoi(x, z, 12 + m); };
+    const clear = (x, z, m) => { if (x < 904 + m && z > 1395 - m && z < 1508 + m) return false; /* פארק הטיילת (city/funpark) */ for (const [a, c, r] of BEACH_FREE) if ((a - x) ** 2 + (c - z) ** 2 < (r + m) ** 2) return false; return farPoi(x, z, 12 + m); };
     const okS = (x, z, m = 1.5) => inB(x, z) && masks.at(masks.sand, x, z) > 0.5 && clear(x, z, m) && !masks.occupied(x, z, 2);
     // x של קו המים בשורה z: חיפוש חצייה
     const shoreX = (z) => { let a = 780, c = 960; for (let k = 0; k < 9; k++) { const m = (a + c) / 2; if (coastSigned(m, z) > 0) c = m; else a = m; } return (a + c) / 2; };

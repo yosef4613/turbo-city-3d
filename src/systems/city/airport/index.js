@@ -24,6 +24,8 @@ const FAR = 3000;
 const NEAR_ALL = 1100; // מ' מהמלבן של השדה: מעבר לזה — רק האורות בלילה
 // הלוגואים של השלטים נטענים רק כשמתקרבים לטרמינל (מ' ממרכז החזית); בעלייה ליד השדה — כבר בזמן מסך הטעינה
 const D_LOAD = 900;
+// r8-light: רק מי שמתחיל ממש ליד השדה מחכה ללוגואים (~10 מ"ב) במסך הטעינה. שער הנמל, 800 מ' משם — הם יורדים אחרי שהמשחק התחיל
+const D_BOOT = 450;
 
 export function* withAirportSteps(lm, { world, env, ctx }) {
   if (!lm) return lm;
@@ -86,7 +88,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
     const _box = new THREE.Box3(new THREE.Vector3(L.field.x0 - 320, L.ground - 5, L.field.z0 - 60), new THREE.Vector3(L.field.x1 + 60, L.ground + 70, L.field.z1 + 40));
     let render = null;
-    const nearTerminal = (x, z) => Math.hypot(x - ax, z - az) < D_LOAD;
+    const nearTerminal = (x, z, r = D_LOAD) => Math.hypot(x - ax, z - az) < r;
     lm.step = function (dt) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
@@ -134,7 +136,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       if (parts.windsock) parts.windsock.frame(night, t, sockOn);
       if (parts.view) parts.view.frame(night);
       const ts2 = MK ? performance.now() : 0;
-      if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d);
+      if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d, nearTerminal(px, pz, D_BOOT));
       if (MK) { const t3 = performance.now(); MK.add('city.airport.parts', ts2 - ts); MK.add('city.airport.signs', t3 - ts2); }
     };
     lm.airport = {
@@ -151,8 +153,8 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     const nearPlayer = () => {
       try {
         if (ctx.status && ctx.status('player') !== 'ok') return null;
-        const p = ctx.api('player').position();
-        return p && Number.isFinite(p.x) ? nearTerminal(p.x, p.z) : null;
+        const p = (ctx.engine && ctx.engine.startAt) || ctx.api('player').position(); // startAt — המקום שבשמירה, לפני שהיא נטענת
+        return p && Number.isFinite(p.x) ? nearTerminal(p.x, p.z, D_BOOT) : null;
       } catch { return null; }
     };
     if (parts.signs) {

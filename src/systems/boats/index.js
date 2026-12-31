@@ -347,16 +347,18 @@ export default function create() {
     if (first) call('player', 'cameraCut', { x, y, z, lx, ly, lz, fov: 48, duration: 3600, then: 'hold', blend: 0.6 });
     else call('player', 'cameraMove', x, y, z, lx, ly, lz);
   }
-  let place = null;
+  let place = null, onText = '';
+  // "E — לעלות" ליד הסירה שלך, יחד עם ה-F של המעגן (כמו בסירות החונות — moored.js)
+  function aboard(t) { if (t === onText) return; onText = t; call('ui', 'prompt', t ? { keys: ['E'], text: t, soft: true } : null); }
   function setPlace() {
     const mode = call('player', 'mode'), p = P0;
     let pl = null;
     if (mode === 'foot' && p.x > B.PIER.x0 - 25 && p.x < B.PIER.x1 + 25 && Math.abs(p.z - 1050) < 40) {
       let bd = 1e9;
-      const near = (x, z, r, o) => { const d = hyp(p.x - x, p.z - z); if (d < r && d < bd) { bd = d; pl = o; } };
+      const near = (x, z, r, o, k = 0) => { const d = hyp(p.x - x, p.z - z); if (d < r && d - k < bd) { bd = d - k; pl = o; } }; // k — הסירה שלך קודמת לסירה למכירה שממולה
       for (const u of units.values()) {
-        if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: u.mdl.name, sub: `למכירה · ${S.fmt(u.mdl.price)}`, view: 'model', arg: u.mdl.id }); }
-        if (u.kind === 'mine') { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: 'my:' + u.key, name: `"${u.rec.name}"`, sub: 'דלק, שדרוגים, צבע ומכירה', view: 'mine', arg: u.key }); }
+        if (u.kind === 'show' && !trial) { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: u.key, name: `לקנות: ${u.mdl.name}`, sub: `${S.fmt(u.mdl.price)} · אפשר גם לנסות בחינם`, view: 'model', arg: u.mdl.id }); }
+        if (u.kind === 'mine') { const b = B.boardPose(u.berth); near(b.x, b.z, 4.2, { id: 'my:' + u.key, name: `הסירה שלך: ${u.rec.name}`, sub: u.glide ? 'הסקיפר מביא אותה לכאן עכשיו. עוד רגע' : 'דלק, שדרוגים, צבע ומכירה', view: 'mine', arg: u.key, unit: u }, 2.5); }
       }
       near(B.DESK.x, B.DESK.z, 4.5, { id: 'desk', name: 'חנות הסירות', sub: `${MODELS.length} דגמים, והמעגן שלך`, view: 'shop' });
     } else if (mode === 'drive') {
@@ -366,6 +368,9 @@ export default function create() {
         else if (hyp(p.x - B.FUEL.x, p.z - B.FUEL.z) < B.FUEL.r + u.mdl.len / 2 && S.fuelCost(u.rec) > 0) pl = { id: 'fuel', name: 'תדלוק', sub: `מיכל מלא · ${S.fmt(S.fuelCost(u.rec))}`, fn: () => { const r = S.refuel(u.key); if (r.ok) { tune(u); toast(`${r.full ? 'המיכל מלא' : r.liters + ' ליטר'} · ₪ ${r.cost}`, 'ok'); } else toast(r.reason, 'warn'); return true; } };
       }
     }
+    // קשורה בחוף אחר: גם שם כתוב איך חוזרים אליה
+    let far = null; if (!pl && mode === 'foot') for (const u of units.values()) if (u.kind === 'mine' && u.rec.out && hyp(p.x - u.rec.out.x, p.z - u.rec.out.z) < Math.max(13, u.mdl.len / 2 + 2.6)) far = u; // 13 — כמו player.boatBeside
+    { const u = far || (pl && pl.unit), lk = u && !u.glide && u.vid ? call('vehicles', 'moored', u.vid) : null; aboard(!lk ? '' : lk.lock ? 'לעלות (קודם צריך רישיון סירה)' : `לעלות על "${u.rec.name}"`); }
     if ((pl && pl.id + pl.sub) === (place && place.id + place.sub)) return;
     if (pl && !place) call('ui', 'preloadShop'); // הציורים של מסך הקנייה
     if (place) call('ui', 'removePlace', 'boats');
@@ -380,6 +385,7 @@ export default function create() {
     // ---- הנתונים (catalog.js / berths.js — אפשר גם לייבא ישר) ----
     models: () => MODELS, model: modelOf, berths: () => B.BERTHS.map((b) => ({ ...b, boat: [...units.values()].filter((u) => u.berth === b && u.kind !== 'gone').map((u) => u.key)[0] || null })), show: () => B.SHOW, pier: () => ({ ...B.PIER, gate: B.GATE, desk: B.DESK, fuel: B.FUEL }),
     // ---- הסירות של השחקן ----
+    leftHere: (vid) => { const u = keyOfVid(vid); return !!(u && u.kind === 'mine' && u.rec.out); }, // הושארה בחוף, לא במעגן
     owned: () => [...units.values()].filter((u) => u.kind === 'mine').map(pubOwned),
     boat: (id) => { const u = units.get(id); return u && u.kind === 'mine' ? pubOwned(u) : null; },
     boatOf: (vid) => { const u = keyOfVid(vid); return u ? { id: u.key, kind: u.kind, model: u.mdl.id, name: u.rec ? u.rec.name : (u.spec && u.spec.name) || u.mdl.name } : null; }, // vid → הסירה, או null
@@ -421,6 +427,7 @@ export default function create() {
     moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.mdl.len, B: u.mdl.beam }); return mv; },
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
+    helmPlace: () => !!place && mode() === 'drive', // F בהגה תפוס: גרירה או תדלוק (הצלילה מפנה את המקום)
     placeNear: () => !!place && mode() === 'foot', // F עכשיו שייך לסירה שלידו או לדלפק (הדיג החופשי על המזח מפנה את המקום)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
     catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) } }),

@@ -7,7 +7,7 @@ function slotOpts(H, shop, slot) {
   for (const x of H.W.items(shop, slot).sort((a, b) => a.owned - b.owned)) {
     const label = x.worn ? `${x.name} · ${x.slot === 'brim' ? 'כך היא עכשיו' : 'עליך עכשיו'}` : x.owned ? `${x.name} · כבר שלך, ללבוש` : `${x.name} · ₪${x.price}`;
     const now = x.worn ? (x.slot === 'brim' ? 'כך היא עכשיו' : 'עליך עכשיו') : x.owned ? 'כבר שלך' : null;
-    const item = { name: x.name, price: x.price, state: now, verb: x.worn ? null : x.owned ? 'ללבוש' : /^(hair|beard|brim)$/.test(x.slot) ? 'לבחור' : 'לקנות וללבוש', art: artOf(x), group: SLOTS[slot], note: !/^(hair|beard|brim)$/.test(x.slot) ? 'נכנס גם לארון שבבית' : '' };
+    const item = { name: x.name, price: x.price, state: now, verb: x.worn ? null : x.owned ? 'ללבוש' : /^(hair|beard|brim)$/.test(x.slot) ? 'לבחור' : 'לקנות וללבוש', art: artOf(x), wear: x.id, group: SLOTS[slot], note: !/^(hair|beard|brim)$/.test(x.slot) ? 'נכנס גם לארון שבבית' : '' };
     opts.push({ label, item, run: () => {
       if (x.worn && x.slot !== 'hair' && x.slot !== 'beard') { H.toast(x.slot === 'brim' ? 'כך היא כבר מעוצבת' : 'זה כבר עליך'); return false; }
       if (!x.owned && !H.buy(x.name, x.price)) return false; // לא קרה כלום — מסך הקנייה נשאר פתוח

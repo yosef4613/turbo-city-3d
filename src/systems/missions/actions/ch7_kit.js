@@ -30,6 +30,7 @@ export const face = (E, x, z) => { const p = E.pos(); if (!p.vid) quiet(() => P(
 // המסך הנקי של קטע מצולם (פסים שחורים, בלי המונים) — רק תצוגה
 export function cine(on) {
   const r = typeof document !== 'undefined' && document.querySelector('.tcui'); if (!r) return;
+  if (on && !r.dataset.ch7) { r.dataset.ch7 = '1'; r.addEventListener('tc-scene-off', () => cine(false)); }
   // תפריט של מקום שנשאר פתוח (F ליד המוסך) נסגר: קודם הוא הוסתר בסרטון, וחזר אחריו כשהוא חוסם את ההליכה
   if (on && CUR) quiet(() => { const U = CUR.E.api('ui'); if (U.isOpen() === 'phone') U.closePhone(); });
   if (on) r.dataset.hud = 'cine'; else if (r.dataset.hud === 'cine') r.dataset.hud = '';
@@ -291,7 +292,7 @@ export function scene(M, E, W, spec, lines, o = {}) {
     const l = lines[k], a = l.act || {}, here = l.char === 'yosef' || cast.some((c) => c.char === l.char);
     const prev = k > 0 ? lines[k - 1].char : null, other = a.look && !Array.isArray(a.look) ? a.look : l.char === 'yosef' ? (prev && prev !== 'yosef' && pos(prev) ? prev : cast[0] && cast[0].char) : 'yosef';
     if (here) {
-      if (!a.look || !Array.isArray(a.look)) lookAt(l.char, other); else if (l.char !== 'yosef' && n) { const q = rel(at, ...a.look); n.lookAt(l.char, q.x, gy(E, q.x, q.z) + 1.4, q.z); }
+      if (!a.look || !Array.isArray(a.look)) lookAt(l.char, other); else if (l.char === 'yosef') { const q = rel(at, ...a.look); face(E, q.x, q.z); } else if (n) { const q = rel(at, ...a.look); n.lookAt(l.char, q.x, gy(E, q.x, q.z) + 1.4, q.z); }
       for (const c of cast) if (c.char !== l.char) lookAt(c.char, l.char);
       if (l.char !== 'yosef' && other !== 'yosef' ? false : l.char !== 'yosef') lookAt('yosef', l.char);
       if (n && l.char !== 'yosef') { n.talk(l.char, true); if (a.gesture === 'point') n.point(l.char, true); else if (a.gesture === 'wave') n.wave(l.char, true); else if (a.gesture) n.gesture(l.char, a.gesture, 2.2); }
