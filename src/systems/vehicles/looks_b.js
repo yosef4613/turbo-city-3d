@@ -65,8 +65,8 @@ const G1 = {
   delivan: {
     top: { doors: g1c(5.6, [[1.26, 2.36, 0.4, 2.1]]) },
     d: { L: 5.6, W: 2.12, H: 2.59, wb: 3.68, of: 0.84, hood: 0.4, ws: 0.72, roof: 4.48, rw: 0, nose: 1.22, belt: 1.42, tail: 1.3, gc: 0.15 },
-    ds: { xb: 'delivan', tumble: 0.022, ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1disc', hl: 'slim', tl: 'vert', bands: [[0, 0.44, '#1c1e21', 0], [0, 0.56, '#1c1e21', 0, -9, -2.36], [0.62, 0.7, '#E06A1A', 0, -1.42]], decals: [['deliv', 3.55, 0.9, 1.25, 0.28]], door: { c1: 2.39, y0: 0.46 }, rearDoors: { kind: 'roll', x: 0, w: 0.77, y0: 0.8, y1: 2 } },
-    nu: { cab: 1, lip: 1, hp: 1.6, rE: 0.15, rake: 0.01, zf: 0.4, pf: 3.2, zr: 0.15, pr: 3.8, liftF: 0.03, liftR: 0.03, tuck: 0.05, waist: 0.006, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.006, haunch: 0 }, rC: 0.17, bow: 0.19, bowL: 0.36, dome: 0, ridge: 0.1, winTop: 2.12,
+    ds: { xb: 'delivan', tumble: 0.022, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { handle: 1, back: 1 }, rim: 'g1disc', hl: 'slim', tl: 'vert', box: [3.85, 1.6], bands: [[0, 0.44, '#1c1e21', 0], [0, 0.56, '#1c1e21', 0, -9, -2.36], [0.62, 0.7, '#E06A1A', 0, -1.42]], decals: [['deliv', 4.74, 1.83, 1.0, 0.224]], door: { c1: 2.39, y0: 0.46 }, rearDoors: { kind: 'roll', cut: 1, x: 0, w: 0.755, y0: 0.8, y1: 2 } },
+    nu: { cab: 1, lip: 1, hp: 1.6, rE: 0.15, rake: 0.01, zf: 0.4, pf: 3.2, zr: 0.15, pr: 3.8, liftF: 0.03, liftR: 0.03, tuck: 0.02, waist: 0.004, ledge: 0.006, crease: 0.3, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.005, haunch: 0 }, rC: 0.17, bow: 0.19, bowL: 0.36, dome: 0, ridge: 0.1, winTop: 2.12,
       bl: [[0.4, 1.31], [1.3, 1.42], [5.6, 1.42]], top: [[1.12, 2.268], [1.29, 2.4], [2.39, 2.565], [2.9, 2.59], [3.8, 2.59], [4.6, 2.57], [5.1, 2.51], [5.32, 2.47], [5.48, 2.42], [5.6, 2.34]], st: [5.1, 5.32], st1: 0 },
     face: { g: { w: 0.1, y: [0.752, 0.79], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, low: { y: [0.06, 0.33], w: [0.458, 0.466], n: 0, frame: 'none' }, plate: 0.15 },
     back: { bar: 'none' },

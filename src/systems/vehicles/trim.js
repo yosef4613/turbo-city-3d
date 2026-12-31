@@ -1143,7 +1143,7 @@ function liveries(S, info, B, sf, coarse) {
   decals(S, info, B, sf, coarse);
   // r3-car-types: ואן משלוחים (פס כתום וסמל חבילה), ואן שירות (פס צהוב־שחור "שברון"), טנדר תחזוקה (פסים מחזירי אור)
   if (lv === 'deliv') {
-    const dc = (S.k1 + L) / 2 + 0.2, y0 = belt + (S.nu ? 0.07 : 0.2), s2 = 0.62;
+    const bx = info.ds.box, dc = bx ? bx[0] : (S.k1 + L) / 2 + 0.2, y0 = bx ? bx[1] : belt + (S.nu ? 0.07 : 0.2), s2 = bx ? 0.5 : 0.62; // ds.box — [d, y] של סמל החבילה
     for (const sx of [-1, 1]) {
       const at = (u, v, e = 0) => SD(dc + (u - 0.5) * (s2 + e), y0 + v * (s2 * 0.82 + e) - e / 2, sx);
       patch(B.shell, (u, v) => at(u, v), coarse ? 1 : 3, coarse ? 1 : 3, coarse ? 0.006 : 0.003, fixed('#c8913f'), [sx, 0, 0]);
