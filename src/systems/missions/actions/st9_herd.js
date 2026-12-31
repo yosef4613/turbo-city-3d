@@ -116,7 +116,7 @@ function leadStage(k) {
       if (calf) { calf.t += dt; calf.w = kmh < 4 ? calf.w + dt : 0; if (s > S_POND + 20) { fear = clamp(fear + dt * 0.12); } meter({ label: 'הקטנה עצרה לשתות', k: clamp(calf.w / 7), color: '#7fc4e8', hint: calf.w > 0 ? 'מחכים לה' : 'S — לעצור ולחכות לה' }); if (calf.w > 7) { calf = null; k.calfDone = true; k.dirty(); } }
       if (!dark && s > S_LION - 3) { if (kmh < 2.5) k.ready = true; else k.ready = false; if (k.ready !== k.rd0) { k.rd0 = k.ready; k.dirty(); } if (s > S_LION + 9) { fear = clamp(fear + dt * 0.3); } meter({ label: 'אריות על הדרך', k: 1, color: '#f2b33a', hint: k.ready ? 'F — לכבות מנוע ופנסים' : 'S — לעצור' }); }
       if (s > TOTAL - 9 && kmh < 8) { mode = 'home'; st.phase = 'home'; meter(null); T.say('home'); k.lock(true); k.cinema(true); el.forEach((a, i) => { const w = 0.35 + i * 0.49, q = W(HOLE.u + Math.cos(w) * (HOLE.a + 1.7), HOLE.v + Math.sin(w) * (HOLE.b + 1.7)); const o = W(HOLE.u - 3 + (i - 2.5) * 2.2, HOLE.v + 24 + (i % 2) * 5); Object.assign(a, { x: o.x, z: o.z, yaw: Math.atan2(q.x - o.x, q.z - o.z), dirty: true }); a.goal = { x: q.x, z: q.z, v: 2.6 + (i % 3) * 0.35, r: 0.9, eat: true, yaw: Math.atan2(W(HOLE.u, 0).x - q.x, W(0, HOLE.v).z - q.z) }; });
-        const c = W(HOLE.u - 3, HOLE.v - 15), c2 = W(HOLE.u + 5, HOLE.v - 14), w = W(HOLE.u - 2, HOLE.v + 9), g = k.ground(w.x, w.z); k.dolly({ x: c.x, y: g + 2.6, z: c.z, lx: w.x - 6, ly: g + 1.6, lz: w.z + 16, fov: 50 }, { x: c2.x, y: g + 2.1, z: c2.z, lx: w.x, ly: g + 1.5, lz: w.z, fov: 48 }, 11); k.after(12.5, () => { T.fade(true, 700); k.after(0.9, () => { mode = 'done'; }); }); k.dirty(); }
+        moonlit(); const c = W(HOLE.u - 3, HOLE.v - 15), c2 = W(HOLE.u + 5, HOLE.v - 14), w = W(HOLE.u - 2, HOLE.v + 9), g = k.ground(w.x, w.z); k.dolly({ x: c.x, y: g + 2.6, z: c.z, lx: w.x - 6, ly: g + 1.6, lz: w.z + 16, fov: 50 }, { x: c2.x, y: g + 2.1, z: c2.z, lx: w.x, ly: g + 1.5, lz: w.z, fov: 48 }, 11); k.after(12.5, () => { T.fade(true, 700); k.after(0.9, () => { mode = 'done'; }); }); k.dirty(); }
       return 'hold';
     },
     event(type, e) { if (type === 'vehicle:collision' && mode === 'lead' && e && e.vid === truck && (e.impulse || 0) > 1.4) { fear = clamp(fear + (easy(k) ? 0.2 : 0.4)); T.say('noise', null, 14); } },
@@ -129,6 +129,12 @@ function leadStage(k) {
     /** לבדיקות: קופצים אל נקודת ביניים */ jump(c) { seat(c); place(s); sit = 5; into(); drive(); },
     debug: () => ({ mode, s: Math.round(s), total: Math.round(TOTAL), fear: +fear.toFixed(2), cp, calf: !!calf, ready: !!k.ready && !dark, dk: dark ? (dark.done ? 2 : 1) : 0, gap: el[0] && truck && V.get(truck) ? Math.round(dist(el[0], V.get(truck))) : 0, truck, next: at(Math.min(TOTAL, s + 13)), easy: easy(k) }),
   };
+  // בבריכה: המכלית מאירה את העדר מעבר למים (הפנס האמיתי שלה, בלי אור נוסף), ירח על המים ואור רך על הגדה
+  function moonlit() {
+    const c = W(HOLE.u + 1, HOLE.v - 20), to = W(HOLE.u + 1, HOLE.v + 9); V.teleport(truck, { x: c.x, z: c.z, heading: headingOf(to.x - c.x, to.z - c.z) }); V.setLights(truck, true);
+    const put = (u, v, col, r, o, y = 0.1) => { const q = W(u, v), m = k.add(pool(col, r, 0)); m.position.set(q.x, k.ground(q.x, q.z) + y, q.z); let a = 0; k.onTick((dt) => { a = Math.min(1, a + dt / 1.2); m.material.opacity = o * a * (0.92 + 0.08 * Math.sin(k.t * 1.7 + u)); }); };
+    put(HOLE.u, HOLE.v, 0x9db8ea, 7, 0.5, 0.35); put(HOLE.u + 1.5, HOLE.v - 1, 0xdfe9ff, 2.6, 0.55, 0.4); for (let i = 0; i < 4; i++) put(HOLE.u - 9 + i * 6, HOLE.v + 9.5, 0xffdfae, 6, 0.42);
+  }
   function scare() { if (bolt > 0) return; bolt = 2.6; meter(null); k.cinema(false); k.lock(false); k.cam(null); try { V.setLights(truck, null); E.api('audio').play('elephant', { x: el[0].x, z: el[0].z, volume: 1 }); } catch { /* */ } T.say('noise', null, 6); const v = V.get(truck); el.forEach((a, i) => { const h = headingOf(a.x - v.x, a.z - v.z) + (i - 2) * 0.35; a.goal = { x: a.x + fx(h) * 16, z: a.z + fz(h) * 16, v: 4.2, r: 1 }; }); }
   function tick0() { return false; }
 }

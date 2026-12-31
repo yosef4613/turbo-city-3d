@@ -58,6 +58,8 @@ function huntStage(k) {
     say('napkin', { shots: { 'm53.10': 'hold', 'm53.11': 'hold' }, hold: true, then: () => { off(); blow([0.35, 1.5, 0.35], 0.3); k.after(3.6, () => say('horn', { then: () => { go('horn'); H.found = true; } })); } });
     H.cam([NAP[0] - 1.1, FL.prom + 1.7, NAP[1] - 1.1], [NAP[0], FL.prom + 0.8, NAP[1]], 40);
   }
+  // השעון של ההפלגה — מתחת לשעה, ולא על הראש של יוסף (המצלמה בפנים מאחוריו)
+  function side() { const e = document.querySelector('.tc-m34'); if (e && !e.dataset.side) { e.dataset.side = 1; Object.assign(e.style, { left: '26px', top: '84px', transform: 'none' }); } }
   function blow(seq, vol) { let a = 0; for (const d of seq) { k.after(a, () => { const R = H.R; if (R) R.sfx('shipHorn', { volume: vol, d }); else k.sound('shipHorn'); }); a += d + 0.55; } }
 
   // ---------- הגשר ----------
@@ -98,11 +100,11 @@ function huntStage(k) {
         showMeter('sail', null); if (auto) { if (k.t > 0.5) { H.enter(); if (H.RM && H.RM.state() !== 'out') auto = 0; } } else if (H.RM && H.RM.state() === 'out' && !k.outN) { k.outN = 1; k.dirty(); } }
       if (H.R) {
         if (mode === 'cup' || mode === 'train' || mode === 'food' || (mode === 'horn' && H.found)) {
-          left = Math.max(0, left - (k.busy() ? 0 : dt)); const s = Math.ceil(left); showMeter('sail', { label: left > 0 ? `מפליגים בעוד ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'הקברניט מחכה לכם', k: left / TIME, color: left < 60 ? '#e0b23a' : '#58a6d6', hint: 'מוצאים את אליקים' });
+          left = Math.max(0, left - (k.busy() ? 0 : dt)); const s = Math.ceil(left); if (k.busy()) showMeter('sail', null); else showMeter('sail', { label: left > 0 ? `מפליגים בעוד ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'הקברניט מחכה לכם', k: left / TIME, color: left < 60 ? '#e0b23a' : '#58a6d6', hint: 'מוצאים את אליקים' }); side();
           if (left < TIME / 2 && !k.busy()) { if (!T.said('time')) { T.mark('time'); say('time'); } }
         }
         if (H.steam) H.steam.position.y = 0.66 + 0.05 * Math.sin(t * 1.6);
-        if (mode === 'food' && H.room === 'dining' && !wrong && !k.busy()) { wrong = true; const w = H.get('waiter'); if (w) { const m = H.me(); w.hold = true; H.R.people.place(w, { x: m.x + 0.9, z: m.z + 1.5, yaw: 0, storey: 1 }, 'stand'); } say('wrong', { who: { client: 'waiter' }, then() { const q = H.get('waiter'); if (q) q.hold = false; } }); }
+        if (mode === 'food' && H.room === 'dining' && !wrong && !k.busy()) { wrong = true; const w = H.get('waiter'); if (w) { const m = H.me(); w.hold = true; H.R.people.place(w, { x: m.x + 0.9, z: m.z + 1.5, yaw: 0, storey: 1 }, 'stand'); H.put('shimon', { x: m.x - 1.0, z: m.z - 0.7, yaw: 2.6, storey: 1 }); H.put('yoni', { x: m.x - 1.5, z: m.z + 0.3, yaw: 2.2, storey: 1 }); } say('wrong', { who: { client: 'waiter' }, then() { const q = H.get('waiter'); if (q) q.hold = false; } }); }
         if (mode === 'horn' && H.room === 'bridge' && !k.busy() && H.get('elyakim')) bridge();
         if (mode === 'pull') pull(dt); if (mode === 'soup' && !T.said('soup')) { T.mark('soup'); if (H.get('elyakim') && !H.R.st.seated) soup(); else if (!H.get('elyakim')) T._ = said0(); }
       }

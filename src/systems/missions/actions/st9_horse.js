@@ -11,7 +11,7 @@ import { clamp, dist, headingOf, wrap, fx, fz, easy, lose, won, keepFails, readF
 import { farmH, farmL, farmW, PENS } from '../../../shared/farm.js';
 import { lakeEdge } from '../../../shared/north.js';
 
-const BLACK = ['#17151a', 0, '#0a090b', 0.35];
+const BLACK = ['#3b343b', 0, '#17131a', 0.5];
 const f = (u, v) => { const [x, z] = farmW(u, v); return { x, z }; };
 // הדרך של הסוס: מהפרצה שבגדר, דרך השדות הפתוחים, אל החוף הדרומי של האגם. j — כאן גדר
 export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1682.5, z: -282.5 }, { x: 1679, z: -298 }, { x: 1668, z: -314 }];
@@ -93,7 +93,7 @@ function calmStage(k) {
   }
   function shy(why) { shied++; ph = 'run'; up = 0; wary = 0; const p = E.pos(); let best = spots[1], bd = -1; for (const q of spots) { const d = dist(q, p); if (d > bd && dist(q, B) > 6) { bd = d; best = q; } } run = best; try { E.api('audio').play('neigh', { x: B.x, z: B.z, volume: 0.7 }); } catch { /* */ } T.say('scared', null, 7); void why; k.dirty(); }
   function hand() { // התפוח: יוסף מושיט, הסוס מתקרב לבד צעד אחד, ואוכל מהיד
-    mode = 'feed'; st.phase = 'feed'; meter(null); k.lock(true); k.cinema(true); const p = E.pos(), h = headingOf(B.x - p.x, B.z - p.z); P.teleport(p.x, p.z, h); B.h = wrap(h + Math.PI); B.look = 0; B.eat = 0; const m = { x: p.x + fx(h) * 1.02, z: p.z + fz(h) * 1.02 }, to = { x: p.x + fx(h) * 1.92, z: p.z + fz(h) * 1.92 }, g = k.ground(p.x, p.z), r = h + Math.PI / 2; apple.visible = true; apple.position.set(p.x + fx(h) * 0.72, g + 1.12, p.z + fz(h) * 0.72); k.pose('give', {});
+    mode = 'feed'; st.phase = 'feed'; meter(null); k.lock(true); k.cinema(true); const p = E.pos(), h = headingOf(B.x - p.x, B.z - p.z); P.teleport(p.x, p.z, h); B.h = wrap(h + Math.PI); B.look = 0; B.eat = 0; const m = { x: p.x + fx(h) * 1.02, z: p.z + fz(h) * 1.02 }, to = { x: p.x + fx(h) * 1.87, z: p.z + fz(h) * 1.87 }, g = k.ground(p.x, p.z), r = h + Math.PI / 2; apple.visible = true; apple.position.set(p.x + fx(h) * 0.66, g + 1.12, p.z + fz(h) * 0.66); k.pose('give', {});
     T.hold({ x: m.x + fx(r) * 3.6, y: g + 1.55, z: m.z + fz(r) * 3.6, lx: m.x + fx(h) * 0.4, ly: g + 1.25, lz: m.z + fz(h) * 0.4, fov: 44 }); let u = 0; const a = { x: B.x, z: B.z }; k.onTick((dt) => { if (mode !== 'feed') return; u += dt; const e = smooth(clamp((u - 1.4) / 2)); B.x = a.x + (to.x - a.x) * e; B.z = a.z + (to.z - a.z) * e; B.v = e > 0 && e < 1 ? 0.7 : 0; B.eat = u > 3.3 && u < 6.4 ? 0.2 + 0.05 * Math.sin(u * 9) : 0; if (u > 4.1) apple.visible = false; }); k.after(4.4, () => T.say('caught'));
     k.after(8, () => T.blink(meetUp));
   }
