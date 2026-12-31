@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mat, box, cyl } from '../jobs/fx.js';
 import { tools, lerp, smooth, seen } from './st7_kit.js';
 import { pic } from './st9_kit.js';
-import { clamp, headingOf, easy, lose, won, keepFails, readFails, meter, createGusts } from './st9_dkit.js';
+import { clamp, headingOf, easy, fails, lose, won, keepFails, readFails, meter, createGusts } from './st9_dkit.js';
 
 const LOW = 15, TOP = 0.15, OUT_T = 3.55, LOOKS9 = {
   gedalia: { height: 1.74, age: 58, build: { width: 1.14, belly: 0.5 }, skin: '#c08a64', hair: { style: 'short', color: '#8d8780' }, beard: { style: 'full', color: '#a39c94' }, outfit: { top: 'overalls', shirt: '#e8e4d6', main: '#2f6f9f', trousers: '#2f6f9f' }, accessories: ['kippah'] },
@@ -32,7 +32,7 @@ function bridgeStage(k) {
   const M = () => ({ steel: mat('#c9d2d8', { r: 0.4, m: 0.5 }), dark: mat('#39424b', { r: 0.6, m: 0.3 }), blue: mat('#2f6fae', { r: 0.6, m: 0.1 }), yel: mat('#f2b01e', { r: 0.6, m: 0 }), wood: mat('#9a7346', { r: 0.9, m: 0 }), rope: mat('#d9c08a', { r: 0.95, m: 0 }) });
   function line(m, r = 0.022) { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 5), m); q.userData.free = false; q.frustumCulled = false; const a = new THREE.Vector3(), b = new THREE.Vector3(), U = new THREE.Vector3(0, 1, 0); q.set = (u, v) => { a.set(u.x, u.y, u.z); b.set(v.x, v.y, v.z); const L = a.distanceTo(b) || 0.01; q.position.copy(a).add(b).multiplyScalar(0.5); q.scale.set(1, L, 1); b.sub(a).multiplyScalar(1 / L); q.quaternion.setFromUnitVectors(U, b); }; k.add(q); k.onDispose(() => q.geometry.dispose()); return q; }
   function boot() {
-    booted = 2; try { E.api('ui').closeChoice(); } catch { /* */ } frame(); D().quiet(true); k.onDispose(() => D().quiet(false)); const m = M(), d = st.stgData; readFails(k, d); const ez = easy(k); G = createGusts(ez ? { calm: [6.5, 8.5], warn: 2.2, blow: 2, seed: 7 } : { calm: [4.4, 6.4], warn: 1.5, blow: 2.6, seed: 3 + (d && d.f | 0) });
+    booted = 2; try { E.api('ui').closeChoice(); } catch { /* */ } frame(); D().quiet(true); k.onDispose(() => D().quiet(false)); const m = M(), d = st.stgData; readFails(k, d); const ez = easy(k); G = createGusts(ez ? { calm: [6.5, 8.5], warn: 2.2, blow: 2, seed: 7 } : { calm: [4.4, 6.4], warn: 1.5, blow: 2.6, seed: 3 + fails(k) });
     // העגלה: רצפה, מעקה, גלגלות, דלי ומגב
     C = new THREE.Group(); const add = (o, x, y, z) => { o.position.set(x, y, z); C.add(o); return o; }; add(box(3.4, 0.12, 1.0, m.steel), 0, 0, 0);
     for (const z of [-0.5, 0.5]) { for (const y of [0.55, 1.05]) add(box(3.4, 0.05, 0.05, y > 1 ? m.yel : m.steel), 0, y, z); add(box(3.4, 0.24, 0.03, m.blue), 0, 0.16, z); for (const x of [-1.67, 0, 1.67]) add(box(0.05, 1.05, 0.05, m.steel), x, 0.55, z); }

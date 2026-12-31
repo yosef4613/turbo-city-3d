@@ -37,7 +37,7 @@ export function hour(E, h, next = false) { try { const C = E.api('core'), n = C.
 
 // ---------- משבי רוח: אזהרה, ואז משב. next — שניות עד הבא. G.f: 0..1 הכוח עכשיו · G.warn — עוד רגע מתחיל ----------
 export function createGusts({ calm = [4.2, 6.2], warn = 1.5, blow = 2.6, seed = 5 } = {}) {
-  let r = seed * 9301 % 233280; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+  let r = (seed || 5) * 9301 % 233280; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
   const G = { t: calm[0], f: 0, warn: false, on: false, n: 0, mul: 1, tick(dt) {
     G.t -= dt; const was = G.on; G.on = G.t < 0; G.warn = !G.on && G.t < warn;
     G.f = G.on ? Math.sin(clamp(-G.t / blow) * Math.PI) : 0;

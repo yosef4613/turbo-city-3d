@@ -10,7 +10,7 @@ import { pic } from './st9_kit.js';
 import { createSpray, noYoni, onBoat } from './ch4_wreck.js';
 import { createDriver } from '../driver.js';
 import { clamp, dist, headingOf, wrap, fx, fz, easy, lose, won, keepFails, readFails, meter, hour, eyes, crew } from './st9_dkit.js';
-import { LANE, LOOP, HOLE, PONDS, safW } from '../../../shared/safari.js';
+import { ACACIA, HOLE, LANE, LOOP, PONDS, ROCKS, SCATTER, safL, safW } from '../../../shared/safari.js';
 
 const N5 = 6, GAP = 12, STEP = 6.2; // כמה פילים, המרחק של הראשון מהמכלית, והרווח ביניהם
 // הדרך: דרך הכרמים, השער, ואז המסלול הפוך (עמוד החשמל נפל על הדרך הקצרה) — דרך האריות, עד בור המים
@@ -24,15 +24,16 @@ const sOf = (u, v) => { let b = 0, bd = 1e9; PATH.forEach((p, i) => { const d = 
 const S0 = 14, S_IN = sOf(-3, 90), S_POND = sOf(-66, 124), S_LION = sOf(-152, 267), S_OUT = sOf(-60, 317), CP = [S0, S_IN + 4, S_POND + 26, S_LION - 34, S_OUT];
 const W = (u, v) => { const [x, z] = safW(u, v); return { x, z }; };
 let nightAt = -99; const night = (E) => { const h = E.tod(); if (h < 20.5 && h > 3.4 && Math.abs(E.time() - nightAt) > 5) { nightAt = E.time(); E.setTimeOfDay('night'); } }; // השעון רץ כמה שניות: לא מתחילים אותו שוב באמצע
+const clear = (x, z) => { const [u, v] = safL(x, z); return !ACACIA.some((q) => Math.hypot(q[0] - u, q[1] - v) < 2.2) && !ROCKS.some((q) => Math.hypot(q[0] - u, q[1] - v) < q[2] + 1.6) && !SCATTER.some((q) => Math.hypot(q[1] - u, q[2] - v) < 2.4); }; // לא בתוך עץ, סלע או תל
 const saf = (k) => { try { return k.E.api('safari'); } catch { return null; } };
 
 function leadStage(k) {
   const { E, st, V, P } = k, T = tools(k);
-  let booted = false, truck = null, H = null, el = [], lions = [], mode = 'go', s = S0, cp = 0, fear = 0, crumbs = [], t = 0, spray = null, ey = [], calf = null, tap = 0, dark = null, bolt = 0, S = null, off = 0, hornT = 0, warm = 0, darkBar = 0, lampT = 0, last = 0, yTrail = null;
+  let booted = false, sit = 0, truck = null, H = null, el = [], lions = [], mode = 'go', s = S0, cp = 0, fear = 0, crumbs = [], t = 0, spray = null, ey = [], calf = null, tap = 0, dark = null, bolt = 0, S = null, off = 0, hornT = 0, warm = 0, darkBar = 0, lampT = 0, last = 0, yTrail = null;
   function boot() {
     S = saf(k); H = S && S.herds && S.herds(); if (!H || !S.ready()) return false; booted = true; readFails(k, st.stgData); night(E); noYoni(E, k.M); S.holdGates(true); k.onDispose(() => S.holdGates(false)); spray = createSpray(E, 70); k.onDispose(() => spray.dispose());
     el = H.by.elephant.filter((a) => !a.extra).slice(0, N5); lions = H.by.lion.filter((a) => !a.extra).slice(0, 5); k.onDispose(free); for (let i = 0; i < N5 + lions.length; i++) ey.push(eyes(k, glow, i < N5 ? 0xffc873 : 0xb8ff9a, i < N5 ? 0.34 : 0.26));
-    props(); const d = st.stgData; cp = d ? clamp(d.c | 0, 0, CP.length - 1) : 0; s = CP[cp]; place(s); if (d && d.on) { into(); drive(); } else { mode = 'go'; st.phase = 'go'; } return true;
+    props(); const d = st.stgData; cp = d ? clamp(d.c | 0, 0, CP.length - 1) : 0; s = CP[cp]; place(s); if (d && d.on) { sit = 5; into(); drive(); } else { mode = 'go'; st.phase = 'go'; } return true;
   }
   function free() { for (const a of el) { a.goal = null; a.hx = a.x; a.hz = a.z; } for (const a of el) { const q = W(...([[28, 238], [12, 246], [30, 216], [18, 234]][el.indexOf(a)] || [-57 + 4 * el.indexOf(a), 233])); a.hx = q.x; a.hz = q.z; } for (const a of lions) a.goal = null; }
   function place(s0) { // המכלית על הדרך, והפילים מאחוריה
@@ -68,12 +69,12 @@ function leadStage(k) {
   }
   const sNear = (a) => { let b = 0, bd = 1e9; const i0 = Math.max(0, last - 24), i1 = Math.min(PATH.length - 1, last + 16); for (let i = i0; i <= i1; i++) { const d = dist(PATH[i], a); if (d < bd) { bd = d; b = i; } } return LEN[b]; };
   function shine(p) { // העיניים: מחזירות את האור כשהן פונות אל המצלמה
-    const c = E.api('render').camera().position, on = mode === 'lead' || mode === 'dark'; [...el, ...lions].forEach((a, i) => { const isE = i < N5, hd = isE ? 2.15 * a.k : 0.95, fw = isE ? 1.95 * a.k : 1.0, y = isE ? 2.25 * a.k : (a.B > 0.5 ? 0.62 : 0.98) * a.k, h = Math.PI - a.yaw - (a.head || 0), x = a.x + fx(h) * fw, z = a.z + fz(h) * fw, to = wrap(headingOf(c.x - x, c.z - z) - h), d = Math.hypot(c.x - x, c.z - z); void hd; const vis = on && Math.abs(to) < 1.25 && d < 70 && (isE || dark) && Math.sin(t * 0.9 + i * 2.1) > -0.96; ey[i].set(x, a.y + y, z, h, isE ? 0.34 * a.k : 0.1, vis ? 0.85 * clamp(1.4 - d / 60) : 0); }); void p;
+    const c = E.api('render').camera().position, on = mode === 'lead' || mode === 'dark'; [...el, ...lions].forEach((a, i) => { const isE = i < N5, fw = isE ? 2.3 * a.k : 1.12, y = isE ? 2.38 * a.k : (a.B > 0.5 ? 0.74 : 1.1) * a.k, h = Math.PI - a.yaw - (a.head || 0), x = a.x + fx(h) * fw, z = a.z + fz(h) * fw, to = wrap(headingOf(c.x - x, c.z - z) - h), d = Math.hypot(c.x - x, c.z - z); const vis = on && Math.abs(to) < 1.25 && d < 70 && (isE || dark) && Math.sin(t * 0.9 + i * 2.1) > -0.96; ey[i].set(x, a.y + y, z, h, isE ? 0.44 * a.k : 0.09, vis ? 0.85 * clamp(1.4 - d / 60) : 0); }); void p;
   }
   // --- אצל האריות: מנוע ופנסים כבויים, המכלית מתגלגלת לבד לאט, והעדר אחריה. האריות משני הצדדים מסתובבים ומסתכלים ---
   function dim() {
     dark = { t: 0, s0: s, drv: createDriver(PATH.map((q) => [q.x, q.z]), { speed: 1.9, startS: s }) }; mode = 'dark'; st.phase = 'dark'; T.say('lions'); k.lock(true); k.cinema(true); V.setLights(truck, false); k.sound('click');
-    lions.forEach((a, i) => { const c = at(s + 9 + i * 6.5), side = (i % 2 ? 1 : -1) * (7.2 + (i % 3)), x = c.x + Math.cos(c.h) * side, z = c.z + Math.sin(c.h) * side; Object.assign(a, { x, z, dirty: true, B: i === 1 ? 1 : 0, wantB: i === 1 ? 1 : 0, yaw: Math.PI - (c.h - (side > 0 ? Math.PI / 2 : -Math.PI / 2)) }); a.goal = { x, z, r: 1, B: i === 1 }; });
+    lions.forEach((a, i) => { const c = at(s + 9 + i * 6.5), sg = i % 2 ? 1 : -1, spot = [7.2, 8.4, 9.6, 10.8, 12].map((r) => ({ side: sg * r, x: c.x + Math.cos(c.h) * sg * r, z: c.z + Math.sin(c.h) * sg * r })).find((q) => clear(q.x, q.z)) || { side: sg * 8, x: c.x + Math.cos(c.h) * sg * 8, z: c.z + Math.sin(c.h) * sg * 8 }, { side, x, z } = spot; Object.assign(a, { x, z, dirty: true, B: i === 1 ? 1 : 0, wantB: i === 1 ? 1 : 0, yaw: Math.PI - (c.h - (side > 0 ? Math.PI / 2 : -Math.PI / 2)) }); a.goal = { x, z, r: 1, B: i === 1 }; });
     { const a = lions[4], c = at(s + 24), q = { x: c.x + Math.cos(c.h) * 13, z: c.z + Math.sin(c.h) * 13 }; if (a) { Object.assign(a, { x: q.x, z: q.z, B: 0, wantB: 0 }); a.goal = { x: c.x - Math.cos(c.h) * 11, z: c.z - Math.sin(c.h) * 11, v: 1.35, r: 0.8 }; } } k.dirty();
   }
   function shotDark() { // קודם אחורה, אל עיני הפילים; באמצע קדימה, אל האריות; ושוב אחורה
@@ -89,9 +90,10 @@ function leadStage(k) {
   return {
     reopen: true,
     tick(dt) {
-      t += dt; if (!booted) { if (!boot()) { if ((warm += dt) > 25) warm = 0; return 'hold'; } } spray.tick(dt); for (const w of warn) w.material.opacity = 0.35 + 0.55 * (Math.sin(t * 5) > 0 ? 1 : 0); const p = E.pos(), ez = easy(k); if (mode === 'done') return won(k); night(E);
+      t += dt; if (!booted) { if (!boot()) { if ((warm += dt) > 25) warm = 0; return 'hold'; } } spray.tick(dt); for (const w of warn) w.material.opacity = 0.35 + 0.55 * (Math.sin(t * 5) > 0 ? 1 : 0); const p = E.pos(), ez = easy(k); if (mode === 'done') return won(k); if (mode === 'home') return 'hold'; night(E);
       if (!k.vehicle(truck)) { place(s); if (mode !== 'go') into(); } if (tick0(dt)) return 'hold';
       if (mode === 'go') { st.req = { role: 'water_tanker' }; if (p.vid === truck) { try { E.api('ui').closeBrief(); } catch { /* */ } drive(); } return 'hold'; }
+      if (sit > 0) { sit -= dt; if (p.vid !== truck) { if (Math.floor(sit * 2) !== Math.floor((sit + dt) * 2)) into(); return 'hold'; } } // אחרי טעינה או "נסה שוב": יושבים במכלית
       if (p.vid !== truck) { if (mode === 'dark') return 'hold'; if ((off += dt) > 6 && dist(p, V.get(truck)) > 45) { off = 0; T.blink(into); } st.req = { role: 'water_tanker' }; herd(dt, V.get(truck), false); return 'hold'; } st.req = null; off = 0;
       if (bolt > 0) { bolt -= dt; if (bolt <= 0) return lose(k, 'scared'); return 'hold'; }
       const v = V.get(truck), kmh = Math.abs(v.speed || 0) * 3.6; shine(p); { let b = last, bd = 1e9; for (let i = Math.max(0, last - 3); i < Math.min(PATH.length, last + 14); i++) { const d = dist(PATH[i], p); if (d < bd) { bd = d; b = i; } } last = b; s = Math.max(s, LEN[b]); if (LEN[b] < s - 30) s = LEN[b]; }
@@ -101,16 +103,17 @@ function leadStage(k) {
       if ((lampT -= dt) < 0) { lampT = tap > 0 ? 0.03 : 0.22; const q = onBoat(E, truck, 0, 0.75, 4.2); if (tap > 0) spray.burst(q.x, q.y, q.z, 3, 0.5); else spray.drip(q.x, q.y, q.z); } { const q = onBoat(E, truck, 0, 0, 6.4); tail.position.set(q.x, k.ground(q.x, q.z) + 0.08, q.z); tail.material.opacity = 0.42; }
       if (tap > 0) { tap -= dt; if (kmh > 3) tap = 0; }
       // הפחד
-      let up = 0; const near = gap < 45; if (near && kmh > slow) up += 0.12 + (kmh - slow) * 0.028; if (near && E.input && E.input.down('horn')) { up += 0.9; if (t - hornT > 4) { hornT = t; T.say('noise', null, 15); } } if (kmh > 2 && gap < 6.5) up += 0.4; if (up && fear > 0.3 && kmh > slow) T.say('fast', null, 16);
+      let up = 0; const near = gap < 45; if (near && kmh > slow) up += 0.12 + (kmh - slow) * 0.028; if (near && E.input && E.input.down('horn')) { up += 0.9; if (t - hornT > 4) { hornT = t; T.say('noise', null, 15); } } if (kmh > 4 && gap < 6.5) up += 0.3; if (up && fear > 0.3 && kmh > slow) T.say('fast', null, 16);
       const was = fear; fear = clamp(fear + (up ? up * (ez ? 0.55 : 1) : -(tap > 0 ? 0.55 : kmh < 2 ? 0.13 : 0.05)) * dt); if (was < 0.62 && fear >= 0.62) { try { E.api('audio').play('elephant', { x: first.x, z: first.z, volume: 0.8 }); } catch { /* */ } k.dirty(); } if (was >= 0.62 && fear < 0.62) k.dirty(); if (fear >= 1) { scare(); return 'hold'; }
       const lost = gap > 40; if (lost !== k.lost) { k.lost = lost; k.dirty(); }
       meter({ label: fear > 0.05 ? 'הפילים' : gap > 40 ? 'הם לא רואים את הפנסים' : `${Math.round(clamp((s - S0) / (TOTAL - S0)) * 100)}% מהדרך הביתה`, k: fear > 0.05 ? fear : clamp((s - S0) / (TOTAL - S0)), color: fear > 0.62 ? '#e5533d' : fear > 0.05 ? '#f2b33a' : '#5cc87a', hint: fear > 0.62 ? 'S — לעצור, ואז F: לפתוח את הברז' : kmh > slow ? `לאט! עד ${slow} קמ״ש` : gap > 40 ? 'S — לעצור ולחכות להם' : '' });
       // נקודות הביניים והרגעים
       const c = CP.findLastIndex((q) => s >= q - 0.5); if (c > cp && c !== 3 && !(c > 3 && !dark)) { cp = c; st.phase = 'c' + cp; k.dirty(); }
       if (!calf && !k.calfDone && s > S_POND) { calf = { t: 0, w: 0 }; const a = el[3], q = W(PONDS[0].u - 8.6, PONDS[0].v - 1); a.goal = { x: q.x, z: q.z, v: 2.6, r: 0.8, eat: true }; T.say('calf'); k.dirty(); }
-      if (calf) { calf.t += dt; calf.w = kmh < 2 ? calf.w + dt : 0; if (s > S_POND + 20) { fear = clamp(fear + dt * 0.12); } meter({ label: 'הקטנה עצרה לשתות', k: clamp(calf.w / 7), color: '#7fc4e8', hint: calf.w > 0 ? 'מחכים לה' : 'S — לעצור ולחכות לה' }); if (calf.w > 7) { calf = null; k.calfDone = true; k.dirty(); } }
+      if (calf) { calf.t += dt; calf.w = kmh < 4 ? calf.w + dt : 0; if (s > S_POND + 20) { fear = clamp(fear + dt * 0.12); } meter({ label: 'הקטנה עצרה לשתות', k: clamp(calf.w / 7), color: '#7fc4e8', hint: calf.w > 0 ? 'מחכים לה' : 'S — לעצור ולחכות לה' }); if (calf.w > 7) { calf = null; k.calfDone = true; k.dirty(); } }
       if (!dark && s > S_LION - 3) { if (kmh < 2.5) k.ready = true; else k.ready = false; if (k.ready !== k.rd0) { k.rd0 = k.ready; k.dirty(); } if (s > S_LION + 9) { fear = clamp(fear + dt * 0.3); } meter({ label: 'אריות על הדרך', k: 1, color: '#f2b33a', hint: k.ready ? 'F — לכבות מנוע ופנסים' : 'S — לעצור' }); }
-      if (s > TOTAL - 9 && kmh < 8) { mode = 'home'; meter(null); T.say('home'); k.lock(true); el.forEach((a, i) => { const w = -2.2 + i * 0.75; const q = W(HOLE.u + Math.cos(w) * (HOLE.a + 1.6), HOLE.v + 2 - Math.sin(w) * -1 * (HOLE.b + 1.6)); a.goal = { x: q.x, z: q.z, v: 2.6, r: 0.8, eat: true }; }); const v0 = V.get(truck), w = W(HOLE.u, HOLE.v); T.hold({ x: v0.x + 5, y: k.ground(v0.x, v0.z) + 5.5, z: v0.z + 4, lx: w.x, ly: k.ground(w.x, w.z) + 1.4, lz: w.z, fov: 52 }); k.after(8.5, () => { T.fade(true, 700); k.after(0.9, () => { mode = 'done'; }); }); k.dirty(); }
+      if (s > TOTAL - 9 && kmh < 8) { mode = 'home'; meter(null); T.say('home'); k.lock(true); k.cinema(true); el.forEach((a, i) => { const w = 0.35 + i * 0.49, q = W(HOLE.u + Math.cos(w) * (HOLE.a + 1.7), HOLE.v + Math.sin(w) * (HOLE.b + 1.7)); const o = W(HOLE.u - 3 + (i - 2.5) * 2.2, HOLE.v + 24 + (i % 2) * 5); Object.assign(a, { x: o.x, z: o.z, yaw: Math.atan2(q.x - o.x, q.z - o.z), dirty: true }); a.goal = { x: q.x, z: q.z, v: 2.6 + (i % 3) * 0.35, r: 0.9, eat: true, yaw: Math.atan2(W(HOLE.u, 0).x - q.x, W(0, HOLE.v).z - q.z) }; });
+        const c = W(HOLE.u - 3, HOLE.v - 15), c2 = W(HOLE.u + 5, HOLE.v - 14), w = W(HOLE.u - 2, HOLE.v + 9), g = k.ground(w.x, w.z); k.dolly({ x: c.x, y: g + 2.6, z: c.z, lx: w.x - 6, ly: g + 1.6, lz: w.z + 16, fov: 50 }, { x: c2.x, y: g + 2.1, z: c2.z, lx: w.x, ly: g + 1.5, lz: w.z, fov: 48 }, 11); k.after(12.5, () => { T.fade(true, 700); k.after(0.9, () => { mode = 'done'; }); }); k.dirty(); }
       return 'hold';
     },
     event(type, e) { if (type === 'vehicle:collision' && mode === 'lead' && e && e.vid === truck && (e.impulse || 0) > 1.4) { fear = clamp(fear + (easy(k) ? 0.2 : 0.4)); T.say('noise', null, 14); } },
@@ -120,6 +123,7 @@ function leadStage(k) {
     help: () => (mode === 'lead' ? 'נוהגים עד 16 קמ״ש, בלי צופר. נבהלו? עוצרים עם S ופותחים את הברז עם F.' : ''),
     save: () => (!booted ? null : keepFails(k, { c: cp, on: mode !== 'go' ? 1 : 0 })),
     exit() { meter(null); T.hint([], null); st.req = undefined; if (truck) { try { V.setLights(truck, null); } catch { /* */ } } if (k.N && k.N.get('yoni')) k.N.follow('yoni', null); if (mode === 'home' || mode === 'done') { if (E.pos().vid === truck) P.exit(true); } },
+    /** לבדיקות: קופצים אל נקודת ביניים */ jump(c) { cp = clamp(c, 0, CP.length - 1); s = CP[cp]; k.calfDone = cp > 1; if (cp > 3) dark = { done: true, off: true }; last = 0; PATH.forEach((q, i) => { if (LEN[i] <= s) last = i; }); place(s); sit = 5; into(); drive(); },
     debug: () => ({ mode, s: Math.round(s), total: Math.round(TOTAL), fear: +fear.toFixed(2), cp, calf: !!calf, ready: !!k.ready && !dark, dk: dark ? (dark.done ? 2 : 1) : 0, gap: el[0] && truck && V.get(truck) ? Math.round(dist(el[0], V.get(truck))) : 0, truck, next: at(Math.min(TOTAL, s + 13)), easy: easy(k) }),
   };
   function scare() { if (bolt > 0) return; bolt = 2.6; meter(null); k.cinema(false); k.lock(false); k.cam(null); try { V.setLights(truck, null); E.api('audio').play('elephant', { x: el[0].x, z: el[0].z, volume: 1 }); } catch { /* */ } T.say('noise', null, 6); const v = V.get(truck); el.forEach((a, i) => { const h = headingOf(a.x - v.x, a.z - v.z) + (i - 2) * 0.35; a.goal = { x: a.x + fx(h) * 16, z: a.z + fz(h) * 16, v: 4.2, r: 1 }; }); }
@@ -134,9 +138,9 @@ function dawnStage(k) {
     const S = saf(k), H = S && S.herds && S.herds(); if (!H || !S.ready()) return false; on = true; st.phase = 'dawn'; T.fade(true, 1); hour(E, 5.75, E.tod() > 12); k.lock(true); k.cinema(true); noYoni(E, k.M);
     T.stand({ ...A, h: VIEW.h }); k.npc('elyakim', { ...W(-23.2, 259.9), h: VIEW.h }, { keep: true }); k.npc('yoni', { ...W(-25.4, 260.6), h: VIEW.h }, { keep: true }); k.npc('safari_vet', { ...W(-25.6, 256.8), h: VIEW.h }, { look: 'medic' });
     el = H.by.elephant.filter((a) => !a.extra).slice(0, N5); el.forEach((a, i) => { const q = W(-2 + i * 2.6 - (i === 3 ? 6 : 0), 251.4 + (i % 2) * 1.5); Object.assign(a, { x: q.x, z: q.z, hx: q.x, hz: q.z, yaw: 0.1 + i * 0.16, dirty: true, st: 0 }); a.goal = { x: q.x, z: q.z, r: 1, eat: true }; });
-    gir = H.by.giraffe.filter((a) => !a.extra).slice(0, 3); gir.forEach((a, i) => { const q = W(16 + i * 7, 264 + i * 4.5); a.home9 = [a.hx, a.hz]; Object.assign(a, { x: q.x, z: q.z, yaw: -Math.PI / 2, dirty: true, st: 0 }); a.goal = { x: W(-18.6 + i * 9, 266 + i * 3.4).x, z: W(0, 266 + i * 3.4).z, v: 1.05, r: 0.6, yaw: -2.1 }; });
+    gir = H.by.giraffe.filter((a) => !a.extra).slice(0, 3); gir.forEach((a, i) => { const q = W([-3.5, 6, 13][i], [274, 277, 272][i]); a.home9 = [a.hx, a.hz]; Object.assign(a, { x: q.x, z: q.z, yaw: -Math.PI / 2, dirty: true, st: 0 }); { const g = W([-17.8, -9, 2][i], [264.2, 272.5, 275][i]); a.goal = { x: g.x, z: g.z, v: 1.3, r: 0.6, yaw: -2.0 }; } });
     k.onDispose(() => { for (const a of [...el, ...gir]) a.goal = null; for (const a of gir) if (a.home9) { [a.hx, a.hz] = a.home9; a.tx = a.hx; a.tz = a.hz; delete a.home9; } });
-    const pg = pic(k, 'm45'), g = k.ground(A.x, A.z), p1 = W(-33.5, 257.2), p2 = W(-29.4, 256.2), c = W(-4, 263.5); const a = { x: p1.x, y: g + 1.5, z: p1.z, lx: c.x, ly: g + 3.6, lz: c.z, fov: 50 }, b = { x: p2.x, y: g + 1.35, z: p2.z, lx: W(-15, 264.8).x, ly: g + 3.3, lz: W(0, 264.8).z, fov: 52 }; T.hold(a); k.after(1.1, () => T.fade(false, 1200)); k.after(2.2, () => k.dolly(a, b, 11));
+    const pg = pic(k, 'm45'), g = k.ground(A.x, A.z), p1 = W(-33, 257.4), p2 = W(-30.2, 255.6), c = W(-10, 264); const a = { x: p1.x, y: g + 1.35, z: p1.z, lx: c.x, ly: g + 3.4, lz: c.z, fov: 50 }, b = { x: p2.x, y: g + 1.05, z: p2.z, lx: W(-18.6, 262.6).x, ly: g + 3.0, lz: W(0, 262.6).z, fov: 50 }; T.hold(a); k.after(1.1, () => T.fade(false, 1200)); k.after(2.2, () => k.dolly(a, b, 11));
     k.after(5.2, () => k.dialogue(s.lines || [], { wide: b, shots: Object.fromEntries((s.wideLines || []).map((id) => [id, 'wide'])), holdCam: true, onLine: (id) => { if (id === s.color) pg.color(); }, then: () => { k.after(2.2, () => { end = true; }); } })); return true;
   }
   return { reopen: true, tick(dt) { if (!on && !go()) { if ((w0 += dt) > 30) return 'done'; return 'hold'; } if ((k._al = (k._al || 0) + dt) > 4) { k._al = 0; k.alive(); } return end ? won(k) : 'hold'; }, target: () => null, objective: () => 'אור ראשון', save: () => null, debug: () => ({ mode: end ? 'end' : 'talk' }) };

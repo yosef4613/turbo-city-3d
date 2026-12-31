@@ -56,7 +56,7 @@ export default function create() {
     info: () => (ctx && readPose(), { ready: !!(site && site.ready), on, dist: Math.round(dist), inside: dist === 0, lions: inLions(P.u, P.v), night: ctx ? night() : false, herds: herds ? herds.info() : null, site: site ? site.info : null }),
     animals: () => (herds ? herds.snapshot() : []),
     near: (x, z, r) => (herds ? herds.list.filter((a) => !a.off && Math.hypot(a.x - x, a.z - z) < r).map(herds.pub) : []),
-    site: () => site, herds: () => herds, holdGates: (on) => { held = !!on; }, names: () => NAMES, gate: () => { const [x, z] = safW(GATE.u, GATE.v); return { x, z }; },
+    site: () => site, herds: () => herds, /** משימה (m45): השערים פתוחים, ובלי המדריך, הצילום והקופה */ holdGates: (on) => { if (!!on === held) return; held = !!on; if (held && play) play.leave(); }, names: () => NAMES, gate: () => { const [x, z] = safW(GATE.u, GATE.v); return { x, z }; },
     loop: () => loopAt(P.u, P.v), ready: () => on,
     status: () => (play ? { ...play.save(), n: play.count(), total: KINDS.length, owned: play.owned(), feeding: play.feeding() ? play.feeding().st : null, tour: play.tour() ? [...play.tour().seen] : null, jeep: play.jeep(), ticket: play.ticket(), vet: play.vet.state() } : null),
     list: () => (play ? play.list() : []), play: () => play,
@@ -80,7 +80,7 @@ export default function create() {
     update(dt) {
       if (!region || !region.awake || !on) return; tick++; if (!readPose()) return;
       if (tick % 2 === 0) herds.step(dt * 2, P, night());
-      if (dist < 30) { stepGates(); } site.stepGates(dt); play.step(dt, dist); if (held) { site.setGate('ticket', true); site.setGate('exit', true); }
+      if (dist < 30) { stepGates(); } site.stepGates(dt); if (!held) play.step(dt, dist); if (held) { site.setGate('ticket', true); site.setGate('exit', true); }
     },
     frame(alpha, real) { if (!on) return; if (region.gap < SHOW_R + 60) idle = 0; else if (++idle > 8) return; const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return; site.frame(dt, cam); play.frame(dt); herds.frame((simT += dt), dt, cam, site.extra() + play.vet.extra()); },
     save: () => (play ? play.save() : pending || {}), load(s) { if (play) play.load(s); else pending = s; }, snapshot: () => api.info(),

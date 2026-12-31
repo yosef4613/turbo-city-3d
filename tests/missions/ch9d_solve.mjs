@@ -39,11 +39,12 @@ const m45 = { at: [3868, 2528], async play(s, io) {
   const d = s.d; if (!d) return false;
   if (d.mode === 'go') { if (s.vid && s.vid !== d.truck) return false; await board(io, d.truck); return true; }
   if (d.mode === 'dark') { await io.run(60); await once(io, 'm45_dark' + Math.floor((hornN = (hornN + 1) % 40) / 4)); return d.dk < 2; }
+  if (d.mode === 'talk') { await io.run(50); await once(io, 'm45_dawn' + (hornN++ % 12)); return true; }
   if (d.mode === 'home') { await io.run(60); await once(io, 'm45_home' + (hornN++ % 6)); return true; }
-  if (d.mode !== 'lead') return false;
+  if (d.mode !== 'lead') return false; if (!s.vid) { await io.tap('use'); await io.run(60); return true; }
   if (io.bad) { await io.set({ horn: true }); await io.run(40); await io.set({}); return true; }
   if (d.fear > 0.6) { await io.set({ down: s.p.kmh > 1 }); await io.run(40); await io.set({}); if (s.p.kmh < 2) await io.tap('action'); await io.run(60); return true; }
-  if (d.calf || d.gap > 34) { await io.set({ down: s.p.kmh > 1 }); await io.run(20); await io.set({}); if (d.calf) await once(io, 'm45_calf'); return true; }
+  if (d.calf || d.gap > 34) { await io.set({ down: s.p.kmh > 3 }); await io.run(20); await io.set({}); if (d.calf) await once(io, 'm45_calf'); return true; }
   if (/אריות|מנוע/.test(s.a.obj)) { if (d.ready) { await io.tap('action'); await io.run(10); return true; } await io.set({ down: s.p.kmh > 1 }); await io.run(10); await io.set({}); return true; }
   await steer(io, d.next, 13, 22, { over: 2 }); if (d.s % 90 < 12) await once(io, 'm45_road' + Math.floor(d.s / 90)); return true;
 } };
@@ -68,7 +69,7 @@ const m48 = { at: [1878, 236], async play(s, io) {
   if (s.a.step === 'm48.s1') {
     if (d.mode === 'go') { if (!d.ride) { await io.run(30); return true; } const D = await walk(io, s.a.target || d.ride, 0.6, { n: 25 }); if (Math.hypot(s.p.x - d.ride.x, s.p.z - d.ride.z) < 3 || (globalThis.g48 = (globalThis.g48 || 0) + 1) > 60) { await io.tap('use'); await io.run(20); if (!(await io.st()).vid) await io.ev((id) => { const H = window.__TC3D.api('farm').herd(); H.steeds.mount(H.rules.S.list.find((q) => q.id === id)); }, d.ride.id); } void D; return true; }
     if (!s.vid) { await io.tap('use'); await io.run(30); return true; } if (io.bad) { await io.run(120); return true; }
-    const F = d.fences.find((q) => q - d.me > 0 && q - d.me < 7.5); await steer(io, s.p.x > 1896 && s.p.z > 252 ? (s.p.z > 262.5 ? (Math.abs(s.p.x - 1910.3) < 1.6 ? { x: 1910.1, z: 259 } : { x: 1910.6, z: 267 }) : { x: 1892, z: 261.7 }) : d.next, 60, F ? 3 : 10, { boost: true, jump: !!F }); if (F) await once(io, 'm48_jump' + Math.round(F)); else if (d.gap < 40) await once(io, 'm48_run' + Math.floor(d.me / 100)); return true;
+    globalThis.z48 = s.p.kmh < 1.5 ? (globalThis.z48 || 0) + 1 : 0; if (globalThis.z48 > 3) { globalThis.z48 = 0; await io.set({ down: true, left: Math.random() > 0.5 }); await io.run(50); await io.set({ up: true, right: true }); await io.run(25); await io.set({}); return true; } const F = d.fences.find((q) => q - d.me > 0 && q - d.me < 7.5); await steer(io, s.p.x > 1896 && s.p.z > 252 ? (s.p.z > 262.5 ? (Math.abs(s.p.x - 1910.3) < 1.6 ? { x: 1910.1, z: 259 } : { x: 1910.6, z: 267 }) : { x: 1892, z: 261.7 }) : d.next, 60, F ? 3 : 10, { boost: true, jump: !!F }); if (F) await once(io, 'm48_jump' + Math.round(F)); else if (d.gap < 40) await once(io, 'm48_run' + Math.floor(d.me / 100)); return true;
   }
   if (d.mode === 'off') { await io.set({ down: s.p.kmh > 2 }); await io.run(20); await io.set({}); await io.tap('use'); await io.run(40); return true; }
   if (d.mode === 'near') { if (io.bad) { await walk(io, d.b, 1, { n: 30, run: true }); return true; } if (d.d < 2.8) { await io.set({}); await once(io, 'm48_near'); await io.tap('action'); await io.run(20); return true; } if (d.ph !== 'eat' && d.d < 18) { await io.set({}); await io.run(6); await once(io, 'm48_alert'); return true; } await walk(io, d.b, 2.2, { n: d.d > 20 ? 20 : 2 }); return true; }

@@ -14,11 +14,11 @@ import { lakeEdge } from '../../../shared/north.js';
 const BLACK = ['#17151a', 0, '#0a090b', 0.35];
 const f = (u, v) => { const [x, z] = farmW(u, v); return { x, z }; };
 // הדרך של הסוס: מהפרצה שבגדר, דרך השדות הפתוחים, אל החוף הדרומי של האגם. j — כאן גדר
-export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1688, z: -290, j: 4 }, { x: 1668, z: -312 }];
+export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1688, z: -290 }, { x: 1668, z: -312 }];
 const LEN = [0]; for (let i = 1; i < RUN.length; i++) LEN.push(LEN[i - 1] + dist(RUN[i], RUN[i - 1])); const TOTAL = LEN[LEN.length - 1];
 const at = (s) => { s = clamp(s, 0, TOTAL); let i = 1; while (i < RUN.length - 1 && LEN[i] < s) i++; const a = RUN[i - 1], b = RUN[i], t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1] || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: headingOf(b.x - a.x, b.z - a.z), i }; };
 const FENCES = RUN.map((q, i) => (q.j ? { ...q, s: LEN[i], h: headingOf(RUN[i + 1].x - RUN[i - 1].x, RUN[i + 1].z - RUN[i - 1].z) } : null)).filter(Boolean);
-const sNear = (p) => { let b = 0, bd = 1e9; for (let s = 0; s <= TOTAL; s += 5) { const d = dist(at(s), p); if (d < bd) { bd = d; b = s; } } return b; };
+const sNear = (p) => { let b = 0, bd = 1e9; for (let s = 0; s <= TOTAL; s += 5) { const d = dist(at(s), p); if (d < bd) { bd = d; b = s; } } const c = b; for (let s = Math.max(0, c - 5); s <= Math.min(TOTAL, c + 5); s += 0.5) { const d = dist(at(s), p); if (d < bd) { bd = d; b = s; } } return b; }; // חצי מטר: לפי זה אומרים מתי לקפוץ
 export const LAKE9 = { x: 1650, z: -322 };
 const day = (E) => { const h = E.tod(); if (h < 6.5 || h > 16) hour(E, 8, h > 16); };
 const horseOf = (k) => { const v = E0(k).vid; const g = v && k.vehicle(v); return g && g.type === 'horse' ? v : null; }, E0 = (k) => k.E.pos();
@@ -30,7 +30,7 @@ function fences(k) {
     const rx = Math.cos(q.h), rz = Math.sin(q.h), g = new THREE.Group(), half = 13, log = n === 1; k.add(g);
     if (log) { const L = cyl(0.38, 17, w), y = k.ground(q.x, q.z); L.rotation.set(0, -q.h, Math.PI / 2 - 0.02, 'YXZ'); L.position.set(q.x, y + 0.4, q.z); g.add(L); for (let i = 0; i < 7; i++) { const b = cyl(0.045, 1.5 + (i % 3) * 0.5, w), r = -7 + i * 2.3; b.position.set(q.x + rx * r, y + 0.95, q.z + rz * r); b.rotation.set(0.5 * (i % 2 ? 1 : -1), 0, 0.35); g.add(b); } }
     else for (let i = 0; i < 10; i++) { const r0 = -half + i * 2.6, r1 = r0 + 2.6, a = { x: q.x + rx * r0, z: q.z + rz * r0 }, b = { x: q.x + rx * r1, z: q.z + rz * r1 }, ya = k.ground(a.x, a.z), yb = k.ground(b.x, b.z), post = box(0.14, 1.25, 0.14, w); post.position.set(a.x, ya + 0.6, a.z); g.add(post); for (const y of [0.5, 0.98]) { const L = Math.hypot(2.6, yb - ya), o = box(L, 0.12, 0.06, w2); o.position.set((a.x + b.x) / 2, (ya + yb) / 2 + y, (a.z + b.z) / 2); o.rotation.set(0, -q.h, Math.atan2(yb - ya, 2.6), 'YXZ'); g.add(o); } }
-    const hw = log ? 8 : half, d = log ? 0.4 : 0.12, id = 'm48-fence-' + n, P = [[-hw, -d], [hw, -d], [hw, d], [-hw, d]].map(([a, b]) => [q.x + rx * a + Math.sin(q.h) * b, q.z + rz * a - Math.cos(q.h) * b]); try { V.addStatic(P, k.ground(q.x, q.z) + 1.0, id, k.ground(q.x, q.z) - 0.5); ids.push(id); } catch { /* */ }
+    const hw = log ? 8 : half, d = log ? 0.4 : 0.12, id = 'm48-fence-' + n, P = [[-hw, -d], [hw, -d], [hw, d], [-hw, d]].map(([a, b]) => [q.x + rx * a + Math.sin(q.h) * b, q.z + rz * a - Math.cos(q.h) * b]); try { V.addStatic(P, 1.35, id, k.ground(q.x, q.z) - 0.35); ids.push(id); } catch { /* */ }
   });
   k.onDispose(() => { for (const id of ids) { try { V.removeStatic(id); } catch { /* */ } } });
 }
@@ -93,12 +93,12 @@ function calmStage(k) {
   }
   function shy(why) { shied++; ph = 'run'; up = 0; wary = 0; const p = E.pos(); let best = spots[1], bd = -1; for (const q of spots) { const d = dist(q, p); if (d > bd && dist(q, B) > 6) { bd = d; best = q; } } run = best; try { E.api('audio').play('neigh', { x: B.x, z: B.z, volume: 0.7 }); } catch { /* */ } T.say('scared', null, 7); void why; k.dirty(); }
   function hand() { // התפוח: יוסף מושיט, הסוס מתקרב לבד צעד אחד, ואוכל מהיד
-    mode = 'feed'; st.phase = 'feed'; meter(null); k.lock(true); k.cinema(true); const p = E.pos(), h = headingOf(B.x - p.x, B.z - p.z); P.teleport(p.x, p.z, h); B.h = wrap(h + Math.PI); B.look = 0; B.eat = 0; const m = { x: p.x + fx(h) * 1.02, z: p.z + fz(h) * 1.02 }, to = { x: p.x + fx(h) * 2.32, z: p.z + fz(h) * 2.32 }, g = k.ground(p.x, p.z), r = h + Math.PI / 2; apple.visible = true; apple.position.set(p.x + fx(h) * 0.72, g + 1.12, p.z + fz(h) * 0.72); k.pose('give', {});
+    mode = 'feed'; st.phase = 'feed'; meter(null); k.lock(true); k.cinema(true); const p = E.pos(), h = headingOf(B.x - p.x, B.z - p.z); P.teleport(p.x, p.z, h); B.h = wrap(h + Math.PI); B.look = 0; B.eat = 0; const m = { x: p.x + fx(h) * 1.02, z: p.z + fz(h) * 1.02 }, to = { x: p.x + fx(h) * 1.92, z: p.z + fz(h) * 1.92 }, g = k.ground(p.x, p.z), r = h + Math.PI / 2; apple.visible = true; apple.position.set(p.x + fx(h) * 0.72, g + 1.12, p.z + fz(h) * 0.72); k.pose('give', {});
     T.hold({ x: m.x + fx(r) * 3.6, y: g + 1.55, z: m.z + fz(r) * 3.6, lx: m.x + fx(h) * 0.4, ly: g + 1.25, lz: m.z + fz(h) * 0.4, fov: 44 }); let u = 0; const a = { x: B.x, z: B.z }; k.onTick((dt) => { if (mode !== 'feed') return; u += dt; const e = smooth(clamp((u - 1.4) / 2)); B.x = a.x + (to.x - a.x) * e; B.z = a.z + (to.z - a.z) * e; B.v = e > 0 && e < 1 ? 0.7 : 0; B.eat = u > 3.3 && u < 6.4 ? 0.2 + 0.05 * Math.sin(u * 9) : 0; if (u > 4.1) apple.visible = false; }); k.after(4.4, () => T.say('caught'));
     k.after(8, () => T.blink(meetUp));
   }
   function meetUp() { // חזרה באורווה: פחם, נתנאל, אליקים ויוני; והציור
-    k.pose(null); mode = 'talk'; const c = f(-0.4, 163), h = farmH(Math.PI / 2); if (E.pos().vid) P.exit(true); B.x = c.x; B.z = c.z; B.y = null; B.h = h; B.v = 0; B.eat = 0; B.look = 0; const q = (r, d) => { const a = h + r, o = { x: c.x + fx(a) * d, z: c.z + fz(a) * d }; return { ...o, h: headingOf(c.x - o.x, c.z - o.z) }; }; T.stand(q(0.62, 2.5)); k.npc('elyakim', q(0.05, 2.2), { keep: true }); k.npc('yoni', q(-0.62, 3.1), { keep: true }); k.npc('m48_farmer', q(1.25, 2.6), { look: 'worker' });
+    k.pose(null); mode = 'talk'; const c = f(-0.4, 163), h = farmH(Math.PI / 2); if (E.pos().vid) P.exit(true); B.x = c.x; B.z = c.z; B.y = null; B.h = h; B.v = 0; B.eat = 0; B.look = 0; const q = (r, d) => { const a = h + r, o = { x: c.x + fx(a) * d, z: c.z + fz(a) * d }; return { ...o, h: headingOf(c.x - o.x, c.z - o.z) }; }; T.stand(q(0.62, 2.5)); k.npc('elyakim', q(0.05, 2.2), { keep: true }); k.npc('yoni', q(1.0, 3.5), { keep: true }); k.npc('m48_farmer', q(1.5, 2.5), { look: 'worker' });
     const g = k.ground(c.x, c.z), v = q(-1.15, 6.4), w = { x: v.x, y: g + 1.8, z: v.z, lx: c.x + fx(h) * 1.1, ly: g + 1.15, lz: c.z + fz(h) * 1.1, fov: 46 }, pg = pic(k, 'm48'); T.hold(w); k.after(0.7, () => k.dialogue(s.lines || [], { wide: w, alias: { client: 'm48_farmer' }, shots: Object.fromEntries((s.wideLines || []).map((id) => [id, 'wide'])), holdCam: true, onLine: (id) => { if (id === s.color) { pg.color(); T.blink(saddle, 200); } if (id === s.neigh) { try { E.api('audio').play('neigh', { volume: 0.6 }); } catch { /* */ } } }, then: () => k.after(2, () => { end = true; }) }));
   }
   function saddle() { if (lead || !k.N) return; lead = true; k.sound('step'); k.N.follow('elyakim', () => ({ x: B.x - fx(B.h) * 0.02, y: (B.y || 0) + 0.98 * B.k, z: B.z - fz(B.h) * 0.02, heading: B.h, state: 'sit' })); }
@@ -118,7 +118,7 @@ function calmStage(k) {
     },
     interact() { if (mode !== 'near' || ph === 'run' || dist(E.pos(), B) > 2.9) return false; hand(); return true; },
     target: () => (!booted ? { ...LAKE9, radius: 8, label: 'אגם הצפון' } : mode === 'off' || (mode === 'near' && dist(E.pos(), B) > 3) ? { x: B.x, z: B.z, radius: 2, label: 'פחם' } : null),
-    objective: () => (mode === 'off' ? 'רד מערמונית (E), והתקרב ברגל' : mode === 'near' ? (ph === 'run' ? 'חכה שיירגע' : dist(E.pos(), B) < 2.9 ? 'F — הושט את התפוח' : ph === 'alert' && dist(E.pos(), B) < 17 ? 'עמוד במקום' : 'התקרב לאט אל פחם') : 'הוא אוכל מהיד'),
+    objective: () => (mode === 'off' ? 'רד מערמונית (E), והתקרב ברגל' : mode === 'near' ? (ph === 'run' ? 'חכה שיירגע' : dist(E.pos(), B) < 2.9 ? 'F — הושט את התפוח' : ph === 'alert' && dist(E.pos(), B) < 17 ? 'עמוד במקום' : 'התקרב לאט אל פחם') : mode === 'feed' ? 'הוא אוכל מהיד' : 'פחם בבית'),
     help: () => 'הולכים רק כשהראש שלו למטה. הרים ראש? עומדים. לא רצים.',
     save: () => keepFails(k, { on: mode === 'near' || mode === 'feed' || mode === 'talk' ? 1 : 0 }),
     exit() { meter(null); k.pose(null); if (k.N && k.N.get('elyakim') && lead) { k.N.follow('elyakim', null); } },

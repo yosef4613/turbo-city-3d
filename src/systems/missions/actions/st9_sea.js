@@ -115,7 +115,7 @@ function catchStage(k) {
     help: () => (mode === 'chase' ? 'מתקרבים ליאכטה מהצד, במהירות נמוכה, ונשארים לידה. כשהמד מתמלא: F.' : mode === 'start' ? 'מחזיקים F עד שהמנוע נדלק. לפעמים צריך פעמיים.' : mode === 'clear' ? 'S מחזיר אחורה. אחר כך פונים אל הים.' : ''),
     save: () => keepFails(k, mode === 'chase' || mode === 'leap' ? { m: 'chase' } : mode === 'start' || mode === 'clear' || mode === 'done' ? { m: 'start' } : { m: 'go' }),
     exit() { meter(null); T.hint([], null); st.req = undefined; if (P.puppetOn && P.puppetOn() && mode === 'leap') P.puppet(null); if (small) V.moor(small, mode === 'done' ? { ...pose(small) } : null); },
-    debug: () => ({ mode, near: +near.toFixed(2), Y: { x: Y.x, z: Y.z, h: Y.h }, d: +(D() - HIT).toFixed(1), small, big, side: YB / 2 + 2.6, fails: k.s.id && easy(k), crank: +crank.toFixed(2) }),
+    debug: () => ({ mode, near: +near.toFixed(2), Y: { x: Y.x, z: Y.z, h: Y.h }, d: +(D() - HIT).toFixed(1), easy: easy(k), small, big, side: YB / 2 + 2.6, crank: +crank.toFixed(2) }),
   };
   function pose(id) { const v = V.get(id); return { x: v.x, z: v.z, heading: v.heading }; }
 }
@@ -153,7 +153,7 @@ function homeStage(k) {
       if (p.vid !== big) { if ((off += dt) > 1.5) { off = 0; seatIn(k, big); } return 'hold'; } off = 0; ht = Math.max(0, ht - dt); clip = Math.max(0, clip - dt);
       const lim = easy(k) ? 8 : 4; if (hits >= lim) return lose(k, 'damage');
       if (mode === 'sail') {
-        const q = WAY[n], d = dist(v, q); g.position.set(q.x, 5.5, q.z); g.material.opacity = 0.35 + 0.15 * Math.sin(t * 4); gl.position.set(q.x, 0.4, q.z); gl.material.opacity = 0.5; if (d < (easy(k) ? 13 : 10)) next();
+        const q = WAY[n], d = dist(v, q); g.position.set(q.x, 5.5, q.z); g.material.opacity = 0.35 + 0.15 * Math.sin(t * 4); gl.position.set(q.x, 0.4, q.z); gl.material.opacity = 0.5; if (d < (n < 3 ? 26 : easy(k) ? 14 : 11)) next();
         meter(hits ? { label: 'הדופן של היאכטה', k: 1 - hits / lim, color: hits >= lim - 1 ? '#e5533d' : '#5cc87a', hint: n > 3 && p.kmh > 26 ? 'לאט, צר פה' : '' } : null); return 'hold';
       }
       const q = local(HOMEB, v.x, v.z), da = Math.abs(wrap(v.heading - HOMEB.h)), a = Math.min(da, Math.PI - da), tol = easy(k) ? 1.7 : 1, dd = dist(v, HOMEB), ok = dd < 3.4 * tol && a < 0.42 * tol && Math.abs(v.speed) < 1.6 * tol; g.material.opacity = 0; gl.position.set(HOMEB.x, 0.4, HOMEB.z); gl.material.opacity = 0.6 + 0.3 * Math.sin(t * 5);
@@ -161,12 +161,12 @@ function homeStage(k) {
       if (okT >= 1) tie(); return 'hold';
     },
     event(type, e) { if (type !== 'vehicle:collision' || !e || e.vid !== big || (mode !== 'sail' && mode !== 'park') || ht > 0 || t < 2 || (e.impulse || 0) < 1.6) return; ht = 1.6; hits++; T.say('bump', null, 14); k.dirty(); },
-    target: () => (!booted ? undefined : mode === 'sail' ? { ...WAY[n], radius: 9, label: n < 3 ? 'מסביב לפנס המפרץ' : 'בין הווילות' } : mode === 'park' ? { x: HOMEB.x, z: HOMEB.z, radius: 4, label: 'הרציף שלה' } : null),
+    target: () => (!booted ? undefined : mode === 'sail' ? { ...WAY[n], radius: n < 3 ? 20 : 9, label: n < 3 ? 'מסביב לפנס המפרץ' : 'בין הווילות' } : mode === 'park' ? { x: HOMEB.x, z: HOMEB.z, radius: 4, label: 'הרציף שלה' } : null),
     objective: () => (mode === 'sail' ? (n < 4 ? 'השט את היאכטה מסביב לפנס המפרץ' : 'השחל אותה בתעלה שבין הווילות') : mode === 'park' ? 'החנה אותה ליד הרציף, לאט' : mode === 'rise' ? 'האי, מלמעלה' : 'היאכטה בבית'),
     help: () => (mode === 'park' ? 'מגיעים לאט, מתיישרים עם הרציף ועוצרים עם S.' : 'יאכטה גדולה ממשיכה לזוז גם בלי גז. מאטים לפני הפנייה.'),
     save: () => keepFails(k, { n: mode === 'sail' ? n : WAY.length }),
     exit() { meter(null); if (mode === 'talk' || mode === 'rise' || mode === 'tie') { if (E.pos().vid) P.exit(true); } },
-    debug: () => ({ mode, n, hits, way: WAY[n] || HOMEB, home: HOMEB, okT, big }),
+    debug: () => ({ mode, easy: easy(k), n, hits, way: WAY[n] || HOMEB, home: HOMEB, okT, big }),
   };
 }
 export const STAGES = { m44_catch: seen(catchStage), m44_home: seen(homeStage) };
