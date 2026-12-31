@@ -127,7 +127,7 @@ if (!NODE_ONLY) {
     const { page, errors } = await open('?test&seed=3&tod=9');
     const has = await page.evaluate(() => { const g = window.__TC3D.api('render').scene().getObjectByName('airport-ground'); return !!(g && g.userData.ground); });
     ok('שירותי הקרקע נבנו (airport-ground בסצנה)', has);
-    const MIN = FAST ? 11 : 16;
+    const MIN = FAST ? 12 : 17; // r9-planes: דקה נוספת — הנחיתה הראשונה מאוחרת ב-50 שנ׳, והסבב שלה צריך להיגמר בתוך החלון
     const rec = await page.evaluate(async (min) => {
       const T = window.__TC3D, G = T.api('render').scene().getObjectByName('airport-ground').userData.ground;
       const out = { moves: [], viol: [], kinds: {}, marshal: 0, undockReady: [], maxVeh: 0, carts: 0, bagsOnBelt: 0, fids: { rows: 0, bad: [], st: {}, pairs: 0, pairBad: [] } };

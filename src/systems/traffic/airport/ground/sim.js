@@ -137,13 +137,27 @@ export function createGroundSim({ layout, rng, emit }) {
     const dx = x - p.nx, dz = z - p.nz, lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch;
     return Math.abs(lx) < S.H + m && lz > S.nz - m && lz < S.nz + S.L + m;
   }
+  // r9-planes: האם המטוס, עד סוף הדחיפה, עובר ממש ליד הכלי — לפי הגוף, הכנף והזנב האמיתיים ולא לפי המלבן הרחב.
+  // כלי שנסוג עד תחילת הדרך שלו ועומד בפינת המלבן, מחוץ לכל אלה: המטוס ממשיך ראשון. בלי זה שניהם מחכים זה לזה לנצח
+  const _w = {};
+  function sweeps(p, v) {
+    if (p.phase !== 'pushback' || !p.path) return true;
+    const S = shapeOf(p.type), end = p.path[p.path.length - 1].s, m = (VEH[v.kind] || VEH.tug).L * (v.scale || 1) / 2 + 1.5;
+    for (let k = p.s; ; k = Math.min(end, k + 1.5)) {
+      const q = sampleAt(p.path, k, _w), h = q.h + Math.PI, ch = Math.cos(h), sh = Math.sin(h), dx = v.x - (q.x + sh * p.info.mainZ), dz = v.z - (q.z - ch * p.info.mainZ);
+      const lx = Math.abs(dx * ch + dz * sh), lz = -dx * sh + dz * ch;
+      if (lx < S.R + m && lz > S.nz - m && lz < S.nz + S.L + m) return true;
+      if (lx < S.H + m) { const w = Math.min(lx, S.H); if (lz > S.LE(w) - m && lz < S.TE(w) + m) return true; }
+      if (lx < S.H * 0.45 + m && lz > S.nz + S.L * 0.78 && lz < S.nz + S.L + m) return true;
+      if (k >= end) return false;
+    }
+  }
   /** ops: האם הדרך של המטוס פנויה מכלים (לדחיפה ולכניסה לעמדה) — כלי בתוך המלבן שלו (חוץ מהגורר שלו) עוצר אותו */
   function clearFor(p) {
     for (const v of vehicles) {
       if (v.state === 'gone' || v.state === 'work' || v.state === 'hooked') continue;
       if (v.kind === 'push' && v.ta && v.ta.plane === p) continue;
-      // r9-planes: כלי שנסוג עד תחילת הדרך שלו ועומד מול קצה הכנף (המלבן רחב מהזנב) — המטוס ממשיך ראשון. בלי זה שניהם מחכים זה לזה לנצח
-      if (v.state === 'drive' && v.s < 0.5 && v.blocked > 20 && Math.abs((v.x - p.nx) * Math.cos(p.heading) + (v.z - p.nz) * Math.sin(p.heading)) > shapeOf(p.type).H * 0.7) continue;
+      if (v.state === 'drive' && v.s < 0.5 && v.blocked > 20 && !sweeps(p, v)) continue;
       if (inPlaneBox(p, v.x, v.z, 1.5)) return false;
     }
     return true;
