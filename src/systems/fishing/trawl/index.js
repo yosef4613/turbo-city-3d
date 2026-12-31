@@ -25,7 +25,7 @@ export async function createTrawl(ctx, core) {
   const B = { pose: { x: BERTH.x, z: BERTH.z, h: BERTH.heading, v: 0, y: SEA, pitch: 0, roll: 0 }, prev: {}, drawn: null, gateOpen: true, mode: 'moored', path: null, i: 0, vmax: 0, then: null, seq: null, thr: 0, rud: 0, trail: [] };
   const S = { ph: null, t: 0, cap: false, wp: null, schools: [], sc: null, rocks: [], out: 0, sink: 0, door: 0, wire: 0, want: 0, wq: 1, fill: 0, T: 0, head: 0, lat: 0, latV: 0, tw: 0, kg: 0, by: {}, hauls: 0, sort: null, slip: 0, bagK: null, pourT: -1, turn: 0, asking: null, said: {}, prompt: '', skip: 0, jokes: 0, crane: null, storm: false, hold: 0, trimmed: 0 };
   const deck = createCrew(ctx, B, book, voiced), ui = createUi(ctx), root = new THREE.Group(); root.name = 'trawl'; root.visible = false;
-  Object.assign(B.prev, B.pose); let ship = null, far = null, net = null, crane = null, gang = null, stand = null, gulls = [], wake = null, glow = null, fxs = null, ready = null, near = false, alpha0 = 0, slow = 0, solids = null, nightK = 0, sold = 0;
+  Object.assign(B.prev, B.pose); let ship = null, far = null, net = null, crane = null, gang = null, stand = null, gulls = [], wake = null, glow = null, fxs = null, ready = null, near = false, built = false, alpha0 = 0, slow = 0, solids = null, nightK = 0, sold = 0;
   call('render', 'add', root);
   const say = (k, min) => deck.say(k, min), once = (k, key = k) => { if (S.said[k]) return 0; S.said[k] = 1; return say(key); };
   const owned = () => !!call('economy', 'own', 'trawler'), storm = () => call('render', 'weather') === 'storm', night = () => !!call('render', 'isNight');
@@ -41,7 +41,7 @@ export async function createTrawl(ctx, core) {
       if (ctx.sync ?? ctx.test) { while (!(r = it.next()).done); } else await new Promise((ok) => { const go = (dl) => { do { if (!steps[0]()) { ok(); return false; } } while (performance.now() < dl); return true; }; if (ctx.defer) ctx.defer(go, { key: 'trawl-build', maxWaitMs: 200 }); else { while (steps[0]()); ok(); } });
       ship = r.value; await F.setup(ctx); net = createNet(F, ship, root); crane = buildCrane(); crane.group.position.set(NETPIER.crane.x, NETPIER.y, NETPIER.crane.z); crane.set(-2.5, NETPIER.y + 3);
       gang = mesh(gangGeo(1.95, 0.35), 'trawl-gang'); wake = makeWake(); glow = makeGlow(ship.lamps); fxs = F.createFx(); ship.group.add(glow); root.add(ship.group, crane.group, gang, wake, fxs.group);
-      const wasV = root.visible; root.visible = true; net.stock([['FS-SE-02', 34]]); net.hang.visible = true; net.pour(1, 1, 1, 0); net.floats.visible = net.strip.visible = true; for (const c of net.crates) c.c.visible = c.k.visible = true; try { await call('render', 'prepare', root); } catch (e) { ctx.warn('ספינת הדיג — הכנת השיידרים: ' + (e && e.message)); } net.drop(); net.floats.visible = net.strip.visible = false; root.visible = wasV; ship.group.visible = false;
+      const wasV = root.visible; root.visible = true; net.stock([['FS-SE-02', 34]]); net.hang.visible = true; net.pour(1, 1, 1, 0); net.floats.visible = net.strip.visible = true; for (const c of net.crates) c.c.visible = c.k.visible = true; try { await call('render', 'prepare', root); } catch (e) { ctx.warn('ספינת הדיג — הכנת השיידרים: ' + (e && e.message)); } net.drop(); net.floats.visible = net.strip.visible = false; root.visible = wasV; ship.group.visible = false; built = true; // עד כאן אף אחד לא נוגע: ship קיים לפני הרשת והמנוף
       return true;
     })().catch((e) => { ready = null; ctx.warn('ספינת הדיג לא נבנתה: ' + (e && (e.stack || e.message))); return false; });
     return ready;
@@ -87,7 +87,7 @@ export async function createTrawl(ctx, core) {
   let shipT = 0, others = []; function busyAhead() { if ((shipT -= 1 / 60) < 0) { shipT = 0.7; others = call('traffic', 'fleet') || []; } const p = B.pose; for (const o of others) { const ph = o.phases && o.phases[o.ph]; if (ph && (ph.kind === 'away' || ph.kind === 'dock')) continue; const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d < 26 + (o.L || 20) / 2 && dx * fx(p.h) + dz * fz(p.h) > 4) return true; } return false; }
 
   // ---------- שלבים ----------
-  const phase = (ph) => { S.ph = ph; S.t = 0; S.hold = 0; emit(ph); };
+  const phase = (ph) => { S.ph = ph; S.t = 0; S.skipped = 0; S.hold = 0; emit(ph); };
   const HANDS = { sail: 'helm', shoot: 'lever', doors: 'lever', wire: 'lever', haul: 'lever', net: 'lever', bag: 'rope', open: 'rope', sort: 'sort' };
   function hands() { const h = S.ph === 'tow' ? (S.cap ? null : 'helm') : S.ph === 'sail' && S.cap ? null : HANDS[S.ph] || null; deck.job(h); }
   function board() {
@@ -184,7 +184,7 @@ export async function createTrawl(ctx, core) {
       case 'sail': {
         const s = over(); if (S.t > 3 && S.jokes !== 1 && !queue.length && S.t < 4) talk(S.jokes === 9 ? ['night'] : (G.trips % 2 === 0 ? ['joke1', 'joke2', 'joke3'] : ctx.clock.tod < 8 ? ['dawn'] : [])); if (S.t > 24) once('birds');
         if (s) { once('over'); ui.say('F', 'להקה מתחתינו! להוריד את הרשת', s.k > 0.84 ? 'להקה צפופה במיוחד' : s.kind.name); if (!open && F_()) release(s); }
-        else if (S.cap) { ui.say(S.t > 3 ? 'F' : '', S.t > 3 ? 'לדלג עד הלהקה' : 'מפליגים אל הדגים', 'אפשר להסתובב על הסיפון ולהסתכל על הים'); if (S.t > 3 && !open && F_()) skipTo('school'); }
+        else if (S.cap) { const k = S.t > 3 && !S.skipped; ui.say(k ? 'F' : '', k ? 'לדלג עד הלהקה' : 'מפליגים אל הדגים', 'אפשר להסתובב על הסיפון ולהסתכל על הים'); if (k && !open && F_()) skipTo('school'); }
         else ui.say('W S', 'גז', 'A D — הגה · לנסוע אל הכתום שבמכ״ם, מתחת לשחפים'); break; }
       case 'shoot': dn = HOLD(); if (dn) { S.out = Math.min(1, S.out + dt / 8); S.turn -= dt * 2.6; S.snd = (S.snd || 0) - dt; if (S.snd <= 0) { S.snd = 0.45; sfx('ratchet', 0.3); } } if (S.out > 0.45) once('float1'); ui.say('F', dn ? 'הרשת יורדת למים' : 'להחזיק: לשחרר את הרשת מהתוף', '', { down: dn }); ui.gauge(null, 0, 0, S.out); if (S.out >= 1) { phase('doors'); say('doors'); } break;
       case 'doors': S.door = Math.min(1, S.door + dt / 3.4); S.sink = Math.min(1, S.sink + dt / 5); ui.gauge(null); ui.say('', 'לוחות הפתיחה יורדים למים', 'הם פותחים את הפה של הרשת'); if (S.door >= 1) { phase('wire'); S.wire = 6; S.go = false; } break;
@@ -197,7 +197,7 @@ export async function createTrawl(ctx, core) {
       case 'pour': S.pourT += dt; ui.say('', 'הדגים על הסיפון', ''); if (S.pourT > 4.6) { S.bagK = null; startSort(); } break;
       case 'sort': { sortStep(dt); const q = S.sort; if (q) { const it = q.L[Math.min(q.i, q.L.length - 1)]; ui.sort(true, q.res); ui.say('', it ? it.name : '', it && q.i === 0 ? 'דגים שלנו לארגז. מורנה, דג חרב וכל יצור אחר — בחזרה לים' : `${q.i + 1} מתוך ${q.L.length}`); } break; }
       case 'ask': ui.sort(false); ui.gauge(null); ui.say('F', 'לבחור: עוד הטלה, או חזרה לנמל', `במחסן ${Math.round(S.kg)} ק״ג`); if (S.t > 0.8 && !open && (F_() || !S.asked)) { S.asked = 1; ask('מה עושים?', [['עוד הטלה', () => again(), { note: 'יש עוד להקה בקרבת מקום', verb: 'להטיל שוב', art: { kind: 'boat' } }], ['חזרה לנמל', () => home(), { note: `למכור ${Math.round(S.kg)} ק״ג בשוק`, verb: 'הביתה', art: { kind: 'walk' } }]]); } break;
-      case 'home': { const d = Math.hypot(p.x - AP[0], p.z - AP[1]); if (S.t > 9 && !S.storm && !S.said.hj) { S.said.hj = 1; talk(['home_joke1', 'home_joke2']); } if (S.cap) { ui.say(S.t > 3 ? 'F' : '', S.t > 3 ? 'לדלג עד הנמל' : 'חוזרים הביתה', ''); if (S.t > 3 && !open && F_()) skipTo('home'); } else if (d < 42) { ui.say('F', 'להיקשר לרציף', 'צדוק מכניס אותה'); if (!open && F_()) { S.cap = true; go([AP], 3, dockNow); } } else { ui.say('W S', 'גז', 'A D — הגה · הנקודה הירוקה במכ״ם היא הנמל · C — הקברניט ינהג'); if (I.pressed('camera')) { I.consume('camera'); S.cap = true; deck.S.fixed = null; deck.setPost('capt'); auto(); } } break; }
+      case 'home': { const d = Math.hypot(p.x - AP[0], p.z - AP[1]); if (S.t > 9 && !S.storm && !S.said.hj) { S.said.hj = 1; talk(['home_joke1', 'home_joke2']); } if (S.cap) { const k = S.t > 3 && !S.skipped; ui.say(k ? 'F' : '', k ? 'לדלג עד הנמל' : 'חוזרים הביתה', ''); if (k && !open && F_()) skipTo('home'); } else if (d < 42) { ui.say('F', 'להיקשר לרציף', 'צדוק מכניס אותה'); if (!open && F_()) { S.cap = true; go([AP], 3, dockNow); } } else { ui.say('W S', 'גז', 'A D — הגה · הנקודה הירוקה במכ״ם היא הנמל · C — הקברניט ינהג'); if (I.pressed('camera')) { I.consume('camera'); S.cap = true; deck.S.fixed = null; deck.setPost('capt'); auto(); } } break; }
       case 'tie': ui.say('', 'נקשרים לרציף', ''); break;
       default:
     }
@@ -208,7 +208,7 @@ export async function createTrawl(ctx, core) {
   }
   function again() { phase('sail'); S.said = {}; S.jokes = 1; if (S.cap) { deck.setPost('capt'); toSchool(); } else { deck.setPost('sail'); deck.S.fixed = STAND.helm; B.mode = 'helm'; B.thr = 0.4; } net.crates3(0); }
   const later = []; const setLater = (t, fn) => later.push({ t, fn }); function laterStep(dt) { for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const f = later[i].fn; later.splice(i, 1); if (S.ph) f(); } }
-  function skipTo(where) { if (S.fade) return; call('ui', 'fade', true, 300); S.fade = { t: 0.45, fn: () => { const p = B.pose; if (where === 'home') { Object.assign(p, { x: 418, z: 1694, h: 1.4, v: 2 }); go([AP], 3, dockNow); } else { const s = S.sc, a = Math.PI * 1.5; Object.assign(p, { x: s.x + 34, z: s.z, h: a, v: 3 }); go([[s.x, s.z]], 4, () => { B.mode = 'slow'; }); } Object.assign(B.prev, p); B.trail.length = 0; deck.S.first = true; deck.S.last = null; deck.S.view.yaw = p.h; deck.S.off = 0; S.fade = { t: 0.3, fn: () => { call('ui', 'fade', false, 400); S.fade = null; } }; } }; }
+  function skipTo(where) { if (S.fade || S.skipped) return; S.skipped = 1; call('ui', 'fade', true, 300); S.fade = { t: 0.45, fn: () => { const p = B.pose; if (where === 'home') { Object.assign(p, { x: 418, z: 1694, h: 1.4, v: 2 }); go([AP], 3, dockNow); } else { const s = S.sc, a = Math.PI * 1.5; Object.assign(p, { x: s.x + 34, z: s.z, h: a, v: 3 }); go([[s.x, s.z]], 4, () => { B.mode = 'slow'; }); } Object.assign(B.prev, p); B.trail.length = 0; deck.S.first = true; deck.S.last = null; deck.S.view.yaw = p.h; deck.S.off = 0; S.fade = { t: 0.3, fn: () => { call('ui', 'fade', false, 400); S.fade = null; } }; } }; }
 
   // ---------- המנוף ----------
   function craneStep(dt) {
@@ -220,7 +220,7 @@ export async function createTrawl(ctx, core) {
   // ---------- שוק הדגים ----------
   const front = { x: NETMARKET.x + Math.sin(NETMARKET.heading) * 1.7, z: NETMARKET.z + Math.cos(NETMARKET.heading) * 1.7 };
   call('ui', 'addPlace', { id: 'trawl_market', name: 'למכור את שלל הרשת', sub: 'שוק הדגים של הנמל', x: front.x, z: front.z, r: NETMARKET.r, when: () => !!G.cargo && !S.ph, open: () => { sell(); return false; } });
-  call('ui', 'addPlace', { id: 'trawl_board', name: 'ספינת הדיג "אורות הים"', sub: 'עולים בכבש שבצד המזח, ומפליגים לדוג ברשת', x: NETPIER.x, z: BERTH.z + 0.5, r: 3.4, when: () => !S.ph && !G.cargo, open: () => { if (!deck.S.on && ship) board(); return false; } });
+  call('ui', 'addPlace', { id: 'trawl_board', name: 'ספינת הדיג "אורות הים"', sub: 'עולים בכבש שבצד המזח, ומפליגים לדוג ברשת', x: NETPIER.x, z: BERTH.z + 0.5, r: 3.4, when: () => !S.ph && !G.cargo, open: () => { if (!deck.S.on && built) board(); return false; } });
   const pay = (kg) => { const P = D.pay, a = Math.min(kg, P.over), b = Math.max(0, kg - P.over); return Math.round((a * P.kg + b * P.kg * 0.5) * (owned() ? P.owner : 1)); };
   function sell() {
     const c = G.cargo; if (!c) return; G.cargo = null; const sum = pay(c.kg), e = core.engine(); call('economy', 'add', sum, 'fishing:שלל הרשת'); ui.card({ title: 'שלל הרשת', rows: Object.entries(c.by).sort((a, b) => b[1] - a[1]).map(([id, kg]) => [e.species(id).name, Math.round(kg) + ' ק״ג']), sum: [owned() ? 'כל השלל שלך' : 'החלק שלך', '₪' + ui.num(sum)], note: owned() ? '' : `הפלגה ${G.trips}. ${G.trips < D.ownAfter ? `אחרי ${D.ownAfter} אפשר לקנות את הספינה` : 'הספינה למכירה, בנכסים שבטלפון'}` }, 10);
@@ -230,7 +230,7 @@ export async function createTrawl(ctx, core) {
 
   // ---------- נוכחות ----------
   function presence() {
-    const p = ctx.api('player').position(), d = Math.hypot(p.x - BERTH.x, p.z - BERTH.z - 20); if (d < TRAWL.load) build(); const show = !!ship && (d < TRAWL.load + 60 || !!S.ph); root.visible = show; if (!show) { if (near) { near = false; deck.crewOff(); solid(false); dropStand(); } return; }
+    const p = ctx.api('player').position(), d = Math.hypot(p.x - BERTH.x, p.z - BERTH.z - 20); if (d < TRAWL.load) build(); const show = built && (d < TRAWL.load + 60 || !!S.ph); root.visible = show; if (!show) { if (near) { near = false; deck.crewOff(); solid(false); dropStand(); } return; }
     const n = !!S.ph || d < TRAWL.near; if (n !== near) { near = n; if (n) { deck.crewOn(); if (!S.ph) solid(true); makeStand(); } else { deck.crewOff(); solid(false); dropStand(); } } if (!far) { far = buildFar(); root.add(far.group); } far.group.visible = !n; ship.group.visible = n; crane.group.visible = d < 260; gang.visible = d < 140 && B.mode === 'moored';
   }
   function makeStand() { if (stand) return; const y = call('world', 'heightAt', NETMARKET.x, NETMARKET.z) || 1.8, h = NETMARKET.heading; try { stand = buildStand({ x: NETMARKET.x, y, z: NETMARKET.z, h }, { id: 'net_market', kind: 'market', name: 'שוק הדגים של הנמל', sub: 'קונים ישר מהספינות', look: { coat: '#2c7a9c', shirt: '#f3efe2' } }); call('render', 'add', stand.group); if (stand.men) call('render', 'add', stand.men.group); } catch (e) { ctx.warn('שוק הנמל: ' + (e && e.message)); } }
@@ -243,7 +243,7 @@ export async function createTrawl(ctx, core) {
   // ---------- הציור ----------
   const draw = { x: 0, z: 0, h: 0, y: 0, pitch: 0, roll: 0, v: 0 };
   function frame(alpha, real) {
-    if (!ship || !root.visible) return; const a = cl(alpha ?? 1), p = B.pose, q = B.prev, t = ctx.clock.t; for (const k of ['x', 'z', 'y', 'pitch', 'roll', 'v']) draw[k] = lerp(q[k], p[k], a); draw.h = q.h + wrap(p.h - q.h) * a; B.drawn = draw;
+    if (!built || !root.visible) return; const a = cl(alpha ?? 1), p = B.pose, q = B.prev, t = ctx.clock.t; for (const k of ['x', 'z', 'y', 'pitch', 'roll', 'v']) draw[k] = lerp(q[k], p[k], a); draw.h = q.h + wrap(p.h - q.h) * a; B.drawn = draw;
     for (const o of [ship.group, far && far.group]) if (o) { o.position.set(draw.x, draw.y, draw.z); o.rotation.set(draw.pitch, -draw.h, -draw.roll, 'YXZ'); } ship.group.updateMatrixWorld(true); if (gang.visible) { gang.position.set(draw.x + 3.38, draw.y + DECK + 0.06, BERTH.z + 0.5); const dx = NETPIER.x - NETPIER.hw - 0.02 - gang.position.x + 0.2, dy = NETPIER.y + 0.05 - gang.position.y; gang.rotation.set(0, 0, Math.atan2(dy - 0.35, dx) * 1); gang.scale.x = dx / 1.95; }
     if (near) {
       const P = ship.parts; P.radar.rotation.y = -t * 1.5; P.winch.rotation.x = S.turnW || 0; P.wheel.rotation.z = -B.rud * 2.2; P.gate.visible = !B.gateOpen;
@@ -263,12 +263,12 @@ export async function createTrawl(ctx, core) {
   const api = {
     S, G, B, D, deck, ui,
     debug: ctx.test ? { cast, release: (q) => release(q), startTow: () => startTow(), startHaul: () => startHaul(), bagUp: () => bagUp(), info: () => ({ gulls: gulls.length, floats: net.floats.visible }) } : null,
-    ready: () => !!ship, build, trips: () => G.trips, cargo: () => (G.cargo ? { ...G.cargo } : null), aboard: () => !!S.ph, state: () => ({ ph: S.ph, mode: B.mode, kg: Math.round(S.kg), fill: S.fill, T: S.T, out: S.out, wire: S.wire, trips: G.trips, cargo: G.cargo ? Math.round(G.cargo.kg) : 0, cap: S.cap, x: B.pose.x, z: B.pose.z, h: B.pose.h, v: B.pose.v, lx: deck.S.x, lz: deck.S.z, sort: S.sort ? { i: S.sort.i, back: !!(S.sort.L[S.sort.i] || {}).back, u: S.sort.u, to: S.sort.to } : null, asking: S.asking ? S.asking.opts.map((q) => q[0]) : null, off: S.off, sc: S.sc ? { x: S.sc.x, z: S.sc.z, depth: S.sc.depth } : null, text: ui.text() }),
+    ready: () => built, build, trips: () => G.trips, cargo: () => (G.cargo ? { ...G.cargo } : null), aboard: () => !!S.ph, state: () => ({ ph: S.ph, mode: B.mode, kg: Math.round(S.kg), fill: S.fill, T: S.T, out: S.out, wire: S.wire, trips: G.trips, cargo: G.cargo ? Math.round(G.cargo.kg) : 0, cap: S.cap, x: B.pose.x, z: B.pose.z, h: B.pose.h, v: B.pose.v, lx: deck.S.x, lz: deck.S.z, sort: S.sort ? { i: S.sort.i, back: !!(S.sort.L[S.sort.i] || {}).back, u: S.sort.u, to: S.sort.to } : null, asking: S.asking ? S.asking.opts.map((q) => q[0]) : null, off: S.off, sc: S.sc ? { x: S.sc.x, z: S.sc.z, depth: S.sc.depth } : null, text: ui.text() }),
     // שורת המקשים הקבועה (ui/help)
     keys: () => { if (!S.ph || S.ph === 'off') return null; const w = [['W A S D', 'ללכת על הסיפון'], ['Shift', 'לרוץ']]; if (deck.S.helm || deck.S.fixed === STAND.helm) return [['W S', S.ph === 'tow' ? 'מהירות הגרירה' : 'גז'], ['A D', 'הגה'], ['עכבר', 'להסתכל מסביב']]; if (S.ph === 'sort') return [['←', 'לארגז'], ['→', 'לים']]; if (S.ph === 'tow') return [['W S', 'מהירות הגרירה']]; return deck.S.fixed ? [['F', 'כננת ורשת']] : w; },
-    boardNow: () => { if (!S.ph && ship) board(); return !!S.ph; }, sellNow: sell, pay,
+    boardNow: () => { if (!S.ph && built) board(); return !!S.ph; }, sellNow: sell, pay,
     update(dt) {
-      if ((slow -= dt) <= 0) { slow = 0.4; presence(); } if (!ship) return; lights(dt); ui.tick(dt); if (!S.ph) { if (!ui.cardOn()) ui.show(false); if (near) { sail(dt); deck.crewStep(dt); if (B.mode === 'moored' && deck.wants(dt) && !call('ui', 'isOpen')) board(); } craneStep(dt); return; }
+      if ((slow -= dt) <= 0) { slow = 0.4; presence(); } if (!built) return; lights(dt); ui.tick(dt); if (!S.ph) { if (!ui.cardOn()) ui.show(false); if (near) { sail(dt); deck.crewStep(dt); if (B.mode === 'moored' && deck.wants(dt) && !call('ui', 'isOpen')) board(); } craneStep(dt); return; }
       if (S.fade && (S.fade.t -= dt) <= 0) S.fade.fn(); sail(dt); deck.crewStep(dt); aboard(dt); laterStep(dt); craneStep(dt);
     },
     frame, save: () => { const c = G.cargo || (S.kg > 0 ? { kg: 0, by: {} } : null); return { v: 1, trips: G.trips + (S.kg > 0 ? 1 : 0), best: Math.round(G.best), total: Math.round(G.total), met: G.met, cargo: c ? { kg: Math.round(c.kg + S.kg), by: Object.fromEntries([...new Set([...Object.keys(c.by), ...Object.keys(S.by)])].map((k) => [k, Math.round((c.by[k] || 0) + (S.by[k] || 0))])) } : null }; },
