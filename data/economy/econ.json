@@ -640,6 +640,15 @@
     "desc": "גדול ויציב, גם בגשם"
    },
    {
+    "id": "camper",
+    "q": "VH-MV-05",
+    "name": "קמפר חשמלי",
+    "price": 6100,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שני צבעים, גג נפתח וסוכך לטיול"
+   },
+   {
     "id": "offpickup",
     "q": "VH-PK-04",
     "name": "טנדר שטח",
@@ -2144,6 +2153,15 @@
     "kind": "vehicle",
     "name": "רכב שטח",
     "price": 5800,
+    "min": 88,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:camper",
+    "kind": "vehicle",
+    "name": "קמפר חשמלי",
+    "price": 6100,
     "min": 88,
     "chapter": 3,
     "path": false
