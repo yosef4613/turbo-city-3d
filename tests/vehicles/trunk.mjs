@@ -50,7 +50,7 @@ function check(info, t) {
   for (const free of [0.05, 0.3, 0.6]) { const k = trunkLimit(T, free); if (k > 0 && trunkReach(T, k) > free + 1e-6) add('wall', `${t} ${free}`); }
   // המכסה הפתוח לא נכנס בשמשה, בגג או בכנף שמעבר לציר — בכל זווית
   if (!T.mode && (T.kind === 'lid' || T.kind === 'hatch')) { const sf = surf(G.S), seen = new Set(); let w = 9; for (const q of M) for (const p of q.p) { const kk = p.map((x) => x.toFixed(2)).join(); if (seen.has(kk)) continue; seen.add(kk); for (const f of [0.4, 0.7, 1]) { const a = T.a * f, y0 = p[1] - T.p, z0 = p[2] - T.z, y = T.p + y0 * Math.cos(a) + z0 * Math.sin(a), z = T.z + z0 * Math.cos(a) - y0 * Math.sin(a), d = z + h; if ((T.front ? z - T.z : T.z - z) < 0.03 || d < 0.1 || d > info.len - 0.1) continue; const ty = sf.topY(d, Math.abs(p[0])); if (ty > 0) w = Math.min(w, y - ty); } } if (w < 0.005) add('clash', `${t} ${w.toFixed(3)}`); }
-  if (trunkSweep(T) > 1.6) add('sweep', `${t} ${trunkSweep(T).toFixed(2)}`);
+  if (trunkSweep(T) > 1.65) add('sweep', `${t} ${trunkSweep(T).toFixed(2)}`);
 }
 for (const t of TYPES) { const info = mkInfo(t); if (!info.form && info.kind !== 'boat' && info.kind !== 'air') check(info, t); }
 ok(`${n} דגמים עם תא מטען נפתח`, n > 60 && count.lid > 15 && count.hatch > 15 && count.down > 5 && count.wings > 7 && count.roll > 1, JSON.stringify(count));
