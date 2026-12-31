@@ -704,6 +704,12 @@ export default function createPlayer() {
     canStand: (x, z) => !rescue.badSpot(x, z) && !env.water(x, z),
     roadSpot: (x, z) => rescue.roadSpot(x, z, true),
     exit: () => exit(),
+    // (m44) מסירה לסירה בלב ים: בלי יבשה, בלי דלת. מי שקרא מצייר את הקפיצה (puppet) וקורא לזה כשיוסף ליד ההגה החדש
+    hop(id) {
+      const to = id && V().get(id), old = vid; if (!to || !isBoat(to) || state !== 'drive' || old === id) return old === id;
+      V().setDriver(old, 'none'); setDoor(V(), old, 0); state = 'foot'; vid = null; geo = null; approach = null; pendingExit = false; foot.x = to.x; foot.z = to.z; savePrev(foot);
+      ctx.emit('player:exit-vehicle', { vid: old }); return enter(id, true);
+    },
     // הסירה קרובה מספיק ליבשה או למזח כדי לרדת ממנה (E). מתעדכן פעם ב-0.25 שנ'
     canLand() { const v = vid && V().get(vid); if (!v || !isBoat(v)) return true; if (!(Math.abs(simT - landT) < 0.25)) { landT = simT; landOk = !!landNear(v); } return landOk; },
     teleport,

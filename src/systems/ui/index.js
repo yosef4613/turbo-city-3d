@@ -630,7 +630,7 @@ export default function create() {
   async function loadLineKinds() {
     // איזו שורה היא שיחת טלפון / שידור / הודעה — מתוך קובצי הסיפור (kind של הקבוצה, או do של הפעולה)
     const files = ['story/side.json'];
-    for (const c of st.chapters) if (c.file) files.push(String(c.file).replace(/^data\//, ''));
+    for (const c of st.chapters) for (const f of [c.file, ...(c.files || [])]) if (f) files.push(String(f).replace(/^data\//, ''));
     if (st.chapters.length === 0) for (let i = 1; i <= 6; i++) files.push(`story/missions_ch${i}.json`);
     const walk = (o, kind) => {
       if (!o || typeof o !== 'object') return;

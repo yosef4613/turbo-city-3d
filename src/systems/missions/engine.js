@@ -815,10 +815,22 @@ export function createEngine(ctx, story, acts) {
     if (!d.seq || !n || growthStage() >= n || d.steps.some((x) => x.type === 'grow')) return;
     try { const G = ctx.status('growth') ? ctx.api('growth') : null; if (G && typeof G.grant === 'function') G.grant(n); } catch (err) { ctx.warn('growth.grant:', err && err.message); }
   }
+  // פרק 9 (start.group): עד שלוש משימות של הקבוצה פתוחות יחד, והשחקן בוחר (missions/map9.js → pickStory). מי שהתחילו והופסקה — ראשונה
+  const GROUP_OPEN = 3;
+  function groupOpen(g) {
+    const l = order.filter((id) => { const d = defs.get(id); return d.start.group === g && !done.has(id) && (d.start.after || []).every((a) => done.has(a)); });
+    return l.sort((a, b) => (resume[b] != null) - (resume[a] != null)).slice(0, GROUP_OPEN);
+  }
+  function pickStory(id) {
+    const d = defs.get(id); if (!d || !d.start.group || !groupOpen(d.start.group).includes(id)) return false;
+    if (flags[d.start.group + '_pick'] !== id) { setFlag(d.start.group + '_pick', id); if (!M) refreshAvailability(); }
+    return true;
+  }
   function nextStory() {
     for (const id of order) {
       if (done.has(id)) continue;
       const d = defs.get(id);
+      if (d.start.group) { const l = groupOpen(d.start.group), p = flags[d.start.group + '_pick']; if (!l.length) continue; return l.includes(p) ? p : l[0]; }
       // שמירה ישנה: מי שכבר עבר את הנקודה (משימת סיפור מאוחרת יותר הושלמה) לא נחסם — המוסך והבית מוצעים לו בצד
       if (d.seq && passed(id)) continue;
       return (d.start.after || []).every((a) => done.has(a)) ? id : null;
@@ -842,6 +854,8 @@ export function createEngine(ctx, story, acts) {
         storyAvail = storyAvail.filter((x) => x.id !== sid);
         // CH1-08: המשך משימה שנשמרה באמצע — G מכל מקום (לא לנסוע חזרה לנקודת ההתחלה)
         storyAvail.push({ id: sid, at: d.start.at && resume[sid] == null ? place(d.start.at, 'road') : null, def: d, kind: 'story', resume: resume[sid] != null });
+        // שאר הציורים הפתוחים: מסומנים במפה, ומתחילים גם מהם
+        if (d.start.group) for (const id of groupOpen(d.start.group)) if (id !== sid) { const q = defs.get(id); if (q.start.at) storyAvail.push({ id, at: place(q.start.at, 'road'), def: q, kind: 'story', extra: true, resume: resume[id] != null }); }
       }
     }
     offers = []; // לפני הספירה — אחרת ההצעות של הפעם הקודמת ממלאות את המכסה
@@ -1325,7 +1339,7 @@ export function createEngine(ctx, story, acts) {
   }
 
   // נשארו בסירה מהמשימה הקודמת (m19, m20), והיעד ביבשה: קודם יורדים למזח
-  const SEA = new Set(['m19', 'm20', 'm23', 'm24', 'm34', 'm40']);
+  const SEA = new Set(['m19', 'm20', 'm23', 'm24', 'm34', 'm40', 'm44']);
   function ashore(s, req) {
     const p = pos || readPos(), v = p.vid && vehicle(p.vid);
     if (!v || !isBoatType(v.type) || SEA.has(M.id) || /^grow$|_film$/.test(s.type) /* סרטון — רואים אותו מכל מקום */ || (M.def.kind !== 'story' && M.def.kind !== 'growth' && M.def.kind !== 'home')) return null;
@@ -1632,7 +1646,7 @@ export function createEngine(ctx, story, acts) {
     refreshAvailability();
   }
   const BUST_NEAR = new Set(['drive_to', 'deliver', 'collect']); // שלבי נסיעה — לא שיחה במקום / המתנה במקום
-  const REASONS = { wrecked: 'הרכב הושבת', strikes: 'שלוש טעויות', vehicle: 'הכלי אבד', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', exam: 'הציון נמוך מ-70', crash: 'התנגשות חזקה', left: 'הנוסע לא חיכה', score: 'לא הגעת לניקוד', fail: 'המשימה נכשלה' };
+  const REASONS = { wrecked: 'הרכב הושבת', strikes: 'שלוש טעויות', vehicle: 'הכלי אבד', race: 'לא הגעת ראשון', time: 'נגמר הזמן', damage: 'המטען נפגע', lost: 'איבדת אותו', rocks: 'היאכטה הגיעה לסלעים', scared: 'העדר נבהל', slip: 'הכבל החליק', shy: 'הסוס התרחק', spotted: 'הבחינו בך', slow: 'לא מספיק מהר', busted: 'נתפסת', abort: 'המשימה הופסקה', exam: 'הציון נמוך מ-70', crash: 'התנגשות חזקה', left: 'הנוסע לא חיכה', score: 'לא הגעת לניקוד', fail: 'המשימה נכשלה' };
   const reasonOf = (reason, def) => (reason === 'left' && def && def.kind === 'license' ? 'יצאת מרכב המבחן' : REASONS[reason]); // 'left' — גם נוסע שהלך (מונית) וגם מי שיצא מרכב המבחן
 
   function abort(silent) {
@@ -2184,6 +2198,7 @@ export function createEngine(ctx, story, acts) {
     noSleep: () => (M && defs.has(M.id) && /^(evening|night|midnight)$/.test(M.def.start.time || '') ? `קודם מסיימים את "${M.def.title}" — זה קורה עוד הלילה` : null),
     progress: () => ({ chapter, done: [...done], flags: { ...flags } }),
     flag: (name) => flags[name],
+    groupOpen, pickStory, // פרק 9: הציורים הפתוחים, ובחירה באחד
     setFlag,
     jobs: () => side.jobs(),
     // מה המשימה הבאה בסיפור: {id, title, state: 'ready'|'soon'|'money', call, x, z, place, text} | null

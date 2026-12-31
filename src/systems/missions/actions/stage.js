@@ -9,6 +9,13 @@
 import { HOOKS as ROAD } from './ch1_road.js';
 import { HOOKS as FISH } from './ch3_fish_links.js'; // הארגז והדגים לאי (m23) — גם כשהבמה מחזיקה את השלב
 let MOD = null, loading = null;
+// פרק 9 (st9_*.js): קובץ בנייה משלו, נטען רק למשימה שלו
+let MOD9 = null, loading9 = null;
+export const isCh9 = (id) => /^m(4[3-9]|5[0-6])(\.|$|_)/.test(String(id || ''));
+export function loadStages9() {
+  if (!loading9) loading9 = Promise.all([loadStages(), import('./ch9.js')]).then(([, m]) => { MOD9 = m; return m; }).catch((e) => { console.warn('הבמות של פרק 9:', e && e.message); loading9 = null; return null; });
+  return loading9;
+}
 export function loadStages() {
   if (!loading) loading = import('./ch56.js').then((m) => { MOD = m; return m; }).catch(() => { loading = null; return null; });
   return loading;
@@ -25,8 +32,9 @@ function guard(st, what, fn) {
   }
 }
 function open(M, s, st, E) {
-  if (!MOD || st.stg || st.stgOff) return;
-  const make = MOD.STAGES[s.stage];
+  const n9 = isCh9(s.stage);
+  if (!MOD || (n9 && !MOD9) || st.stg || st.stgOff) return;
+  const make = (n9 ? MOD9 : MOD).STAGES[s.stage];
   if (!make) { st.stgOff = true; return; }
   const k = MOD.createKit(M, s, st, E);
   st.stg = { k };
@@ -40,7 +48,7 @@ export function withStage(H) {
     ...H,
     enter(M, s, st, E) {
       if (H.enter) H.enter(M, s, st, E);
-      if (s.stage) { if (!MOD) loadStages(); open(M, s, st, E); }
+      if (s.stage) { if (!MOD) loadStages(); if (!MOD9 && isCh9(s.stage)) loadStages9(); open(M, s, st, E); }
     },
     tick(M, s, st, E, dt) {
       if (s.stage && !st.stg && !st.stgOff) { open(M, s, st, E); if (!st.stg && (s.type === 'scene' || s.type === 'show') && (st.stgWait = (st.stgWait || 0) + (dt || 0)) < 12) return null; }
