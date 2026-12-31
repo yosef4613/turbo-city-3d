@@ -10,8 +10,8 @@ const [mode, ...a] = process.argv.slice(2);
 const arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 // [x, z, heading]: ברגל, במקום שרואים ממנו את מה שבודקים. home — הדלת של הבית הנוכחי
 const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], dealer: [1572.7, 2380.1, 2.686], farm: [1880.2, 93, 3.07], farmyard: [1882.9, 133.5, 3.07], funroad: [905, 1486, -1.57], funpark: [868, 1478, -0.6], palm: null, mall: [2260.1, 1142.8, 3.083], home: null, hills: null };
-const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5] }; // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
-const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', hospital: 'hospital', garage: 'garage_turbo', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
+const FARM = { pens: [1908.9, 263.3, 3.07], field: [1835, 207, 1.5], ride: [1835, 207, 1.5], garage: [1413, 2174, 2.9], gbranch: [2680, 1385, -1.957], gyard: [1655, 2974, -2.467] }; // garage/gbranch/gyard: מוסך טורבו, הסניף ליד בית החולים והמתחם הגדול — עם ‎--stage 5 (r8-rooms) // (r8-herd) בין המכלאות, בשדה, ורכיבה על סוס בשדה (בבנייה בלי סוס — אופניים). רק עם ‎--only
+const POI = { port: 'port_containers', gate: 'port_gate', bridge: 'river_bridge_suspension', islebridge: 'island_bridge', promenade: 'promenade', marina: 'marina', hospital: 'hospital', airport: 'airport_terminal', sky: 'city_square' }; // על הכביש הקרוב (רק עם ‎--only)
 if (mode === 'run') {
   const { chromium } = await import('playwright'); const { serve } = await import('../../tools/serve.mjs');
   const [dist, label, q, out] = a, server = await serve(dist, 0), only = arg('--only', Object.keys(SPOTS).join(',')).split(',');
@@ -30,6 +30,7 @@ if (mode === 'run') {
   await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 300000 });
   const rec = { label, q, load: (Date.now() - t0) / 1000, spots: {} };
   rec.initMs = await page.evaluate(() => { const l = window.__TC3D.loadTimes(); return l && { ...l.sys }; });
+  if (arg('--stage')) await page.evaluate(async (n) => { const T = window.__TC3D; for (let i = 0; i < 40; i++) { T.stepOnly(10); await new Promise((r) => setTimeout(r, 25)); } T.api('growth').setStage(n); T.stepOnly(30); }, +arg('--stage'));
   for (const id of only) rec.spots[id] = await page.evaluate(async ({ id, at, poi, DRAW }) => {
     const T = window.__TC3D, A = (s) => T.api(s), R = A('render'), ren = R.renderer(), gl = ren.getContext(), W = A('world'), P = A('player');
     if (id === 'home') { const d = A('home').info().door; at = [d.x, d.z, d.heading ?? 0]; }
