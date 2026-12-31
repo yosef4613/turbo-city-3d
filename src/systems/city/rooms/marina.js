@@ -27,7 +27,7 @@ function chart(g, w, h, wreck) {
   g.restore();
   // שושנת רוחות
   const cx = w * 0.88, cy = h * 0.16, R = h * 0.09;
-  g.fillStyle = '#7a5a2a'; for (let i = 0; i < 4; i++) { g.save(); g.translate(cx, cy); g.rotate((i * Math.PI) / 2); g.beginPath(); g.moveTo(0, -R); g.lineTo(R * 0.18, 0); g.lineTo(-R * 0.18, 0); g.fill(); g.restore(); }
+  g.fillStyle = '#7a5a2a'; for (let i = 0; i < 8; i++) { g.save(); g.translate(cx, cy); g.rotate((i * Math.PI) / 4); g.beginPath(); g.moveTo(0, -R); g.lineTo(R * 0.18, 0); g.lineTo(-R * 0.18, 0); g.fill(); g.restore(); }
   rtl(g, h * 0.045, '#7a5a2a', 900); g.fillText('צ', cx, cy - R * 1.3);
   g.strokeStyle = '#6b4a2a'; g.lineWidth = h * 0.02; g.strokeRect(h * 0.012, h * 0.012, w - h * 0.024, h - h * 0.024);
 }

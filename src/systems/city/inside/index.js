@@ -261,7 +261,7 @@ export function createInside({ env, ctx, shops }) {
   // העסק שבבניין הזה (הכלכלה קובעת איזה בניין), ובכל סניף אחר — העסק של אותו מותג: גם שם עומד הלוח, קונים ומנהלים (בקשת הבעלים, 30.12)
   function bizOf(d) { const L = call('economy', 'businesses') || []; return (d.bid != null && L.find((b) => b.building === d.bid)) || (d.biz && L.find((b) => b.id === d.biz)) || L.find((b) => b.group === 'biz' && b.brand === d.brand) || null; }
   const absH = () => (Number.isFinite(ctx.clock && ctx.clock.day) ? ctx.clock.day : 0) * 24 + tod();
-  const d0 = (b) => (T.d.bid != null ? T.d.bid : b.building); // החנות שנכנסים אליה בלי דלת (בדיקות) — הסניף הראשי
+  const d0 = (b) => (b.building == null ? b.id : T.d.bid != null ? T.d.bid : b.building); // החנות שנכנסים אליה בלי דלת (בדיקות) — הסניף הראשי. לחנות החווה אין בניין, והסניף היחיד שלה הוא המזהה (כמו holdings.js · home)
   function ownRefresh(first = false) {
     const b = bizOf(T.d), S0 = T.set; T.biz = b; const mine = T.mine = !!(b && call('economy', 'own', b.id, d0(b))); T.flag.on = mine; if (T.flag.on) for (const p of T.crowd.people) if (p.role === 'seller' && !p.spot) p.late = false; // העובד של הבעלים מתחיל מיד
     if (!b || !S0.places) { S0.show(null); T.crates = 0; return; }

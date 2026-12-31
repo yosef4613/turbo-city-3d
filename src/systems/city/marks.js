@@ -55,11 +55,11 @@ function mark(g, m, col) {
     B(); g.moveTo(-7, -9); g.lineTo(7, -9); g.quadraticCurveTo(6.5, 1, 1.2, 2.5); g.lineTo(1.2, 6.5); g.lineTo(5.5, 9); g.lineTo(-5.5, 9); g.lineTo(-1.2, 6.5); g.lineTo(-1.2, 2.5); g.quadraticCurveTo(-6.5, 1, -7, -9); g.fill();
   } else if (m === 'taxi') {
     B(); g.moveTo(-10, 5); g.lineTo(-10, 0); g.lineTo(-6, -1); g.lineTo(-3.5, -6); g.lineTo(4.5, -6); g.lineTo(7, -1); g.lineTo(10, 0); g.lineTo(10, 5); g.closePath(); g.fill(); B(); g.rect(-2.5, -9.5, 6, 2.6); g.fill(); B(); g.arc(-5.5, 6, 2.6, 0, 2 * PI); g.arc(5.8, 6, 2.6, 0, 2 * PI); g.fill();
-  } else if (m === 'hat') { // מגבעת: שוליים רחבים, כתר עם קפל, סרט בצבע הרקע, וניצוץ
+  } else if (m === 'hat') { // מגבעת: שוליים רחבים, כתר עם קפל, סרט בצבע הרקע, ונקודת אור
     B(); g.ellipse(0, 5.2, 11.2, 3.1, 0, 0, 2 * PI); g.fill();
     B(); g.moveTo(-6.8, 4.6); g.lineTo(-5.8, -6.2); g.quadraticCurveTo(-3.4, -9.4, 0, -6.8); g.quadraticCurveTo(3.4, -9.4, 5.8, -6.2); g.lineTo(6.8, 4.6); g.closePath(); g.fill();
     g.fillStyle = '#3d2347'; B(); g.moveTo(-6.7, 3.4); g.quadraticCurveTo(0, 6, 6.7, 3.4); g.lineTo(6.4, 0.6); g.quadraticCurveTo(0, 3, -6.4, 0.6); g.closePath(); g.fill();
-    g.fillStyle = col; B(); g.moveTo(9, -10); g.lineTo(9.8, -7.8); g.lineTo(12, -7); g.lineTo(9.8, -6.2); g.lineTo(9, -4); g.lineTo(8.2, -6.2); g.lineTo(6, -7); g.lineTo(8.2, -7.8); g.closePath(); g.fill();
+    g.fillStyle = col; B(); g.arc(9, -7, 1.5, 0, 2 * PI); g.fill();
   } else if (m === 'case') { // מזוודה בתנועה: גוף, ידית, צלעות, גלגלים ושני קווי דרך
     rr(g, -4.5, -5.5, 14, 13.5, 2.4); g.fill(); g.lineWidth = 1.8; B(); g.moveTo(-0.6, -5.5); g.lineTo(-0.6, -9.6); g.lineTo(5.6, -9.6); g.lineTo(5.6, -5.5); g.stroke();
     B(); g.arc(-1.6, 9.4, 1.5, 0, 2 * PI); g.arc(6.6, 9.4, 1.5, 0, 2 * PI); g.fill();
