@@ -6,8 +6,8 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { MORE } from '../src/systems/city/shops_more.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), D = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-// חנויות שמשימה או סיפור צד מזכירים במקום הזה: המאפייה של גצל, הקפה של דוד, זלמן מהדואר, התאומים, קפה נהגים; ולובי של מגדל ששמו על הקיר
-const STORY = new Set([538, 1717, 2677, 255, 226, 342, 1343, 1327, 1317]);
+// חנויות שמשימה או סיפור צד מזכירים במקום הזה: המאפייה של גצל, הקפה של דוד, זלמן מהדואר, התאומים, קפה נהגים; לובי של מגדל ששמו על הקיר; ואכסניית ההר וחנות התוצרת (הלוגו הישן נשאר ברחוב)
+const STORY = new Set([538, 1717, 2677, 255, 226, 342, 1343, 1327, 1317, 1588, 2209, 2359]);
 // ---- היעד: כמה סניפים לכל מותג ----
 const N = {
   corner: 9, cafe: 9, table: 7, market: 7, vine: 8, haircut: 8, icecream: 6, books: 5, flowers: 6, sole: 5, antenna: 6, bay: 8, shibolet: 7, post: 7, tools: 5, eyes: 5, dept: 4, cellar: 4, bakery: 8, coastcafe: 5, fishing: 4, bags: 5, coastfishing: 4, hats: 5, homeware: 5,
