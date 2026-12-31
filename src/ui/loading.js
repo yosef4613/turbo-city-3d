@@ -10,6 +10,7 @@ export function createLoading(root) {
   let logo = null;
   let tips = null;
   let finished = false;
+  let goal = 0; // לאן הפס בדרך
   // כרטיסי הטיפים של המשחק הקודם (src/ui/tips.js — איורים בקוד, מתחלפים כל 5 שנ'), מתחת לפס ההתקדמות
   if (root && msg) {
     import('./tips.js').then((T) => {
@@ -29,8 +30,16 @@ export function createLoading(root) {
     logo.ready.then((ok) => { if (finished) return; if (ok) { box.style.cssText = css; title.style.display = 'none'; } else box.remove(); });
   }
   return {
-    set(p, text) {
-      if (bar) bar.style.transform = `scaleX(${Math.round(Math.max(0, Math.min(1, p)) * 100) / 100})`;
+    // p — איפה הפס עכשיו; to, ms — לאן הוא ימשיך לזוז לבד ובכמה זמן, עד הקריאה הבאה: הדפדפן מזיז אותו גם כשהחוט הראשי עסוק
+    // בבנייה ארוכה (העיר — כמה שניות). הפס לא חוזר אחורה, ובסוף הקטע הוא מאט ולא נעצר
+    set(p, text, to = 0, ms = 0) {
+      const at = Math.max(0, Math.min(1, p));
+      if (bar && (at > goal || to > goal)) {
+        const go = ms > 250 && to > at;
+        goal = go ? at + (to - at) * 0.97 : at;
+        bar.style.transition = go ? `transform ${Math.round(ms * 1.35)}ms cubic-bezier(0.25, 0.36, 0.6, 1)` : '';
+        bar.style.transform = `scaleX(${goal.toFixed(3)})`;
+      }
       if (msg && text) msg.textContent = text;
     },
     done() {

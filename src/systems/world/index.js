@@ -11,7 +11,7 @@ import { applyDealer } from '../../shared/dealer.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
-import { heightAt, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
+import { heightAt, heightFast, fastTick, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
 import { buildMasksSteps } from './masks.js';
 import { loadMasks, MASKS_FILE } from './baked.js';
@@ -20,7 +20,8 @@ import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile } from '../../core/early.js';
-import { buildNetSteps } from '../traffic/lanes.js';
+import { buildNetSteps, bareNet, relinkLanes } from '../traffic/lanes.js';
+import { cached, keepCached } from '../../core/boot_cache.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
@@ -169,10 +170,11 @@ export default function create() {
   const HC = 4096, HM = HC - 1;
   const hcX = new Float64Array(HC).fill(NaN), hcZ = new Float64Array(HC), hcH = new Float64Array(HC), hcW = new Int8Array(HC);
   const hslot = (x, z) => (Math.imul(Math.floor(x * 8), 73856093) ^ Math.imul(Math.floor(z * 8), 19349663)) & HM;
+  let running = false; // מהצעד הראשון: מה שנבנה בטעינה מקבל את החישוב המלא
   function hAt(x, z) {
     const i = hslot(x, z);
     if (hcX[i] === x && hcZ[i] === z) return hcH[i];
-    const h = heightAt(x, z);
+    const h = running ? heightFast(x, z) : heightAt(x, z);
     hcX[i] = x; hcZ[i] = z; hcH[i] = h; hcW[i] = -1;
     return h;
   }
@@ -242,7 +244,7 @@ export default function create() {
     },
     // כמו heightAt, כולל גשרים (דרך city.heightOnRoad) ורציפים
     raycastGround(x, z) {
-      let h = heightAt(x, z);
+      let h = hAt(x, z);
       const dk = api.deckAt(x, z);
       if (dk != null && dk > h) h = dk;
       if (inRaycast) return h;
@@ -337,6 +339,7 @@ export default function create() {
         for (const poly of depotKeepOut()) masks.addKeepOut(poly); // (r5-careers) חצר המחסן
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
+        { const pk = await cached('world.parks'), p = planParks(world, pk); if (!pk) keepCached('world.parks', { ...p, near: null }); }
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
           for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
@@ -353,7 +356,15 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      if (world && world.roads && world.roads.edges && world.roads.edges.length) early('traffic.net', buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } })); // traffic ייקח אותו
+      if (world && world.roads && world.roads.edges && world.roads.edges.length) { // traffic ייקח אותו
+        const old = relinkLanes(await cached('traffic.net'), world);
+        early('traffic.net', (function* () {
+          if (old) return old;
+          const net = yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } });
+          keepCached('traffic.net', bareNet(net, world));
+          return net;
+        })());
+      }
       material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)
@@ -379,6 +390,7 @@ export default function create() {
       ctx.emit('world:loaded', { hasData: !!world, pois: pois.length });
     },
     update() {
+      running = true; fastTick();
       // ה-POI של הבית — עד שנמצא (כל 30 צעדים; עלות זניחה)
       if (!homePoi && (homeTry++ % 30) === 0) syncHomePoi();
     },

@@ -48,8 +48,14 @@ export function decodeLogo(part, mode = 'trim', max = 1024) {
 }
 /** תור: מייבא ומפענח אחד אחרי השני, עם הפסקה של gap מ"ש ביניהם. job() מחזיר Promise */
 let chain = Promise.resolve(), fast = false;
+// r8-light: busy() מחזיר true בנסיעה מהירה (מעל 72 קמ"ש) — הלוגו הבא (קובץ של ~1 מ"ב, 50–75 מ"ש בחוט הראשי) מחכה שהשחקן יאט.
+// לכל היותר 12 שנ' המתנה לכל הלוגואים יחד: מי שמגיע מהר לטרמינל לא יראה שלטים ריקים
+let busy = null, waited = 0;
+export function setBusy(fn) { busy = fn; }
+export const drivingFast = (ctx) => () => { try { const v = ctx.api('player').vehicle(), g = v && ctx.api('vehicles').get(v); return !!g && Math.abs(g.speed || 0) > 20; } catch { return false; } };
+async function calm() { while (waited < 30 && !fast && busy && busy()) { waited++; await new Promise((r) => setTimeout(r, 400)); } }
 export function queue(job, gap = 250) {
-  const p = chain.then(() => job()).catch(() => null);
+  const p = chain.then(calm).then(() => job()).catch(() => null);
   chain = p.then(() => (fast ? null : new Promise((r) => setTimeout(r, gap))));
   return p;
 }
