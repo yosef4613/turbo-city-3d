@@ -21,6 +21,7 @@ import { createPhone } from './phone.js';
 import { createSure } from './sure.js';
 import { createNewPlaces } from './newplaces.js';
 import { collect } from './destinations.js';
+import { farmWay } from '../../shared/farm.js';
 import { carShot } from './apps/car_shot.js';
 import { createMenus } from './menus.js';
 import { createHelp } from './help/index.js';
@@ -131,7 +132,11 @@ export default function create() {
     let r = null;
     const via = target.via || null; // הנקודה בכביש שלפני הדלת (destinations.js): המסלול נגמר שם, והיעד נשאר הדלת
     if (Array.isArray(target.pts) && target.pts.length > 1) r = { pts: target.pts, len: target.pts.reduce((l, q, i, A) => l + (i ? Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) : 0), 0) }; // קו מוכן (מירוץ)
-    else if (U.gpsEngine) { try { r = U.gpsEngine.route(p, via || target); } catch { r = null; } }
+    else if (U.gpsEngine) {
+      const fw = farmWay(p, target);
+      try { r = fw && !fw.via ? { pts: [[p.x, p.z]] } : U.gpsEngine.route(p, (fw && fw.via) || via || target); } catch { r = null; }
+      if (fw && r && !r.straight) { r = { pts: r.pts.concat(fw.tail) }; r.len = U.gpsEngine.length(r.pts); }
+    }
     if (!r) r = { pts: [[p.x, p.z], [target.x, target.z]], len: Math.hypot(target.x - p.x, target.z - p.z), straight: true };
     st.gps = { x: target.x, z: target.z, via, user: !!opts.user, mission: !!opts.mission, label: opts.label || target.label || null, pts: r.pts, len: r.len, straight: !!r.straight };
     ctx.emit('ui:gps', { target: { x: Math.round(target.x * 10) / 10, z: Math.round(target.z * 10) / 10 } });

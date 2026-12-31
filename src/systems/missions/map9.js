@@ -1,10 +1,11 @@
 // פרק 9, "המפה של אליקים ויוני": מה כבר התגלה, הדף של המייסד שבו בוחרים ציור, והציורים הקטנים של יוני. הציור עצמו — shared/map9.js.
 // המצב נגזר מהמשימות שהושלמו, ולכן אין מה לשמור חוץ משני דגלים: map9_pick (הציור שנבחר) ו-map9_small ({museum: 1, …}).
 //   api: missions.map9 — done() → Set · small() → Set · open() → מזהים · page(canvas) · map(canvas) · choose() — פותח את הדף · draw('museum')
-import { PICS, SMALL, MAP_ASPECT, picOf, drawPage, drawMap } from '../../shared/map9.js';
+import { PICS, SMALL, MAP_ASPECT, picOf, onlyPics, drawPage, drawMap } from '../../shared/map9.js';
 const FIRST = 'm43', LAST = 'm56', ASK = 'map9:pick', NEAR = 150;
 
 export function createMap9(ctx, eng) {
+  { const l = new Set(eng.api.list().map((m) => m.id)); onlyPics((id) => l.has(id)); }
   const S = eng.api, done = () => new Set(PICS.filter((p) => S.isDone(p.id)).map((p) => p.id)), small = () => new Set(Object.keys(S.flag('map9_small') || {}));
   const open = () => (S.isDone(FIRST) ? S.groupOpen('map9') : []), on = () => S.isDone(FIRST);
   let el = null, want = 0, acc = 0, quiet = 0, shown = [];

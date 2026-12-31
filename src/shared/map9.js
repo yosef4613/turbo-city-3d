@@ -25,6 +25,8 @@ export const SMALL = [
   { id: 'lookout', x: 2050, z: -762, name: 'מצפה הרכס' }, { id: 'community', x: 1417, z: 2421, p: [1700, 2560], name: 'המתנ״ס' }, { id: 'metal', x: 1289, z: 2468, p: [1200, 2600], name: 'מפעל המתכת' },
   { id: 'ice', x: 1885, z: 3256, name: 'מפעל הגלידה' }, { id: 'baylight', x: 546, z: 1068, name: 'פנס המפרץ' }, { id: 'tech', x: 2270, z: 1914, p: [2800, 1900], name: 'אופק טכנולוגיות' }, { id: 'summit', x: 3433, z: 536, p: [3250, 420], name: 'קפה הפסגה' },
 ];
+/** ציור שהמשימה שלו עוד לא במשחק — לא בדף, לא במפה ולא בספירה */
+export function onlyPics(has) { const l = PICS.filter((p) => has(p.id)); if (l.length) PICS.splice(0, PICS.length, ...l); }
 export const picOf = (id) => PICS.find((p) => p.id === id) || null;
 
 // ---------- הציורים: יחידות 0–100, קו דיו של זקן שמצייר מהר; צבע — העפרונות של יוני ----------
@@ -83,7 +85,7 @@ const text = (g, t, x, y, px, c, al = 'center') => { g.save(); g.direction = 'rt
 export function drawPage(g, w, h, { done = new Set(), open = [], pick = null } = {}) {
   paper(g, w, h, '#f3e7c8', '#dcc79a'); const cols = 5, cw = w / (cols + 0.4), ch = h / 3.24, out = [], s = Math.min(cw * 0.78, ch * 0.66);
   PICS.forEach((p, i) => {
-    const row = (i / cols) | 0, n = row === 2 ? 4 : cols, k = i - row * cols, x = w - (k + 0.2 + (row === 2 ? 0.5 : 0)) * cw - cw + (i % 3 - 1) * cw * 0.02, y = row * ch + ch * 0.1 + (i % 2) * ch * 0.05, d = done.has(p.id), o = open.includes(p.id); void n;
+    const row = (i / cols) | 0, n = Math.min(cols, PICS.length - row * cols), k = i - row * cols, x = w - (k + 0.2 + (cols - n) / 2) * cw - cw + (i % 3 - 1) * cw * 0.02, y = row * ch + ch * 0.1 + (i % 2) * ch * 0.05, d = done.has(p.id), o = open.includes(p.id);
     if (o) { g.save(); g.strokeStyle = pick === p.id ? '#d9482f' : '#b98a2e'; g.lineWidth = pick === p.id ? 4 : 2.5; g.setLineDash(pick === p.id ? [] : [9, 7]); g.strokeRect(x + cw * 0.03, y - ch * 0.02, cw * 0.94, ch * 0.92); g.restore(); }
     g.save(); g.globalAlpha = d || o ? 1 : 0.55; sketch(g, p.id, x + (cw - s) / 2, y + ch * 0.02, s, { color: d }); g.restore();
     if (d) text(g, p.found, x + cw / 2, y + ch * 0.79, Math.max(11, ch * 0.095), '#a5341f'); else if (o) { g.save(); g.fillStyle = '#d9482f'; g.beginPath(); g.arc(x + cw * 0.9, y + ch * 0.07, ch * 0.07, 0, 7); g.fill(); g.restore(); text(g, String(open.indexOf(p.id) + 1), x + cw * 0.9, y + ch * 0.075, ch * 0.09, '#fff'); }
