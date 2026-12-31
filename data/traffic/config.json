@@ -16,7 +16,7 @@
     "palm_island": [["exec", 7], ["luxury", 7], ["ev", 5], ["evsuv", 4], ["luxsuv", 8], ["coupesuv", 5], ["sport", 6], ["sportsedan", 5], ["gt", 5], ["cabrio", 6], ["roadster", 5], ["muscle", 2], ["wedge", 3], ["midengine", 3], ["comet", 2], ["limo", 1], ["rearsport", 4], ["evsport", 4], ["sportsuv", 4], ["grandcoupe", 3], ["grandsuv", 4], ["flagship", 3], ["superv8", 2], ["superspider", 2], ["superv12", 1], ["hyperev", 1], ["sedan", 4], ["hatch", 3], ["taxi", 5], ["delivan", 1.5], ["citivan", 1.5], ["courier", 1.5], ["scooter", 2], ["bicycle", 1], ["jeepopen", 2], ["celest", 1.5], ["cyber", 1.5], ["vision", 1], ["buggy", 1], ["sixsix", 0.5], ["tuk", 1.5]],
     "oldtown": [["hatch", 14], ["polo", 10], ["micro", 6], ["taxi", 8], ["taximpv", 2], ["sedan", 8], ["compact", 5], ["ev", 5], ["evhatch", 5], ["citivan", 6], ["delivan", 3], ["minivan", 3], ["oldpickup", 2], ["minisuv", 3], ["scooter", 7], ["courier", 4], ["motorbike", 2], ["jogger", 3], ["sedan3", 3], ["bicycle", 1], ["tuk", 2], ["camper", 0.8]]
   },
-  "colors": [["#C8312B", 7], ["#2F7FD1", 7], ["#F1F1EE", 16], ["#15181C", 12], ["#AEB4BA", 14], ["#F5B700", 2], ["#1F8A70", 3], ["#E06A1A", 2], ["#6E1F2B", 4], ["#2AA6B8", 3], ["#4A4F55", 10], ["#E9DFC8", 4]],
+  "colors": [["#F1F1EE", 27], ["#AEB4BA", 17], ["#4A4F55", 16], ["#15181C", 16], ["#7C848C", 6], ["#2F7FD1", 4], ["#24476B", 4], ["#C8312B", 5], ["#6E1F2B", 2], ["#E9DFC8", 2], ["#2F4A3E", 1]],
   "idm": {
     "car": { "a": 1.5, "b": 2.4, "T": 1.25, "s0": 2.2, "pol": 0.3 },
     "bus": { "a": 0.9, "b": 2.0, "T": 1.6, "s0": 2.8, "pol": 0.5 },

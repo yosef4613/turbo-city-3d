@@ -98,7 +98,7 @@ export function finishTrunk(S, info, B, K) {
   else {
     const sf = surf(S), dT = q.L - Math.max(S.recTopR, 0.03) - 0.06, yT = q.yTop != null ? q.yTop : q.kind === 'down' && q.back ? S.section(q.L - 0.1).yShoulder - 0.012 : sf.topY(dT, edgeX(q, dm.belt)) - 0.02;
     const n = Math.max(3, Math.ceil((yT - q.yL) / 0.13));
-    for (let i = 0; i <= n; i++) { const y = q.yL + ((yT - q.yL) * i) / n, x = edgeX(q, y), d = sf.rearD(x, y); if (d != null && d > q.d0) line.push([x, y, d]); else if (q.kind === 'wings' && line.length) line.push([x, y, q.d0 + 0.006]); } // כנף של ואן: גם בפינה המעוגלת למעלה
+    for (let i = 0; i <= n; i++) { const y = q.yL + ((yT - q.yL) * i) / n, x = edgeX(q, y), d = sf.rearD(x, y); if (d != null && d > q.d0) line.push([x, y, d]); else if (q.kind === 'wings' && line.length) line.push([x, y, q.d0 + 0.006, 1]); } // כנף של ואן: גם בפינה המעוגלת למעלה
     if (!line.length) return;
     if (q.yTop == null && !(q.kind === 'down' && q.back)) {
       const dA = Math.min(dT, line[line.length - 1][2] - 0.015), m = Math.max(1, Math.ceil((dA - q.d0) / 0.16));
@@ -111,7 +111,7 @@ export function finishTrunk(S, info, B, K) {
   const wall = q.truck ? BOX : WALL, floorA = q.truck ? BOXF : FLOOR;
   for (const s of [-1, 1]) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], o = inward(a, b, 0.024), g = inward(a, b, 0.045);
-    if (q.kind !== 'roll') face(M, P3(s, a), P3(s, b), P3(s, b, o), P3(s, a, o), PAINT, [s, 0, 0], codeOf(s), 0.6);
+    if (q.kind !== 'roll' && !b[3]) face(M, P3(s, a), P3(s, b), P3(s, b, o), P3(s, a, o), PAINT, [s, 0, 0], codeOf(s), 0.6);
     face(M, P3(s, a, o.map((v) => v * 0.1)), P3(s, b, o.map((v) => v * 0.1)), P3(s, b, g), P3(s, a, g), q.truck ? WHITE : PAINT, [-s, 0, 0], 0, 0.7);
   }
   // ---------- הצד הפנימי של המכסה: רשת גסה בין שני קווי הצד, צמודה לפח מבפנים; בלי השטח של השמשה ----------
