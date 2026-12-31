@@ -11,8 +11,9 @@ import { BAY_L, BAY_W } from '../../../shared/parking.js';
 import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { LINEUPS } from '../../../shared/dealer.js';
-import { HEAVY, HI, carPart, showPart } from './parked_kinds.js';
+import { HEAVY, HI, LOT_HI, carPart, showPart } from './parked_kinds.js';
 import { BIG, FLEET, createYard } from './yard_cars.js';
+import { NO_PLATE } from '../../../shared/importheavy.js';
 import { hospitalCars } from '../../../shared/hospital_grounds.js';
 import { trailerPart } from '../depots/trailers.js';
 import { PARK_PLATES, parkPlate } from '../../vehicles/plates.js';
@@ -35,13 +36,15 @@ export function fillAt(d, h) {
 const SERVICE = [{ x: 1517.6, z: 1567.4, heading: -0.083, type: 'firetruck' }];
 export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] }) {
   // (r8-bikes) שלוש רמות: עד 10 מ' (רכבי היוקרה 24) — הדגם האמיתי ברמה 1, עם הלוחית והכיתובים; עד 36 — הבינוני; משם — הצללית
-  const kindFor = (t) => {
+  const kindFor = (t, lot) => {
     const mid = kindOf('parked:' + t, () => carPart(t, true, P)), hi = HI.has(t);
     if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : BIG.has(t) ? 90 : 36, hi);
-    if (hi || HEAVY.has(t)) return mid;
+    if (hi || (HEAVY.has(t) && !(lot && LOT_HI.has(t)))) return mid;
     const top = kindOf('parked-hi:' + t, () => carPart(t, 'hi', P));
     if (set.lod[top] == null) set.setLod(top, mid, 10, true);
-    return top;
+    if (!lot || lot === 'row') return top;
+    const full = kindOf('parked-full:' + t, () => carPart(t, 'full', P)); if (set.lod[full] == null) set.setLod(full, top, 5, true);
+    return full;
   };
   // ברחוב — המקומות המסומנים על הכביש; בחניונים ובחצרות — המקומות מהנתונים (world.spawns.parked)
   const list = (net.bays || []).map((b) => ({ x: b.x, z: b.z, heading: 0, bay: b })).concat((world.spawns && world.spawns.parked) || [], SERVICE, hospitalCars(world)); // בסוף, כדי שהמספרים (והצבעים) של כל השאר לא יזוזו
@@ -151,10 +154,11 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   const daily = [];
   for (const s of env.showCars || []) {
     if (s.lot) {
-      const c = CARS[s.type], k = c && kindFor(s.type), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
+      const c = CARS[s.type], k = c && kindFor(s.type, s.near > 1 || s.mover ? true : 'row'), Y = (u, w) => env.H(s.x + Math.sin(s.h) * u + Math.cos(s.h) * w, s.z - Math.cos(s.h) * u + Math.sin(s.h) * w);
       if (!c) continue;
-      const it = set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), col(s.hex), s.mover ? 2 : CLS_CAR, s.near ? 'near' : true); // במגרש צפוף: צל אמיתי רק ממש ליד, והכתם שמתחת לרכב — בקרקע
-      if (s.near) set.near[it] = s.near; if (s.cut) set.cut[it] = s.cut; if (s.off) set.setOff(it, true); if (s.got) s.got(it, set); // מגרש היבוא: מקום ריק, ורכב שנוסע (mover)
+      const tint = col(s.hex); tint[2] += NO_PLATE * 2;
+      const it = set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), (Y(1.4, 0) - Y(-1.4, 0)) / 2.8, -Math.cos(s.h), (Y(0, 0.8) - Y(0, -0.8)) / 1.6), tint, s.mover ? 2 : CLS_CAR, s.near ? 'near' : true); // במגרש צפוף: צל אמיתי רק ממש ליד, והכתם שמתחת לרכב — בקרקע
+      if (s.near) { set.near[it] = s.near; set.anyNear = true; } if (s.cut) set.cut[it] = s.cut; if (s.off) set.setOff(it, true); if (s.got) s.got(it, set); // מגרש היבוא: מקום ריק, ורכב שנוסע (mover)
       continue;
     }
     const id = s.type + s.hex, k = kindOf('show:' + id, () => showPart(s.type, s.hex, true, P));

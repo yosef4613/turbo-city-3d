@@ -3,6 +3,7 @@
 // [מזהה, שם, x, z, חצי אורך לאורך u, חצי רוחב לאורך v, זווית של u] — u: כיוון הנסיעה
 import { BUSES, STATION, TRUCKS, stW } from './depots.js';
 import { CROSSING, GATE_N, GATE_S, GATE_W, RAMP, ROAD_N } from './importlot.js';
+import { GATE_BUS, GATE_TRUCK, GATE_VAN, LOTS, ROAD_BUS, SPINE } from './importheavy.js';
 
 const R = (id, name, x0, z0, x1, z1) => ({ id, name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, a: (x1 - x0) / 2, b: (z1 - z0) / 2, c: 1, s: 0 });
 // מי שנוסעים בו צפון–דרום
@@ -16,6 +17,8 @@ export const OPENINGS = [
   Z('import_road', 'מגרש היבוא — כביש הגישה', ROAD_N.x0, ROAD_N.z0, ROAD_N.x1, ROAD_N.z1), Z('import_n', 'מגרש היבוא — השער הצפוני', GATE_N.x - GATE_N.hw, GATE_N.z - 4, GATE_N.x + GATE_N.hw, GATE_N.z + 4),
   R('import_w', 'מגרש היבוא — השער מהרציף', GATE_W.x - 6, GATE_W.z - GATE_W.hw, GATE_W.x + 4, GATE_W.z + GATE_W.hw), R('import_ramp', 'הרמפה של אוניית הרכבים', RAMP.x0, RAMP.z - RAMP.hw, RAMP.x1 + 5, RAMP.z + RAMP.hw),
   Z('import_s', 'מגרש היבוא — השער אל רכבת המשא', GATE_S.x - GATE_S.hw, GATE_S.z - 6, GATE_S.x + GATE_S.hw, GATE_S.z + 8),
+  R('import_buses', 'יבוא אוטובוסים — השער', GATE_BUS.x - 6, GATE_BUS.z - GATE_BUS.hw, ROAD_BUS.x1 - 3, GATE_BUS.z + GATE_BUS.hw), R('import_vans', 'יבוא מסחריות — המעבר ממגרש הרכבים', GATE_VAN.x - 5, GATE_VAN.z - GATE_VAN.hw, GATE_VAN.x + 5, GATE_VAN.z + GATE_VAN.hw),
+  Z('import_trucks', 'יבוא משאיות — השער', GATE_TRUCK.x - GATE_TRUCK.hw, GATE_TRUCK.z - 6, GATE_TRUCK.x + GATE_TRUCK.hw, GATE_TRUCK.z + 6), ...LOTS.slice(0, 2).map((L) => Z('import_in_' + L.id, L.name + ' — השער הפנימי', SPINE.x0 + 0.4, L.z1 - 4, SPINE.x1 - 0.4, L.z1 + 4)),
   R('import_cross', 'מעבר רחוב הרציף', CROSSING.x0, CROSSING.z - 2.5, CROSSING.x1, CROSSING.z + 2.5),
 ];
 const loc = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * o.c + dz * o.s, dz * o.c - dx * o.s]; };
