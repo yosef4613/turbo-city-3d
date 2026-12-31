@@ -1097,7 +1097,7 @@ export function buildCabin(S, info, B) {
   const K = {
     B: D, G: B.lights, sp, S, info, pal, rig, L, z: (d) => d - L / 2, yFl, dEnd, wall, open, ev: !!info.ev, lite: id === 'wagon' || id === 'comet' || id === 'micro' || id === 'luxury', taxi: feat.has('taxiSign'), zones: glassZones(S, info), occ: [], noAO: [], gain: open ? 1.3 : GAIN, gainIn: open ? 2 : GAIN_IN, warm: !open,
     id, dFire: Math.max(0.06, S.k0 - 0.02), yGlass: (d, x) => Math.min(sp.sf.topY(d, 0), sp.sf.topY(d, x)),
-    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05), dm.H - 0.12), rear: null,
+    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05) + Math.max(0, (info.ds.sit || 0.42) - 0.42), dm.H - 0.12), rear: null,
   };
   // השורה הקדמית: הנהג והנוסע (בטנדר הישן — ספסל ויניל אחד לכל הרוחב, בלי משענות ראש)
   if (id === 'oldpickup') bench(K, rig.hipD, rig.hipY, rig.rec, sp.side(rig.hipD, dm.belt - 0.1) - 0.08, 0);

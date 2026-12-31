@@ -63,6 +63,7 @@ function makeClassifier(S, info, lod) {
   }
   const open = feat.has('openTop');
   return function cls(d, i, ym, xm, right) {
+    if (ds.cut && d > ds.cut) return { skip: true }; // looks_b.js: מכאן ואחורה — מרכב משלו (EXTRA.car)
     // ג׳יפ פתוח: בלי גג, עמודים וחלונות צד מאחורי השמשה הקדמית — הדפנות נגמרות בקו החלונות
     // (רודסטר/קבריולט — רק התא פתוח; מכסה תא המטען והכתפיים שלו נשארים)
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
@@ -266,8 +267,9 @@ const TRIM = { patch, edgeOf };
 // הקבינה של משאית — צורה משלה; התיבה / המשטח בנפרד (trim.js)
 function cabOf(info) {
   const dm = info.d, cabL = dm.hood + dm.ws + dm.roof + 0.1, cH = dm.cabH || dm.H; // קבינה נמוכה מהרכב: מעליה גג גבוה / מסיט רוח (trim_trucks.js)
-  const cd = { ...dm, W: dm.cabW || dm.W, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
-  return { Sc: makeShape(cd, cds, info.kind), cab: { ...info, d: cd, ds: cds, doors: null, cabOnly: true }, cabL };
+  const pad = dm.pad || 0; // pad — פגוש ארוך לפני הקבינה (looks_b.js)
+  const cd = { ...dm, W: dm.cabW || dm.W, of: dm.of - pad, seat: dm.seat && dm.seat - pad, H: cH, L: cabL, trunk: 0.05, rw: 0.02, tail: cH - 0.1, wb: 50 }, cds = { ...info.ds, zr: Math.min(0.08, 0.15 / cabL), pr: 6 };
+  return { Sc: makeShape(cd, cds, info.kind), cab: { ...info, d: cd, ds: cds, doors: null, cabOnly: true }, cabL, pad };
 }
 function buildLevel(info, level) {
   const B = builders(level);
@@ -276,9 +278,9 @@ function buildLevel(info, level) {
   let S, hinge = null;
   if (info.kind === 'truck') {
     // קבינה בלבד בלופט; התיבה/המשטח בנפרד (trim.js)
-    const { Sc, cab, cabL } = cabOf(info);
+    const { Sc, cab, cabL, pad } = cabOf(info);
     const full = makeShape(dm, ds, info.kind);
-    const offZ = (cabL - dm.L) / 2;
+    const offZ = (cabL - dm.L) / 2 + pad;
     const sub = builders(Math.max(1, level));
     const g0 = glows.length;
     const lay = level ? null : doorPlan(Sc, cab);
@@ -290,13 +292,13 @@ function buildLevel(info, level) {
     if (glows.ex) for (const e of glows.ex) e[2] += offZ;
     for (const k of Object.keys(sub)) { B[k].append(sub[k]); sub[k].release(); }
     S = full;
-    hinge = hingesOf(Sc, cab, dm.L / 2);
+    hinge = hingesOf(Sc, cab, dm.L / 2 - pad);
     if (backB(S, info, B, glows, level)) void 0; else if (level === 0) truckBack(S, info, B, glows); else truckBackLod(info, B, glows, level);
     extraB('body', S, info, B, glows, level);
     const n0 = B.lights.n;
     truckSigns(info, B, level);
     if (lay) for (let i = n0; i < B.lights.n; i += 3) { // הסמל שעל דלת הקבינה נפתח איתה
-      const p = B.lights._pos, d = (p[i * 3 + 2] + p[i * 3 + 5] + p[i * 3 + 8]) / 3 + dm.L / 2, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
+      const p = B.lights._pos, d = (p[i * 3 + 2] + p[i * 3 + 5] + p[i * 3 + 8]) / 3 + dm.L / 2 - pad, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
       if (d > lay.front.c0 && d < lay.front.c1 && y > lay.y0 && y < dm.belt) for (let j = 0; j < 3; j++) B.lights._grp[i + j] += p[i * 3] < 0 ? 100 : 200;
     }
   } else {
@@ -334,12 +336,12 @@ function motoLook(info, seat) {
   return { seat: [0, s[0], s[1]], gapsSide: [], gapsTop: [], arches: [[info.zF, info.r + 0.03], [info.zR, info.r + 0.03]], L: info.len, W: info.w, H: info.h, belt: info.d.belt, gc: info.d.gc };
 }
 
-const cabLines = (info) => { const { Sc, cab } = cabOf(info); return boxGaps(doorPlan(Sc, cab), (d) => d - info.d.L / 2, info.d.belt); };
+const cabLines = (info) => { const { Sc, cab, pad } = cabOf(info); return boxGaps(doorPlan(Sc, cab), (d) => d + pad - info.d.L / 2, info.d.belt); };
 
 // נתוני המראה לחומרים (geo.js LOOK): מושב הנהג (כמו seat() ב-index.js), הקשתות, מרווחי הפחים
 function lookData(S, info, door) {
   const dm = info.d, L = info.len;
-  const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : 1.0;
+  const d = door ? (door[0] + door[1]) / 2 + 0.1 : info.kind === 'car' ? dm.hood + dm.ws * 0.6 + 0.5 : dm.seat || 1.0;
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
   const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab && dm.hood < 0.5 && !((info.ds.doors || 2) >= 4) ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
