@@ -262,7 +262,7 @@ const PAINT_DEF = { m: 0.4, r: 0.3, f: 0.2, cr: 0.03 };
 const PAINT_BY = {
   // מתכתי עמוק, לכה כמו מראה
   sport: { m: 0.6, r: 0.26, f: 0.26, cr: 0.015 }, wedge: { m: 0.55, r: 0.24, f: 0.24, cr: 0.015 }, comet: { m: 0.62, r: 0.24, f: 0.26, cr: 0.015 },
-  luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
+  wagon: { m: 0.5, r: 0.24, f: 0.1, cr: 0.008 }, luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
   // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
   jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup_old: { m: 0.02, r: 0.72, f: 0, cr: 0.42 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
   // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
@@ -590,7 +590,7 @@ const PAINT_ENV = /* glsl */`
 			if ( uMono > 0.0 ) {
 				vec3 lw = vec3( 0.2126, 0.7152, 0.0722 );
 				radiance = mix( radiance, vec3( dot( radiance, lw ) ), uMono );
-				clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, lw ) ), uMono ) + vec3( 0.5, 0.49, 0.47 ) * ( uMono * 0.55 * dot( iblIrradiance, lw ) * smoothstep( 0.02, - 0.35, rc.y ) );
+				clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, lw ) ), uMono ) * ( 1.0 + 0.5 * uMono * smoothstep( 0.1, 0.4, rc.y ) ) + vec3( 0.5, 0.49, 0.47 ) * ( uMono * 0.16 * dot( iblIrradiance, lw ) * smoothstep( 0.02, - 0.35, rc.y ) );
 			}
 			// מכסה מנוע בזווית שטוחה: הלכה לא "מלבינה" את הצבע (מונית נשארת צהובה)
 			{ float gz = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); clearcoatRadiance *= 1.0 - 0.55 * gz * gz * gz * smoothstep( 0.3, 0.8, tcN0.y ); }
