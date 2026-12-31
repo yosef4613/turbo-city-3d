@@ -1,5 +1,5 @@
 // בית הדייגים בנמל האי (r9-homes): חדר אחד גדול עם אח ומטבח, חדר שינה ופינת רשתות. 8.3 × 8.6 מ', כמו מבחוץ.
-import { house, P, m, PI, H2, wood, flat, fab, spot, lit, hearth, art, act } from './casa_common.js';
+import { house, SLEEP, P, m, PI, H2, wood, flat, fab, spot, lit, hearth, art, act } from './casa_common.js';
 
 const PINE = wood('#c79a63'), BLUE = wood('#3f7f9a', 0.35), WALL = m('plaster', '#f6f1e4'), PLK = m('wood', '#d8d3c4', { gloss: 0.15 }), FL = m('wood', '#b98d5e', { gloss: 0.3 }), ROPE = fab('#cdb68a'), IR = P.IRON;
 const buoy = (g, x, y, z, c) => { g.ball(x, y, z, 0.1, 0.13, 0.1, flat(c), 10, 7); g.cyl(x, y - 0.03, z, 0.104, 0.104, 0.05, flat('#f7f3e8'), 12); g.rod([x, y + 0.12, z], [x, y + 0.34, z], 0.008, ROPE, 4); };
@@ -10,9 +10,9 @@ export default (pl) => house(pl, {
   wear: { room: 'sleep', at: [0.05, -6.6] }, cook: { room: 'hall', at: [3.7, -2.9] }, eat: { room: 'hall', at: [1.2, -3.05] }, meal: [1.75, 0.76, -3.05, 'hall'],
   storeys: [{ id: 'g', y: 0, h: 2.75, rooms: [
     { id: 'hall', name: 'הסלון', r: [-3.3, -4.9, 5, 0], floor: FL, wall: WALL, dado: PLK, dadoH: 1.05, base: BLUE, ceil: PLK, light: 1.15, windows: [{ side: 's', a: 1.0, b: 2.3, y0: 0.95, y1: 2.15 }, { side: 'e', a: 3.0, b: 4.3, y0: 1.1, y1: 2.15 }], lamps: [lit(-1.6, -2.8, 1.1), lit(1.8, -3.0, 1.2), spot(0, -0.8), spot(4.1, -3.2), spot(4.1, -1.4)] },
-    { id: 'sleep', name: 'חדר השינה', r: [-3.3, -8.6, 1.2, -4.9], floor: FL, wall: m('plaster', '#dfe9ea'), dado: PLK, dadoH: 1.05, base: BLUE, ceil: PLK, light: 1.1, windows: [{ side: 'n', a: 1.7, b: 3.5, y0: 0.9, y1: 2.2 }], lamps: [lit(-0.8, -6.7, 1.1), spot(0.5, -5.6)] },
+    { id: 'sleep', name: SLEEP, r: [-3.3, -8.6, 1.2, -4.9], floor: FL, wall: m('plaster', '#dfe9ea'), dado: PLK, dadoH: 1.05, base: BLUE, ceil: PLK, light: 1.1, windows: [{ side: 'n', a: 1.7, b: 3.5, y0: 0.9, y1: 2.2 }], lamps: [lit(-0.8, -6.7, 1.1), spot(0.5, -5.6)] },
     { id: 'nets', name: 'פינת הרשתות', r: [1.2, -8.6, 5, -4.9], floor: m('wood', '#a87f55'), wall: PLK, base: BLUE, ceil: PLK, light: 1.1, windows: [{ side: 'n', a: 1.0, b: 2.9, y0: 0.95, y1: 2.15 }], lamps: [lit(3.1, -6.8, 1.2)] },
-  ], doors: [{ at: [0, 0], w: 1.2, h: 2.2, kind: 'swing', color: '#3f7f68' }, { at: [0.45, -4.9], w: 0.95, h: 2.1, kind: 'swing', color: '#3f7f9a' }, { at: [3.6, -4.9], w: 1.2, h: 2.15, kind: 'open', frame: true, frameColor: '#3f7f9a' }] }],
+  ], doors: [{ at: [0, 0], w: 1.2, h: 2.2, kind: 'swing', color: '#3f7f68' }, { at: [0.45, -4.9], w: 1.1, h: 2.1, kind: 'swing', color: '#3f7f9a' }, { at: [3.6, -4.9], w: 1.2, h: 2.15, kind: 'open', frame: true, frameColor: '#3f7f9a' }] }],
   furnish: {
     hall(K, R, L) {
       P.beams(K, 'x', 4, PINE);

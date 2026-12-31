@@ -1,5 +1,5 @@
 // וילת הנוף בגבעות (r9-homes): שתי קומות, 17.4 × 12.5 מ' כמו מבחוץ. הסלון וחדר השינה פונים אל העיר, ומהמדרגות יוצאים אל מרפסת הגג האמיתית.
-import { house, P, m, PI, H2, wood, flat, spot, lit, hearth, bathroom, art, act } from './casa_common.js';
+import { house, SLEEP, P, m, PI, H2, wood, flat, spot, lit, hearth, bathroom, art, act } from './casa_common.js';
 
 const OAK = wood('#b98756', 0.4), WAL = wood('#6e4a30', 0.4), STONE = m('stone', '#e3d5b6'), PL = m('plaster', '#f7f1e4'), SAGE = m('plaster', '#c9d3bd'), HB = m('herring', '#c08f5c', { gloss: 0.5 }), TILE = m('terrazzo', '#e6dfd0'), CR = '#efe6d2', TER = '#c2683f', GRN = '#5d7a55';
 const ST = [-2.05, -9.6, -0.85, -4.6];
@@ -10,17 +10,17 @@ export default (pl) => house(pl, {
   wear: { room: 'master', at: [4.4, -4.9] }, cook: { room: 'kitchen', at: [-6.6, -1.5] }, eat: { room: 'kitchen', at: [-4.3, -4.0] }, meal: [-4.8, 0.76, -4.4, 'kitchen'],
   storeys: [
     { id: 'g', y: 0, h: 3.2, rooms: [
-      { id: 'hall', name: 'המבואה', r: [-2.2, -12.5, 2.2, 0], floor: TILE, wall: PL, dado: null, base: OAK, light: 1.25, ceilHole: ST, link: 'landing', windows: [{ side: 'n', a: 1.2, b: 3.2, y0: 0.5, y1: 2.6 }], lamps: [spot(0, -1.2), spot(1, -3.4), lit(0.9, -6.5, 1.2), spot(1, -9), spot(0, -11.4)] },
+      { id: 'hall', name: 'המבואה', r: [-2.2, -12.5, 2.2, 0], h: 3.5, floor: TILE, wall: PL, dado: null, base: OAK, light: 1.25, ceilHole: ST, link: 'landing', windows: [{ side: 'n', a: 1.2, b: 3.2, y0: 0.5, y1: 2.6 }], lamps: [spot(0, -1.2), spot(1, -3.4), lit(0.9, -6.5, 1.2), spot(1, -9), spot(0, -11.4)] },
       { id: 'living', name: 'סלון הנוף', r: [2.2, -12.5, 8.7, 0], floor: HB, wall: PL, dado: null, base: OAK, light: 1.25, walls: { n: SAGE }, windows: [{ side: 'e', a: 1.0, b: 5.4, y0: 0.35, y1: 2.8 }, { side: 'e', a: 6.4, b: 11.2, y0: 0.35, y1: 2.8 }, { side: 's', a: 1.2, b: 4.4, y0: 0.5, y1: 2.6 }], lamps: [lit(5.4, -9.4, 1.3, 3.6), lit(5.4, -3.2, 1.2, 3.4), spot(3.2, -6.2), spot(7.6, -6.2), spot(3, -11.6), spot(7.8, -11.6), spot(3, -0.8)] },
       { id: 'kitchen', name: 'המטבח', r: [-8.7, -6, -2.2, 0], floor: TILE, wall: PL, dado: null, base: OAK, light: 1.25, windows: [{ side: 's', a: 1.6, b: 4.9, y0: 1.15, y1: 2.6 }, { side: 'w', a: 1.6, b: 4.2, y0: 0.9, y1: 2.6 }], lamps: [lit(-4.8, -4.4, 1.2), spot(-7.6, -1.4), spot(-5.4, -1.4), spot(-3.2, -1.4), lit(-5.6, -2.5, 0.9)] },
       { id: 'library', name: 'הספרייה', r: [-8.7, -12.5, -2.2, -6], floor: HB, wall: m('plaster', '#b9c3a8'), dado: m('veneer', '#6e4a30'), dadoH: 1.0, base: WAL, light: 1.15, windows: [{ side: 'n', a: 1.6, b: 4.4, y0: 0.7, y1: 2.6 }], lamps: [lit(-5.4, -9.4, 1.2, 3.6), spot(-7.9, -7.4), spot(-3, -7.4), spot(-7.9, -11.6)] },
     ], doors: [{ at: [0, 0], w: 1.3, h: 2.3, kind: 'swing', color: '#8a5a34' }, { at: [2.2, -2.9], w: 2.4, h: 2.6, kind: 'open', frame: true, frameColor: '#b98756' }, { at: [-2.2, -3.1], w: 1.8, h: 2.5, kind: 'open', frame: true, frameColor: '#b98756' }, { at: [-2.2, -10.9], w: 1.5, h: 2.4, kind: 'double', color: '#6e4a30' }], stairs: [{ r: ST, dir: 'n', rise: 3.5, room: 'hall' }] },
     { id: 'u', y: 3.5, h: 3, rooms: [
       { id: 'landing', name: 'קומת השינה', r: [-2.2, -12.5, 2.2, -3.6], floor: HB, wall: PL, dado: null, base: OAK, light: 1.25, floorHole: ST, link: 'hall', windows: [{ side: 's', a: 2.6, b: 4.1, y0: 0.15, y1: 2.5 }], lamps: [spot(1, -5), lit(0.9, -7.6, 1.1), spot(0, -11)] },
-      { id: 'master', name: 'חדר השינה', r: [2.2, -12.5, 8.7, -3.6], floor: m('carpet', '#e4dccb'), wall: PL, dado: null, base: OAK, light: 1.2, walls: { w: SAGE }, windows: [{ side: 'e', a: 1.2, b: 7.6, y0: 0.3, y1: 2.6 }], lamps: [lit(5.4, -8, 1.2, 3.6), spot(3, -4.4), spot(7.8, -4.4), spot(7.8, -11.6), spot(3, -11.6)] },
+      { id: 'master', name: SLEEP, r: [2.2, -12.5, 8.7, -3.6], floor: m('carpet', '#e4dccb'), wall: PL, dado: null, base: OAK, light: 1.2, walls: { w: SAGE }, windows: [{ side: 'e', a: 1.2, b: 7.6, y0: 0.3, y1: 2.6 }], lamps: [lit(5.4, -8, 1.2, 3.6), spot(3, -4.4), spot(7.8, -4.4), spot(7.8, -11.6), spot(3, -11.6)] },
       { id: 'kids', name: 'חדר הילדים', r: [-8.7, -8, -2.2, -3.6], floor: HB, wall: m('plaster', '#f3e3bd'), dado: null, base: OAK, light: 1.2, windows: [{ side: 'w', a: 1, b: 3.4, y0: 0.7, y1: 2.4 }, { side: 's', a: 2, b: 4.6, y0: 0.8, y1: 2.4 }], lamps: [lit(-5.4, -5.8, 1.2, 3.4), spot(-3, -7.4)] },
-      { id: 'wash', name: 'חדר הרחצה', r: [-8.7, -12.5, -2.2, -8], floor: m('marble', '#e9e2d4'), wall: m('tile', '#eef2ec'), dado: null, base: m('marble', '#cfc4ad'), light: 1.2, windows: [{ side: 'n', a: 2, b: 4.6, y0: 0.9, y1: 2.3 }], lamps: [lit(-5.4, -10.4, 1.1), spot(-3.2, -9), spot(-7.8, -9)] },
-    ], doors: [{ at: [2.2, -8], w: 1.0, h: 2.2, color: '#b98756' }, { at: [-2.2, -11.4], w: 0.95, h: 2.2, color: '#b98756' }, { at: [-2.2, -4.15], w: 0.9, h: 2.2, color: '#b98756' }] },
+      { id: 'wash', name: 'חדר המים', r: [-8.7, -12.5, -2.2, -8], floor: m('marble', '#e9e2d4'), wall: m('tile', '#eef2ec'), dado: null, base: m('marble', '#cfc4ad'), light: 1.2, windows: [{ side: 'n', a: 2, b: 4.6, y0: 0.9, y1: 2.3 }], lamps: [lit(-5.4, -10.4, 1.1), spot(-3.2, -9), spot(-7.8, -9)] },
+    ], doors: [{ at: [2.2, -8], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -11.4], w: 1.1, h: 2.2, color: '#b98756' }, { at: [-2.2, -4.15], w: 1.1, h: 2.2, color: '#b98756' }] },
   ],
   furnish: {
     hall(K) {
@@ -34,7 +34,7 @@ export default (pl) => house(pl, {
       // פינת הקריאה מול העיר
       P.rugRound(K, 6.7, -3.2, 1.35, [[1, TER], [0.86, CR], [0.4, TER]]); for (const [z, a] of [[-2.4, 1.2], [-4.1, 1.95]]) P.lounge(K, [6.3, z, a], { wood: OAK, color: '#e6dcc6', head: '#f7f3ea' }); P.coffee(K, [7.2, -3.25, 0], { round: true, w: 0.55, top: OAK, set: (g, h) => { P.mug(g, 0.08, h, 0, TER); P.mug(g, -0.1, h, 0.06, CR); } });
       P.bookcase(K, [2.42, -5.6, H2], { w: 2.2, h: 2.3, m: OAK, cols: 3, rows: 5, seed: 4 }); P.tree(K, [8.1, -6.0, 0], { s: 1.4, kind: 'ficus', pot: '#e7e1d5' }); P.tree(K, [2.85, -0.7, 0], { s: 1, kind: 'olive', pot: '#c8714a' });
-      P.drapes(K, 'e', 0.7, 5.7, { h: 2.95, color: '#e9e0cc', w: 0.5 }); P.drapes(K, 'e', 6.2, 11.5, { h: 2.95, color: '#e9e0cc', w: 0.5 }); P.pendant(K, 5.1, -9.1, 2.3, 'cluster', { n: 7 }); P.pendant(K, 6.7, -3.2, 2.2, 'basket', { s: 1.3 });
+      P.drapes(K, 'e', 0.7, 5.7, { h: 2.95, color: '#e9e0cc', w: 0.5 }); P.drapes(K, 'e', 6.2, 11.5, { h: 2.95, color: '#e9e0cc', w: 0.5 }); P.pendant(K, 5.1, -9.1, 2.3, 'bulbs', { n: 7 }); P.pendant(K, 6.7, -3.2, 2.2, 'basket', { s: 1.3 });
       P.art(K, K.wall('n', 1.0, 0.02), { key: 'hl-tree', draw: art.tree, w: 0.7, h: 0.95, y: 1.2, frame: OAK });
     },
     kitchen(K) {

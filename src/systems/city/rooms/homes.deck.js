@@ -5,7 +5,7 @@ export default ({ env, ctx }) => HOMES.filter((h) => h.deck).map((h) => {
   const k = h.deck, d = h.door, yOf = () => (k.abs ? k.y : (env.homes && env.homes.get(h.id) ? env.homes.get(h.id).y : env.H(...homeXZ(h, 0, 1.4))) + k.y), [x0, z0, x1, z1] = k.r;
   const local = (X, Z) => { const a = X - d.wx, b = Z - d.wz; return [a * d.nz - b * d.nx, a * d.nx + b * d.nz]; };
   const hd = homeHeading(h), W = (x, z) => { const q = homeXZ(h, x, z); return { x: q[0], z: q[1] }; }, items = k.items || [];
-  const view = k.view ?? hd + Math.PI / 2, own = () => { const E = ctx.api('economy'), Q = E && E.homes && E.homes(); return !!(Q && Q.own(h.id)); };
+  const view = k.face != null ? hd + k.face : hd + Math.PI / 2, own = () => { const E = ctx.api('economy'), Q = E && E.homes && E.homes(); return !!(Q && Q.own(h.id)); };
   const back = { id: 'in', ...W(k.at[0], k.at[1]), r: 1.3, text: 'להיכנס הביתה', run: (D) => { D.room(h.id, k.back); } };
   return {
     id: h.id + '_deck', name: h.name + ' — המרפסת',
@@ -24,9 +24,10 @@ export default ({ env, ctx }) => HOMES.filter((h) => h.deck).map((h) => {
         tub(x, z) { C(x, z, 0, 1.12, 1.12, 0.72, '#a87647', 20); C(x, z, 0.72, 1.18, 1.18, 0.07, '#e9dfc9', 20); C(x, z, 0.76, 0.94, 0.94, 0.05, '#6adde2', 20, own() ? [H.LAMP[0], 0, 3, 0] : H.PL); B(x, z - 1.4, 0, 0.9, 0.4, 0.36, '#a87647'); },
         dining(x, z) { B(x, z, 0.7, 2.2, 0.95, 0.06, '#b98a5a'); for (const [i, j] of [[-1, -0.38], [1, -0.38], [-1, 0.38], [1, 0.38]]) B(x + i, z + j, 0, 0.07, 0.07, 0.7, '#8a5a34'); for (const s of [-1, 1]) for (const u of [-0.7, 0, 0.7]) { B(x + u, z + s * 0.78, 0.42, 0.44, 0.42, 0.05, '#f2ece0'); B(x + u, z + s * 0.98, 0.45, 0.44, 0.05, 0.45, '#f2ece0'); for (const e of [-0.18, 0.18]) B(x + u + e, z + s * 0.78, 0, 0.04, 0.36, 0.42, '#8a5a34'); } },
       };
+      if (k.slab) { const w = x1 - x0, dp = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; B(cx, cz, -0.3, w + 0.5, dp + 0.4, 0.3, '#d9d3c6'); for (let i = 0; i < Math.round(w / 1.1); i++) B(x0 + (i + 0.5) * (w / Math.round(w / 1.1)), cz, 0, w / Math.round(w / 1.1) - 0.03, dp + 0.2, 0.012, i % 2 ? '#b98f62' : '#c49a6c'); const rail = (x, z, a, b) => { B(x, z, 0.02, a, b, 0.12, '#2b3a48'); B(x, z, 1.08, a, b, 0.06, '#c9a24a'); const n = Math.round(Math.max(a, b) / 1.6); for (let i = 0; i <= n; i++) B(a > b ? x - a / 2 + (i * a) / n : x, a > b ? z : z - b / 2 + (i * b) / n, 0, 0.05, 0.05, 1.1, '#2b3a48'); }; rail(cx, z1 + 0.1, w + 0.4, 0.07); rail(x0 - 0.15, cz, 0.07, dp + 0.2); rail(x1 + 0.15, cz, 0.07, dp + 0.2); }
       for (const [t, ...a] of items) if (T[t]) T[t](...a);
     },
-    boxes: items.map(([t, x, z]) => { const q = W(x, z), r = { sofa: 0.75, tub: 1.15, dining: 1.0, scope: 0.35 }[t] || 0.3; return { minX: q.x - r, maxX: q.x + r, minZ: q.z - r, maxZ: q.z + r, top: yOf() + 1 }; }),
+    boxes: (k.box || []).map(([x, z, w, l]) => { const q = W(x, z), a = Math.abs(d.nz), b = Math.abs(d.nx), X = (w * a + l * b) / 2, Z = (w * b + l * a) / 2; return { minX: q.x - X, maxX: q.x + X, minZ: q.z - Z, maxZ: q.z + Z, top: yOf() + 2.2 }; }).concat(items.map(([t, x, z]) => { const q = W(x, z), r = { sofa: 0.75, tub: 1.15, dining: 1.0, scope: 0.35 }[t] || 0.3; return { minX: q.x - r, maxX: q.x + r, minZ: q.z - r, maxZ: q.z + r, top: yOf() + 1 }; })),
     actions: [back, ...(k.acts || []).map((a) => ({ id: a.id, ...W(a.at[0], a.at[1]), r: a.r || 1.2, text: a.text, sub: a.sub || '', run: (D) => { if (a.scope) { const q = W(a.scope[0], a.scope[1]); D.scope({ x: q.x, y: yOf() + 1.35, z: q.z, yaw: view, pitch: a.pitch ?? -0.05 }); return null; } return a.say; } }))],
   };
 });

@@ -9,6 +9,7 @@ import { HOME, ils } from '../../../shared/homes.js';
 export { P, m };
 export const PI = Math.PI, H2 = PI / 2, wood = (c, g = 0.3) => m('veneer', c, { gloss: g }), flat = (c, o) => m('flat', c, o), fab = (c) => m('fabric', c);
 export const F = '"Rubik","Assistant","Arial Hebrew",Arial,sans-serif';
+export const SLEEP = 'חדר השינה';
 export const { spot, lit, show, tween } = P;
 const homes = (R) => R.api('city').homes();
 const txt = (g, t, x, y, px, w, c, wt = 700) => { g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.font = `${wt} ${px}px ${F}`; g.fillText(t, x, y, w); };
@@ -47,6 +48,13 @@ export function bath(K, p, o = {}) { // אמבט עומד
 }
 /** חדר רחצה קטן: אמבט, כיור כפול ומראה, מגבות */
 export function bathroom(K, tub, sink, o = {}) { bath(K, tub, o); K.sink(sink, { w: o.w || 1.1, color: o.color || '#e9e2d2' }); }
+/** פסנתר קיר ושרפרף. מוחזר seat */
+export function piano(K, p, c = wood('#2b211b', 0.7)) {
+  const q = K.put(p, 1.5, 0.62, 1.2, (g) => { g.box(0, 0, 0.12, 1.5, 1.2, 0.36, c, { bev: 0.015 }); g.box(0, 0.62, -0.18, 1.5, 0.1, 0.36, c, { bev: 0.012, bottom: true }); for (const s of [-1, 1]) g.box(s * 0.7, 0, -0.28, 0.08, 0.62, 0.08, c); g.box(0, 0.72, -0.24, 1.3, 0.02, 0.17, flat('#fffdf6')); for (let i = 0; i < 25; i++) if (i % 7 !== 2 && i % 7 !== 6) g.box(-0.62 + i * 0.052, 0.74, -0.2, 0.022, 0.014, 0.1, flat('#17181c')); g.box(0, 0.86, -0.08, 0.5, 0.26, 0.02, flat('#fbf6ea')); g.box(0.5, 1.2, 0.12, 0.2, 0.2, 0.05, P.BRASS); });
+  const b = K.pt(p, 0, -0.78); K.put([b.x, b.z, q.yaw], 0.7, 0.34, 0.48, (g) => { g.box(0, 0.42, 0, 0.7, 0.07, 0.32, m('leather', '#7a3b2a'), { bev: 0.02, bottom: true }); for (const x of [-0.3, 0.3]) for (const z of [-0.12, 0.12]) g.box(x, 0, z, 0.045, 0.42, 0.045, c, { noTop: true }); }); return q;
+}
+/** כניסה של מעלית בקיר: משקוף מתכת וכפתור (הפעולה — lift ב-actions) */
+export const liftWall = (K, p, c = '#c9a24a') => K.put(p, 0, 0, 0, (g) => { const k = m('metal', c, { gloss: 0.8 }), s = m('metal', '#aeb6bc', { gloss: 0.85 }); for (const e of [-1, 1]) { g.box(e * 0.72, 0, -0.03, 0.12, 2.35, 0.1, k); g.box(e * 0.33, 0.02, -0.02, 0.64, 2.24, 0.03, s); } g.box(0, 2.27, -0.03, 1.56, 0.12, 0.1, k, { bottom: true }); g.box(0, 2.46, -0.03, 0.4, 0.14, 0.03, flat('#ffcf7a', { glow: 0.9 }), { bottom: true }); g.box(0.98, 1.05, -0.03, 0.12, 0.22, 0.03, k, { bottom: true }); g.cyl(0.98, 1.14, -0.055, 0.025, 0.025, 0.02, flat('#ffe2a6', { glow: 1 }), 8); });
 /** ציורים */
 export const art = {
   sea: (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#f6c98a'); l.addColorStop(0.5, '#fbe8c4'); l.addColorStop(0.51, '#4f9bb2'); l.addColorStop(1, '#1d5069'); g.fillStyle = l; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w * 0.42, h * 0.16); g.lineTo(w * 0.42, h * 0.6); g.lineTo(w * 0.68, h * 0.6); g.fill(); g.fillStyle = '#7a3a24'; g.beginPath(); g.moveTo(w * 0.32, h * 0.63); g.lineTo(w * 0.72, h * 0.63); g.lineTo(w * 0.64, h * 0.71); g.lineTo(w * 0.38, h * 0.71); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = h * 0.008; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(w * ((i * 0.37) % 0.8), h * (0.75 + i * 0.025)); g.lineTo(w * (((i * 0.37) % 0.8) + 0.15), h * (0.75 + i * 0.025)); g.stroke(); } },
@@ -118,6 +126,8 @@ export const act = {
   fire: (room, at, o = {}) => ({ id: 'fire', room, at, r: 1.2, text: (R) => (R._fire ? 'לכבות את האח' : 'להדליק את האח'), run: (R) => { fire(R, !R._fire, true); }, ...o }),
   feed: (room, at, o = {}) => ({ id: 'feed', room, at, r: 1.2, text: 'להאכיל את הדגים', run: (R) => { R._feed = 6; R.sfx('ding', { volume: 0.2 }); return 'הדגים עולים לאכול'; }, ...o }),
   sit: (id, room, at, seat, text, o = {}) => ({ id, room, at, r: 1, text, run: (R) => { R.sit({ ...seat, sit: true }); }, ...o }),
+  lift: (id, room, at, to, storey, text, o = {}) => ({ id, room, at, r: 1.2, text, run: (R) => { R.travel({ x: to[0], z: to[1], yaw: to[2] || 0 }, storey, 'מעלית…'); }, ...o }),
+  play: (room, at, o = {}) => ({ id: 'play', room, at, r: 1.1, text: 'לנגן בפסנתר', run: (R) => { let k = 0; const N = [0, 2, 4, 5, 4, 2, 0, 4]; R.work(3.2, 'מנגנים…', () => R.toast('ניגון יפה. השכנים מבקשים עוד', 'home')); for (const n of N) R.after(0.15 + k++ * 0.38, () => R.sfx('ding', { volume: 0.35, rate: Math.pow(2, n / 12) })); }, ...o }),
   deck: (home, room, at, o = {}) => ({ id: 'deck', room, at, r: 1.15, text: 'לצאת אל המרפסת', run: (R) => { const c = R.api('city'); R.exit('main'); setTimeout(() => { const d = c.decks(); if (d) d.open(home + '_deck'); }, 60); }, ...o }),
   read: (room, at, L, o = {}) => ({ id: 'read', room, at, r: 1.2, text: 'לקחת ספר מהמדף', run: (R) => { R._bk = ((R._bk ?? -1) + 1) % L.length; R.work(1.6, 'קוראים…', () => R.toast(L[R._bk], 'book', 6000)); }, ...o }),
 };

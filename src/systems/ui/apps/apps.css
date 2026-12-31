@@ -257,3 +257,4 @@
 .tcui .bz-home { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .tcui .bz-home.own { border-color: var(--tc-ok); }
 .tcui .bz-home-pic { width: 66px; height: 48px; flex: none; }
+.tcui .bz-home-top { grid-column: 1 / -1; column-span: all; white-space: normal; } .tcui .bz-home-top span { white-space: normal; }

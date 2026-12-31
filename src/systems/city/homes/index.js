@@ -38,8 +38,8 @@ export function withHomes(lm, { env, ctx }) {
       if (!leaf) { leaf = new THREE.Mesh(geos.get(b.id), env.mats.facade); leaf.name = 'home-door'; leaf.castShadow = leaf.receiveShadow = false; leaf.userData.shadow = false; leaf.userData.tcShadowSet = true; call('render', 'add', leaf); }
       leaf.geometry = geos.get(b.id); leafOf = b.id;
     }
-    const r = reg.get(b.id), a = r.door.wd ? r.door.wd.amount || 0 : 0, e = a * a * (3 - 2 * a), q = homeXZ(b, -DOOR.w / 2, DOOR.o);
-    leaf.visible = true; leaf.position.set(q[0], r.y, q[1]); leaf.rotation.y = Math.atan2(b.door.nx, b.door.nz) - e * 1.7;
+    const r = reg.get(b.id), a = r.door.wd ? r.door.wd.amount || 0 : 0, e = a * a * (3 - 2 * a), q = homeXZ(b, -DOOR.w / 2, DOOR.o + (b.out || 0));
+    leaf.visible = !b.tower; leaf.position.set(q[0], r.y, q[1]); leaf.rotation.y = Math.atan2(b.door.nx, b.door.nz) - e * 1.7;
   }
 
   // ---------- החניות: מה שחנה כאן נשמר, וחוזר גם אחרי טעינה ----------

@@ -217,7 +217,7 @@ export default function create(K) {
       h('div', { class: 'bz-row' }, pic('home8', { n: Math.min(8, 1 + homes().findIndex((q) => q.id === b.id)) }, 'bz-home-pic'), h('div', { class: 'bz-tx' }, h('b', { text: b.name }), h('small', { text: b.type + ' · ' + b.area })), b.owned ? h('span', { class: 'pill ok', text: main ? 'הבית הראשי' : 'שלך' }) : h('span', { class: 'pill' + (b.locked ? '' : ' gold') }, b.locked ? 'פרק ' + b.chapter : mny(b.price))),
       h('small', { text: b.text }), h('small', { text: b.feats.join(' · ') }), acts, b.locked ? h('small', { text: b.reason }) : null);
   }
-  function homesView() { return [h('div', { class: 'bz-meta' }, h('span', { text: 'בתים לגור בהם: ישנים, שומרים, מחנים. נכנסים לראות גם לפני הקנייה.' })), ...homes().sort((a, b) => (b.owned - a.owned) || (a.price - b.price)).map(homeCard)]; }
+  function homesView() { return [h('div', { class: 'bz-meta bz-home-top' }, h('span', { text: 'בתים לגור בהם: ישנים, שומרים, מחנים. נכנסים לראות גם לפני הקנייה.' })), ...homes().sort((a, b) => (b.owned - a.owned) || (a.price - b.price)).map(homeCard)]; }
 
   // מה שקורה עכשיו באחד העסקים (economy/live.js): משלוח, תקלה או לקוח גדול — מטפלים במקום עצמו; בתקלה אפשר גם טכנאי
   function eventCard(id) {
