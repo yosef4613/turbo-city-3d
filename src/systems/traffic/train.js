@@ -269,7 +269,6 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
   }
   function place(alpha, real) {
     night(); const cam = camera();
-    for (let i = 0; i < walkers.length; i++) { try { walkers[i].it.p.draw(); } catch { /* */ } }
     for (const T of trains) {
       // הרכבת שהשחקן בתוכה: בדיוק לפי המיקום המצויר שלו (בין הצעד הקודם לנוכחי); האחרות ממשיכות קדימה לפי המהירות
       const s = P.wrap(T.s + (T.dwell > 0 ? 0 : T.dir * T.v * ((T.aboard ? alpha - 1 : alpha) * STEP_S + (T.lag || 0)))), openX = T.door * (DOOR_W / 2 - 0.05);
@@ -279,7 +278,7 @@ export function createTrains({ ctx, cfg, world, group, farReg }) {
     if (freight) freight.place(alpha);
     walk.frame(alpha, real); board.frame();
     // r8-fast: נוסע שכולו מאחורי בניין לא מצויר (קריאה ו-2,300 משולשים לכל אחד)
-    for (const k of walkers) if (k.placed) { const o = k.it.p.root, q = o.position; o.visible = k.it.busy && !sight.hides(q.x - 2, q.x + 2, q.z - 2, q.z + 2, q.y + 2.6); }
+    for (const k of walkers) if (k.placed) { const o = k.it.p.root, q = o.position; o.visible = k.it.busy && !sight.hides(q.x - 2, q.x + 2, q.z - 2, q.z + 2, q.y + 2.6); if (o.visible) { try { k.it.p.draw(); } catch { /* */ } } } // העצמות — רק למי שמצויר
   }
   const camera = () => { try { const c = ctx.api('render').camera(); return c ? c.position : null; } catch { return null; } };
   // ---- הקיטור: גלגלים ומוטות מקרוב, ועשן מהארובה (החלקיקים של vehicles/fx) ----
