@@ -10,7 +10,7 @@ import { lampPlan as g3plan, headShape as g3shape } from './lamps.js';
 import { surf } from './body.js';
 import { lin, LG, lin as g4lin, LG as G4LG, LIGHT_COLORS, lin as g5lin, LG as g5LG, LIGHT_COLORS as g5LC, lin as g6lin, LG as g6LG, LIGHT_COLORS as g6LC } from './geo.js';
 import { patch, doorPlan, nowAt, markDoor, patch as g4patch, truckPlan, truckChassis, sideQuad, backQuad, TK, SIDES, edgeOf, patch as g5patch, edgeOf as g5edge, truckPlan as g5plan, truckChassis as g5chassis, TK as g5TK } from './trim.js';
-import { roofCap as g4roof } from './trim_trucks.js';
+import { roofCap as g4roof, fuelTank as g7tank, sideMarkers as g7marks } from './trim_trucks.js';
 import { decalUV, decalUV as g5uv, decalUV as g6D } from './plates.js';
 
 // ==== עזרים משותפים ====
@@ -539,19 +539,19 @@ function g2priv(h, d0) {
 // פרופיל הגובה: [y, חצי רוחב, נסיגת החזית, נסיגת הגב]. החזית והגב קמורים מעט במבט מלמעלה, עם פינה מעוגלת
 const HB = [[0.3, 1.238, 0.05, 0.045], [0.36, 1.264, 0.014, 0.014], [0.46, 1.275, 0, 0], [1.02, 1.275, 0, 0], [1.08, 1.275, 0.004, 0.004], [2.86, 1.262, 0.09, 0.055], [2.92, 1.25, 0.11, 0.07], [2.99, 1.222, 0.16, 0.11], [3.045, 1.18, 0.26, 0.19], [3.083, 1.11, 0.42, 0.33], [3.1, 0.98, 0.72, 0.6]];
 const HBE = { '-1': { bow: 0.075, cx: 0.155, cy: 0.18 }, 1: { bow: 0.04, cx: 0.13, cy: 0.15 } };
-const hbAt = (y, k) => { let i = 1; while (i < HB.length - 1 && y > HB[i][0]) i++; const a = HB[i - 1], b = HB[i], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a[k] + (b[k] - a[k]) * t; };
-const hbDy = (y, k) => { const a = Math.max(0.3, y - 0.012), b = Math.min(3.1, y + 0.012); return (hbAt(b, k) - hbAt(a, k)) / (b - a); };
+const hbAt = (y, k, T = HB) => { let i = 1; while (i < T.length - 1 && y > T[i][0]) i++; const a = T[i - 1], b = T[i], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a[k] + (b[k] - a[k]) * t; };
+const hbDy = (y, k, T = HB) => { const a = Math.max(T[0][0], y - 0.012), b = Math.min(T[T.length - 1][0], y + 0.012); return (hbAt(b, k, T) - hbAt(a, k, T)) / (b - a); };
 const hbN = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 /** e: ‎-1 חזית, 1 גב · u: ‎-1..1 לרוחב הפנים, 1..2 הפינה (2 — תחילת הצד) → [נקודה, נורמל] */
-function hbEnd(L, e, u, y) {
-  const q = HBE[e], w = hbAt(y, 1), xc = w - q.cx, s = u < 0 ? -1 : 1, m = Math.abs(u), sl = (2 * q.bow * xc) / 1.2544, a0 = Math.atan(sl), ins = hbAt(y, e < 0 ? 2 : 3);
+function hbEnd(L, e, u, y, T = HB, E = HBE) {
+  const q = E[e], w = hbAt(y, 1, T), xc = w - q.cx, s = u < 0 ? -1 : 1, m = Math.abs(u), sl = (2 * q.bow * xc) / 1.2544, a0 = Math.atan(sl), ins = hbAt(y, e < 0 ? 2 : 3, T);
   let x = m * xc, d = ins + q.bow * (x * x) / 1.2544, hx = (2 * q.bow * x) / 1.2544, hz = 1;
   if (m > 1) { const a = a0 + (Math.PI / 2 - a0) * (m - 1), k = Math.sin(a0); x = xc + (q.cx * (Math.sin(a) - k)) / (1 - k); d = ins + (q.bow * xc * xc) / 1.2544 + (q.cy * (Math.cos(a0) - Math.cos(a))) / Math.cos(a0); hx = Math.sin(a); hz = Math.cos(a); }
   const l = Math.hypot(hx, hz); hx /= l; hz /= l;
-  return [[s * x, y, e * (L / 2 - d)], hbN(s * hx, hx * -hbDy(y, 1) + hz * hbDy(y, e < 0 ? 2 : 3), e * hz)];
+  return [[s * x, y, e * (L / 2 - d)], hbN(s * hx, hx * -hbDy(y, 1, T) + hz * hbDy(y, e < 0 ? 2 : 3, T), e * hz)];
 }
-const hbStart = (y, e) => { const q = HBE[e], xc = hbAt(y, 1) - q.cx; return hbAt(y, e < 0 ? 2 : 3) + (q.bow * xc * xc) / 1.2544 + q.cy; }; // איפה מתחיל הצד
-const hbSide = (L, s, d, y) => { const D = Math.max(hbStart(y, -1), Math.min(L - hbStart(y, 1), d)); return [[s * hbAt(y, 1), y, D - L / 2], hbN(s, -hbDy(y, 1), 0)]; };
+const hbStart = (y, e, T = HB, E = HBE) => { const q = E[e], xc = hbAt(y, 1, T) - q.cx; return hbAt(y, e < 0 ? 2 : 3, T) + (q.bow * xc * xc) / 1.2544 + q.cy; }; // איפה מתחיל הצד
+const hbSide = (L, s, d, y, T = HB, E = HBE) => { const D = Math.max(hbStart(y, -1, T, E), Math.min(L - hbStart(y, 1, T, E), d)); return [[s * hbAt(y, 1, T), y, D - L / 2], hbN(s, -hbDy(y, 1, T), 0)]; };
 /** רשת U×V על פונקציה f(u, v) → [נקודה, נורמל]; off — החוצה, skip(u, v) — תא חסר, uvf — UV */
 function hbGrid(T, U, V, f, a, off = 0, skip = null, uvf = null) {
   const G = U.map((u) => V.map((v) => { const [p, n] = f(u, v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off, n]; }));
@@ -2290,7 +2290,197 @@ const X6 = {
 
 
 // ==================================================================================================================
-const EXTRA = { ...X1, ...X2, ...X3, ...X4, ...X5, ...X6 };
+// ---- קבוצה 7: משאית המכולות — conttruck, conttruck_turbo ----
+// קבינה שלמה משלה (ds.hull, כמו האוטובוס: hbEnd / hbSide / hbGrid) ושלדת מכולות. T — [y, חצי רוחב, נסיגת החזית, נסיגת הגב]
+const G7T = [[0.3, 1.2, 0.07, 0], [0.37, 1.238, 0.015, 0], [0.5, 1.25, 0, 0], [0.66, 1.25, 0, 0], [1.08, 1.25, 0.02, 0], [1.5, 1.25, 0.045, 0], [1.72, 1.248, 0.06, 0], [2.48, 1.216, 0.17, 0.01], [2.58, 1.2, 0.2, 0.015], [2.64, 1.165, 0.26, 0.05], [2.67, 1.08, 0.4, 0.12]];
+const G7E = { '-1': { bow: 0.085, cx: 0.2, cy: 0.22 }, 1: { bow: 0, cx: 0.05, cy: 0.05 } };
+const g7lin = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n), g7sym = (a) => [...new Set([...a.map((x) => -x), ...a])].sort((p, q) => p - q);
+// תאים בכמה חומרים על אותה רשת: pick(u, v) → חומר (null — חור)
+function g7cells(T, U, V, f, pick, off = 0) {
+  const M = new Set(); for (let i = 0; i + 1 < U.length; i++) for (let j = 0; j + 1 < V.length; j++) M.add(pick((U[i] + U[i + 1]) / 2, (V[j] + V[j + 1]) / 2));
+  for (const m of M) if (m) hbGrid(m.t != null ? T.glass : T.shell, U, V, f, m, off, (u, v) => pick(u, v) !== m);
+}
+function g7cab(h) {
+  const { B, level: lv, info, glows, L } = h, P = B.shell, D = lv ? B.shell : B.detail, turbo = info.livery === 'turbo', z = (d) => d - L / 2, FW = [0, 0, -1];
+  const flat = (c, x) => ({ c: lin(c), m: 0, ...x }), M = (c, mr) => (lv ? flat(c) : { c: lin(c), mr }), PT = { c: [1, 1, 1], m: 1 }, INK = flat('#0a0b0d'), LOW = flat('#1c1e21'), DG = flat('#151d25');
+  const SAT = M('#1a1c1f', [0.1, 0.4]), RUB = M('#101113', [0, 0.75]), SIL = M('#c9ced3', [0.85, 0.28]), HOLE = M('#050607', [0, 0.85]), GRA = M('#2b2f34', [0.35, 0.36]), GLS = lv ? DG : { t: 1 };
+  const F = (u, y) => hbEnd(L, -1, u, y, G7T, G7E), R = (u, y) => hbEnd(L, 1, u, y, G7T, G7E), Sd = (s) => (d, y) => hbSide(L, s, d, y, G7T, G7E), at = (y) => hbAt(y, 1, G7T);
+  const Fx = (x, y) => F(x / (at(y) - 0.2), y), bump = turbo ? LOW : PT, bo = 0.035, n3 = (a, b, c) => (lv === 2 ? a : lv ? b : c), CO = n3([1, 2], [1, 1.4, 2], [1, 1.2, 1.42, 1.6, 1.8, 2]);
+  // שקע: גב כהה בעומק dep, וארבע דפנות. f — החזית (u, y), base — ההיסט של הלוח שבו הוא חתוך
+  const pit = (u0, u1, y0, y1, dep, back, base = 0, n = 2) => {
+    const X = g7lin(u0, u1, n); hbGrid(P, X, [y0, y1], F, back, base - dep);
+    const wall = (A, V, g, nn) => hbGrid(P, A, V, (a, v) => { const [u, y] = g(a), [p, q] = F(u, y), o = base - dep * v; return [[p[0] + q[0] * o, p[1] + q[1] * o, p[2] + q[2] * o], nn]; }, INK);
+    wall(X, [0, 1], (a) => [a, y0], [0, 1, 0]); wall(X, [0, 1], (a) => [a, y1], [0, -1, 0]); wall([y0, y1], [0, 1], (a) => [u0, a], [1, 0, 0]); wall([y0, y1], [0, 1], (a) => [u1, a], [-1, 0, 0]);
+  };
+  // ---- החזית מעל הפגוש ----
+  const GU = 0.63, GY = [0.68, 1.46], LU = [0.67, 1.42], LY = [0.68, 1.06], full = !lv;
+  const U = g7sym([...n3([0, GU], [0, GU, LU[0]], [0, 0.3, GU, LU[0], 0.8, 0.95]), ...CO]), V = n3([0.66, 1.08, 1.72, 2.48, 2.64, 2.67], [0.66, 0.68, 1.06, 1.46, 1.53, 1.72, 1.78, 2.42, 2.48, 2.6, 2.67], [0.66, 0.68, 0.87, 1.06, 1.46, 1.53, 1.72, 1.78, 2.1, 2.42, 2.48, 2.58, 2.64, 2.67]);
+  g7cells(B, U, V, F, (u, y) => {
+    const m = Math.abs(u); if (lv === 2) return y > 1.72 && y < 2.48 && m < 1 ? DG : m < GU && y < 1.5 && y < 1.08 ? INK : PT;
+    if (m < GU && y > GY[0] && y < GY[1]) return full ? null : INK;
+    if (full && m > LU[0] && m < LU[1] && y > LY[0] && y < LY[1]) return null;
+    if (y > 1.53 && y < 1.72) return m < 1 ? INK : PT; // המסכה השחורה: מהגריל ועד השמשה
+    if (y > 1.72 && y < 2.48) return m < (full ? 0.95 : 1) && y > 1.78 && y < 2.42 ? GLS : m < 1.2 ? INK : PT;
+    return PT;
+  });
+  if (lv === 2) hbGrid(P, [-GU, 0, GU], [1.06, 1.42], F, INK, 0.012);
+  // ---- הגריל: שקע עמוק, ובו שלבים רחבים; הצדדים מתכנסים כלפי מטה ----
+  if (full) {
+    pit(-GU, GU, GY[0], GY[1], 0.1, flat('#060708'), 0, 6);
+    for (const s of [-1, 1]) for (const [T, off, w] of [[P, 0.001, null], [D, 0.006, 0.02]]) { const e = (v) => GU - 0.08 * (1 - v); hbGrid(T, [0, 1], [0, 0.35, 0.7, 1], (a, v) => F(s * (w ? e(v) - w * (1 - a) : lerp7(e(v), GU, a)), lerp7(GY[0], GY[1], v)), w ? SAT : PT, off); }
+    const NS7 = 4, sh = (GY[1] - GY[0]) / NS7;
+    for (let i = 0; i < NS7; i++) {
+      const yc = GY[0] + sh * (i + 0.5), hh = sh * 0.27, e = GU - 0.08 * (1 - (yc - GY[0]) / (GY[1] - GY[0])) - 0.012, X = g7lin(-e, e, 6), T = turbo ? P : D, m = turbo ? PT : GRA;
+      hbGrid(T, X, [0, 1, 2], (u, k) => { const [p, n] = F(u, yc + (k - 1) * hh), o = k === 1 ? 0.012 : k ? -0.012 : -0.03; return [[p[0], p[1], p[2] - o], hbN(n[0], k - 1 ? (k - 1) * 0.55 : 0.05, n[2])]; }, m); // השלב מעוגל
+      hbGrid(P, X, [0, 1], (u, k) => { const p = F(u, yc + hh)[0]; return [[p[0], p[1], p[2] + 0.012 + k * 0.08], [0, 1, 0]]; }, INK); hbGrid(P, X, [0, 1], (u, k) => { const p = F(u, yc - hh)[0]; return [[p[0], p[1], p[2] + 0.03 + k * 0.06], [0, -1, 0]]; }, INK);
+      hbGrid(D, X, [yc + hh * 0.86, yc + hh * 1.02], (u, y) => { const [p, n] = F(u, y); return [[p[0], p[1], p[2] + 0.004], hbN(n[0], 0.5, n[2])]; }, SIL); // קו כסוף דק
+    }
+    for (const y of [GY[0], GY[1]]) hbGrid(D, g7lin(-GU, GU, 6), [y - 0.012, y + 0.012], F, SAT, 0.006);
+  } else if (lv === 1) for (let i = 0; i < 4; i++) { const y = 0.775 + i * 0.19; hbGrid(P, [-0.52, 0, 0.52], [y - 0.05, y + 0.05], F, turbo ? PT : flat('#3a3f45'), 0.012); }
+  // ---- פנסים גבוהים בשקע: דופן פנימית נטויה, קערות, פס יום, איתות וכיסוי ----
+  for (const s of [-1, 1]) {
+    const e = (y) => LU[0] + 0.13 * (1 - (y - LY[0]) / (LY[1] - LY[0])), f = (t, v) => { const y = lerp7(LY[0], LY[1], v); return F(s * lerp7(e(y), LU[1], t), y); }, X = n3([0, 0.55, 1], [0, 0.3, 0.6, 1], g7lin(0, 1, 6));
+    if (full) { pit(s * LU[0], s * LU[1], LY[0], LY[1], 0.06, INK, 0, 5); hbGrid(P, [0, 1], [0, 0.5, 1], (t, v) => { const y = lerp7(LY[0], LY[1], v); return F(s * lerp7(LU[0], e(y), t), y); }, PT, 0.0015); hbGrid(P, [0, 1], [0, 1], (k, v) => { const y = lerp7(LY[0], LY[1], v), [p, n] = F(s * e(y), y), o = -0.05 * k; return [[p[0] + n[0] * o, p[1], p[2] + n[2] * o], [s, 0, -0.2]]; }, INK); }
+    hbGrid(B.lights, X, full ? [0.03, 0.97] : [0.05, 0.95], f, { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, full ? -0.036 : 0.014, null, (t, v) => (full ? [0.15 + t * 0.7, v] : [t, v]));
+    if (!full) continue;
+    const DR = { c: lin('#ffffff'), mr: [0, 0.25], g: LG.head }, AM = { c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR };
+    if (turbo) for (const v of [0.12, 0.24]) hbGrid(B.lights, g7lin(0.06, 0.7, 4), [v - 0.03, v + 0.03], f, DR, -0.022); // שני פסים שוכבים
+    else hbGrid(B.lights, [0.02, 0.07], [0.45, 0.7, 0.95], f, DR, -0.022); // קצה קצר לאורך הדופן הנטויה, בהמשך לפס העליון
+    hbGrid(B.lights, [0.86, 0.95], [0.12, 0.5, 0.88], f, AM, -0.02);
+    hbGrid(B.glass, X, [0, 1], f, { t: 0 }, 0.001);
+    const p = f(0.4, 0.45)[0]; glows.push({ p: [p[0], p[1], p[2] - 0.05], n: FW, size: 0.6, g: LG.head, col: LIGHT_COLORS[0] });
+  }
+  // ---- פגוש מדורג: בולט, עם פתחי אוויר, פנסי ערפל, מדרך ולוחית בשקע ----
+  { const BU = g7sym([...n3([0], [0, 0.6], [0, 0.31, 0.39, 0.7, 0.9]), ...CO]), CU = [[-0.31, 0.31, 0.43, 0.59], [-0.7, -0.39, 0.43, 0.59], [0.39, 0.7, 0.43, 0.59]];
+    hbGrid(P, BU, [0.3, 0.37], F, LOW, bo); g7cells(B, BU, n3([0.37, 0.64], [0.37, 0.64], [0.37, 0.43, 0.59, 0.64]), F, (u, y) => (full && CU.some((c) => u > c[0] && u < c[1] && y > c[2] && y < c[3]) ? null : bump), bo);
+    hbGrid(P, BU, [0, 1], (u, v) => { const [p, n] = F(u, 0.64 + v * 0.02), o = bo * (1 - v); return [[p[0] + n[0] * o, p[1], p[2] + n[2] * o], [0, 1, -0.2]]; }, turbo ? LOW : flat('#26292d'));
+    for (const s of [-1, 1]) hbGrid(P, [0, 1], [0.3, 0.37, 0.64], (k, y) => { const [p, n] = F(s * 2, y); return [[p[0] + n[0] * bo * (1 - k), p[1], p[2]], [0, 0, 1]]; }, bump);
+    if (full) {
+      for (const c of CU) pit(...c, 0.05, flat('#08090a'), bo, 3);
+      for (const c of CU.slice(1)) for (const y of [0.483, 0.537]) hbGrid(D, g7lin(c[0] + 0.01, c[1] - 0.01, 2), [y - 0.012, y + 0.012], F, GRA, bo - 0.014);
+      for (const s of [-1, 1]) { const p = F(s * 0.81, 0.51)[0]; D.cyl(p[0], p[1], p[2] - bo - 0.004, 0.062, 0.056, 0.02, 'z', SAT, 14); B.lights.cyl(p[0], p[1], p[2] - bo - 0.01, 0.044, 0.044, 0.018, 'z', { c: lin('#d9e0e6'), mr: [0.1, 0.12], g: LG.head }, 12); }
+      { const p = F(0, 0.395)[0]; D.cbox(0, 0.4, p[2] - bo - 0.012, 0.7, 0.035, 0.05, 0.01, GRA); } // מדרך
+    }
+    if (lv < 2) hbGrid(B.lights, [-0.26, 0.26], [0.455, 0.565], (x, y) => { const p = Fx(0.05, y)[0]; return [[x, y, p[2] - bo + (full ? 0.022 : -0.012)], FW]; }, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, 0, null, (x, y) => [(0.26 - x) / 0.52, (y - 0.455) / 0.11]);
+  }
+  if (turbo && lv < 2) hbGrid(B.lights, g7lin(-0.26, 0.26, 4), [1.455, 1.715], F, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.022 : 0.012, null, (u, y) => decalUV('turbo', (0.26 - u) / 0.52, (y - 1.455) / 0.26));
+  if (full) {
+    if (!turbo) hbGrid(D, g7lin(-1, 1, 8), [1.524, 1.536], F, SIL, 0.004);
+    for (const s of [-1, 1]) { const q = (x, y, o) => { const p = Fx(x, y)[0]; return [p[0], p[1], p[2] - o]; }; D.sweep([q(s * 0.52, 1.59, 0), q(s * 0.53, 1.59, 0.045), q(s * 0.8, 1.59, 0.045), q(s * 0.81, 1.59, 0)], [0.012, 0.012, 0.012, 0.012], SIL, { seg: 5, ref: [0, 1, 0] }); } // ידיות לניקוי השמשה
+    // כנפוני הפינה: לוח מורם עם חריץ כהה מאחוריו
+    for (const s of [-1, 1]) {
+      const UV = [1.12, 1.3, 1.5, 1.72], y0 = 1.13, y1 = 1.69, o = 0.04; hbGrid(P, UV.map((u) => u * s), [y0, y1], F, PT, o); hbGrid(P, [1.06, 1.78].map((u) => u * s), [y0 - 0.03, y1 + 0.02], F, INK, 0.004); hbGrid(P, [1.06, 1.3, 1.5, 1.78].map((u) => u * s), [y0 - 0.03, y1 + 0.02], F, INK, 0.003);
+      for (const u of [UV[0], UV[3]]) hbGrid(P, [0, 1], [y0, y1], (k, y) => { const [p, n] = F(s * u, y); return [[p[0] + n[0] * o * k, p[1], p[2] + n[2] * o * k], u < 1.2 ? [-s, 0, -0.3] : [s * 0.2, 0, 1]]; }, PT);
+      for (const [y, k] of [[y0, -1], [y1, 1]]) hbGrid(P, UV.map((u) => u * s), [0, 1], (u, v) => { const [p, n] = F(u, y); return [[p[0] + n[0] * o * v, p[1], p[2] + n[2] * o * v], [0, k, 0]]; }, PT);
+    }
+    // מגבים
+    for (const [x0, x1, x2] of [[-0.7, -0.2, 0.3], [0.42, 0.92, 0.42]]) {
+      const p0 = Fx(x0, 1.745)[0], p1 = Fx((x1 + x2) / 2, 1.89)[0], e0 = Fx(x1, 1.84)[0], e1 = Fx(x2, 1.93)[0], up = (p, k) => [p[0], p[1], p[2] - k];
+      D.sweep([up(p0, 0.02), up(p1, 0.045)], [0.013, 0.008], RUB, { seg: 4 }); D.sweep([up(e0, 0.02), up(e1, 0.02)], [0.011, 0.011], RUB, { seg: 4 }); D.cyl(p0[0], p0[1], p0[2] - 0.02, 0.028, 0.024, 0.04, 'z', SAT, 8);
+    }
+  }
+  // ---- מגן שמש מעושן ----
+  if (lv < 2) { const X = n3(null, g7lin(-1.06, 1.06, 3), g7lin(-1.06, 1.06, 10)), f = (o) => (u, v) => { const p = F(u, 2.56)[0]; return [[p[0], p[1] - 0.13 * v + o, p[2] - 0.015 - 0.17 * v], [0, 0.75, -0.65]]; }, VZ = M('#14171b', [0.1, 0.14]);
+    hbGrid(D, X, [0, 1], f(0), VZ); if (full) { hbGrid(D, X, [0, 1], (u, v) => [f(-0.014)(u, v)[0], [0, -0.75, 0.65]], VZ); hbGrid(D, X, [0, 1], (u, v) => { const p = f(-0.014 * v)(u, 1)[0]; return [p, FW]; }, VZ); } }
+  // ---- גג ומסיט רוח ----
+  { const UU = g7sym([...n3([0], [0], [0, 0.5]), ...CO]); hbGrid(P, UU, [0, 1], (u, v) => { const p = F(u, 2.67)[0]; return [v ? [p[0], 2.672, z(0.95)] : p, [0, 1, 0]]; }, PT);
+    P.quad([-1.08, 2.672, z(0.95)], [-1.08, 2.672, z(L - 0.1)], [1.08, 2.672, z(L - 0.1)], [1.08, 2.672, z(0.95)], PT);
+    const RF = [[0.5, 2.62, 2.7, 1.0], [0.6, 2.62, 2.79, 1.05], [0.86, 2.62, 2.965, 1.09], [1.12, 2.62, 3.08, 1.11], [1.42, 2.62, 3.15, 1.12], [L + 0.04, 2.62, 3.17, 1.12]];
+    const R7 = lv === 2 ? [RF[0], RF[2], RF[5]] : lv ? [RF[0], RF[1], RF[3], RF[5]] : RF, sg = n3(6, 10, 18), q = (i, j) => { const [d, y0, y1, w] = R7[i], t = (j / sg) * Math.PI, c = Math.cos(t); return [Math.sign(c) * Math.abs(c) ** 0.3 * w, y0 + (y1 - y0) * Math.max(0, Math.sin(t)) ** 0.38, z(d)]; };
+    hbGrid(P, R7.map((_, i) => i), g7lin(0, sg, sg), (i, j) => { const a = q(Math.max(0, i - 1), j), b = q(Math.min(R7.length - 1, i + 1), j), c = q(i, Math.max(0, j - 1)), d = q(i, Math.min(sg, j + 1)), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], k = m[1] + m[0] * Math.sign(Math.cos((j / sg) * Math.PI)) * 0.5 < 0 ? -1 : 1; return [q(i, j), hbN(m[0] * k, m[1] * k, m[2] * k)]; }, PT);
+    for (const [i, e] of [[0, -1], [R7.length - 1, 1]]) for (let j = 0; j < sg; j++) { const a = q(i, j), b = q(i, j + 1), o = [0, R7[i][1], a[2]]; if (e > 0) P.tri(o, a, b, PT); else P.tri(o, b, a, PT); }
+    if (full) for (const x of [-0.8, 0, 0.8]) { const y = 2.79 - 0.02 * x * x, zz = z(0.6); B.lights.cbox(x, y, zz, 0.12, 0.04, 0.07, 0.012, { c: lin('#e8931c'), mr: [0.05, 0.2], g: LG.aux }, { rx: 0.7 }); glows.push({ p: [x, y + 0.03, zz - 0.05], n: FW, size: 0.22, g: LG.aux, col: '#ffa020' }); } }
+  // ---- הצד ----
+  const dA = h.S.dA, r = h.S.r, ra = r + 0.055, NA = n3(4, 6, 12), yb = (d) => { const q = Math.abs(d - dA); return q <= ra + 1e-6 ? r + Math.sqrt(Math.max(0, ra * ra - q * q)) : 0.3; };
+  const wy = (d) => 1.7 + 0.08 * Math.max(0, Math.min(1, (d - 0.8) / 0.1)); // קו החלון יורד לפנים
+  for (const s of [-1, 1]) {
+    const f = Sd(s), n = [s, 0, 0], K = lv === 2 ? [1.08, 0, 2.38, 2.48, 2.64, 2.67] : [1.08, -1, 0, 2.34, 2.38, 2.48, 2.58, 2.64, 2.67], Y = (d, k) => (K[k] < 0 ? wy(d) - 0.04 : K[k] === 0 ? wy(d) : K[k]);
+    const DN = lv === 2 ? [0, 0.52, 0.8, 0.9, 1.34, L] : [0, 0.46, 0.5, 0.54, 0.8, 0.9, 1.31, 1.35, 1.42, L], G8 = lv ? DG : { t: 1, g: 8 };
+    g7cells(B, DN, K.map((_, k) => k), (d, k) => f(d, Y(d, k)), (d, k) => {
+      if (lv === 2) return k > 1 && k < 2 && d > 0.52 && d < 1.34 ? DG : PT;
+      return k > 2 && k < 3 && d > 0.54 && d < 1.31 ? G8 : k > 1 && k < 4 && d > 0.5 && d < 1.35 ? INK : PT;
+    });
+    // מתחת לדלת: פח עם שקע המדרגות לפני הגלגל
+    const st = [0, 0.35, 0.645, dA - ra - 1e-3, ...g7lin(0, 1, NA).map((t) => dA - ra * Math.cos(t * Math.PI)), dA + ra + 1e-3, L], RW = lv === 2 ? [0.3, 1.08] : [0.3, 0.37, 0.45, 0.64, 1.0, 1.08];
+    for (let i = 0; i + 1 < st.length; i++) { const a = st[i], b = st[i + 1], YY = (d, k) => Math.min(1.08, Math.max(d === a ? yb(a + 1e-5) : yb(b - 1e-5), RW[k]));
+      g7cells(B, [a, b], RW.map((_, k) => k), (d, k) => f(d, YY(d, k)), (d, k) => (full && i === 1 && k > 2 && k < 4 ? null : lv < 2 && (k < 1 || (turbo && k < 3)) ? LOW : i === 1 && lv === 1 && k > 2 && k < 4 ? INK : PT)); }
+    if (full) {
+      const a = 0.35, b = 0.645, x = s * 1.25, dp = 0.2; // שקע המדרגות
+      hbGrid(P, [a, b], [0.45, 1.0], (d, y) => [[x - s * dp, y, z(d)], n], flat('#0a0b0c')); for (const [d, k] of [[a, 1], [b, -1]]) hbGrid(P, [0, dp], [0.45, 1.0], (o, y) => [[x - s * o, y, z(d)], [0, 0, k]], INK); hbGrid(P, [a, b], [0, dp], (d, o) => [[x - s * o, 1.0, z(d)], [0, -1, 0]], INK);
+      for (const y of [0.45, 0.72]) { D.cbox(x - s * 0.1, y, z((a + b) / 2), 0.2, 0.04, b - a - 0.01, 0.008, M('#787f85', [0.7, 0.42])); D.box(x + s * 0.002, y, z((a + b) / 2), 0.006, 0.022, b - a - 0.06, M('#e8b51e', [0.1, 0.45])); }
+      // ידית הדלת, מאחז אנכי מאחורי הדלת, ומחזיר אור
+      { const p = f(1.24, 1.52)[0]; D.cbox(p[0] + s * 0.003, 1.52, p[2], 0.012, 0.075, 0.24, 0.005, HOLE); D.cbox(p[0] + s * 0.022, 1.53, p[2], 0.022, 0.028, 0.2, 0.007, SAT); }
+      { const g = (y, o) => { const p = f(1.53, y)[0]; return [p[0] + s * o, y, p[2]]; }; D.sweep([g(1.16, -0.01), g(1.19, 0.05), g(2.2, 0.05), g(2.23, -0.01)], [0.014, 0.014, 0.014, 0.014], SIL, { seg: 6, ref: [0, 0, 1] }); }
+      // קשת הגלגל: חיפוי כהה בולט
+      const N = 14, arc = (u) => { const t = u * (N + 2); return t < 1 ? [-1, 0.31 + (r - 0.31) * t] : t > N + 1 ? [1, r - (r - 0.31) * (t - N - 1)] : (() => { const q = ((t - 1) / N) * Math.PI; return [-Math.cos(q), Math.sin(q), 1]; })(); };
+      const aq = (rr, x0) => (u) => { const q = arc(u), y = q[2] ? r + q[1] * rr : q[1]; return [s * (at(Math.max(0.5, y)) + x0), y, z(dA) + q[0] * rr]; }, KA = [aq(ra - 0.012, -0.1), aq(ra - 0.012, 0.022), aq(ra + 0.05, 0.022), aq(ra + 0.062, 0)];
+      patch(D, (u, v) => KA[Math.round(v * 3)](u), N + 2, 3, 0, M('#1b1d20', [0, 0.62]), n);
+      // כנף הצד של מסיט הרוח, מאחורי הקבינה
+      P.cbox(s * 1.195, 1.82, z(L + 0.075), 0.04, 1.5, 0.24, 0.014, PT, { rz: s * 0.03, top: [1, 0.8] });
+    } else P.box(s * 1.195, 1.82, z(L + 0.06), 0.04, 1.5, 0.2, PT);
+    if (lv < 2) { hbGrid(P, g7lin(0, 1, lv ? 5 : 10), [1.2, 0.74], (u, x) => { const a = u * (Math.PI + 0.7) - 0.35; return [[s * x, r + Math.sin(a) * (ra + 0.006), z(dA) - Math.cos(a) * (ra + 0.006)], [0, -Math.sin(a), Math.cos(a)]]; }, flat('#08090a', { ao: 0.5 })); hbGrid(P, [dA - ra, dA + ra], [0.36, 1.0], (d, y) => [[s * 0.74, y, z(d)], n], flat('#08090a', { ao: 0.5 })); }
+    // מראות: שתי זרועות, בית גבוה ומתחתיו מראה רחבת זווית, בכיסוי בצבע
+    const xm = s * 1.43, zm = z(0.3), cap = turbo ? PT : null;
+    if (!full) { P.box(xm, 2.1, zm, 0.2, 0.62, 0.11, INK); if (lv === 1) P.box(s * 1.3, 2.36, zm + 0.08, 0.16, 0.035, 0.035, INK); continue; }
+    for (const y of [2.38, 1.8]) { const p = f(0.47, y)[0]; D.sweep([[p[0] - s * 0.03, y, p[2]], [p[0] + s * 0.05, y, p[2] - 0.06], [xm, y, zm]], [0.017, 0.017, 0.017], SAT, { seg: 6 }); }
+    for (const [y, hh] of [[2.2, 0.4], [1.88, 0.2]]) {
+      D.cbox(xm, y, zm, 0.23, hh, 0.12, 0.04, SAT, { ry: s * 0.1 }); if (cap) P.cbox(xm, y, zm - 0.025, 0.236, hh * 0.9, 0.085, 0.035, cap, { ry: s * 0.1 });
+      const c = Math.cos(0.1), sn = Math.sin(s * 0.1), q = (x, yy) => [xm + x * c + 0.0615 * sn, yy, zm - x * sn + 0.0615 * c]; D.quad(q(-0.09, y - hh / 2 + 0.025), q(0.09, y - hh / 2 + 0.025), q(0.09, y + hh / 2 - 0.025), q(-0.09, y + hh / 2 - 0.025), M('#a9b8c4', [0.55, 0.06]));
+    }
+    B.lights.cbox(xm + s * 0.02, 2.28, zm - (cap ? 0.07 : 0.062), 0.13, 0.025, 0.02, 0.006, { c: lin('#e08a1a'), mr: [0.1, 0.2], g: s < 0 ? LG.indL : LG.indR });
+  }
+  if (turbo && lv < 2) for (const s of [-1, 1]) hbGrid(B.lights, [0.55, 1.15], [1.16, 1.46], Sd(s), { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, lv ? 0.014 : 0.005, null, (d, y) => decalUV('turbo', s > 0 ? (1.15 - d) / 0.6 : (d - 0.55) / 0.6, (y - 1.16) / 0.3));
+  // ---- הגב והתחתית ----
+  hbGrid(P, n3([-2, 2], [-2, 2], [-2, -1, 0, 1, 2]), n3([0.6, 2.58, 2.67], [0.6, 2.58, 2.67], [0.6, 1.5, 2.48, 2.58, 2.64, 2.67]), R, PT);
+  if (full) for (const y of [1.0, 1.5, 2.0]) hbGrid(P, [-0.9, 0.9], [y, y + 0.05], R, flat('#1d2024'), 0.012);
+  P.quad([-1.18, 0.36, z(0.25)], [1.18, 0.36, z(0.25)], [1.18, 0.36, z(dA - ra)], [-1.18, 0.36, z(dA - ra)], flat('#0b0c0d')); P.quad([-0.74, 0.6, z(dA - ra)], [0.74, 0.6, z(dA - ra)], [0.74, 0.6, z(L)], [-0.74, 0.6, z(L)], flat('#0b0c0d'));
+}
+const lerp7 = (a, b, t) => a + (b - a) * t;
+// השלדה: מיכל דלק, מצברים, מיכלי אוויר, מעקי צד, נועלי מכולה ופס פנסים. המכולה יושבת ב-CONT_DECK (systems/port/mesh.js): y ‏1.16, מרכז z ‏1.02, אורך 6.06
+function g7frame(h) {
+  if (h.level) return false; // רחוק — truckBackLod
+  const { B, info, glows } = h, p = truckPlan(info), { z0, z1, W } = p, D = B.detail, P = B.shell, turbo = info.livery === 'turbo', zm = (z0 + z1) / 2, len = z1 - z0, Y = 1.16, f1 = (c) => ({ c: lin(c), m: 0 }), M = (c, mr) => ({ c: lin(c), mr });
+  const FR = f1(turbo ? '#1d2024' : '#3b424a'), FD = f1('#16191c'), BEAM = turbo ? { c: [1, 1, 1], m: 1 } : f1('#7d858c'), DK = M('#1b1d20', [0, 0.62]), HOLE = M('#050607', [0, 0.85]);
+  p.lid = Y - 0.13; truckChassis({ ...p, fb: 0.78 }, info, B, { guards: true, tanks: false });
+  for (const sx of SIDES) P.cbox(sx * W * 0.2, 0.925, zm, 0.1, 0.2, len - 0.06, 0.015, FR, { bot: FD });
+  // שמאל: מיכל דלק עם רצועות ומדרך · ימין: ארגז מצברים ושני מיכלי אוויר · ארגז כלים
+  g7tank(D, -(W / 2 - 0.36), 0.69, z0 + 0.12, z0 + 1.42, 0.26, 0.28); D.cbox(-(W / 2 - 0.34), 0.975, z0 + 0.77, 0.44, 0.025, 1.2, 0.008, M('#787f85', [0.7, 0.42]));
+  const xb = W / 2 - 0.34; D.cbox(xb, 0.7, z0 + 0.44, 0.46, 0.46, 0.62, 0.03, DK); D.cbox(xb, 0.94, z0 + 0.44, 0.48, 0.05, 0.64, 0.012, M('#2b2f34', [0.35, 0.4])); for (const k of [-0.16, 0.16]) D.cbox(W / 2 - 0.105, 0.86, z0 + 0.44 + k, 0.02, 0.1, 0.04, 0.005, M('#8d9499', [0.75, 0.4]));
+  for (const [x, y] of [[W / 2 - 0.26, 0.6], [W / 2 - 0.5, 0.78]]) { D.cyl(x, y, z0 + 1.36, 0.115, 0.115, 0.82, 'z', TK.alu, 14); for (const k of [-0.26, 0.26]) D.cyl(x, y, z0 + 1.36 + k, 0.12, 0.12, 0.03, 'z', TK.frameD, 14, true); }
+  D.cbox(-(W / 2 - 0.34), 0.7, z0 + 2.0, 0.44, 0.42, 0.8, 0.02, TK.alu, { bot: TK.aluD }); D.cbox(-(W / 2 - 0.115), 0.78, z0 + 2.0, 0.015, 0.05, 0.12, 0.004, DK);
+  D.cyl(-(W / 2 - 0.3), 0.98, z0 + 1.52, 0.035, 0.035, 0.05, 'y', M('#2461b8', [0, 0.45]), 8);
+  // הרווח שמאחורי הקבינה: קנה יניקה, לוח מחברים וכבלי אוויר
+  D.cbox(-0.86, 1.72, z0 - 0.02, 0.3, 1.2, 0.13, 0.03, DK); for (let k = 0; k < 6; k++) D.box(-0.86, 1.92 + k * 0.065, z0 + 0.048, 0.25, 0.03, 0.008, HOLE);
+  D.cbox(0.35, 1.42, z0 - 0.02, 0.7, 0.22, 0.1, 0.02, TK.frame); for (const [x, c] of [[0.15, '#c8281e'], [0.35, '#22262b'], [0.55, '#e8b51e']]) { const pts = []; for (let i = 0; i <= 7; i++) pts.push([x + (i % 2 ? 0.03 : -0.03), 1.4 - i * 0.07, z0 + 0.05 + Math.sin((i / 7) * Math.PI) * 0.06]); D.sweep(pts, 0.015, M(c, [0, 0.5]), { seg: 5 }); }
+  D.cbox(0, 1.02, z0 + 0.06, 0.95, 0.03, 0.36, 0.008, M('#787f85', [0.7, 0.42])); // משטח דריכה
+  // קורות רוחב ונועלי פינה
+  const e0 = 1.02 - 3.03 + 0.1, e1 = 1.02 + 3.03 - 0.1;
+  for (const z of [e0, 0.02, 2.02, e1]) {
+    const end = z === e0 || z === e1; P.cbox(0, Y - 0.085, z, end ? 2.42 : 1.5, 0.15, end ? 0.2 : 0.12, 0.015, end ? BEAM : FR, { bot: end ? undefined : FD });
+    if (end) for (const sx of SIDES) { const x = sx * 1.12; D.cbox(x, Y - 0.02, z, 0.19, 0.035, 0.19, 0.008, TK.aluD); D.cbox(x, Y + 0.012, z, 0.07, 0.03, 0.11, 0.01, TK.yellow); D.cyl(x + sx * 0.03, Y - 0.17, z, 0.018, 0.018, 0.16, 'x', TK.yellow, 6); D.cbox(sx * 1.215, Y - 0.085, z, 0.012, 0.06, 0.12, 0.003, TK.amberR); }
+  }
+  for (const sx of SIDES) { D.cbox(sx * 1.0, Y + 0.16, z0 + 0.09, 0.09, 0.56, 0.06, 0.012, TK.frame); D.cbox(sx * 1.0, Y + 0.02, z0 + 0.18, 0.07, 0.07, 0.24, 0.01, TK.frame, { rx: 0.5 }); }
+  D.cbox(0, Y + 0.38, z0 + 0.09, 2.1, 0.1, 0.05, 0.012, TK.yellow);
+  // קורת הקצה, פס מחזיר אור, ופס פנסים עם לוחית בשקע
+  P.cbox(0, 0.93, z1 - 0.05, W * 0.92, 0.18, 0.08, 0.015, FR); for (let k = 0; k < 8; k++) backQuad(D, z1 - 0.0085, -W * 0.44 + (k * W * 0.88) / 8, -W * 0.44 + ((k + 1) * W * 0.88) / 8, 0.9, 0.97, k % 2 ? TK.redR : TK.whiteR);
+  const y = 0.73, zl = z1 + 0.02;
+  D.cbox(0, y, zl, 2.36, 0.19, 0.06, 0.015, DK); D.box(0, y, zl + 0.0305, 0.6, 0.15, 0.002, HOLE);
+  for (const sx of SIDES) { // שלושה תאים בכל צד, בתוך מסגרת
+    D.cbox(sx * 0.86, y, zl + 0.012, 0.56, 0.155, 0.05, 0.012, M('#0d0f11', [0.1, 0.3]));
+    const T = { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail }, Q = (x, w, m, uv) => hbGrid(B.lights, [x - w / 2, x + w / 2], [y - 0.055, y + 0.055], (a, b) => [[a, b, zl + 0.04], [0, 0, 1]], m, 0, null, uv);
+    Q(sx * 0.98, 0.26, T, (a, b) => [(a - sx * 0.98) / 0.26 + 0.5, (b - y + 0.055) / 0.11]); Q(sx * 0.785, 0.11, { c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL : LG.indR }); Q(sx * 0.67, 0.1, { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev });
+    glows.push({ p: [sx * 0.98, y, zl + 0.08], n: [0, 0, 1], size: 0.5, g: LG.tail, col: LIGHT_COLORS[1] });
+  }
+  for (const [a, b, c, d] of [[-0.3, 0.3, 0.075, 0.085], [-0.3, 0.3, -0.085, -0.075]]) D.box((a + b) / 2, y + (c + d) / 2, zl + 0.04, b - a, d - c, 0.03, DK); for (const s of SIDES) D.box(s * 0.3, y, zl + 0.04, 0.012, 0.17, 0.03, DK);
+  hbGrid(B.lights, [-0.26, 0.26], [y - 0.055, y + 0.055], (a, b) => [[a, b, zl + 0.033], [0, 0, 1]], { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, 0, null, (a, b) => [(a + 0.26) / 0.52, (b - y + 0.055) / 0.11]);
+  g7marks(B, glows, W / 2 - 0.02, 0.83, [z0 + 0.3, zm - 0.3, z1 - 0.12]);
+  return true;
+}
+const X7 = { g7cont: { hull: g7cab, back: g7frame } };
+
+
+// ==================================================================================================================
+const EXTRA = { ...X1, ...X2, ...X3, ...X4, ...X5, ...X6, ...X7 };
 const call = (part, S, info, B, glows, level) => {
   const x = info.ds && info.ds.xb && EXTRA[info.ds.xb], f = x && x[part];
   return f ? f({ S, info, B, glows, sf: surf(S), level, z: (d) => d - S.L / 2, dm: info.d, W: S.W, L: S.L }) : false;
