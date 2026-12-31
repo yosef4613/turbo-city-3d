@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // טעינה ברשת אמיתית (r8-light): השרת מגיש כמו באתר (gzip), והרוחב של כל החיבורים יחד מוגבל. כולל ה-Workers, ש-‎--net של load_prof לא רואה.
-// node tests/perf/net_load.mjs <בנייה> [--mbps 20] [--ms 40] [--runs 1] [--save קובץ.json — localStorage] [--files] — זמן עד התפריט, כמה ירד עד אז, ומה הכי גדול
+// node tests/perf/net_load.mjs <בנייה> [--mbps 20] [--ms 40] [--runs 1] [--save קובץ.json — localStorage] [--files] [--again — גם פתיחה שנייה] — זמן עד התפריט, כמה ירד עד אז, ומה הכי גדול
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { chromium } from 'playwright';
 const [dist, ...a] = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d), RATE = +arg('--mbps', 20) * 125000, LAT = +arg('--ms', 40), Z = new Map();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
@@ -19,6 +19,11 @@ for (let run = 0; run < +arg('--runs', 1); run++) {
   await page.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'commit' });
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /משחק חדש/.test(b.textContent) && b.offsetParent !== null), null, { timeout: 180000, polling: 100 });
   console.log(`תפריט אחרי ${((Date.now() - t0) / 1000).toFixed(1)} שנ' · ירדו ${(sent / 1048576).toFixed(1)} מ"ב ב-${log.length} קבצים (${arg('--mbps', 20)} מגה-ביט)`);
+  if (a.includes('--again')) { // פתיחה שנייה באותו דפדפן, כמו שחקן שחוזר: הקבצים במטמון של הדפדפן, והחישובים ב-boot_cache
+    await page.waitForTimeout(12000); const b0 = sent; await page.goto('about:blank'); const t2 = Date.now(); await page.goto(`http://localhost:${srv.address().port}/`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /משחק חדש/.test(b.textContent) && b.offsetParent !== null), null, { timeout: 180000, polling: 100 });
+    console.log(`  פתיחה שנייה: ${((Date.now() - t2) / 1000).toFixed(1)} שנ' · ירדו ${((sent - b0) / 1048576).toFixed(1)} מ"ב`);
+  }
   if (a.includes('--files')) for (const [n, t, p] of log.sort((x, y) => y[0] - x[0]).slice(0, 45)) console.log(`${(n / 1024).toFixed(0).padStart(6)} ק"ב  ${(t / 1000).toFixed(1).padStart(5)} שנ'  ${p}`);
   clearInterval(tick); await br.close(); srv.closeAllConnections(); srv.close();
 }
