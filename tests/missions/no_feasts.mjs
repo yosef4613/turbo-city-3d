@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import { open } from './probe_lib.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..'), A = process.argv.find((a) => a.startsWith('--dist=')), DIST = path.resolve(A ? A.slice(7) : process.env.TC3D_DIST || path.join(ROOT, 'dist'));
 let bad = 0, n = 0; const ok = (t, c, x = '') => { n++; if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${t}${x ? ' — ' + x : ''}`); };
-const RX = /ss_feast_(?!'|\*|\.\.\.)|@feast|@shmita|withFeasts|jumpToFeast|feast:changed|shared\/calendar|hebcal|dateLabel|\.feasts\b/, hits = [];
+const RX = /ss_feast_(?!'|\*|\.\.\.)|@feast|@shmita|withFeasts|jumpToFeast|feast:changed|shared\/calendar|quietDate|hebcal|dateLabel|\.feasts\b/, hits = [];
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(js|json|css|html)$/.test(e.name) && RX.test(fs.readFileSync(p, 'utf8'))) hits.push(path.relative(ROOT, p)); } };
 walk(path.join(ROOT, 'src')); walk(path.join(ROOT, 'data')); ok('אין קריאה לחגים בקוד ובנתונים', !hits.length, hits.join(' '));
 const built = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => /^(feasts|luach|calendar)-/.test(f)); ok('ואין קובץ כזה בבנייה', !built.length, built.join(' '));

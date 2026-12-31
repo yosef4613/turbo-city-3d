@@ -13,6 +13,7 @@ export default function create(K) {
   function buy(kind) {
     const c = H('canBuy', kind) || {};
     if (!c.ok) { U.toast(c.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn', icon: 'lock' }); return; }
+    if (!U.sureBuy('house:' + kind, c.price)) return;
     if (H('buyLevel', kind)) { U.toast(kind === 'ext' ? 'הבית שלך גדל לרמה ' + c.next + '!' : 'עיצוב הפנים שודרג לרמה ' + c.next + '!', { kind: 'ok', icon: 'home' }); K.refresh(); }
     else U.toast('הקנייה לא הצליחה', { kind: 'warn' });
   }

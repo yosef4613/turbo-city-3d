@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makePedMeshes, pedBody, putPed, PED_ATTRS, F as FL, STYLE } from '../../peds/mesh.js';
 import { PED_CROWDS } from '../../../shared/ped_crowds.js';
 import { F, PARK } from './plan.js';
+import { BONE_GLSL } from './movers.js';
 
 const RANGE = 120, RIDE = 100, NEAR = 24, MAXN = 40, MAXF = 190;
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -28,9 +29,28 @@ const N = [[882, 1494], [872, 1492], [866.5, 1492], [858, 1492], [846, 1492], [8
 const E = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [8, 13], [13, 14], [14, 15], [3, 16], [16, 17], [17, 18], [13, 19], [19, 10], [10, 20], [20, 16], [14, 11], [11, 21], [21, 17], [12, 22], [22, 30], [30, 15], [12, 18], [1, 23], [23, 24], [24, 25], [25, 26], [26, 27], [27, 28], [25, 28], [23, 29], [16, 24], [18, 26]];
 export const PATHS = { N, E };
 
-export function createCrowd({ group, onNight }) {
-  void onNight;
-  const M = makePedMeshes(MAXN, MAXF, 'funpark-people'), r = rnd(8142), adj = N.map(() => []);
+// השורה התחתונה של מטריצת המופע פנויה (תמיד 0,0,0): [3] — מספר הכלי + 1 (הנוסע צמוד אליו בכרטיס), [7] — מהירות הליכה, [11] — קצב הרגליים.
+// כך מי שהולך ומי שנוסע זז חלק בכל פריים, בלי חישוב ובלי העלאה בין רענון לרענון. uFpAge — כמה זמן עבר מאז המצב שבמאגר.
+function rigMaterial(m, tex, age) {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r); sh.uniforms.uBones = { value: tex }; sh.uniforms.uFpAge = age;
+    sh.vertexShader = BONE_GLSL + `uniform float uFpAge; mat4 fpI; vec3 fpTag;
+void fpPlace() {
+  mat4 m = instanceMatrix; fpTag = vec3(m[0][3], m[1][3], m[2][3]); m[0][3] = 0.0; m[1][3] = 0.0; m[2][3] = 0.0;
+  if (fpTag.x > 0.5) { mat4 b = fpBone(int(fpTag.x - 0.5)); b[0][3] = 0.0; b[1][3] = 0.0; b[2][3] = 0.0; m = b * m; }
+  else if (fpTag.y > 0.0) m[3].xyz += normalize(m[2].xyz) * fpTag.y * uFpAge;
+  fpI = m;
+}
+#define instanceMatrix fpI
+` + sh.vertexShader.replace('void main() {', 'void main() {\n  fpPlace();').replace('float ph = iAnim.x', 'float ph = iAnim.x + fpTag.z * uFpAge');
+  };
+  m.customProgramCacheKey = () => 'peds-funpark-1';
+}
+
+export function createCrowd({ group, movers }) {
+  const age = { value: 0 }, B = movers.data, M = makePedMeshes(MAXN, MAXF, 'funpark-people'); rigMaterial(M.material, movers.tex, age);
+  const r = rnd(8142), adj = N.map(() => []);
   for (const [a, b] of E) { adj[a].push(b); adj[b].push(a); }
   PED_CROWDS.add(M.near); PED_CROWDS.add(M.far); group.add(M.near, M.far); M.near.visible = M.far.visible = false;
   const walkers = [], stand = [], riders = [];
@@ -41,26 +61,29 @@ export function createCrowd({ group, onNight }) {
     const kids = pair ? 1 : 1 + Math.floor(r() * 2.3); for (let k = 0; k < kids; k++) w.m.push({ L: look(pair ? 'bochur' : 'kid', r), dx: k === 0 ? 0.62 : -0.58 - (k - 1) * 0.2, dz: k === 2 ? -0.7 : -0.1 - r() * 0.2, ph: r() * 6 });
     walkers.push(w);
   }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), base = new THREE.Matrix4(), loc = new THREE.Matrix4(), dir = new THREE.Vector3();
-  const moving = []; let odd = false; // מי שזז: בכל פריים שני מתעדכן רק המקום שלו, בלי התנוחה ובלי להעלות את שאר הנתונים
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), dir = new THREE.Vector3();
   let i = 0, j = 0, cx = 0, cy = 0, cz = 0, cap = 1, wide = -1;
-  const slot = (d) => { if (d < NEAR && i < MAXN) return [M.near, i++]; if (j < Math.min(MAXF, cap)) return [M.far, j++]; return null; };
+  const last = { t: -1, sim: 0, x: 0, z: 0, fx: 0, fz: 0, share: -1, empty: false, i0: -1, j0: -1, part: false };
   const seen = (x, z, d) => d < 6 || (x - cx) * dir.x + (z - cz) * dir.z > (d < 20 ? -4 : d * wide); // wide — חצי זווית של 60 מעלות, כשלא מביטים חזק למעלה או למטה
-  const put = (x, y, z, yaw, L, ph, amp, pose, head) => {
-    const d = Math.hypot(x - cx, z - cz); if (d > RANGE || !seen(x, z, d)) return; const o = slot(d); if (!o) return;
-    const k = L.h / 1.75; m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), s.set(k, k, k)); m.toArray(o[0].instanceMatrix.array, o[1] * 16); putPed(o[0].geometry.attributes, o[1], L, ph, amp, pose, head); return o;
+  let me = null, at = 0; // המקום הפנוי שנמצא: רשת ומספר
+  M.near.who = new Array(MAXN).fill(null); M.far.who = new Array(MAXF).fill(null);
+  // מי שיושב באותו מקום במאגר כמו ברענון הקודם: רק התנוחה משתנה, לא הבגדים
+  const dress = (L, ph, amp, pose, head) => { const g = me.geometry.attributes; if (me.who[at] !== L) { me.who[at] = L; putPed(g, at, L, ph, amp, pose, head); } else { const a = g.iAnim.array, o = at * 4; a[o] = ph; a[o + 1] = amp; a[o + 2] = pose; a[o + 3] = head; } };
+  const slot = (d) => { if (d < NEAR && i < MAXN) { me = M.near; at = i++; return true; } if (j < cap) { me = M.far; at = j++; return true; } return false; };
+  const put = (x, y, z, yaw, L, ph, amp, pose, head, v = 0) => {
+    const d = Math.hypot(x - cx, z - cz); if (d > RANGE || !seen(x, z, d) || !slot(d)) return;
+    const k = L.h / 1.75, a = me.instanceMatrix.array, o = at * 16; m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), s.set(k, k, k)); m.toArray(a, o); a[o + 7] = v; a[o + 11] = v * (4.4 / (L.h / 1.6));
+    dress(L, ph, amp, pose, head);
   };
-  let lastShare = -1;
-  const place = (o, me, at, fresh) => { // נוסע בכלי: המקום במושב קבוע, ולכן מחושב פעם אחת
-    if (!fresh) o.getM(base); if (!o.seat) { const k = o.L.h / 1.75; o.seat = new THREE.Matrix4().compose(p.set(o.st[0], o.st[1] - o.L.hip * k, o.st[2]), q.setFromAxisAngle(up, o.st[3] ? 0 : Math.PI), s.set(k, k, k)); }
-    loc.multiplyMatrices(base, o.seat).toArray(me.instanceMatrix.array, at * 16);
-  };
+  // נוסע: המקום בתוך הכלי קבוע, ולכן המטריצה מחושבת פעם אחת. הכלי עצמו — בכרטיס
+  const seat = (o) => { const k = o.L.h / 1.75; o.seat = new THREE.Matrix4().compose(p.set(o.st[0], o.st[1] - o.L.hip * k, o.st[2]), q.setFromAxisAngle(up, o.st[3] ? 0 : Math.PI), s.set(k, k, k)); if (o.pre) o.seat.premultiply(o.pre); return o.seat; };
+  const show = (me, c) => { me.count = c; me.visible = c > 0; if (!c) return; me.instanceMatrix.needsUpdate = true; for (const k of PED_ATTRS) me.geometry.attributes[k].needsUpdate = true; };
   const C = {
     walkers, stand, riders, rnd: r,
     /** עומד במקום קבוע: pose 0 עומד, 1 יושב, 2 ידיים למעלה, 4 מנופף */
     addStand(x, z, yaw, kind, pose = 0, y = F, on = null) { const o = { x, y, z, yaw, L: look(kind, r), pose, ph: r() * 6, on }; stand.push(o); return o; },
-    /** נוסעים: bones.get(k) נותן את מטריצת הכלי; seats — [x, y, z, הפוך]; skip(i) — המושב פנוי */
-    addRiders(getM, seats, on, o = {}) { seats.forEach((st, n) => { if (o.full != null && r() > o.full) return; const L = look(o.kind || (r() < 0.6 ? 'kid' : r() < 0.6 ? 'man' : 'bochur'), r); L.flags &= ~(FL.HAT | FL.BAG); if (!(L.flags & (FL.CAP | FL.KIPPAH))) L.flags |= FL.KIPPAH; riders.push({ getM, st, on, n, L, ph: r() * 6, wave: o.wave || null }); }); },
+    /** נוסעים: bone — מספר הכלי ב-movers (או פונקציה); seats — [x, y, z, הפוך]; on(n) — המושב תפוס; pre — מקום קבוע של המושב בכלי */
+    addRiders(bone, seats, on, o = {}) { seats.forEach((st, n) => { if (o.full != null && r() > o.full) return; const L = look(o.kind || (r() < 0.6 ? 'kid' : r() < 0.6 ? 'man' : 'bochur'), r); L.flags &= ~(FL.HAT | FL.BAG); if (!(L.flags & (FL.CAP | FL.KIPPAH))) L.flags |= FL.KIPPAH; riders.push({ k: typeof bone === 'number' ? bone : -1, bone, pre: o.pre || null, st, on, n, L, ph: r() * 6 }); }); },
     step(dt, who) { // who — השחקן: עוצרים לפניו
       for (const w of walkers) {
         const A = N[w.a], B = N[w.b], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
@@ -74,26 +97,33 @@ export function createCrowd({ group, onNight }) {
         for (const q2 of w.m) q2.ph += (w.go ? w.v : 0) * dt * (4.4 / (q2.L.h / 1.6));
       }
     },
-    frame(night, t, cam, fwd, share = 1) {
-      odd = !odd && share === lastShare && moving.length > 0; lastShare = share;
-      if (odd) { for (const o of moving) if (o.st) place(o, o.me, o.at); else { const w = o.w, a = o.a, c = Math.cos(w.yaw), sn = Math.sin(w.yaw), k = a.L.h / 1.75; m.compose(p.set(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c), q.setFromAxisAngle(up, w.yaw), s.set(k, k, k)); m.toArray(o.me.instanceMatrix.array, o.at * 16); } for (const me of [M.near, M.far]) if (me.count) me.instanceMatrix.needsUpdate = true; return; }
-      moving.length = 0;
-      cx = cam.x; cy = cam.y; cz = cam.z; dir.copy(fwd); wide = Math.abs(fwd.y) < 0.4 && fwd.x * fwd.x + fwd.z * fwd.z > 0.01 ? 0.5 : -1; dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(0, 0, 0); else dir.normalize(); void cy;
-      i = 0; j = 0; cap = Math.round(MAXF * share); M.material.userData.time.value = t; M.material.userData.glow.value = night > 0.5 ? 0.16 : 0;
+    /** t — עכשיו; sim — הזמן של מצב ההולכים (step). slow — מחוץ לפארק: מרעננים 4 פעמים בשנייה, או מיד כשהמצלמה זזה או פונה */
+    frame(night, t, sim, cam, fwd, share = 1, slow = false) {
+      M.material.userData.time.value = t; age.value = t - last.sim;
+      const dx = cam.x - last.x, dz = cam.z - last.z, turned = share !== last.share || dx * dx + dz * dz > 2 || (fwd.x - last.fx) ** 2 + (fwd.z - last.fz) ** 2 > 0.02;
+      if (share === last.share && t >= last.t && t - last.t < (slow ? 0.25 : 0.045)) {
+        if (!slow || !turned) return;
+      }
+      last.t = t; last.sim = sim; last.share = share; if (turned || !slow || last.part) { last.x = cam.x; last.z = cam.z; last.fx = fwd.x; last.fz = fwd.z; } last.empty = false; age.value = t - sim;
+      cx = cam.x; cy = cam.y; cz = cam.z; dir.set(fwd.x, 0, fwd.z); wide = Math.abs(fwd.y) < 0.4 && dir.lengthSq() > 0.01 ? 0.5 : -1; if (dir.lengthSq() < 0.01) dir.set(0, 0, 0); else dir.normalize();
+      // בסיבוב השני, כשהמצלמה לא זזה: מי שעומד ומי שנוסע כבר במאגר (הם לא תלויים בזמן), ורק המטיילים נכתבים שוב
+      const part = slow && !turned && !last.part && last.i0 >= 0; last.part = part; i = part ? last.i0 : 0; j = part ? last.j0 : 0; cap = Math.min(MAXF, Math.round(MAXF * share)); M.material.userData.glow.value = night > 0.5 ? 0.16 : 0;
       if (Math.hypot(cx - 840, cz - 1452) < RANGE + 110) {
         // קודם מי שעומד ונוסע, ואז המטיילים; ב-low פחות מטיילים
-        if (share > 0.2) for (const o of stand) if (!o.on || o.on()) put(o.x, o.y - (o.pose === 1 ? 0 : 0), o.z, o.yaw, o.L, o.ph, 0, o.pose, Math.sin(t * 0.35 + o.ph) * 0.45);
-        if (share > 0.2) for (const o of riders) { // סגור — אין תורים ואין נוסעים
-          if (!o.on(o.n)) continue; o.getM(base); const e = base.elements, d = Math.hypot(e[12] - cx, e[13] - cy, e[14] - cz); if (d > RIDE || !seen(e[12], e[14], d)) continue; const sl = slot(d); if (!sl) continue;
-          place(o, sl[0], sl[1], true); o.me = sl[0]; o.at = sl[1]; moving.push(o);
-          putPed(sl[0].geometry.attributes, sl[1], o.L, o.ph, 0, 1, Math.sin(t * 0.8 + o.ph) * 0.5);
+        if (share > 0.2 && !part) for (const o of stand) if (!o.on || o.on()) put(o.x, o.y, o.z, o.yaw, o.L, o.ph, 0, o.pose, Math.sin(t * 0.35 + o.ph) * 0.45);
+        if (share > 0.2 && !part) for (const o of riders) { // סגור — אין תורים ואין נוסעים
+          const k = o.k < 0 ? o.bone() : o.k, b = k * 16 + 12, x = B[b], z = B[b + 2], d = Math.hypot(x - cx, B[b + 1] - cy, z - cz); if (d > RIDE || !seen(x, z, d) || !o.on(o.n) || !slot(d)) continue;
+          const a = me.instanceMatrix.array, e = at * 16; (o.seat || seat(o)).toArray(a, e); a[e + 3] = k + 1; dress(o.L, o.ph, 0, 1, Math.sin(t * 0.8 + o.ph) * 0.5);
         }
-        const n = Math.ceil(walkers.length * share);
-        for (let k = 0; k < n; k++) { const w = walkers[k], c = Math.cos(w.yaw), sn = Math.sin(w.yaw); for (const a of w.m) { const o = put(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c, w.yaw, a.L, a.ph, w.go ? 0.85 : 0, 0, w.go ? 0 : Math.sin(t * 0.4 + a.ph) * 0.6); if (o && w.go && Math.hypot(w.x - cx, w.z - cz) < 45) { const v = (a.rec ||= { w, a, me: null, at: 0 }); v.me = o[0]; v.at = o[1]; moving.push(v); } } }
+        last.i0 = i; last.j0 = j; const n = Math.ceil(walkers.length * share);
+        for (let k = 0; k < n; k++) { const w = walkers[k], c = Math.cos(w.yaw), sn = Math.sin(w.yaw); for (const a of w.m) put(w.x + a.dx * c + a.dz * sn, F, w.z - a.dx * sn + a.dz * c, w.yaw, a.L, a.ph, w.go ? 0.85 : 0, 0, w.go ? 0 : Math.sin(t * 0.4 + a.ph) * 0.6, w.go ? w.v : 0); }
       }
-      for (const [me, c] of [[M.near, i], [M.far, j]]) { me.count = c; me.visible = c > 0; if (!c) continue; me.instanceMatrix.needsUpdate = true; for (const k of PED_ATTRS) me.geometry.attributes[k].needsUpdate = true; }
+      show(M.near, i); show(M.far, j);
     },
-    stats: () => ({ near: i, far: j, walkers: walkers.reduce((n, w) => n + w.m.length, 0), stand: stand.length, riders: riders.length }),
+    /** רחוק או מחוץ לתמונה: שום אדם לא מצויר */
+    off() { if (last.empty) return; last.empty = true; last.t = -1; last.share = -1; last.i0 = -1; M.near.count = M.far.count = 0; M.near.visible = M.far.visible = false; },
+    mesh: M.far,
+    stats: () => ({ near: M.near.count, far: M.far.count, walkers: walkers.reduce((n, w) => n + w.m.length, 0), stand: stand.length, riders: riders.length }),
   };
   void PARK;
   return C;

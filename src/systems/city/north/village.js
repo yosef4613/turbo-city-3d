@@ -5,6 +5,7 @@ import { K } from '../materials.js';
 import { ROAD_LIFT } from '../roads.js';
 import { LAMP_SODIUM } from '../lamps.js';
 import { parkedCar } from '../growth/yard.js';
+import { stepMark } from '../../../core/far_region.js';
 import { PL, LAMP, C, mul, quadC, triOut, blob, flower, blade, tube, slab } from '../parks/prims.js';
 import { NROADS, nroad, pad, HOUSES, yardOf, houseAt, northKind, shopFront, lakeEdge } from '../../../shared/north.js';
 
@@ -18,20 +19,22 @@ export function puff(g, x, y, z, r, ry, c, seed, S = 7) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < S; j++) { const a = P(i, j), b = P(i, j + 1), d = P(i + 1, j), e = P(i + 1, j + 1); V(a); V(e); V(b); if (i < 3) { V(a); V(d); V(e); } }
 }
 
-export function dressVillage(env, kit) {
+export function* dressVillage(env, kit) {
   const { W, G, H, collide, bench, rng, board, sign, fine } = kit, people = [], V = pad('square');
   const wood = C('#A9713F'), woodD = C('#7A4E2B'), woodL = C('#C08A55'), white = C('#F1ECDF'), iron = C('#33403C'), soil = C('#6B4A30'), stone = C('#D8C6A2'), stoneD = C('#B29C78');
   const FLOWERS = ['#E4572E', '#F3C623', '#F4F1E6', '#C75BA0', '#8C6BD1', '#F08A3C'].map(C), LEAF = ['#4F8A34', '#5E9A3A', '#3F7A30'].map(C);
 
+  stepMark.at = 'north edges';
   // ================= שולי הדרכים: חצץ ליד האספלט, עפר, ואז עשב — במקום קו חד =================
   const c0 = C('#8F8370'), c1 = C('#A08C66'), c2 = C('#98944F'), d1 = C('#928259'), d2 = C('#8F9050');
-  for (const r of NROADS) {
+  if (!env.lay) for (const r of NROADS) { // שוליים — רק ציור
     if (r.id.startsWith('n8')) continue; // הדרך הנסתרת לכפר הנשר (פרק 8, r8-ch8): בלי שוליים
     const P = r.pts, n = P.length, dirt = r.cls === 'dirt', st = dirt ? 1 : 0.5, M = Math.round((n - 1) / st);
     const pt = (q) => { const i = Math.min(n - 2, Math.floor(q)), t = q - i, a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
     for (const s of [-1, 1]) {
       let prev = null;
       for (let k = 0; k <= M; k++) {
+        if (k % 24 === 23) yield;
         const q = k * st, p = pt(Math.min(n - 1.001, q)), f = h2(k + (s > 0 ? 500 : 0), r.id.length * 7 + P[0][0]), f2 = h2(k * 3 + 1, s + P[0][1]);
         const at = (o, up) => { const x = p[0] + p[2] * o * s, z = p[1] + p[3] * o * s; return [x, H(x, z) + up, z]; };
         const t = at(r.hw + 2.1, 0), kd = northKind(t[0], t[2]); let own = null;
@@ -83,8 +86,9 @@ export function dressVillage(env, kit) {
   }
   const post = (x, y, z, w, hh, a, c) => W(x, z).box(x, y, z, w, w, hh, a, c, PL);
 
-  HOUSES.forEach((h, k) => {
-    if (h.shop) return;
+  for (const [k, h] of HOUSES.entries()) {
+    if (h.shop) continue; yield;
+  stepMark.at = 'north house';
     const Y = yardOf(h), f = h.d / 2, a = h.a, P = (u, v) => houseAt(h, u, v), y3 = (u, v, up = 0) => { const p = P(u, v); return [p[0], H(p[0], p[1]) + up, p[1]]; }, g = W(h.x, h.z), r = rng(900 + k * 17), dr = k % 2 ? 1 : -1, car = k % 4 !== 2;
     const cu = dr * (h.w / 2 + 2.25), kind = k % 3, tone = kind === 0 ? white : k % 2 ? wood : woodD, accent = C(['#2F6F8F', '#8C3B2E', '#3F7A4A', '#B9772A', '#5A5F8C'][k % 5]);
     // הגדר: מהצדדים ומאחור, ובחזית עם פתח לשביל ופתח לחניה
@@ -131,7 +135,8 @@ export function dressVillage(env, kit) {
     // דברים של חצר: ערימת עצים, מריצה או עגלה, חביות
     { const q = P(gs * (h.w / 2 + 0.5), -0.4), y = H(q[0], q[1]); fine(h.x, h.z, (g) => { for (let i = 0; i < 10; i++) { const row = i < 4 ? 0 : i < 7 ? 1 : 2, j = i - [0, 4, 7][row], v = -0.4 + (j - (3 - row) / 2) * 0.27, A = P(gs * (h.w / 2 + 0.12), v), B = P(gs * (h.w / 2 + 0.98), v); tube(g, [A[0], y + 0.13 + row * 0.22, A[1]], [B[0], y + 0.13 + row * 0.22, B[1]], 0.13, 6, woodD, woodL); } }); collide(q[0], q[1], 0.55, 0.55, y, 0.7, false); }
     if (k % 3 === 0) cart(P(dr * 2.9, Y.v1 - 1.7), a + 0.5 + r(), k);
-  });
+  }
+  yield;
 
   // עגלת עץ עם שני גלגלים ותבואה
   function cart(p, a, k) {
@@ -143,18 +148,22 @@ export function dressVillage(env, kit) {
     collide(x, z, 0.85, 0.85, y, 1, false);
   }
 
+  stepMark.at = 'north plaza';
   // ================= סביב הכיכר =================
   { // רחבת ריצוף בין הכביש לחנויות, עם עציצים, ספסלים ולוח מודעות
     const n = 72, R0 = 14.35, R1 = 17.5; let open = 0;
-    const ok = (t) => { for (const d of [15.4, 17.5]) for (const e of [-0.09, 0, 0.09]) { const x = V.x + Math.cos(t + e) * d, z = V.z + Math.sin(t + e) * d; if (NROADS.some((r) => r.pts.some((q) => Math.hypot(q[0] - x, q[1] - z) < r.hw + 2.1))) return false; } return true; };
+    const nearV = NROADS.flatMap((r) => r.pts.filter((q) => Math.hypot(q[0] - V.x, q[1] - V.z) < 30 + r.hw).map((q) => [q[0], q[1], r.hw + 2.1])); // רק נקודות הדרך שליד הכיכר — אותה תשובה
+    const ok = (t) => { for (const d of [15.4, 17.5]) for (const e of [-0.09, 0, 0.09]) { const x = V.x + Math.cos(t + e) * d, z = V.z + Math.sin(t + e) * d; if (nearV.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) return false; } return true; };
     for (let i = 0; i < n; i++) {
+      if (i % 12 === 11) yield;
       const a = (i / n) * TAU, b = ((i + 1) / n) * TAU, m = (a + b) / 2; if (![-3, -2, -1, 0, 1, 2, 3].some((q) => [0, 1, 2, 3].every((e) => ok(((i + q + e - 1.5 + 0.5) / n) * TAU))) || !ok(m)) continue; open++;
       const p = (t, r, up) => { const x = V.x + Math.cos(t) * r, z = V.z + Math.sin(t) * r; return [x, H(x, z) + up, z]; }, g = G(V.x + Math.cos(m) * 16, V.z + Math.sin(m) * 16), k = i % 2 ? 1 : 0.95, A = mul(C('#C98A5A'), k), B = mul(C('#E4D3AC'), k);
       for (const [r0, r1, c, u0, u1] of [[R0 - 0.7, R0, C('#D9CBAA'), ROAD_LIFT + 0.015, 0.2], [R0, R0 + 0.75, A, 0.2, 0.2], [R0 + 0.75, R1, B, 0.2, 0.17], [R1, R1 + 0.3, stoneD, 0.17, 0.12], [R1 + 0.3, R1 + 0.9, C('#A79A58'), 0.12, -0.3]]) quadC(g, p(a, r0, u0), p(b, r0, u0), p(b, r1, u1), p(a, r1, u1), c, c, c, c, r1 > R1 + 0.5 ? GRAVEL : PAVE);
       if (i % 6 === 3) { const x = V.x + Math.cos(m) * 16.7, z = V.z + Math.sin(m) * 16.7, y = H(x, z) + 0.17, w = W(x, z), r = rng(i * 31); if (HOUSES.some((h) => h.shop && Math.hypot(shopFront(h).road[0] - x, shopFront(h).road[1] - z) < 3.4)) continue; w.cyl(x, y, z, 0.42, 0.5, 0.5, 10, C('#C9B48A'), PL, { topCol: soil }); fine(x, z, (w) => { const r = rng(i * 37); for (let j = 0; j < 4; j++) bush(w, x + Math.cos(j * 1.6) * 0.2, y + 0.42, z + Math.sin(j * 1.6) * 0.2, 0.27, 0.42 + 0.15 * r(), LEAF[j % 3], FLOWERS[(i + j) % 6], r); }); collide(x, z, 0.45, 0.45, y, 0.9); }
     }
     kit.stat.plaza = open;
-    const dirOf = (h) => Math.atan2(h.z - V.z, h.x - V.x), S = HOUSES[0], F = HOUSES[2];
+    yield;
+    stepMark.at = 'north stall'; const dirOf = (h) => Math.atan2(h.z - V.z, h.x - V.x), S = HOUSES[0], F = HOUSES[2];
     const ring = (t, r) => [V.x + Math.cos(t) * r, V.z + Math.sin(t) * r], tS = dirOf(S), tF = dirOf(F);
     for (const t of [tS + 0.3, tF - 0.3]) { const p = ring(t, 16.9), y = H(p[0], p[1]) + 0.17; bench(p[0], p[1], Math.atan2(V.x - p[0], -(V.z - p[1])), y); people.push({ x: p[0], z: p[1], y: y + 0.02, sit: true, h: Math.atan2(V.x - p[0], -(V.z - p[1])), kind: 'old', from: 7, to: 20 }); }
     { const p = ring(tS - 0.42, 18.6); sign(p[0], p[1], Math.atan2(V.x - p[0], -(V.z - p[1])), 2.1, 1.3, 0.85, board('לוח הכפר', ['ראלי היער: כל יום, מהזינוק ביער', 'פירות העונה — בדוכן שליד המכולת', 'שביל האגם פתוח להולכי רגל'])); }
@@ -170,7 +179,7 @@ export function dressVillage(env, kit) {
     { const d = shopFront(S).door, A = P(2.6, f + 2.6), B = P(3.6, f + 3.1); void d; say(A, B, 'man', { bag: true }); say(B, A, 'old'); }
     { const Q = (u2, v) => houseAt(F, u2, v), e = F.d / 2, A = Q(-3.4, e + 5.8), B = Q(-2.5, e + 6.4), D = Q(-3.4, e + 6.9); say(A, B, 'man'); say(B, A, 'bochur'); say(D, A, 'man', { to: 22 }); }
     // ילדים משחקים תופסת על הדשא ליד הבית השני, ואחד מנופף
-    const lawn = (() => { let b = null, bd = -1; for (let i = 0; i < 48; i++) { const t = (i / 48) * TAU, p = [V.x + Math.cos(t) * 24.5, V.z + Math.sin(t) * 24.5]; let d = 99; for (const h of HOUSES) d = Math.min(d, Math.hypot(p[0] - h.x, p[1] - h.z) - 9); for (const rr of NROADS) for (const c of rr.pts) d = Math.min(d, Math.hypot(p[0] - c[0], p[1] - c[1]) - 5); if (d > bd) { bd = d; b = p; } } return [b, bd]; })();
+    yield; stepMark.at = 'north lawn'; const lawn = (() => { let b = null, bd = -1; for (let i = 0; i < 48; i++) { const t = (i / 48) * TAU, p = [V.x + Math.cos(t) * 24.5, V.z + Math.sin(t) * 24.5]; let d = 99; for (const h of HOUSES) d = Math.min(d, Math.hypot(p[0] - h.x, p[1] - h.z) - 9); for (const rr of NROADS) for (const c of rr.pts) if (Math.abs(p[0] - c[0]) < 104) d = Math.min(d, Math.hypot(p[0] - c[0], p[1] - c[1]) - 5); if (d > bd) { bd = d; b = p; } } return [b, bd]; })();
     kit.stat.lawn = [Math.round(lawn[0][0]), Math.round(lawn[0][1]), Math.round(lawn[1])];
     for (let i = 0; i < 3; i++) people.push({ x: lawn[0][0], z: lawn[0][1], y: null, h: 0, kind: 'kid', from: 8, to: 19, run: { x: lawn[0][0], z: lawn[0][1], r: Math.min(4.2, 1.6 + lawn[1] * 0.3), a: i * 0.9, v: 2.5 } });
     say([lawn[0][0] + 1.2, lawn[0][1] + 0.6], [V.x, V.z], 'kid', { pose: 4, to: 19 });

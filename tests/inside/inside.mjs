@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+/** מקש מספר; במסך עם מחירים הוא רק בוחר, ואז F קונה */
+const digit = async (page, n) => { await page.keyboard.press('Digit' + n); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = process.env.TC3D_DIST || path.join(ROOT, 'dist');
@@ -156,8 +158,8 @@ try {
     };
     // קירות: כל התאים הנגישים בתוך מידות החדר, ומנקודות קצה הולכים ישר אל כל קיר (ואל הפינות).
     // לעבור את קו הקדמה מותר רק בפתח הדלת (±1 מ'); אם יצאנו דרכו — נכנסים שוב וממשיכים
-    H.walls = async (W, D, doorX, brand) => {
-      const I = H.I(), cells = H.flood(), atDoor = (p) => Math.abs(p.x - doorX) <= 1;
+    H.walls = async (W, D, doorX, brand, bid) => {
+      const I = H.I(), again = I.doors().find((d) => d.bid === bid && d.brand === brand) || brand, /* אותו סניף: לפי המותג בלבד נכנסים לסניף הראשי */ cells = H.flood(), atDoor = (p) => Math.abs(p.x - doorX) <= 1;
       const out = (p) => Math.abs(p.x) > W / 2 || p.z > D || (p.z < 0 && !atDoor(p));
       const fails = [];
       const leak = cells.filter(out);
@@ -169,7 +171,7 @@ try {
         // שתי נקודות התחלה ליד הקיר: הקרובה ביותר אליו בכל אחד משני קצותיו
         const starts = [pick((c) => (c.x * dx + c.z * dz) * 100 + (c.x * dz - c.z * dx)), pick((c) => (c.x * dx + c.z * dz) * 100 - (c.x * dz - c.z * dx))];
         for (const s of starts) {
-          if (I.state() !== 'in') await I.enter(brand);
+          if (I.state() !== 'in') await I.enter(again);
           I.walkTo(s.x, s.z, Math.atan2(dx, -dz)); T.input.hold('up'); tries++;
           let last = s;
           for (let k = 0; k < 6; k++) {
@@ -181,7 +183,7 @@ try {
           T.input.release('up');
         }
       }
-      if (I.state() !== 'in') await I.enter(brand);
+      if (I.state() !== 'in') await I.enter(again);
       T.step(5);
       return { fails, tries, cells: cells.length };
     };
@@ -395,11 +397,11 @@ try {
         ok(`${tag} עד ${MAX_CALLS} קריאות ציור`, maxCalls <= MAX_CALLS, `${maxCalls} (דלת ${a.calls[0]} · מבטים ${viewCalls.join('/')} · דלפק ${w.calls})`);
         const m = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.api('economy').add(5000, 'test'); T.input.tap('action'); T.step(3); return { menu: H.I().menu(), open: H.choiceOpen(), money: T.api('economy').money(), bag: H.I().bag().length }; });
         // חנות לבוש (player/wardrobe.js): קודם קטגוריה, ואז הפריטים
-        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await page.keyboard.press('Digit1'); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
+        for (let k = 0; k < 2 && m.menu && !m.menu.options.some((o) => /₪\s*\d/.test(o)); k++) { await digit(page, 1); m.menu = await page.evaluate(() => { window.__TC3D.step(5); return window.__H.I().menu(); }); }
         const priced = m.menu ? m.menu.options.filter((o) => /₪\s*\d/.test(o)) : [];
         ok(`${tag} F פותח תפריט עם מחירים`, m.open && priced.length >= 1, m.menu ? m.menu.options.slice(0, 4).join(' | ') : 'אין תפריט');
         if (priced.length) {
-          await page.keyboard.press('Digit1');
+          await digit(page, 1);
           const b = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(5); const r = { money: T.api('economy').money(), bag: H.I().bag() }; T.api('ui').closeChoice(); T.step(3); return r; });
           const price = Number((/₪\s*(\d+)/.exec(m.menu.options[0]) || [])[1]);
           ok(`${tag} קנייה: הכסף יורד במחיר והפריט בתיק`, price > 0 && m.money - b.money === price && b.bag.length === m.bag + 1, `${m.money} → ${b.money} · ${m.menu.options[0]}`);
@@ -427,7 +429,7 @@ try {
       if (far) ok(`${tag} רחוק מהדלפק ומהדלת: בלי הנחיה, ו-F לא פותח כלום`, !far.prompt && far.state === 'in' && !far.menu && !far.choice && !far.phone, JSON.stringify(far));
       else console.log(`  ${tag} דילוג: אין בחדר נקודה שרחוקה מכל פעולה`);
 
-      const wl = await page.evaluate(({ def, use }) => window.__H.walls(def.W, def.D, def.doorX, use), { def, use });
+      const wl = await page.evaluate(({ def, use, bid }) => window.__H.walls(def.W, def.D, def.doorX, use, bid), { def, use, bid: door ? door.bid : null });
       ok(`${tag} אין יציאה דרך הקירות`, wl.fails.length === 0 && wl.cells >= 100, wl.fails.slice(0, 4).join(' · ') || `${wl.tries} ניסיונות, ${wl.cells} תאים נגישים`);
 
       const back = await page.evaluate((x) => { const H = window.__H; return H.goTo(x, 1.35); }, def.doorX);

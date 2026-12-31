@@ -170,12 +170,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   // weights — משקל לכל מערכת בפס ההתקדמות (זמן הטעינה שלה בפעם הקודמת, מ"ש); בלי — משקל שווה.
   // בין מערכת למערכת — הפסקה קצרה לציור (רק אחרי מערכת שלקחה זמן), כדי שהפס באמת יזוז על המסך.
   async function initAll(onProgress, weights = null) {
-    const W = (id) => Math.max(20, (weights && weights[id]) || 200);
+    const W = (id) => Math.max(20, (weights && weights[id]) || 30);
     const total = order.reduce((a, d) => a + W(d.id), 0);
     let done = 0, tYield = now();
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      // מערכת שתופסת שגיאה בעצמה וממשיכה (missions: shield, part) — רושמת אותה כאן, כדי ש-errors() והבדיקות יראו אותה
+      e.ctx.noteError = (phase, err) => note(e, phase, err, true);
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
         // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
         await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
@@ -184,7 +186,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const tInit = now();
       // הזיכרון שהמערכת מחזיקה אחרי האתחול (בערך — כולל זבל שעוד לא נאסף; עם gc חשוף (‎--expose-gc) — מדויק יותר)
       const heap0 = heapNow();
-      onProgress && onProgress(done / total, d);
+      onProgress && onProgress(done / total, d, (done + W(d.id)) / total, W(d.id));
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
         await toFallback(e, 'forced', new Error('גיבוי בכוח (?fallback)'));

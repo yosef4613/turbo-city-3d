@@ -318,7 +318,7 @@ export default function createGarage(K) {
     const acts = h('div', { class: 'gr-pvacts' },
       pv.kind === 'vehicle' && owned ? tbtn(T.garage ? 'נווט למוסך' : 'הוצא מהמוסך', () => takeOut(pv.key), 'primary', T.garage ? 'nav' : 'key', 'pv_take')
         : owned ? null
-          : h('button', { class: 'gr-btn buy tc-interactive primary' + (canBuy ? '' : ' dis'), data: { nav: '1', id: 'pv_buy' }, on: { click: () => (canBuy ? buy() : U.toast(reason || 'לא זמין', { kind: 'warn' })) } },
+          : h('button', { class: 'gr-btn buy tc-interactive primary' + (canBuy ? '' : ' dis'), data: { nav: '1', id: 'pv_buy' }, on: { click: () => (canBuy ? U.sureBuy(pv.kind + ':' + pv.key, price) && buy() : U.toast(reason || 'לא זמין', { kind: 'warn' })) } },
             iconEl(canBuy ? 'check' : 'lock', 18, tok['tc-bg'], 'ico', 2.4), h('span', { text: 'קנה' }), money(price)),
       tbtn(owned && pv.kind !== 'vehicle' ? 'חזרה' : 'ביטול', () => endPreview(), '', 'close', 'pv_cancel'));
     const arrows = idx ? [

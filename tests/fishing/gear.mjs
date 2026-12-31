@@ -2,7 +2,7 @@
 // לכל ציוד שנמכר יש תפקיד: רשת הרמה, משקל דגים, אפוד דייג — וההשפעה כתובה בחנות לפני הקנייה.
 // TC3D_DIST=<בנייה> node tests/fishing/gear.mjs [תיקיית צילומים]
 import { launch, open } from './kit.mjs';
-const out = process.argv[2], t0 = Date.now(), L = await launch(), g = await open(L, out ? { w: 1280, h: 720 } : {}), ev = (fn, a) => g.page.evaluate(fn, a); let fail = 0;
+const out = process.argv.slice(2).find((a) => !a.startsWith('--')), t0 = Date.now(), L = await launch(), g = await open(L, out ? { w: 1280, h: 720 } : {}), ev = (fn, a) => g.page.evaluate(fn, a); let fail = 0;
 const ok = (n, c, i = '') => { console.log(`${c ? '✓' : '✗'} ${n}${i !== '' ? ' — ' + i : ''}`); if (!c) fail++; };
 const I = (f, ...a) => ev(([k, x]) => { const q = window.__TC3D.api('city').inside(); return typeof q[k] === 'function' ? q[k](...x) : null; }, [f, a]);
 const money = () => ev(() => window.__TC3D.api('economy').money());
@@ -14,7 +14,7 @@ try {
   for (let i = 0; i < 90 && !(await I('inside')); i++) { await g.step(0.1, true); await g.page.waitForTimeout(120); if (i === 40) await g.up('KeyW'); } await g.up('KeyW'); await g.step(0.5, true);
   const openShop = async () => { const a = (await I('actions'))[0]; await I('walkTo', a.x, a.z); await g.step(0.4, true); await g.press('KeyF'); await g.step(0.3, true); return I('menu'); };
   const find = async (re) => { await ev(() => window.__TC3D.api('ui').closeChoice()); await openShop(); const m = await I('menu'), i = m ? m.options.findIndex((t) => re.test(t)) : -1; return i < 0 ? null : { i, label: m.options[i] }; }; // הכול במסך אחד
-  const buy = async (re) => { const q = await find(re); if (q) { if (q.i < 9) await g.press('Digit' + (q.i + 1)); else await ev((n) => { const c = document.querySelector(`.tcui .sh-card[data-opt="${n}"]`); if (!c.classList.contains('focus')) c.click(); c.click(); }, q.i); await g.step(0.3, true); } return q && q.label; };
+  const buy = async (re) => { const q = await find(re); if (q) { if (q.i < 9) { await g.press('Digit' + (q.i + 1)); } else await ev((n) => { const c = document.querySelector(`.tcui .sh-card[data-opt="${n}"]`); if (!c.classList.contains('focus')) c.click(); c.click(); }, q.i); await g.step(0.3, true); } return q && q.label; };
   const close = async () => { await ev(() => { const m = window.__TC3D.api('city').inside().menu(); if (m) window.__TC3D.api('ui').closeChoice(m.id); }); await g.step(0.2, true); };
   const labels = [];
   for (const re of [/^רשת הרמה/, /^משקל דגים/, /^אפוד דייג/, /^קופסת ציוד/, /^צידנית לדגים/, /^חוט דיג/, /^חכת מצוף/, /^תולעת ים/]) { const q = await find(re); labels.push(q ? q.label : String(re)); if (out && /משקל/.test(String(re))) await g.shot(`${out}/shop.jpg`); await close(); }

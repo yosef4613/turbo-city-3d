@@ -23,7 +23,7 @@ await page.evaluate(() => {
   W.places = {
     garage1: garage(1, 'old'), garage2: garage(2, 'old'), garage3: garage(3, 'branch'), garage4: garage(4, 'compound'), garage5: garage(5, 'compound'), garage5s: garage(5, 'showroom'), garage5f: garage(5, 'fast'),
     home8: { door: () => ({ ...H.info().door, heading: 0 }), inside: () => !!H.inside() && !!H.walker(), turn: () => { const w = H.walker(); H.walkTo(w.x, w.z, Math.PI, 0); }, exit: () => H.exit() },
-    neighbor: { door: () => { const d = H.neighbor.info().door; return { ...d, heading: d.heading + Math.PI }; }, inside: () => !!H.inside(), turn: () => H.walkTo(-6.2, 0.89, -Math.PI / 2, 'basement'), exit: () => H.exit() },
+    neighbor: { from: 2, back: 0.7 /* הדלת הראשית בחצר מוגבהת עם מעקה, 3 מ' מהדלת; מגיעים אליה במדרגות החוץ (tests/home/site7.mjs) */, door: () => { const d = H.neighbor.info().door; return { ...d, heading: d.heading + Math.PI }; }, inside: () => !!H.inside(), turn: () => H.walkTo(-6.2, 0.89, -Math.PI / 2, 'basement'), exit: () => H.exit() },
     terminal: { door: () => ({ ...tm().door(), heading: Math.PI }), inside: () => tm().inside(), turn: () => { const p = tm().pos(); tm().walkTo(p.x, p.z, 0, 0, 0); }, exit: () => tm().exit() },
     skytower: { door: () => { const d = sk().door(); return { x: d.x, z: d.z, heading: sk().info().heading }; }, inside: () => !!sk().in(), turn: () => { const c = sk().in(), p = c.pos(); c.walkTo(p.x, p.z, c.yawOut ? c.yawOut() : p.yaw + Math.PI); }, exit: () => sk().exit() },
   };
@@ -34,10 +34,10 @@ await page.evaluate(() => {
     const d = pl.door(), fx = Math.sin(d.heading), fz = -Math.cos(d.heading);
     // F ליד הדלת לא מכניס
     P.teleport(d.x - fx * 0.6, d.z - fz * 0.6, d.heading); T.step(20); T.input.tap('action'); T.step(12); await nap(120); r.fIn = pl.inside(); try { T.api('ui').closePhone(); } catch (e) { /* */ }
-    P.teleport(d.x - fx * 4, d.z - fz * 4, d.heading); T.step(30); await nap(100);
+    const from = pl.from ?? 4; P.teleport(d.x - fx * from, d.z - fz * from, d.heading); T.step(30); await nap(100);
     for (let k = 0; k < times; k++) {
       const p0 = P.position(); // הולכים אל הדלת (בפעם השנייה — מסתובבים במקום שיצאנו אליו)
-      if (k > 0) { const back = 2.2; P.teleport(p0.x - fx * back, p0.z - fz * back, d.heading); T.step(20); }
+      if (k > 0) { const back = pl.back ?? (pl.from ? 0 : 2.2); P.teleport(p0.x - fx * back, p0.z - fz * back, d.heading); T.step(20); }
       T.input.hold('up'); const a = await until(pl.inside, 260); T.input.release('up'); T.step(4);
       if (!a) { const q = P.position(); r.log.push(`כניסה ${k + 1} נכשלה, מעבר לדלת: ${((q.x - d.x) * fx + (q.z - d.z) * fz).toFixed(2)}`); break; }
       r.in++; await until(() => false, 30); await nap(quick ? 1000 : 2100); T.step(4);

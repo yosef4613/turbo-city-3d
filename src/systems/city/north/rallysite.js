@@ -2,17 +2,19 @@
 // הכול לאריחי העיר (env.geo) — אפס קריאות ציור. מחזיר את הצופים (people.js).
 import * as THREE from 'three';
 import { FONT } from '../brands.js';
+import { stepMark } from '../../../core/far_region.js';
 import { PL, C, mul, triOut } from '../parks/prims.js';
 import { NROADS, nroad, rallyGates, northKind } from '../../../shared/north.js';
 
-export function dressRally(env, kit) {
+export function* dressRally(env, kit) {
   const { W, H, collide, fine } = kit, fans = [], gt = rallyGates(), wood = C('#A9713F'), woodD = C('#7A4E2B'), red = C('#D3321F'), wht = C('#F6F2E6'), TONE = ['#D3321F', '#2C6FB4', '#E3A018', '#2F8A57'];
   // בד: שני צדדים, a→b למעלה, c→d למטה
   const cloth = (g, a, b, c, d, col) => { const m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], ux = b[0] - a[0], uz = b[2] - a[2], l = Math.hypot(ux, uz) || 1; for (const s of [1, -1]) { const e = 0.012 * s, k = (p) => [p[0] - (uz / l) * e, p[1], p[2] + (ux / l) * e]; const [A, B, D, E] = [a, b, d, c].map(k); triOut(g, A, B, D, m, col); triOut(g, A, D, E, m, col); } };
 
+  stepMark.at = 'north gates';
   // ---------- השערים ----------
-  gt.forEach((p, i) => {
-    if (!i) return; const c = Math.cos(p.heading), s = Math.sin(p.heading), g = W(p.x, p.z), D = 4.7, tone = C(TONE[i % 4]), at = (u, v = 0) => [p.x + c * u + s * v, p.z + s * u - c * v];
+  for (const [i, p] of gt.entries()) {
+    if (!i) continue; yield; const c = Math.cos(p.heading), s = Math.sin(p.heading), g = W(p.x, p.z), D = 4.7, tone = C(TONE[i % 4]), at = (u, v = 0) => [p.x + c * u + s * v, p.z + s * u - c * v];
     const ys = [-1, 1].map((e) => { const q = at(e * D); return H(q[0], q[1]); }), top = Math.max(ys[0], ys[1], H(p.x, p.z)) + 4.7;
     [-1, 1].forEach((e, j) => {
       const q = at(e * D), y = ys[j]; g.cyl(q[0], y - 0.4, q[1], 0.17, 0.13, top - y + 0.75, 7, woodD, PL, { topCol: wood }); collide(q[0], q[1], 0.2, 0.2, y, 4.5);
@@ -27,8 +29,10 @@ export function dressRally(env, kit) {
     }
     const cell = env.signBoard.cell(170, 170, (x, w, h) => { x.fillStyle = '#fbf7ea'; x.fillRect(0, 0, w, h); x.fillStyle = TONE[i % 4]; x.fillRect(0, 0, w, 20); x.fillRect(0, h - 20, w, 20); x.fillStyle = '#1b1b1b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 118px ${FONT}`; x.fillText(String(i), w / 2, h / 2 + 5); });
     for (const e of [0, Math.PI]) { const h = p.heading + e; env.signBoard.add(cell, new THREE.PlaneGeometry(1.35, 1.35), p.x + Math.sin(h) * 0.24, top - 0.68, p.z - Math.cos(h) * 0.24, Math.PI - h, [0.1, 0.5]); }
-  });
+  }
+  yield;
 
+  stepMark.at = 'north tapes';
   // ---------- הסרטים בפניות והצופים ----------
   const near = (x, z, d) => NROADS.some((r) => r.pts.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < d * d)); let bends = 0;
   const P = [...nroad('rallyA').pts, ...nroad('rallyB').pts.slice(1), ...nroad('rallyC').pts.slice(1)], ang = (i, d) => { const a = P[Math.max(0, i - d)], b = P[Math.min(P.length - 1, i + d)]; return Math.atan2(b[0] - a[0], -(b[1] - a[1])); };
@@ -44,6 +48,7 @@ export function dressRally(env, kit) {
       const m = Math.floor((i + j) / 2), h = ang(m, 1), n = 3 + (bends % 3); for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * 1.15, q = P[m], d = 7.9 + (k % 2) * 0.8, x = q[0] + Math.cos(h) * sd * d + Math.sin(h) * o, z = q[1] + Math.sin(h) * sd * d - Math.cos(h) * o; if (near(x, z, 6.6)) continue; fans.push({ x, z, y: null, h: Math.atan2(q[0] - x, -(q[1] - z)), kind: ['man', 'kid', 'bochur', 'man', 'kid', 'old'][(k + bends) % 6], fan: true, from: 8, to: 18.6 }); }
     }
     i = j + 3;
+    yield;
   }
   // ליד הזינוק
   const s = gt[0], c = Math.cos(s.heading), d = Math.sin(s.heading); for (let k = 0; k < 6; k++) { const u = -8.4 - (k % 2) * 0.7, v = 5 + k * 1.05, x = s.x + c * u + d * v, z = s.z + d * u - c * v; if (!near(x, z, 6)) fans.push({ x, z, y: null, h: Math.atan2(s.x + d * v - x, -(s.z - c * v - z)), kind: ['man', 'kid', 'bochur', 'kid', 'man', 'old'][k], fan: true, from: 8, to: 18.6 }); }

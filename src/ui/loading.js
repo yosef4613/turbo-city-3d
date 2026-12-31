@@ -10,6 +10,7 @@ export function createLoading(root) {
   let logo = null;
   let tips = null;
   let finished = false;
+  let goal = 0; // לאן הפס בדרך
   // כרטיסי הטיפים של המשחק הקודם (src/ui/tips.js — איורים בקוד, מתחלפים כל 5 שנ'), מתחת לפס ההתקדמות
   if (root && msg) {
     import('./tips.js').then((T) => {
@@ -29,9 +30,31 @@ export function createLoading(root) {
     logo.ready.then((ok) => { if (finished) return; if (ok) { box.style.cssText = css; title.style.display = 'none'; } else box.remove(); });
   }
   return {
-    set(p, text) {
-      if (bar) bar.style.transform = `scaleX(${Math.round(Math.max(0, Math.min(1, p)) * 100) / 100})`;
+    // p — איפה הפס עכשיו; to, ms — לאן הוא ימשיך לזוז לבד ובכמה זמן, עד הקריאה הבאה: הדפדפן מזיז אותו גם כשהחוט הראשי עסוק
+    // בבנייה ארוכה (העיר — כמה שניות). הפס לא חוזר אחורה, ובסוף הקטע הוא מאט ולא נעצר
+    set(p, text, to = 0, ms = 0) {
+      const at = Math.max(0, Math.min(1, p));
+      if (bar && (at > goal || to > goal)) {
+        const go = ms > 250 && to > at;
+        goal = go ? at + (to - at) * 0.97 : at;
+        bar.style.transition = go ? `transform ${Math.round(ms * 1.35)}ms cubic-bezier(0.25, 0.36, 0.6, 1)` : '';
+        bar.style.transform = `scaleX(${goal.toFixed(3)})`;
+      }
       if (msg && text) msg.textContent = text;
+    },
+    // "המשך" כבר עכשיו: מי שבוחר נכנס ישר לשמירה כשהטעינה נגמרת, בלי לעצור בתפריט. בלי בחירה הכול כמו קודם. onPick(true/false)
+    offer({ place = '', onPick }) {
+      if (!root || !msg || finished) return;
+      const box = document.createElement('div'), go = document.createElement('button'), no = document.createElement('button');
+      box.className = 'ld-go'; go.type = no.type = 'button'; go.className = 'ld-cont'; no.className = 'ld-cancel'; no.textContent = 'ביטול';
+      let on = false;
+      const draw = () => {
+        go.textContent = on ? 'ממשיך כשהטעינה מסתיימת' : place ? 'המשך: ' + place : 'המשך את המשחק השמור';
+        go.setAttribute('aria-pressed', String(on)); box.classList.toggle('on', on); no.hidden = !on;
+      };
+      const pick = (v) => { if (finished || v === on) return; on = v; draw(); (on ? no : go).focus({ preventScroll: true }); onPick(on); };
+      go.addEventListener('click', () => pick(true)); no.addEventListener('click', () => pick(false));
+      draw(); box.append(go, no); msg.after(box);
     },
     done() {
       if (!root) return;

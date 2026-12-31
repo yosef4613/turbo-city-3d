@@ -42,7 +42,7 @@ export function boatKit(info, lv, H) {
   const C = (hex, m = 0, r = 0.55) => ({ c: lin(hex), mr: [m, r] });
   const paint = { c: [1, 1, 1], m: 1 };
   const chrome = C('#dfe5ea', 1, 0.16), white = C('#f6f7f5', 0, 0.35), cream = C('#efe7d6', 0, 0.6), dark = C('#22272c', 0.1, 0.5), black = C('#15181b', 0, 0.7);
-  const gel = { c: lin('#f7f8f6'), m: 0 }; // ג'לקוט לבן — בגוף (מבריק)
+  const gel = { c: lin((lv && lv.gel) || '#f7f8f6'), m: 0 }; // ג'לקוט לבן — בגוף (מבריק)
   // פאה: ארבע נקודות (three), כיוון החוצה, חומר, נורמלים והצללה לכל קודקוד
   function f4(tgt, p, hint, a, o = {}) {
     const [q0, q1, q2, q3] = p;

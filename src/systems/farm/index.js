@@ -3,7 +3,7 @@
 // מהמשחק הקודם: 074v_farm.js (farmSow / farmStart / farmStep / farmSell), ‏074v_farm_plots.js (20 החלקות, 3 נקודות המכירה).
 // F — הפעולה: לחרוש, לזרוע (בוחרים בטלפון), להשקות, לקצור, לקטוף תפוחים, לקנות ולמכור; בטרקטור — להוריד ולהרים את הכלי. P תמיד טלפון.
 // רחוק: רק השעון (tick) — בלי ציור, בלי מבנים ובלי טרקטור.
-import { FARM, PLOTS, MARKETS, BUILD, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, inFarm } from '../../shared/farm.js';
+import { FARM, PLOTS, MARKETS, BUILD, PENS, ORCHARD, TRACTOR, farmW, farmL, farmH, plotAt, plotById, inFarm } from '../../shared/farm.js';
 import { createRules, OP_NAME, CELL } from './rules.js';
 import { createCropsDraw } from './crops_draw.js';
 import { createSite, glassMat, poolMat } from './site.js';
@@ -24,7 +24,7 @@ export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
   let fx = null, fxT = 0, fxHold = 0, shop = null, herd = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
-  let tick = 0, dist = 1e9, lastAbs = null;
+  let tick = 0, away = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
@@ -59,6 +59,7 @@ export default function create() {
     if (call('ui', 'isOpen')) return true;
     if (call('player', 'controlEnabled') === false) return true;
     const a = call('missions', 'active');
+    if (a && call('ui', 'talking')) return true; // באמצע דיבור של משימה F הוא "המשפט הבא" — לא שני F על המסך
     return !!(a && (a.type === 'talk' || a.intro || (typeof a.objective === 'string' && /^F — /.test(a.objective))));
   }
 
@@ -79,8 +80,14 @@ export default function create() {
     return true;
   }
   function stopHand(msg) { if (!W) return; W = null; call('player', 'setAction', null); if (msg) toast(msg, 'info'); }
+  // פונים אל השדה ולא עובדים בגב אליו: הנקודה הקרובה בתוך השדה, חצי שנייה של פנייה
+  function faceField(w, dt) {
+    const p = plotById(w.id); if (!p || w.t > 0.8) return;
+    const u = Math.max(p.u0 + 1.5, Math.min(p.u1 - 1.5, P.u)), v = Math.max(p.v0 + 1.5, Math.min(p.v1 - 1.5, P.v)), q = farmW(u, v), dx = q[0] - P.x, dz = q[1] - P.z; if (dx * dx + dz * dz < 0.25) return;
+    const d = Math.atan2(Math.sin(Math.atan2(dx, -dz) - P.heading), Math.cos(Math.atan2(dx, -dz) - P.heading)); if (Math.abs(d) > 0.05) call('player', 'turn', P.heading + Math.max(-6 * dt, Math.min(6 * dt, d)));
+  }
   function stepHand(dt) {
-    const w = W, inp = ctx.input;
+    const w = W, inp = ctx.input; faceField(w, dt);
     if (!P.foot || Math.hypot(P.x - w.x, P.z - w.z) > 2 || (w.t > 0.25 && (inp.pressed('up') || inp.pressed('down') || inp.pressed('left') || inp.pressed('right')))) {
       const s = R.get(w.id); stopHand(s && s.op ? `${OP_NAME[w.kind]} הופסקה — אפשר להמשיך מאותו מקום` : null); return;
     }
@@ -127,7 +134,7 @@ export default function create() {
     if (t.steed) return { keys: ['F'], text: `לשלוח את ${t.steed.name} לאורווה`, sub: 'E — לעלות לרכיבה', act: () => herd.steeds.home(t.steed.rec, `${t.steed.name} בדרך הביתה, לאורווה`) };
     if (t.bird) return herd.bird.describe();
     if (t.herd) return herd.describe(t.herd);
-    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
+    if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, חיות ועגלה, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
     const s = R.get(t.plot.id), need = R.need(s), n = s.p.name, c = s.crop && R.byId[s.crop];
     if (s.op) return { keys: ['F'], text: `להמשיך: ${OP_NAME[s.op.kind]}`, sub: `${n} · ${Math.round(R.done01(s) * 100)}%`, act: () => startHand(s.p.id, s.op.kind) };
@@ -139,7 +146,7 @@ export default function create() {
   }
 
   // סוס שעומד מחוץ לחווה: F לידו שולח אותו הביתה
-  function steedPrompt() { const st = P.foot && !busyUi() && herd.steeds.near(); if (!st) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
+  function steedPrompt() { const st = P.foot && herd.steeds.near(); if (!st || busyUi()) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
 
   // ---------- הטרקטור ----------
   function keepTractor() {
@@ -279,7 +286,26 @@ export default function create() {
   const plotInfo = (s) => ({ id: s.p.id, name: s.p.name, kind: s.p.kind, gh: !!s.p.gh, low: s.p.low, phase: R.phase(s), stage: R.stage(s), crop: s.crop, cropName: s.crop ? R.byId[s.crop].name : null, left: R.left(s), progress: Math.round(R.progress(s) * 100) / 100, need: R.need(s), op: s.op ? { kind: s.op.kind, by: s.op.by, done: Math.round(R.done01(s) * 100) / 100 } : null, x: 0, z: 0 });
   const withPos = (o, p) => { const [x, z] = farmW(p.st[0], p.st[1]); o.x = Math.round(x * 10) / 10; o.z = Math.round(z * 10) / 10; return o; };
 
+  // המצלמה לא נכנסת לקירות של מבני החווה (הם לא ברשת של העיר) — כמו home.camHit. [u0, v0, u1, v1, גובה]; מי שבפנים — הקופסה שלו לא חוסמת
+  let camBoxes = null;
+  function camHit(o, d, far) {
+    if (dist > 40) return null;
+    if (!camBoxes) camBoxes = [BUILD.barn, BUILD.shop, BUILD.pack, BUILD.village].map((b) => [b.u - b.w / 2, b.v - b.d / 2, b.u + b.w / 2, b.v + b.d / 2, b.top - 0.4]).concat([PENS.sheep, PENS.horses, PENS.cows].map((p) => [...p.shed, 4.4]));
+    const a = farmL(o.x, o.z), b = farmL(o.x + d.x, o.z + d.z), du = b[0] - a[0], dv = b[1] - a[1], g = call('world', 'heightAt', o.x, o.z) || 0; let best = null;
+    for (const q of camBoxes) {
+      if (a[0] > q[0] && a[0] < q[2] && a[1] > q[1] && a[1] < q[3]) continue;
+      let t0 = 0, t1 = best ?? far;
+      for (const [p, v, lo, hi] of [[a[0], du, q[0] - 0.15, q[2] + 0.15], [a[1], dv, q[1] - 0.15, q[3] + 0.15], [o.y - g, d.y, -3, q[4]]]) {
+        if (Math.abs(v) < 1e-6) { if (p < lo || p > hi) t1 = -1; continue; }
+        const x = (lo - p) / v, y = (hi - p) / v; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y));
+      }
+      if (t0 <= t1 && t0 > 0) best = t0;
+    }
+    return best;
+  }
+
   const api = {
+    camHit,
     // חנות החווה במסך הקנייה הגדול — רק כשעומדים בנקודת מכירה
     openShop() { const t = R && findTarget(); if (!P.foot || !t || !t.market) return false; call('ui', 'closePhone'); return shop.open(t.market.id); },
     info: () => ({ crops: cfg ? cfg.crops : [], apple: cfg && cfg.apple, goods: cfg ? cfg.goods : [], clock: R ? R.S.clock : 0, seeds: R ? { ...R.S.seeds } : {}, bag: R ? { ...R.S.bag } : {}, n: R ? { ...R.S.n } : {}, pref: R && R.S.pref, visited: !!(R && R.S.visited), bonus: cfg ? bonus() : 0, applesIn: R ? Math.max(0, Math.ceil(R.S.apples.ripeAt - R.S.clock)) : 0, fee: cfg ? cfg.machine.fee : 0 }),
@@ -372,7 +398,7 @@ export default function create() {
       if (site && site.ready && !siteOn && !site.dead) mountSite();
       if (dist > 6 && steedPrompt()) return;
       if (dist > NEAR) { if (promptOn) prompt(null); if (W) stopHand(); if (herd.busy()) herd.stop(); if (herd.cart.riding()) herd.cart.off(true); return; }
-      if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: חורשים, זורעים, משקים וקוצרים. הכול ב-F ליד השדה', 'info'); ctx.emit('farm:visited', {}); }
+      if (dist < 3 && !R.S.visited) { R.S.visited = true; toast('חוות טורבו: שדות, חיות וסוסים לרכיבה. הסוסים בהמשך השביל, מאחורי החצר', 'info'); ctx.emit('farm:visited', {}); }
       doors(dt);
       herd.cart.step(dt); if (herd.cart.riding()) return;
       const tr = P.vid && T && P.vid === T.vid;
@@ -396,6 +422,7 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
+      if (dist > 900 && Math.hypot(cam.position.x - FARM.x, cam.position.z - FARM.z) > 1200) { if (++away > 6) return; } else away = 0; // רחוק: אחרי שהכול כבה — כלום
       pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);

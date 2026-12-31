@@ -225,7 +225,7 @@ export function createHud(U) {
     let t = '';
     if (g && g.mission && Number.isFinite(g.x)) {
       const d = Math.hypot(g.x - S.x, g.z - S.z);
-      t = d >= 1000 ? (Math.round(d / 100) / 10).toFixed(1) + '|ק"מ' : Math.max(10, Math.round(d / 10) * 10) + "|מ'";
+      t = d >= 1000 ? (Math.round(d / 100) / 10).toFixed(1) + '|ק"מ' : (d < 20 ? Math.max(1, Math.round(d)) : Math.round(d / 10) * 10) + "|מ'"; // כמו החץ (pointer.js): קודם היה כתוב "10 מ'" ובחץ 14, וגם במרחק מטר
     }
     if (t !== distTxt) {
       distTxt = t;
@@ -356,7 +356,8 @@ export function createHud(U) {
     const M = U.map;
     if (!M) return false;
     const cam = { x: S.x, z: S.z, s: S.scale, rot: 0, cx: OFF / 2, cy: OFF / 2, w: OFF, h: OFF };
-    job = { cam, it: drawBaseSteps(offB.g, M, cam, U.pal, { dpr: offB.dpr, roadScale: 0.8 }), route: U.gpsRoute(), steps: 0 };
+    job = { cam, it: drawBaseSteps(offB.g, M, cam, U.pal, { dpr: offB.dpr, roadScale: 0.8, tiles: U.tiles, ahead: 260 }), route: U.gpsRoute(), steps: 0 };
+    S.offStyle = U.mapStyleRev; S.offRev = U.tiles ? U.tiles.rev : 0; S.offTiles = !!(U.tiles && U.tiles.usable);
     return true;
   }
   // מקדם את העבודה; budget — מ"ש לפריים (0 — עד הסוף). מחזיר true כשהבסיס החדש מוצג
@@ -366,7 +367,8 @@ export function createHud(U) {
       job.steps++;
       if (!job.it.next().done) continue;
       const route = job.route;
-      if (route && route.pts) drawRoute(offB.g, job.cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: offB.dpr, width: 6 });
+      if (route && route.pts) drawRoute(offB.g, job.cam, route.pts, route.mission ? U.pal.gpsMission : U.pal.gps, { dpr: offB.dpr, width: 6, halo: U.pal.halo });
+      S.offMiss = job.cam.miss;
       const shown = offB; offB = off; off = shown;
       off.c.style.transform = offB.c.style.transform; // drawMinimap(true) מעדכן מיד לפי הבסיס החדש
       off.c.style.visibility = ''; offB.c.style.visibility = 'hidden';
@@ -462,6 +464,13 @@ export function createHud(U) {
   }
 
   function poiDot(g, x, y, p, r) {
+    if (U.colorMap) { // r8-map: על רקע צבעוני — עיגול כהה אטום בתוך טבעת לבנה
+      g.fillStyle = 'rgba(8,18,32,.35)'; g.beginPath(); g.arc(x, y + 1.2, r + 2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r + 1.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#14202e'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      drawIcon(g, p.icon, x - r * 0.66, y - r * 0.66, r * 1.32, tok['ui-tone-' + p.tone] || tok['tc-ink'], 2.3);
+      return;
+    }
     const col = tok['ui-tone-' + p.tone] || tok['tc-mut'];
     g.fillStyle = rgba(tok['tc-bg'], 0.85);
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
@@ -519,7 +528,7 @@ export function createHud(U) {
     let swapped = false;
     if (!job) {
       const moved = Math.hypot(S.x - S.offAt.x, S.z - S.offAt.z) * S.scale;
-      if (moved > 45 || Math.abs(S.scale / S.offAt.s - 1) > 0.12 || r0 !== S.offRoute || (r0 && S.offAge > 3) || !S.offN) {
+      if (moved > 45 || Math.abs(S.scale / S.offAt.s - 1) > 0.12 || r0 !== S.offRoute || (r0 && S.offAge > 3) || !S.offN || S.offStyle !== U.mapStyleRev || (S.offMiss && U.tiles && S.offAge > 0.4 && (U.tiles.rev !== S.offRev && (S.offTiles || U.tiles.usable)))) {
         S.offAge = 0; S.offRoute = r0;
         if (startOff() && (manual || !S.offN)) { const t0 = performance.now(); swapped = stepOff(0); perf('off', t0); }
       }

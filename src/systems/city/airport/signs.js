@@ -13,7 +13,7 @@ import { drawBrand, hasPart, brandBitmap, drawBrandBitmap, FONT } from '../brand
 import { CARGO_AIRLINES } from './layout.js';
 import { isOurs, airLogoBox } from '../../../shared/turbo_air.js';
 import { createPatcher } from './tex_patch.js';
-import { setFast } from './logo_decode.js';
+import { setFast, setBusy, drivingFast } from './logo_decode.js';
 
 const HQ = {
   aurelia: () => import('../../../../quarry/brands/data/hq_aurelia.js'),
@@ -345,7 +345,9 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   mesh.castShadow = false; mesh.userData.tcShadowSet = true; // שלטים — בלי הטלת צל (סבב 4: קריאה במעבר הצל)
 
   // ---------- טעינת הלוגואים ----------
-  const born = performance.now();
+  const born = performance.now(); let since = 0; if (ctx && ctx.api) setBusy(drivingFast(ctx));
+  // 5 שנ׳ אחרי שהמשחק התחיל (לא אחרי הבנייה: במחשב חלש הן עוברות עוד במסך הטעינה)
+  const playing = () => { const E = ctx && ctx.engine, t = performance.now(); if (!E || E.ready === undefined) return t - born > 5000; if (!E.ready) return false; if (!since) since = t; return t - since > 5000; };
   let loading = false, loaded = false, pending = false, lastTod = tod, airportLogo = false, fn = 0, loadP = null;
   const fresh = [];   // לוגואים שנטענו ועוד לא צוירו
   function load() {
@@ -409,10 +411,10 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
     count: () => ({ logos: LOGO.size, of: Object.keys(HQ).length }),
     onBrands: wantMain,
     // near — המצלמה ליד הטרמינל (index.js: D_LOAD); camD — המרחק מהשדה (בבדיקות ‎?test — הטעינה כמו קודם, עד 2.5 ק"מ)
-    frame(night, near, camD) {
+    frame(night, near, camD, boot = near) { // boot — ממש ליד השדה (D_BOOT)
       mat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
-      if (!started) { started = true; setFast(false); if (near && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
-      if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && performance.now() - born > 5000)) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
+      if (!started) { started = true; setFast(false); if (boot && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
+      if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && playing())) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
       if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
       if (!airportLogo && (fn++ % 60) === 0) wantMain();
       // r3-perf3: השלטים מוסתרים (רחוק מהשדה — index.js) — לא מציירים: אירועי airport:flights מגיעים כל הזמן, וכל

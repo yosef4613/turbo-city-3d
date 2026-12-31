@@ -11,6 +11,7 @@ const can = typeof Worker !== 'undefined' && typeof CompressionStream !== 'undef
 export function createKeep({ off = false } = {}) {
   const held = new Map(); // מזהה → { put(arr) , Type }
   const marked = new WeakSet();
+  const takes = new Map(); // בקשות החזרה של stash
   let W = null, seq = 0, batch = null, bytes = 0, back = null;
   const on = can && !off;
 
@@ -19,6 +20,7 @@ export function createKeep({ off = false } = {}) {
     W = new Worker(new URL('./keep_worker.js', import.meta.url), { type: 'module' });
     W.onmessage = (e) => {
       const d = e.data;
+      if (d.took) { const f = takes.get(d.took); takes.delete(d.took); if (f) f(); return; }
       if (d.done) { const b = back; back = null; if (b) b.resolve(true); return; }
       const h = held.get(d.id); held.delete(d.id);
       if (h && d.buf) h.put(new h.Type(d.buf)); else if (back) back.bad = true;
@@ -48,6 +50,13 @@ export function createKeep({ off = false } = {}) {
   }
   return {
     on,
+    // גאומטריה רחוקה שעוד לא עלתה לכרטיס: המערכים עוברים כבר עכשיו למחסן (מכווצים), ולא תופסים לא זיכרון ולא כרטיס.
+    // מחזיר back() → Promise: הכול כאן שוב, מוכן להעלאה, וכרגיל יוצא אחריה. עד אז אסור לצייר אותה. null — אין מחסן
+    stash(g) {
+      if (!on) return null; const ids = [];
+      for (const a of [...Object.values(g.attributes), g.index]) if (a && !marked.has(a) && whole(a.array)) { const arr = a.array; a.array = new arr.constructor(0); ids.push(send(arr, (x) => { a.array = x; })); }
+      return () => new Promise((ok) => { const L = ids.filter((i) => held.has(i)); if (batch) flush(); if (!L.length) { ok(this.geometry(g)); return; } const key = ++seq; takes.set(key, () => ok(this.geometry(g))); worker().postMessage({ take: L, key }); });
+    },
     geometry(g) { if (on) { for (const k in g.attributes) attribute(g.attributes[k]); attribute(g.index); } return g; },
     texture(t) {
       if (!on || !t || marked.has(t)) return t;

@@ -20,7 +20,7 @@ import { STAGES as plow8 } from './st8_plow.js'; // m42 שולחן אחד: המ�
 import { STAGES as table8 } from './st8_table.js'; // m42: השולחן, והאור מצפון
 import { STAGES as load8 } from './st8_load.js'; // m41 כל עסק נותן אחד: השוק וההעמסה
 import { STAGES as convoy8 } from './st8_convoy.js'; // m41: השיירה, הגשר והפריקה
-export { ambient, ambientReset, ambientSave, ambientLoad } from './ch56_ambient.js';
+export { ambient, ambientReset, ambientSave, ambientLoad, festInfo, festGuide } from './ch56_ambient.js';
 import { setsReset } from './ch6_deed.js';
 import { clinicReset } from './ch5_island.js';
 import { keptReset } from './ch56_lighthouse.js';

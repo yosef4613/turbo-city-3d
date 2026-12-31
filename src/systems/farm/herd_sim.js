@@ -24,7 +24,7 @@ export const KINDS = {
 };
 export const KIND_IDS = Object.keys(KINDS);
 // מכאן (מ', כפול איכות) — הדגם הדליל, ומכאן — הרשת המשותפת של הרחוקים
-const LOWD = 21, FARD = 34, ONE = [1, 1, 1];
+const LOWD = 21, FARD = 34, SLOWD = 40, ONE = [1, 1, 1];
 const TAU = Math.PI * 2, STAND = 0, WALK = 1, ASIDE = 2, REST = 3, RACK = 4, HELD = 5, INSIDE = 6, YOKED = 7;
 export const MODE = { STAND, WALK, ASIDE, REST, RACK, HELD, INSIDE, YOKED };
 const wrap = (q) => q - Math.round(q / TAU) * TAU, cl = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -58,7 +58,8 @@ export function createHerdSim({ ground, sound = () => {} }) {
   }
   const farMesh = animalMesh(A2.farBeast(), A1.sharedMaterial(), 28, 'farm-far'), fat = farMesh.geometry.attributes; farMesh.visible = false; farMesh.userData.tcShadowSet = true; farMesh.matrixAutoUpdate = false; group.add(farMesh); // כל מי שרחוק, מכל המינים: קריאה אחת
   const lookOf = (a) => { const L = LOOKS[a.k], l = L[a.look % L.length]; return a.shorn ? ['#f6f1e8', l[1], l[2], l[3]] : l; };
-  function relook(k) { let i = 0; for (const a of list) if (a.k === k) A1.setLook(G[k].at, i++, lookOf(a), a.f); G[k].at.iC.needsUpdate = true; }
+  let stale = true; // מישהו נוסף, הוסר או הוצב: הציור נבנה מחדש
+  function relook(k) { stale = true; let i = 0; for (const a of list) if (a.k === k) A1.setLook(G[k].at, i++, lookOf(a), a.f); G[k].at.iC.needsUpdate = true; }
   function nightSpots() { // לכל אחת מקום קבוע
     const n = {}; for (const a of list) { const i = (n[a.k] = (n[a.k] || 0) + 1) - 1;
       if (a.k === 'cow') { const w = (C.shed[2] - C.shed[0]) / 6; a.nu = C.shed[0] + (i + 0.5) * w; a.nv = C.shed[1] + 3.4; a.nh = Math.PI + (a.f - 0.5) * 0.5; a.gu = a.nu; a.gv = C.shed[1] - 2; }
@@ -68,11 +69,11 @@ export function createHerdSim({ ground, sound = () => {} }) {
       else { a.nu = RX[1] + 0.3; a.nv = RX[2]; a.nh = Math.PI / 2; a.gu = RX[0] - 0.4; a.gv = RX[2]; } }
   }
   function add(k, o = {}) {
-    const f = (o.seed != null ? o.seed : rnd()) % 1, a = { id: o.id, k, K: KINDS[k], name: o.name || '', look: o.look || 0, f, u: 0.5, v: 0.5, y: 0.5, h: 0.5, tu: 0.5, tv: 0.5, th: 9, st: STAND, next: STAND, t: 0.5, ph: f * 60, amp: 0.5, eat: 0.5, hx: 0.5, hy: 0.5, m: 0.5, see: 0.5, stuck: 0.5, size: 0.93 + 0.14 * f, nu: 0.5, nv: 0.5, nh: 0.5, gu: 0.5, gv: 0.5, via: false, shorn: !!o.shorn, wet: false, slot: -1, hide: false, sp: 0.5 };
-    a.amp = a.eat = a.hx = a.hy = a.m = a.see = a.stuck = a.sp = 0; list.push(a); byId.set(a.id, a); nightSpots(); relook(k); place(a); return a;
+    const f = (o.seed != null ? o.seed : rnd()) % 1, a = { id: o.id, k, K: KINDS[k], name: o.name || '', look: o.look || 0, f, u: 0.5, v: 0.5, y: 0.5, h: 0.5, tu: 0.5, tv: 0.5, th: 9, st: STAND, next: STAND, t: 0.5, ph: f * 60, amp: 0.5, eat: 0.5, hx: 0.5, hy: 0.5, m: 0.5, see: 0.5, stuck: 0.5, size: 0.93 + 0.14 * f, nu: 0.5, nv: 0.5, nh: 0.5, gu: 0.5, gv: 0.5, lv: 0.5, via: false, shorn: !!o.shorn, wet: false, slot: -1, hide: false, sp: 0.5 };
+    a.amp = a.eat = a.hx = a.hy = a.m = a.see = a.stuck = a.sp = a.lv = 0; list.push(a); byId.set(a.id, a); nightSpots(); relook(k); place(a); return a;
   }
   function remove(id) { const a = byId.get(id); if (!a) return; list.splice(list.indexOf(a), 1); byId.delete(id); nightSpots(); relook(a.k); }
-  function clear() { list.length = 0; byId.clear(); for (const k of KIND_IDS) G[k].n = 0; }
+  function clear() { stale = true; list.length = 0; byId.clear(); for (const k of KIND_IDS) G[k].n = 0; }
   function setShorn(id, on) { const a = byId.get(id); if (a && a.shorn !== on) { a.shorn = on; relook(a.k); } }
 
   // ---------- מקומות ----------
@@ -119,11 +120,23 @@ export function createHerdSim({ ground, sound = () => {} }) {
   const inShed = (a) => { const q = SHEDS[a.K.pen]; return !!q && a.u > q[0] - 0.3 && a.u < q[2] + 0.3 && a.v > q[1] - 0.3 && a.v < q[3] + 0.3; };
 
   // ---------- צעד. P: { u, v, foot, speed, heading (מקומי), hl — חצי אורך הרכב } ----------
-  function step(dt, P) {
-    if ((voice -= dt) < 0) { voice = 5 + rnd() * 9; const a = list.length ? list[Math.floor(rnd() * list.length)] : null; if (a && !a.hide && P && !night && (a.u - P.u) ** 2 + (a.v - P.v) ** 2 < 900) sound(a.k, a); }
+  // (3.3) מכלאה רחוקה מ-40 מ' (מהמצלמה וגם מהשחקן) מתקדמת 8 פעמים בשנייה, או 2.5 כשהיא לא בתמונה — כולן באותו צעד; קרובה — בכל פריים.
+  // גם מכלאה קרובה שהגב אליה (ויותר מ-14 מ' מהשחקן) מתקדמת לאט; ברגע שהיא נכנסת לתמונה — שוב בכל פריים.
+  // ב-40 מ' צעד כזה הוא פחות משני פיקסלים, ולכן לא רואים קפיצה.
+  const slow = { cows: false, sheep: false, horses: false, hens: false, ducks: false }, PENS_L = Object.keys(slow), seen = { cows: true, sheep: true, horses: true, hens: true, ducks: true }; let acc = 0, ticked = true;
+  function focus(cu, cv, pu, pv) {
+    for (let i = 0; i < PENS_L.length; i++) { const p = PENS_L[i], b = AREA[p].box, me = gap(b, pu, pv), d = Math.min(gap(b, cu, cv), me); slow[p] = d > (slow[p] ? SLOWD * 0.92 : SLOWD) || (me > 14 && !seen[p]); }
+    for (let i = 0; i < list.length; i++) if (list[i].st === YOKED || list[i].st === HELD) slow[list[i].K.pen] = false;
+  }
+  const gap = (b, u, v) => { const x = Math.max(b[0] - u, 0, u - b[2]), y = Math.max(b[1] - v, 0, v - b[3]); return Math.sqrt(x * x + y * y); };
+  const slowSeen = () => { for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; if (g.on && slow[KINDS[KIND_IDS[i]].pen]) return true; } return false; };
+  function step(dt0, P) {
+    let sdt = 0; acc += dt0; if (acc >= (slowSeen() ? 0.125 : 0.4)) { sdt = Math.min(0.5, acc); acc = 0; } if (sdt) ticked = true;
+    api.idle = slow.cows && slow.sheep && slow.horses && slow.hens && slow.ducks; if (api.idle && !sdt) return; // כולן רחוקות: בין צעד לצעד אין מה לעשות
+    if ((voice -= dt0) < 0) { voice = 5 + rnd() * 9; const a = list.length ? list[Math.floor(rnd() * list.length)] : null; if (a && !a.hide && P && !night && (a.u - P.u) ** 2 + (a.v - P.v) ** 2 < 900) sound(a.k, a); }
     const car = P && !P.foot && P.speed > 0.3, sn = P ? Math.sin(P.h) : 0, cs = P ? Math.cos(P.h) : 0;
     for (let i = 0; i < list.length; i++) {
-      const a = list[i], K = a.K; a.t -= dt; let sp = 0, raise = false;
+      const a = list[i], K = a.K, dt = slow[K.pen] ? sdt : dt0; if (!dt) continue; a.t -= dt; let sp = 0, raise = false;
       if (a.st === YOKED) { a.ph += dt * K.hz * Math.min(2.4, 0.5 + a.sp * 0.45); a.amp += ((a.sp > 0.2 ? K.st * Math.min(1.5, 0.7 + a.sp * 0.16) : 0) - a.amp) * Math.min(1, dt * 5); a.eat *= 0.9; a.m = 0; a.hx += (-0.08 - a.hx) * Math.min(1, dt * 3); a.hy *= 0.94; continue; }
       if (a.st === INSIDE) { if (!night && a.t < -a.f * 9) { a.hide = false; a.u = RX[1]; a.v = RX[2]; a.h = -Math.PI / 2; a.st = STAND; go(a, a.gu - rnd(), a.gv + rnd() - 0.5, STAND); } continue; }
       const du = P ? a.u - P.u : 99, dv = P ? a.v - P.v : 99, d2 = du * du + dv * dv;
@@ -141,11 +154,11 @@ export function createHerdSim({ ground, sound = () => {} }) {
       if (a.st === WALK || a.st === ASIDE) {
         const eu = a.tu - a.u, ev = a.tv - a.v, e = Math.sqrt(eu * eu + ev * ev), fast = a.st === ASIDE ? 2.6 : night ? 1.35 : 1;
         if (e < 0.12 + (a.next === STAND ? 0.14 : 0)) { if (a.st === ASIDE) { a.st = STAND; a.t = 1 + rnd() * 2; } else if (a.next === RACK) { a.st = RACK; a.t = 12 + rnd() * 16; } else { a.st = STAND; a.t = night || a.via || inShed(a) ? 0 : 3 + rnd() * 9; } }
-        else { const w = wrap(Math.atan2(eu, ev) - a.h), mt = (a.st === ASIDE ? 5 : 1.9) * dt; a.h += cl(w, -mt, mt); sp = K.v * fast * (a.wet ? 0.8 : 1) * Math.max(0, Math.cos(w)) * Math.min(1, 0.35 + e); const pu = a.u, pv = a.v; a.u += Math.sin(a.h) * sp * dt; a.v += Math.cos(a.h) * sp * dt; block(a); if ((a.u - pu) ** 2 + (a.v - pv) ** 2 < (sp * dt * 0.3) ** 2 && (a.stuck += dt) > 1.2) { a.stuck = 0; a.st = STAND; a.t = 0.2; a.via = false; } }
+        else { const w = wrap(Math.atan2(eu, ev) - a.h), mt = (a.st === ASIDE ? 5 : 1.9) * dt; a.h += cl(w, -mt, mt); sp = K.v * fast * (a.wet ? 0.8 : 1) * Math.max(0, Math.cos(w)) * Math.min(1, 0.35 + e); const pu = a.u, pv = a.v, mv = Math.min(sp * dt, e); a.u += Math.sin(a.h) * mv; a.v += Math.cos(a.h) * mv; block(a); if ((a.u - pu) ** 2 + (a.v - pv) ** 2 < (mv * 0.3) ** 2 && (a.stuck += dt) > 1.2) { a.stuck = 0; a.st = STAND; a.t = 0.2; a.via = false; } }
       } else if (a.st === RACK && a.th < 8) { const w = wrap(a.th - a.h); a.h += cl(w, -1.6 * dt, 1.6 * dt); }
       // מתרחקים זה מזה
       if (sp > 0) for (let j = 0; j < list.length; j++) { const b = list[j]; if (b === a || b.K.pen !== K.pen || b.hide) continue; const x = a.u - b.u, y = a.v - b.v, r = K.R + b.K.R, q = x * x + y * y; if (q < r * r && q > 1e-5) { const d = Math.sqrt(q), k = (r - d) * Math.min(1, dt * 3); a.u += (x / d) * k - (y / d) * k; a.v += (y / d) * k + (x / d) * k; } }
-      if (a.st !== STAND || sp > 0 || a.y === 0) level(a, Math.min(1, dt * 8));
+      if ((sp > 0 && (a.lv += dt) > 0.05) || a.st === ASIDE || a.y === 0) { level(a, Math.min(1, Math.max(dt, a.lv) * 8)); a.lv = 0; } // גובה הקרקע: רק למי שזז, 20 פעמים בשנייה
       if (a.K.pen === 'hens' && night && a.u > RX[1] - 0.05 && Math.abs(a.v - RX[2]) < 0.6) { a.st = INSIDE; a.hide = true; a.t = 0; continue; }
       const q = Math.min(1, dt * 4), dn = a.st === RACK ? K.rk : a.st === HELD ? 0.1 : K.dn, graze = !night && !raise && (a.k !== 'duck' || a.st === RACK) && (a.st === RACK || (a.st === STAND && Math.sin(a.f * 40 + a.t * 0.35) > -0.55)) ? 1 : 0;
       a.amp += ((sp > 0 && !a.wet ? K.st * (a.st === ASIDE ? 1.3 : 1) : 0) - a.amp) * q; a.ph = (a.ph + dt * K.hz * (a.st === ASIDE ? 2 : 1)) % 628.3185;
@@ -162,36 +175,42 @@ export function createHerdSim({ ground, sound = () => {} }) {
   }
 
   // ---------- ציור ----------
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), SC = new THREE.Vector3(), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+  let lastCap = 0, lastFar = 0; const fr = new THREE.Frustum(), pm = new THREE.Matrix4();
   /** cap — כמה קריאות ציור מותר (אחרי מה שהאתר עצמו משתמש); הקטן ביותר על המסך מוותר */
   function draw(t, cam, far, cap) {
     cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm, cam.coordinateSystem, cam.reversedDepth); const e = cam.matrixWorld.elements, cx = e[12], cz = e[14]; spots.n = 0; calls = 0;
-    // קודם: כמה קרוב כל מין, ומי בתמונה. רק למי שמצויר מחשבים את השאר
-    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.n = 0; g.near = 1e9; }
-    for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.hide) continue; const g = G[a.k], x = a.wx = F.x + a.u * F.ca + a.v * F.sa, z = a.wz = F.z - a.u * F.sa + a.v * F.ca, d = a.wd = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2); if (d < g.near) g.near = d; g.n++; }
-    let nf = 0, dense = false;
-    for (let i = 0; i < KIND_IDS.length; i++) { const k = KIND_IDS[i], g = G[k]; g.on = g.n > 0 && g.near < KINDS[k].far * far && fr.intersectsSphere(g.m.boundingSphere); g.far = g.on && !!g.size && g.near > FARD * far * (g.far ? 0.94 : 1); if (g.far) dense = true; else if (g.on) calls++; g.n = 0; }
+    // קודם: מי צריך חישוב חדש (מכלאה קרובה — תמיד; רחוקה — רק כשהתקדמה), כמה קרוב כל מין, ומי בתמונה
+    const all = stale || cap !== lastCap || far !== lastFar; stale = false; lastCap = cap; lastFar = far;
+    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.fresh = all || !slow[KINDS[KIND_IDS[i]].pen] || ticked; if (g.fresh) { g.c = 0; g.near = 1e9; } }
+    ticked = false;
+    for (let i = 0; i < list.length; i++) { const a = list[i], g = G[a.k]; if (!g.fresh || a.hide) continue; const x = a.wx = F.x + a.u * F.ca + a.v * F.sa, z = a.wz = F.z - a.u * F.sa + a.v * F.ca, dx = x - cx, dz = z - cz, d = a.wd = Math.sqrt(dx * dx + dz * dz); if (d < g.near) g.near = d; g.c++; }
+    for (let i = 0; i < PENS_L.length; i++) seen[PENS_L[i]] = false;
+    let dense = false, redo = false;
+    for (let i = 0; i < KIND_IDS.length; i++) { const k = KIND_IDS[i], g = G[k], on = g.on, was = g.far, vis = fr.intersectsSphere(g.m.boundingSphere); if (vis) seen[KINDS[k].pen] = true; g.on = g.c > 0 && g.near < KINDS[k].far * far && vis; g.far = g.on && !!g.size && g.near > FARD * far * (was ? 0.94 : 1); if (g.on !== on || g.far !== was) { g.fresh = true; if (g.far || was) redo = true; } if (g.far) { dense = true; if (g.fresh) redo = true; } else if (g.on) calls++; }
     if (dense) calls++;
     while (calls > cap) { let w = null, b = 1e9; for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]], s = KINDS[KIND_IDS[i]].R / g.near; if (g.on && !g.far && s < b) { b = s; w = g; } } if (!w) break; w.on = false; calls--; }
+    let nf = 0; for (let i = 0; i < KIND_IDS.length; i++) G[KIND_IDS[i]].n = 0;
     for (let i = 0; i < list.length; i++) {
-      const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n++, x = a.wx, z = a.wz, d = a.wd; if (!g.on) continue;
-      const nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30), at = g.far ? fat : g.at, q = g.far ? nf++ : j;
+      const a = list[i], g = G[a.k], K = a.K; if (a.hide) continue; const j = g.n++; if (!g.on || !(g.far ? redo : g.fresh)) continue;
+      const x = a.wx, z = a.wz, d = a.wd, nib = K.peck ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 4.2 + a.f * 30)) : 0.94 + 0.06 * Math.sin(t * 3 + a.f * 30), at = g.far ? fat : g.at, q = g.far ? nf++ : j;
       if (q >= 28) continue;
       put4(at.iA, q, a.ph, a.amp, a.k === 'horse' ? 0 : a.m, a.f); put4(at.iB, q, a.eat * (a.dn || 0) * nib + (1 - a.eat) * a.hx, a.hy * (1 - a.eat * 0.8), K.peck ? 0.03 : 0.05, 0);
-      const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0, S = g.far ? g.size : ONE;
-      M.compose(V.set(x, a.y + bob, z), Q.setFromAxisAngle(UP, a.h + F.a), SC.set(a.size * w * S[0], a.size * (a.shorn ? 0.95 : 1) * S[1], a.size * S[2]));
-      if (g.far) { M.toArray(farMesh.instanceMatrix.array, q * 16); const c = g.at.iC.array; put4(fat.iC, q, c[j * 4], c[j * 4 + 1], c[j * 4 + 2], c[j * 4 + 3]); } else M.toArray(g.m.instanceMatrix.array, j * 16);
-      if (d < 38 && spots.n < 20 && !a.wet) { const o = spots.n++ * 4; spots.a[o] = x; spots.a[o + 1] = a.y; spots.a[o + 2] = z; spots.a[o + 3] = K.sh * (a.m > 0.5 ? 1.15 : 1); }
+      // סיבוב סביב הציר האנכי בלבד: המטריצה ישר, בלי קווטרניון
+      const w = a.shorn ? 0.83 : 1, bob = a.wet ? Math.sin(t * 1.7 + a.f * 20) * 0.012 : 0, S = g.far ? g.size : ONE, h = a.h + F.a, sn = Math.sin(h), cs = Math.cos(h), sx = a.size * w * S[0], sz = a.size * S[2], r = (g.far ? farMesh : g.m).instanceMatrix.array, o = q * 16;
+      r[o] = cs * sx; r[o + 1] = 0; r[o + 2] = -sn * sx; r[o + 3] = 0; r[o + 4] = 0; r[o + 5] = a.size * (a.shorn ? 0.95 : 1) * S[1]; r[o + 6] = 0; r[o + 7] = 0; r[o + 8] = sn * sz; r[o + 9] = 0; r[o + 10] = cs * sz; r[o + 11] = 0; r[o + 12] = x; r[o + 13] = a.y + bob; r[o + 14] = z; r[o + 15] = 1;
+      if (g.far) { const c = g.at.iC.array; put4(fat.iC, q, c[j * 4], c[j * 4 + 1], c[j * 4 + 2], c[j * 4 + 3]); }
+      if (d < 38 && spots.n < 20 && !a.wet) { const p = spots.n++ * 4; spots.a[p] = x; spots.a[p + 1] = a.y; spots.a[p + 2] = z; spots.a[p + 3] = K.sh * (a.m > 0.5 ? 1.15 : 1); }
     }
-    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on && !g.far; if (!g.m.visible) continue; const ld = (KINDS[KIND_IDS[i]].R < 0.25 ? 10 : LOWD) * far, lo = g.near > (g.m.geometry === g.lo ? ld * 0.92 : ld); g.m.geometry = lo ? g.lo : g.hi; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
-    farMesh.visible = nf > 0; farMesh.count = Math.min(28, nf); if (nf) { farMesh.instanceMatrix.needsUpdate = true; fat.iA.needsUpdate = true; fat.iB.needsUpdate = true; fat.iC.needsUpdate = true; }
+    for (let i = 0; i < KIND_IDS.length; i++) { const g = G[KIND_IDS[i]]; g.m.visible = g.on && !g.far; if (!g.m.visible || !g.fresh) continue; const ld = (KINDS[KIND_IDS[i]].R < 0.25 ? 10 : LOWD) * far, lo = g.near > (g.m.geometry === g.lo ? ld * 0.92 : ld); g.m.geometry = lo ? g.lo : g.hi; g.m.count = g.n; g.m.instanceMatrix.needsUpdate = true; g.at.iA.needsUpdate = true; g.at.iB.needsUpdate = true; }
+    farMesh.visible = dense; if (redo) { farMesh.count = Math.min(28, nf); if (nf) { farMesh.instanceMatrix.needsUpdate = true; fat.iA.needsUpdate = true; fat.iB.needsUpdate = true; fat.iC.needsUpdate = true; } }
     group.visible = calls > 0;
   }
   const api = {
-    group, list, byId, relook, add, remove, clear, setShorn, buildKind, step, draw, spots, plan,
+    idle: false, // כל המכלאות רחוקות או מאחורי הגב
+    group, list, byId, relook, add, remove, clear, setShorn, buildKind, step, focus, draw, spots, plan,
     get calls() { return calls; }, get night() { return night; },
     /** ער — קרוב לחווה. מתעורר: כולן ישר למקום של השעה */
-    wake(on, isNight) { if (on && !awake) { night = isNight; for (const a of list) if (a.st !== YOKED) place(a); } else if (isNight !== night) { night = isNight; for (const a of list) if (a.st !== YOKED && a.st !== HELD) { a.t = a.f * 7; if (a.st === REST) a.st = STAND; if (a.st === RACK) a.slot = -1; } } awake = on; if (!on) { group.visible = false; calls = 0; spots.n = 0; } },
+    wake(on, isNight) { if (on !== awake || isNight !== night) stale = true; if (on && !awake) { night = isNight; for (const a of list) if (a.st !== YOKED) place(a); } else if (isNight !== night) { night = isNight; for (const a of list) if (a.st !== YOKED && a.st !== HELD) { a.t = a.f * 7; if (a.st === REST) a.st = STAND; if (a.st === RACK) a.slot = -1; } } awake = on; if (!on) { group.visible = false; calls = 0; spots.n = 0; } },
     place, nearest(f, u, v, r) { let b = null, m = r * r; for (const a of list) if (!a.hide && a.st !== YOKED && f(a)) { const q = (a.u - u) ** 2 + (a.v - v) ** 2; if (q < m) { m = q; b = a; } } return b; },
     hold(a, how) { a.st = HELD; a.held = how; a.slot = -1; a.t = 1e9; }, free(a) { if (a.st === HELD) { a.st = STAND; a.t = 1.5 + a.f * 3; } },
     /** מילאו אוכל או מים: כולן באות (לברווזים — אל המקום שליד השחקן) */

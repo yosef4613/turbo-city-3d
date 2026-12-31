@@ -3,6 +3,7 @@
 // עיגול חיפוש כשלא רואים את השחקן, בריחה (מחוץ לעיגול + זמן — כוכב אחרי כוכב) ו"נתפסת" (קנס, בלי עונש מתסכל).
 // הוגנות: ניידת לא נוצרת במקום שהשחקן רואה, לא מועברת כשהוא רואה, ובכל רמה אפשר לברוח.
 // החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
+import { AIR } from '../../shared/air_plan.js';
 import { gateAhead } from '../../shared/bigbridges.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
@@ -40,6 +41,8 @@ export default function create() {
   let lastSeen = null; // {x,z,t,heading,speed}
   let search = null; // {x,z,r}
   let evade = 0, bust = 0;
+  let stoodT = 0; // כמה זמן השחקן עומד בזמן מרדף
+  let hush = 0; // צעדים עד שמוחקים הנחיה שנשארה מהמקום שבו נעצר
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
   let lastBustWarn = -99;
@@ -59,6 +62,13 @@ export default function create() {
   let starNote = null; // למה עלה הכוכב האחרון (לממשק)
   // מקום מכובד (בית הכנסת הגדול, r4-synagogue): השחקן בפנים — הניידות מחכות בכביש שבחוץ, בלי צפירה, בלי מעצר ובלי "בריחה";
   // הכוכבים נשמרים, והמרדף ממשיך כשיוצאים. { wait: [{x, z, heading}…] } או null
+  // בתוך גדר שדה התעופה, על הקרקע: הניידות נעצרות בכביש שבחוץ, והשחקן יודע שזה הכלל
+  const airside = (P) => { const A = AIR.airside; return P.x > A.x0 && P.x < A.x1 && P.z > A.z0 && P.z < A.z1 && (P.y ?? 0) < AIR.G + 6; };
+  let nearTold = false; // פעם אחת בכל מרדף
+  const nearSay = () => { if (nearTold) return; nearTold = true; A('ui').toast('ניידת מתקרבת — להתרחק או להסתתר', { ms: 4200, kind: 'warn', icon: 'badge' }); };
+  let read = null, readAt = 0, cardT = 0;
+  let stillT = 0; // מתי השחקן עמד לאחרונה בלי שניידת קרובה
+  let fieldT = 0, fieldTold = false;
   let ward = null;
   const units = new Map(); // vid → unit
   let heli = null;
@@ -256,8 +266,9 @@ export default function create() {
   }
 
   // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
-  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false } = {}) {
+  function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false, strict = false } = {}) {
     if (!net) return null;
+    let far = null, tries = 0; // far — קרוב בקו אווירי ורחוק בנסיעה (הגדה השנייה של הנהר): רק כשאין אחר, וב-strict אף פעם
     const fx = Math.sin(P.heading), fz = -Math.cos(P.heading);
     const cand = [];
     for (const n of net.nodesNear(P.x, P.z, max)) {
@@ -289,9 +300,17 @@ export default function create() {
       }
       const x = c.n.x + Math.sin(best) * 3, z = c.n.z - Math.cos(best) * 3;
       if (playerSees(P, x, z)) continue;
-      return { x, z, heading: best, d: c.d };
+      const s = { x, z, heading: best, d: c.d };
+      if (level > 0 && tries < 6) {
+        tries++;
+        const r = planRoute(net, x, z, best, P.x, P.z);
+        let len = r ? 0 : Infinity;
+        for (let q = 1; r && q < r.length; q++) len += Math.hypot(r[q][0] - r[q - 1][0], r[q][1] - r[q - 1][1]);
+        if (len > c.d * 2.2 + 80) { far = far || s; continue; }
+      }
+      return s;
     }
-    return null;
+    return strict ? null : far;
   }
 
   // העברה של ניידת קיימת למקום אחר (רק כשהשחקן לא רואה לא את המקום הישן ולא את החדש)
@@ -362,6 +381,21 @@ export default function create() {
         if (s) relocate(u, s);
       }
     }
+    // עומד על הכביש, גלוי, ואף ניידת לא הגיעה (עיקוף ארוך או תקועה בפינה): עובר אורח מדווח, והכי פחות מועילה מופיעה מעבר לפינה.
+    // בלי זה הן הסתובבו במרחק 300 מ' עד ש"ברחת" בעמידה. מי שמתחבא מחוץ לכביש, או כוכבים שהמשימה עצמה הזעיקה — כרגיל
+    if (level === 0 || ward || Math.abs(P.speed) > 2 || airside(P) || t < graceUntil || api.missionWanted?.() || !A('city').onRoad(P.x, P.z)) stillT = t;
+    else if ((read = A('ui').reading?.() || null) === 'busy' || (read && cardT < C.still.card)) { // קורא הוראה, מדבר או בטלפון: השעון עומד (כרטיס הוראות פתוח — עד C.still.card שנ')
+      const d = Math.min(1, t - readAt); if (read === 'card') cardT += d; stillT += d;
+    } else if (t - stillT > C.still.after) {
+      const L = active.filter((u) => u.role !== 'leave').sort((a, b) => dist(b, P) - dist(a, P));
+      if (L.length && !L.some((u) => dist(u, P) < C.still.near)) {
+        stillT = t;
+        const u = L.find((q) => !playerSees(P, q.cur.x, q.cur.z)), s = u && findSpawn(P, { min: C.still.min, max: C.still.max, noFront: true, strict: true }) || u && findSpawn(P, { min: C.still.min + 40, max: C.still.max + 80, strict: true });
+        if (s) { relocate(u, s); markSeen(P); evade = 0; informedUntil = Math.max(informedUntil, t + C.dispatch); nearSay(); } // בלי ניידת קרובה — הבריחה ממשיכה להיספר, לא מתחילים שוב
+      }
+    }
+    readAt = t; if (level === 0) { cardT = 0; nearTold = false; }
+    else if (!nearTold && !ward && !airside(P) && Math.abs(P.speed) < 3 && active.some((u) => u.role !== 'leave' && dist(u, P) < C.still.near + 40)) nearSay();
     // מחסומים ב-4+
     if (enabled && level > 0 && !ward && blocks.length / 2 < lv('roadblocks') && units.size + 2 <= C.maxUnits && t - lastRbT >= C.roadblock.every && t - (lastSeen ? lastSeen.t : -99) < 2) {
       // לא הצליח (הכול בטווח הראייה / אין דרך ישרה) — מנסים שוב בעוד 3 שנ׳
@@ -511,7 +545,7 @@ export default function create() {
         const lead = clamp(Math.abs(sp) * 3.2, 25, 140);
         return { x: P.x + fx * lead, z: P.z + fz * lead, vF: 1.1, direct: false };
       }
-      if (d < C.drive.direct && u.sees) {
+      if (d < C.drive.direct && u.sees && !airside(P)) {
         // ישירות אל השחקן, עם חיזוי קדימה; ב-PIT — לפינה האחורית
         const T = clamp(d / 30, 0, 1.2);
         let x = P.x + fx * sp * T, z = P.z + fz * sp * T;
@@ -889,6 +923,8 @@ export default function create() {
       V().teleport(id, at);
     }
     A('player').teleport(r.x, r.z, r.heading);
+    // ההנחיה מהמקום שבו נעצר ("סגור — המשטרה מחפשת אותך" ליד דלת) לא באה איתו: הדלת כבר רחוקה, ולא תמחק אותה. כמה צעדים אחרי: באותו צעד היא עוד כותבת אותה שוב
+    hush = 4;
     if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
     A('ui').fade(false, 600);
     // הניידות שהיו במקום — כבר מאחור; מוחקים את אלה שהשחקן לא יראה שוב
@@ -1173,6 +1209,7 @@ export default function create() {
       if (scenario) { const a = performance.now(); scenario.update(dt, P); scMs = performance.now() - a; }
       if (!P) return;
       recentKmh = Math.max(Math.abs(P.kmh || 0), recentKmh - 60 * dt);
+      if (hush > 0 && --hush === 0) { A('ui').prompt(null); A('ui').promptLow(null); }
       if (release) {
         for (const u of units.values()) V().setControls(u.vid, { handbrake: 1 });
         if (t >= release.t) finishRelease();
@@ -1211,6 +1248,12 @@ export default function create() {
       }
       // במקום מכובד: יודעים שהוא שם ומחכים — לא "ברחת", ולא מסלים
       if (ward && level > 0) informedUntil = Math.max(informedUntil, t + 1);
+      // שדה התעופה: אחרי 4 שנ' בפנים אומרים למה אף ניידת לא מגיעה (פעם אחת בכל מרדף)
+      if (level === 0) { fieldT = 0; fieldTold = false; }
+      else if (!fieldTold && airside(P) && (fieldT += dt) > 4) {
+        fieldTold = true;
+        A('ui').toast(heli && !heli.leaving ? 'הניידות לא נכנסות לשדה התעופה, אבל המסוק רואה אותך' : 'הניידות לא נכנסות לשדה התעופה. רחוק מהגדר הן יאבדו אותך', { ms: 5200, kind: 'info', icon: 'badge' });
+      }
       // רמה: נראה / לא נראה, בריחה
       const told = level > 0 && !seen && t < informedUntil;
       if (level > 0) {
@@ -1260,7 +1303,15 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      // השחקן עומד כבר שנייה: ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת נתקעה בפנייה ולא הגיעה אליו אף פעם). ברגע שהוא
+      // נוסע — כמו בגרסה 3.2: בכוח מלא הניידות נצמדו אליו, ומ-5 כוכבים כמעט אי אפשר היה לברוח
+      stoodT = level > 0 && Math.abs(P.speed) < 3 ? stoodT + dt : 0;
+      const keen = stoodT > 1;
+      for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
+        if (u.keen !== keen) { u.keen = keen; if (V().keen) V().keen(u.vid, keen); }
+        const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
+        driveUnit(u, u.v, P, dt);
+      }
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
       if (scenario) {
