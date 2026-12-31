@@ -302,7 +302,7 @@ export function createHelp(U, env) {
       if (code === 'Space') {
         closeCard('key');
         const p = U.playerPose ? U.playerPose() : null;
-        return !(p && Math.abs(p.kmh || 0) > 5); // בנסיעה — הרווח ממשיך גם לבלם היד
+        return !((p && Math.abs(p.kmh || 0) > 5) || (U.airNow && U.airNow())); // בנסיעה — הרווח ממשיך גם לבלם היד, ובאוויר — לירידה
       }
     }
     return false;

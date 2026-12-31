@@ -899,6 +899,9 @@ export function* createTransitSteps(E) { // מחולל: yield בין השלבי�
     fillPlanes() { for (const f of lazy) f(); lazy.length = 0; },
     rail: () => trains2,
     fleet: () => ships,
+    // אונייה מהצי יוצאת מהעולם לזמן מה (משימה m31 מציגה אותה בעצמה): עוברת לשלב 'away' שלה. מחזיר אותה ({obj, L…}) או null
+    wakeFeed(...a) { if (wakes) wakes.feed(...a); }, // שובל לאונייה של משימה (m31)
+    shipAway(kind) { const sh = ships.find((q) => q.kind === kind); if (!sh) return null; const i = sh.phases.findIndex((p) => p.kind === 'away'); if (i >= 0) { sh.ph = i; sh.t = 0; sh.s = 0; } return sh; },
     // סערה (m23): כלי השיט האלה לא יוצאים — לא מצוירים (גם לא בשכבה הרחוקה), לא חוסמים את הסירה ולא משאירים שובל
     shut(names, on) { for (const sh of ships) if (names.includes(sh.name)) { sh.shut = !!on; if (on) sh.obj.visible = false; } },
     // האוניות במרחק ≤ r (מהדופן) — נוספות ל-out: {x,z,heading,len,w,v} — לסירה של השחקן האונייה היא קיר שזז (vehicles hitShips)

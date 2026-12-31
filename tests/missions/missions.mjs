@@ -11,6 +11,7 @@
 //  ח) דמויות פנים אל פנים (npc): m01 זאב, m02 זאב בפתיח, m06 שוקי, m07 מנשה — נוצרת, פונה ליוסף, מדברת, נעלמת כשמתרחקים.
 //  ו) צילומים (ל-TC3D_SHOTS או scratchpad): עמוד ההתחלה בטרמינל, שער מירוץ, דף יומן.
 import os from 'node:os';
+import { near8 } from '../../src/shared/north8.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
@@ -69,7 +70,8 @@ if (run('a')) {
           if (!q) { badPlace.push(s.id + ' לא נפתרה'); continue; }
           const wet = env.isWater(q.x, q.z);
           if (boat ? !wet : wet) badPlace.push(`${s.id} ${pl.label || ''} (${q.x},${q.z}) ${wet ? 'במים' : 'ביבשה'}`);
-          if (!boat) { const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
+          const field = q.x > 2280 && q.x < 2640 && q.z > 3400 && q.z < 3520; // רחבות המטוסים: שטח פתוח בלי כבישים
+          if (!boat && !field && !near8(q.x, q.z)) { /* כפר הנשר: הדרך אליו נסתרת, ולכן לא ברשת הכבישים (shared/north8.js) */ const r = env.net.nearest(q.x, q.z, { maxDist: FOOT_ACT.has(s.type) ? 60 : 30 }); if (!r) badPlace.push(`${s.id} ${pl.label || ''} רחוק מכביש`); }
           if (pl.near) { const a = env.poi(pl.near); if (a && Math.hypot(a.x - q.x, a.z - q.z) > 650) badPlace.push(`${s.id} ${pl.label || ''} רחוק מ-${pl.near}`); }
         }
       }
@@ -88,7 +90,7 @@ if (run('a')) {
     if (!chars.has(l.char)) badChar.push(l.id + ':' + l.char);
     if (!queue.has(l.id)) badLine.push(l.id);
   }
-  ok('30 משימות בששה פרקים', n === 30 && chapters.length === 6, `${n} משימות`);
+  ok('42 משימות בשמונה פרקים', n === 42 && chapters.length === 8, `${n} משימות`);
   ok('כל סוגי השלבים מוכרים למנוע', !badType.length, badType.join(', '));
   ok('כל הפעולות מוכרות (msg/call/radio/money/unlock/set_flag)', !badAct.length, badAct.join(', '));
   ok('כל סוגי קבוצות השורות מוכרים', !badKind.length, badKind.join(', '));
@@ -144,7 +146,8 @@ if (needBrowser) {
       const st0 = await page.evaluate(() => window.__TC3D.statuses().missions);
       ok('המערכת המלאה עלתה (ok)', st0 === 'ok', st0);
       let ids = await page.evaluate(() => window.__TC3D.api('missions').list().filter((m) => m.kind === 'story').map((m) => m.id));
-      ok('list() — 30 משימות סיפור', ids.length === 30, ids.length + '');
+      ok('list() — 42 משימות סיפור', ids.length === 42, ids.length + '');
+      ids = ids.filter((id) => id <= 'm30'); // פרק 7 הוא משחקונים במקשים: tests/missions/ch7_play.mjs
       const IDS = (argv.find((a) => a.startsWith('--ids=')) || '').slice(6).split(',').filter(Boolean);
       if (IDS.length) ids = IDS;
       let forcedAll = [], repairsAll = [];

@@ -8,8 +8,10 @@ let bad = 0, n = 0; const ok = (t, c, x = '') => { n++; if (!c) bad++; console.l
 // שדות שמשתנים מעצמם בכל שמירה: שעון, מיקום מדויק, מונים של זמן
 const MOVING = /(^|\.)(t|time|savedAt|at|tod|day|x|y|z|heading|speed|kmh|playtime|playTime|rng|seed|clock|pos|v|ver|version|app|build|sinceNews|readyIn)(\.|$)/;
 // שמות שהוחלפו בכוונה בגרסאות קודמות, ורשימות שנגזרות מנתון אחר (הרכבים שחונים עכשיו ליד הבית ← economy.cars, שנבדק כאן)
+// מונים שמתקדמים צעד אחד בטעינה (גם כש-3.3 טוענת את השמירה של עצמה)
+const COUNT = /^(traffic\.fire\.next|life\.ev\.gap|life\.road\.played|npc\.companion\.want)$/;
 const DERIVED = /^(economy\.biz\.cinema$|home\.house8\.cars|npc\.companion\.mode)/;
-const cmp = (a, b, p, out) => { if (a == null || DERIVED.test(p)) return; if (b === undefined) { out.lost.push(p); return; } if (typeof a === 'object') { if (typeof b !== 'object' || b === null) { out.lost.push(p); return; } if (Array.isArray(a) && b.length < a.length) out.lost.push(`${p} (${a.length}→${b.length})`); for (const k of Object.keys(a)) cmp(a[k], b[k], p ? p + '.' + k : k, out); return; } if (a !== b && !MOVING.test(p)) out.changed.push(`${p}: ${JSON.stringify(a)}→${JSON.stringify(b)}`); };
+const cmp = (a, b, p, out) => { if (a == null || DERIVED.test(p) || (b !== undefined && COUNT.test(p))) return; if (b === undefined) { out.lost.push(p); return; } if (typeof a === 'object') { if (typeof b !== 'object' || b === null) { out.lost.push(p); return; } if (Array.isArray(a) && b.length < a.length) out.lost.push(`${p} (${a.length}→${b.length})`); for (const k of Object.keys(a)) cmp(a[k], b[k], p ? p + '.' + k : k, out); return; } if (a !== b && !MOVING.test(p)) out.changed.push(`${p}: ${JSON.stringify(a)}→${JSON.stringify(b)}`); };
 await page.waitForFunction(() => window.__TC3D && window.__TC3D.statuses && window.__TC3D.api('economy'), null, { timeout: 90000 });
 for (const f of fs.readdirSync(DIR).sort()) {
   const x = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));

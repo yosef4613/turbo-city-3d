@@ -809,7 +809,7 @@ export function pierWay(E, p) {
   if ((W.deckAt(p.x, p.z) != null && Math.abs(p.z - zc) < 4) || Math.hypot(p.x - d.x, p.z - d.z) < 3.5) return null;
   // מועדון השייט עומד בין הטיילת לרציף — עוקפים אותו מדרום
   if (d.x < 940 && p.x > 961) return p.x > 973.5 && p.z < 1191.5 ? { x: 975.5, z: 1194, radius: 2, label: 'מסביב למועדון השייט' } : { x: 957, z: 1193.5, radius: 2, label: 'אל הרציף' };
-  if (pierX == null) { pierX = d.x; while (pierX < d.x + 60 && W.deckAt(pierX, zc) != null) pierX += 0.5; }
+  if (pierX == null) { pierX = d.x; for (let x = d.x; x < d.x + 90; x += 0.5) if (W.deckAt(x, zc) != null) pierX = x + 0.5; } // עד סוף הסיפון ולא עד התפר הראשון שבו: משם החץ הוביל את השחקן דרך פינה של מים, והוא נפל (m34)
   return Math.hypot(p.x - pierX - 1.5, p.z - zc) < 2.2 ? null : { x: pierX + 1.5, z: zc, radius: 1.8, label: 'הכניסה לרציף' };
 }
 // יוני (החבר לדרך) לא נכנס לסירה: נשאר במוסך עד סוף המשימה, וחוזר אחריה
@@ -889,3 +889,5 @@ export function dressChest(p) {
   const o0 = p.open, d0 = p.dispose; p.open = (k) => { o0(k); lp.rotation.x = k * 1.9; }; p.glow = () => {}; p.dispose = () => { a.geometry.dispose(); l.geometry.dispose(); m.dispose(); if (p.mapMat) p.mapMat.dispose(); d0(); };
   return p;
 }
+// הסלעים והקצף — גם לסלעים שליד המגדלור (m31, st7_ship.js)
+export { rocksSteps };

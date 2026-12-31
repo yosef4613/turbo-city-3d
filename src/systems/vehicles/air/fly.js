@@ -12,6 +12,7 @@ const step = (a, b, d) => (a < b ? Math.min(b, a + d) : Math.max(b, a - d));
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 export const CEIL = 620; // תקרת הטיסה (מעל מגדל הרקיע, 484 מ')
+import { NORTH } from '../../../shared/north.js'; // מעל הצפון העולם ממשיך מעבר ל-0
 export const BOUND = 650; // כמה אפשר לטוס מעבר לקצה המפה (0..4000)
 
 export function newState(info) {
@@ -260,7 +261,7 @@ export function createFlight(env) {
       if (vn > 3 && A.hurtT <= 0) { A.hurtT = 0.8; env.hit(v, vn * (easy ? 0.32 : 1), hit.point.x, hit.point.z, nx, nz); }
     } else A.blockT = Math.max(0, A.blockT - dt * 2);
     // קצה המפה: רוח נגדית עדינה ופנייה חזרה
-    const S = env.size, ox = v.p.x < -BOUND ? -BOUND - v.p.x : v.p.x > S + BOUND ? S + BOUND - v.p.x : 0, oz = v.p.z < -BOUND ? -BOUND - v.p.z : v.p.z > S + BOUND ? S + BOUND - v.p.z : 0;
+    const S = env.size, ox = v.p.x < -BOUND ? -BOUND - v.p.x : v.p.x > S + BOUND ? S + BOUND - v.p.x : 0, zb = v.p.x > NORTH.x0 - 200 && v.p.x < NORTH.x1 + 200 ? NORTH.z0 - BOUND * 0.6 : -BOUND, oz = v.p.z < zb ? zb - v.p.z : v.p.z > S + BOUND ? S + BOUND - v.p.z : 0;
     if (ox || oz) {
       A.warn = 'edge';
       const h = Math.atan2(S / 2 - v.p.x, -(S / 2 - v.p.z));
