@@ -84,7 +84,7 @@ export function createEngine({ S, LEVELS, host }) {
   async function solve(p) {
     if (!p || S.solved[p.id] || dead) return; S.solved[p.id] = 1; delete S.prog[p.id]; save(); snd.sfx('solve'); ui.stamp(); G.busy++;
     try { await sleep(1150); if (dead) return; closeWindow(); if (p.onSolve) guard(() => p.onSolve(C(p.level))); if (!p.stay) closeFocus(); C(p.level).sync(); hud(); } finally { G.busy--; }
-    if (p.kind === 'bonus') queue = queue.then(() => goldReward(p)); if (p.kind === 'main' && done(p.level)) queue = queue.then(() => levelDone(p.level)); queue = queue.catch((e) => host.fail(e));
+    if (p.kind === 'bonus') queue = queue.then(() => (p.level.n ? goldReward(p) : caveReward(p))); if (p.kind === 'main' && done(p.level)) queue = queue.then(() => levelDone(p.level)); queue = queue.catch((e) => host.fail(e));
   }
   function dialog(html, o = {}) { return new Promise((res) => { if (dead) return; closeWindow(); closeFocus(); host.lock(true); let v = null; const M = ui.window({ id: o.id || 'dialog', title: o.title, tag: o.tag, html, stay: !o.esc, onClick: (b) => { if (b.dataset.v == null) return; v = b.dataset.v; snd.sfx('click'); M.close(); }, onClose: () => { host.lock(false); res(v); } }); }); }
 
@@ -119,6 +119,8 @@ export function createEngine({ S, LEVELS, host }) {
   function flash() { if (S.flash <= 0) return; S.flash--; save(); snd.sfx('spark'); ui.dots(spots().filter((s) => !s.quiet && (!s.when || s.when(C(cur())))).map((s) => ({ text: val(s.text), xy: () => host.project(s) }))); }
 
   // ---------- פרסים ----------
+  // המערה נפתחת אחרי כל עשרת הצדפים, ולכן בונוס שלה נותן מטבע רמז ומשפט, בלי צדף נוסף
+  function caveReward(p) { if (dead) return; S.coins++; snd.sfx('coin'); save(); C(p.level).sync(); hud(); host.toast('מטבע רמז נוסף'); }
   async function goldReward(p) {
     if (dead) return; S.gold.push(p.id); save(); snd.sfx('gold'); hud(); const k = S.gold.length;
     const more = k === 10 ? 'כל הצדפים אצלך! בחוף, מתחת למגדלור, נפתח שער של מערה.' : k === 5 ? 'חצי אוסף. הלילה האור יהיה זהוב.' : k < 5 ? `עוד ${5 - k} לאור זהוב.` : `עוד ${10 - k} למערה הסודית.`;
