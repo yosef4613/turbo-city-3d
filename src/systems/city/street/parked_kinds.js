@@ -108,6 +108,8 @@ function car(b, type, near, wheels = false) {
 // הגרסה הקרובה: הרשתות של הדגם האמיתי, מועתקות לרשת התפאורה (צבע הגוף — מהמופע; פסי הצבע של צי טורבו — כאן, כי אצל vehicles
 // הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
+// (r9-depots) הכבדים שבחניונים: בלי רמה 'hi' (הרבה קודקודים, ומ-5.5 מ' הם ממילא רכב אמיתי)
+export const HEAVY = new Set(['semi', 'tanker', 'truck', 'conttruck', 'lighttruck', 'turbo_truck', 'carrier', 'tow', 'bus', 'turbo_citybus', 'turbo_bus', 'longvan']);
 export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 function model(b, type, near = HI.has(type)) {
   const hi = near,  c = CARS[type], info = mkInfo(type), G = buildCar(info, hi ? 1 : true), g = b.g, L2 = c.L / 2, turbo = type.startsWith('turbo');

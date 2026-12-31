@@ -284,8 +284,9 @@ export default defineConfig({
             { name: 'season', test: /src[\\/]shared[\\/](season|season_city|forecast)\.js$/, priority: 9 }, // r8-seasons: בלי תלויות; נקרא מ-render, world, city, ui ו-audio
             { name: 'safari-wild', test: /src[\/]systems[\/]animals[\/]wild[a-z0-9_]*\.js$/, priority: 7 }, // r8-safari: דגמי החיות שלו בקובץ משלהם — game הגיע ל-1.3 מ"ב. לא לצרף את safari/ עצמו: המשחק לא עולה (מעגל עם fx)
             { name: 'dealer-out', test: /rooms[\\/]dealer_exterior\.js$/, priority: 9 }, // נטען עם העיר, בקובץ משלו
+            { name: 'depots-out', test: /city[\\/]depots[\\/]exterior\.js$/, priority: 9 }, // r9-depots
             { name: 'aquarium-out', test: /rooms[\\/]aquarium_exterior\.js$/, priority: 9 }, // r8-reef: כמו סוכנות הרכב
-            { name: 'places', test: /src[\\/](?:shared[\\/](?:dealer|aquarium)|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 },
+            { name: 'places', test: /src[\\/](?:shared[\\/](?:dealer|aquarium|depots)|systems[\\/]city[\\/]rooms[\\/]dealer_shop)\.js$/, priority: 9 },
             { name: 'places', test: /src[\\/]systems[\\/]city[\\/](?:street[\\/]parked_data|rooms[\\/]aquarium\.place)\.js$/, priority: 9 }, // r8-reef: טבלאות בלי ייבוא — city הגיע ל-1.3 מ"ב // // סוכנות הרכב: בלי תלות באף מערכת
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)

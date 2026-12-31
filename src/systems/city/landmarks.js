@@ -320,6 +320,9 @@ export function* buildLandmarksSteps(world, env) {
   yield;
   safe('aquarium', () => { if (env.aquarium && byPoi.get('aquarium')) { env.aquarium.buildAquarium(world, { env, board, wall, bump, mass, pane, upQ, at3 }); done.add('aquarium'); } }); // r8-reef
 
+  yield;
+  safe('depots', () => { if (env.depots && byPoi.get('bus_depot')) { env.depots.buildDepots(world, { env, board, wall, bump, mass, pane, upQ, at3 }); done.add('depots'); } }); // r9-depots
+
   // ---------- בתי הכנסת בשכונות והישיבה (r8-shuls) ----------
   yield;
   safe('shuls', () => { if (env.shuls && byPoi.get('market_shul')) { env.shuls.buildShuls(world, { env, board, upQ }); done.add('shuls'); } });

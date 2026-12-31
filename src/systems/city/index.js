@@ -1466,6 +1466,7 @@ export default function create() {
       const dealer = await import('./rooms/dealer_exterior.js').catch((e) => { ctx.warn('סוכנות הרכב לא נטענה: ' + (e && e.message)); return null; }); // קובץ משלו (הגודל של city)
       const shuls = await import('./rooms/shuls_exterior.js').catch((e) => { ctx.warn('בתי הכנסת בשכונות לא נטענו: ' + (e && e.message)); return null; }); // r8-shuls — קובץ משלו
       const aquarium = await import('./rooms/aquarium_exterior.js').catch((e) => { ctx.warn('האקווריום לא נטען: ' + (e && e.message)); return null; }); // r8-reef
+      const depots = await import('./depots/exterior.js').catch((e) => { ctx.warn('החניונים לא נטענו: ' + (e && e.message)); return null; }); // r9-depots — קובץ משלו
       const env = {
         H, geo, district: districtAt, roadDist,
         detail: addDetail, detailDirty, lateTiles, root,
@@ -1486,7 +1487,7 @@ export default function create() {
         brands,
         vehicleSize: (type) => { const V = ctx.api('vehicles'); return V.spec ? V.spec(type) : null; },
         vehiclePos: (vid) => { const v = ctx.api('vehicles').get(vid); return v ? { x: v.x, z: v.z } : null; },
-        mats, net, dealer, shuls, aquarium,
+        mats, net, dealer, shuls, aquarium, depots,
         poi: (id) => (world.poi || []).find((p) => p.id === id) || null,
         extra: [],
         primes: [], // אטלסים שעולים לכרטיס ברצועות בסוף הבנייה (airport)

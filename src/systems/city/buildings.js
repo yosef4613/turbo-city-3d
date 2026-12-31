@@ -92,7 +92,7 @@ const STYLE = {
 // בנייני ציון מטופלים ב-landmarks.js
 export const LANDMARK_STYLES = new Set(['garage', 'showroom', 'radio', 'civic', 'hospital', 'firehouse', 'mall', 'marina', 'terminal',
   'control_tower', 'stadium', 'lighthouse', 'gas', 'containers',
-  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul', 'aquarium']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
+  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul', 'aquarium', 'depot']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
 
 export function ringArea(p) {
   let a = 0;
