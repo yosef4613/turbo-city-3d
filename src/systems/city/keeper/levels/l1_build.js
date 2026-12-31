@@ -101,7 +101,7 @@ export function build({ THREE, H, mats, mode, own }) {
   const vis = (m, on) => { m.visible = !!on; }; let bellA = 0, bellV = 0, lid = 0, dv = 0, key = '';
   h.sync = (c) => {
     const s = c.st, lit = !!s.lamp; vis(h.shedIn[0], !lit); vis(h.shedIn[1], lit); for (const m of h.nums) vis(m, lit); vis(h.lampOff, !lit); vis(h.lampOn, lit); vis(h.lampHalo, lit); vis(h.pool2, lit); vis(h.shovel, !c.has('shovel') && !c.solved('dig')); vis(h.map, !c.has('mapPiece') && !c.solved('dig')); vis(h.ledgeBox, c.has('tinBox'));
-    vis(h.chain, !s.chain); vis(h.fallen, s.chain); vis(h.keyhole, s.chain && !c.solved('door')); vis(h.bellShell, s.shell && !c.solved('bell')); for (const [i, q] of h.mounds.entries()) { const d = (s.dug || {})[i]; vis(q.full, !d); vis(q.hole, d); } vis(h.bottle, (s.dug || {})[h.mounds.findIndex((q) => q.q.ok)] && !c.solved('dig'));
+    const free = s.chain || c.solved('door'); vis(h.chain, !free); vis(h.fallen, free); vis(h.keyhole, s.chain && !c.solved('door')); vis(h.bellShell, s.shell && !c.solved('bell')); for (const [i, q] of h.mounds.entries()) { const d = (s.dug || {})[i]; vis(q.full, !d); vis(q.hole, d); } vis(h.bottle, (s.dug || {})[h.mounds.findIndex((q) => q.q.ok)] && !c.solved('dig'));
     const open = c.gold() >= 10; vis(h.niche, open); vis(h.gate, !open); const D = s.dials || (c.easy ? [4, 1, 0] : [0, 0, 0]), k = D.join(); if (k !== key) { key = k; h.dialV = D.slice(); h.dial.redraw(); }
   };
   h.step = (c, dt, t) => {

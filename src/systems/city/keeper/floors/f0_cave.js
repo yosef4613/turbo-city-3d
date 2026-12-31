@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { m, KIND } from '../../rooms/kit_mat.js';
 import { CARVE, GRID, JELLY, JN, SH, SHELL_AT, SHELL_COL, SN, STAR_AT, SZ, WHEEL, mirrorsOf, sim, rotOf, SOL } from '../levels/l0_cave.js';
+import { plate } from '../outbuild.js';
 import { show, ease, glide, dispose, FN } from './kit.js';
 
 const PI = Math.PI, CZ = -7.2, RX = 9.4, RY = 5.6, RZ = 7.3, WALK = 0.88, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -115,7 +116,7 @@ export default {
     // ---------- הקריסטלים המזמרים והמספרים ----------
     CRYS.forEach(([x, z], i) => { rock(G, x, 0, z, 0.55, 0.2, 0.48, 510 + i, { seg: 9, rows: 5 }); K.solid(x, z, 0.62, 0.62, 0, 1.4); prop('cry' + i, { x, z, y: 0.05 }, (g) => { xtal(g, [0, 0, 0], [0, 1, 0.02], 1.55 + (i % 2) * 0.12, 0.26, HUE[i], 1, i + 0.3); xtal(g, [0.2, 0, 0.06], [0.5, 1, 0.1], 0.85, 0.13, HUE[i], 1, i + 2); xtal(g, [-0.2, 0, 0.02], [-0.55, 1, 0.12], 0.72, 0.12, HUE[i], 1, i + 4); xtal(g, [0.02, 0, 0.2], [0.05, 0.8, 0.6], 0.45, 0.1, HUE[i], 1, i + 5); }); K.sign({ text: String(i + 1), x, z: z + 0.62, y: 0.02, w: 0.34, h: 0.34, yaw: PI, px: 96, glow: 1, draw: (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#0c2430'; g.beginPath(); g.arc(w / 2, h / 2, w * 0.48, 0, 7); g.fill(); g.strokeStyle = HUE[i]; g.lineWidth = w * 0.07; g.beginPath(); g.arc(w / 2, h / 2, w * 0.42, 0, 7); g.stroke(); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${h * 0.62}px ${FN}`; g.fillText(String(i + 1), w / 2, h * 0.54); }, key: 'cry' + i }); });
     // החריטה שמעל הקריסטלים
-    rock(G, 0, 2.95, -14.25, 2.35, 1.05, 0.5, 530, { sq: 0.42, seg: 16, rows: 8, flat: 1, c: [0.34, 0.4, 0.5] }); K.sign({ x: 0, z: -13.62, y: 2.35, w: 3.5, h: 1.2, yaw: PI, px: 512, glow: 1, key: 'carve', draw: (g, w, h) => { g.clearRect(0, 0, w, h); const [a, b] = CARVE.split(': '), [b1, b2] = b.split('. '); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; [[a + ':', 0.22, 0.2], [b1, 0.55, 0.27], [b2, 0.86, 0.17]].forEach(([t, y, s]) => { let f = h * s; g.font = `800 ${f}px ${FN}`; const q = g.measureText(t).width; if (q > w * 0.94) { f *= (w * 0.94) / q; g.font = `800 ${f}px ${FN}`; } g.fillStyle = '#04101a'; g.fillText(t, w / 2 + 3, h * y + 3); g.fillStyle = '#9ff4ff'; g.fillText(t, w / 2, h * y); }); } });
+    rock(G, 0, 2.95, -14.25, 2.35, 1.05, 0.5, 530, { sq: 0.42, seg: 16, rows: 8, flat: 1, c: [0.34, 0.4, 0.5] });
     // ---------- הפנס הישן ----------
     { const [x, z] = [3.7, -2.65]; rock(G, x, 0.3, z, 0.5, 0.5, 0.5, 540, { sq: 0.65 }); K.solid(x, z, 0.75, 0.75, 0, 1.2); K.put([x, z, 0.4], 0, 0, 0, (g) => { g.cyl(0, 0.76, 0, 0.17, 0.17, 0.06, BR, 14); g.cyl(0, 0.82, 0, 0.12, 0.13, 0.3, m('flat', '#ffd27a', { glow: 1, kind: KIND.flicker }), 14); for (let i = 0; i < 4; i++) g.rod([Math.cos(i * 1.57) * 0.145, 0.8, Math.sin(i * 1.57) * 0.145], [Math.cos(i * 1.57) * 0.145, 1.14, Math.sin(i * 1.57) * 0.145], 0.013, IRON, 5); g.cyl(0, 1.12, 0, 0.18, 0.05, 0.13, BR, 14); g.rod([-0.1, 1.24, 0], [0, 1.38, 0], 0.012, IRON, 5); g.rod([0.1, 1.24, 0], [0, 1.38, 0], 0.012, IRON, 5); }); }
     // ---------- שולחן המראות ----------
@@ -150,6 +151,9 @@ export default {
     const add = (o, order = 5) => { o.frustumCulled = false; o.renderOrder = order; o.userData.shadow = false; o.userData.tcShadowSet = true; R.add(o, { x: 0, y: 0, z: 0, storey: 0 }); if (o.geometry) own.push(o.geometry); return o; };
     const glowMat = (o) => { const q = new T3.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending, ...o }); q.fog = false; own.push(q); return q; }, geo = (p, i, cl, uv) => { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); if (cl) g.setAttribute('color', new T3.Float32BufferAttribute(cl, 3)); if (uv) g.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); if (i) g.setIndex(i); return g; };
     const tex = (w, draw) => { const cv = document.createElement('canvas'); cv.width = cv.height = w; draw(cv.getContext('2d'), w); const t = new T3.CanvasTexture(cv); t.colorSpace = T3.SRGBColorSpace; own.push(t); return t; }, X = new T3.Matrix4(), Q = new T3.Quaternion(), A = new T3.Vector3(), B = new T3.Vector3(), CO = new T3.Color(), UP = new T3.Vector3(0, 1, 0), ONE = new T3.Vector3(1, 1, 1);
+
+    // החריטה על הקיר. נמוגה כשפותרים חידה מקרוב, כדי שלא תציץ מאחורי ההודעות
+    const carve = add(plate(own, 3.5, 1.2, 512, (g, w, h) => { g.clearRect(0, 0, w, h); const [a, b] = CARVE.split(': '), [b1, b2] = b.split('. '); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; [[a + ':', 0.22, 0.2], [b1, 0.55, 0.27], [b2, 0.86, 0.17]].forEach(([t, y, s]) => { let f = h * s; g.font = `800 ${f}px ${FN}`; const q = g.measureText(t).width; if (q > w * 0.94) { f *= (w * 0.94) / q; g.font = `800 ${f}px ${FN}`; } g.fillStyle = '#04101a'; g.fillText(t, w / 2 + 3, h * y + 3); g.fillStyle = '#9ff4ff'; g.fillText(t, w / 2, h * y); }); }, { clear: true, tint: '#ffffff' }), 6); carve.position.set(0, 2.95, -13.62); carve.rotation.y = PI;
 
     // ---------- הילות: רשת אחת של ריבועים שפונים למצלמה ----------
     const halo = [], H = (x, y, z, s, hex, k, f) => { const q = { x, y, z, s, c: new T3.Color(hex), k, f }; halo.push(q); return q; }, rnd = rng(31);
@@ -200,7 +204,7 @@ export default {
         STAR_AT.forEach((_, i) => { const on = stars.includes(i), any = i < SN[mode]; show(R, 'star' + i, any && !on); show(R, 'starOn' + i, any && on); hst[i].k = !any ? 0 : on ? 0.62 : c.easy ? 0.3 : 0.1; }); show(R, 'gshell', c.solved('chest') || !!s.open); beam();
       },
       step(_, dt, t) {
-        const s = st(), sol = c.solved('beam'), lit = sol || h.fire; uT.value = t; wt.offset.set(t * 0.021, t * 0.013); wt2.offset.set(-t * 0.016, t * 0.02); sm.opacity = 0.3 + 0.05 * Math.sin(t * 0.8);
+        const s = st(), sol = c.solved('beam'), lit = sol || h.fire; uT.value = t; carve.material.opacity = ease(carve.material.opacity, c.focused ? 0 : 1, dt, 6); carve.visible = carve.material.opacity > 0.02; wt.offset.set(t * 0.021, t * 0.013); wt2.offset.set(-t * 0.016, t * 0.02); sm.opacity = 0.3 + 0.05 * Math.sin(t * 0.8);
         for (let i = 0; i < 5; i++) { h.ring[i] = Math.max(0, h.ring[i] - dt * 1.5); fl[i].q.opacity = h.ring[i] * 0.95; fl[i].me.visible = h.ring[i] > 0.01; }
         const rot = rotOf(c); M0.forEach((_, i) => { P['mir' + i].rotation.y = ease(P['mir' + i].rotation.y, rot[i] ? -PI / 4 : PI / 4, dt, 12); }); ht.k = ease(ht.k, s.hit || sol ? 0.9 : 0, dt, 5);
         now.fire = ease(now.fire, lit ? 1 : 0, dt, 2.6); big.visible = now.fire > 0.02; big.scale.set(1, 1, big.userData.L * Math.min(1, now.fire * 1.08)); const dOn = now.fire > 0.9; show(R, 'disc', !dOn); show(R, 'discOn', dOn); hd.k = ease(hd.k, dOn ? 0.6 + 0.08 * Math.sin(t * 2) : 0, dt, 3);
