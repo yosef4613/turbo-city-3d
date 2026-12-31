@@ -63,3 +63,11 @@
 0 — הסטיישן בגדול · 1–5 — לכל דגם לפני, אחרי, צד, חזית, אחור · 6 — שתי הקבוצות ש"כולן אותו דבר" · 7 — כל הצלליות (אף זוג לא מעל 95%).
 
 לבדוק שוב: `node tests/vehicles/look/tris.mjs <מאגר הבסיס> --m sedan,wagon` (משולשים, מידות ו-NaN) · `node tests/vehicles/look/silhouettes.mjs --m …` · `node tests/vehicles/look/cars_sheet.mjs --m …`
+
+## סבב 3.6 — לציון 8.5 ומעלה
+- הפרטים נבנים בערכה `looks_a_kit.js` (פנסים, סבכות, שקעים, קפלים, ידיות ומראות עם עומק). לוחות של שמונה זוויות בעיר: `85/<דגם>.jpg`, נוצרים ב-`tests/vehicles/look/city4.mjs`.
+- תוספות בקבצים משותפים, כבויות כברירת מחדל: `body.js` — `nu.gap0`, `nu.stAll`; `mesh_wheel.js` — `cal`, `dt`; `mesh_doors.js` — `own.flange` (בלי קו מקווקו בתחתית הדלת).
+- `drive_rigs --write` ואפיית `parked_data`: פעם אחת בסוף, אצל 174.
+
+## להמשך
+- דלת אחורית שמחליקה באמת על מסילה: `mpv`, ויחד איתו `citivan` ו-`longvan` של 172. היום הדלת נפתחת על ציר.

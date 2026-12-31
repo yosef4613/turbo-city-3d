@@ -94,6 +94,30 @@ export function fine(h) {
       }
     }
   };
+  /** שקע נקי: כמו mouth, אבל הדופן נבנית צלע אחר צלע עם פינות גרונג — הפח עולה בשיפוע אל שפה חדה ונופל פנימה אל גב כהה. lo / hi מהאמצע החוצה.
+   *  o: { one, at, want, rim: 0.04 — רוחב השיפוע, out: 0.028 — בליטת השפה, inn: 0.012 — רוחב הדופן הפנימית, m: הגב, rimM, n, slats, st: [חצי עובי, חצי עומק], sm, so: עומק הלמלות, frame: חומר מסגרת, fr, off: גובה הגב מעל הפח, gap: חצי רוחב שבו אין למלות (לוחית), far } */
+  const well = (lo, hi, o = {}) => {
+    const far = o.far != null ? o.far : 2; if (lod > far) return; const L0 = lo.map((p) => full(p, o.at)), H0 = hi.map((p) => full(p, o.at)), w = o.want || dirOf([...L0, ...H0]);
+    ruled(o.m || 'grille', L0, H0, { n: o.n || [12, 2], off: o.off || 0.003, far, one: o.one, at: o.at, want: w }); if (!near) return;
+    const P = [...L0, ...H0.slice().reverse()].filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-4; }), N = P.length, rim = o.rim != null ? o.rim : 0.04, out = o.out != null ? o.out : 0.028, inn = o.inn != null ? o.inn : 0.012;
+    // במישור הפתח: על הצד — (d, y), אחרת (x, y)
+    const ax = w === side ? 2 : 0, ar = Math.sign(P.reduce((a, p, i) => { const q = P[(i + 1) % N]; return a + p[ax] * q[1] - q[ax] * p[1]; }, 0)) || 1, en = P.map((p, i) => { const q = P[(i + 1) % N], a = q[ax] - p[ax], b = q[1] - p[1], l = Math.hypot(a, b) || 1; return [(b / l) * ar, (-a / l) * ar]; });
+    const mt = P.map((_, i) => { const a = en[(i + N - 1) % N], b = en[i], k = Math.max(0.45, 1 + a[0] * b[0] + a[1] * b[1]); return [(a[0] + b[0]) / k, (a[1] + b[1]) / k]; });
+    const D = [[1, 0], [0.42, 0.78], [0, 1]], IN = o.rimM ? mat('black') : null;
+    for (const s of sides(o)) {
+      const d = w(s), l = Math.hypot(...d), M = mat(o.rimM || 'paint', s), I = IN || [B.shell, tint(0.22)];
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N, p = P[i], q = P[j], len = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), n = Math.max(1, Math.min(6, Math.round(len / 0.16)));
+        const at = (u, e, k) => { const c = [0, 1, 2].map((z) => lerp(p[z], q[z], u)); c[ax] += lerp(mt[i][0], mt[j][0], u) * e; c[1] += lerp(mt[i][1], mt[j][1], u) * e; return snap(c, s).map((x, z) => x + (d[z] / l) * k); };
+        if (rim > 0) patch(M[0], (u, v) => { const g = D[Math.round(v * 2)]; return at(u, rim * g[0], 0.0012 + out * g[1]); }, n, 2, 0, M[1], d);
+        patch(I[0], (u, v) => at(u, -inn * v, lerp(0.0012 + out, 0.003, v)), n, 1, 0, I[1], [0, 1, 2].map((z) => (z === ax ? -(en[i][0]) : z === 1 ? -en[i][1] : 0) + d[z] * 0.5));
+      }
+    }
+    const a = run(L0), b = run(H0), [th, dp] = o.st || [0.0055, 0.009], so = o.so != null ? o.so : 0.011;
+    for (let k = 1; k <= (o.slats || 0); k++) { const v = k / (o.slats + 1), pt = (u) => { const p = a(u), q = b(u); return [0, 1, 2].map((z) => lerp(p[z], q[z], v)); }, x0 = pt(0)[0], x1 = pt(1)[0], g = (x1 - x0 - 2 * (o.gap || 0)) / 2 / (x1 - x0);
+      for (const [u0, u1] of o.gap ? [[0.005, g], [1 - g, 0.995]] : [[0.005, 0.995]]) lip(o.sm || 'gloss', Array.from({ length: o.gap ? 2 : 5 }, (_, i) => pt(lerp(u0, u1, i / (o.gap ? 1 : 4)))), [th, dp], { one: o.one, off: so, seg: 4, want: w, cap: 0 }); }
+    if (o.frame) /* אותה חלוקה כמו הדופן, כדי שהמסגרת לא תשקע בה */ lip(o.frame, [...P.flatMap((p, i) => { const q = P[(i + 1) % N], n = Math.max(1, Math.min(6, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 0.16))); return Array.from({ length: n }, (_, k) => [0, 1, 2].map((z) => lerp(p[z], q[z], k / n))); }), P[0]], o.fr || [0.005, 0.008], { one: o.one, off: out, seg: 4, want: w, cap: 0, ref: ax ? [1, 0, 0] : [0, 0, 1] });
+  };
   const at4 = (at, v) => Array.from({ length: 9 }, (_, i) => at(i / 8, v));
   /** פנס ראשי: בית כהה שקוע, שפה, פסי יום, עדשות (מקרנים עם טבעת), איתות וכיסוי שקוף מבריק.
    *  o: { house, rim: חומר השפה, drl: [[קו, רוחב, חומר?]…], eyes: [[נקודה, רדיוס]…], sq: [[lo, hi]…] — עדשות מרובעות, blades: [[lo, hi, חומר]…], amber: [lo, hi], cover: 0, n, glow: 0.4, lift: 0 — הרמת כל השכבות (פנס שיושב בתוך סבכה) } */
@@ -150,7 +174,7 @@ export function fine(h) {
       patch(B.lights, (u, v) => [x0 + s * w * (0.35 + u * 0.55), cy + hh * 0.08 + v * 0.01, c - 0.0735 + 0.016 * u], 3, 1, 0.002, amber(s), nF);
       markDoor(B, from, s < 0 ? 1 : 2); }
   };
-  return { ...h, near, lod, up, hL, mat, tint, shade, amber, LAMP, full, snap, run, ruled, line, seam, fold, lip, mouth, headlamp, taillamp, plateWell, handle, handles, mirror, F, R, SD, T, SX, nF, nR, UP, n1, n2, side, lerp, curve, lin, LG };
+  return { ...h, near, lod, up, hL, mat, tint, shade, amber, LAMP, full, snap, run, ruled, line, seam, fold, lip, mouth, well, headlamp, taillamp, plateWell, handle, handles, mirror, F, R, SD, T, SX, nF, nR, UP, n1, n2, side, lerp, curve, lin, LG };
 }
 // לפי מספר הנקודה — לשני קווים שמתאימים נקודה לנקודה
 function byIdx(P) { const n = P.length - 1; return (u) => { const q = Math.min(n - 1e-6, Math.max(0, u) * n), i = Math.floor(q), t = q - i; return [0, 1, 2].map((k) => lerp(P[i][k], P[i + 1][k], t)); }; }
