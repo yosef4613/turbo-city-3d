@@ -321,8 +321,9 @@ export function makeShape(dm, ds, kind) {
     const x0 = hwS - ledge, y0 = yS + 0.004 * g;
     const xE = x0 - bh * tanA;
     pts[11] = [x0, y0];
+    const t1 = nu && nu.strip && bh > 1e-4 ? Math.min(1, nu.strip / bh) : 0; // strip — רצועת פח (מ') בין קו הקפל לשפת החלון, לכל האורך
     for (let k = 1; k <= 4; k++) {
-      const t = k / 4;
+      const t = t1 ? (k === 1 ? t1 : t1 + ((1 - t1) * (k - 1)) / 3) : k / 4;
       pts[11 + k] = [lerp(x0, xE, t) + 0.01 * Math.sin(Math.PI * t) * g, lerp(y0, yE, t)];
     }
     // הפינה: בזייה ריבועית מכיוון הרצועה אל המשטח העליון (אופקי)
@@ -559,6 +560,22 @@ export function loft(S, st, lod, emit) {
     Z3[0] = (v[1] * u[2] - v[2] * u[1]) * side; Z3[1] = (v[2] * u[0] - v[0] * u[2]) * side; Z3[2] = (v[0] * u[1] - v[1] * u[0]) * side;
     const l = Math.hypot(Z3[0], Z3[1], Z3[2]) || 1; for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) q[k * 6 + 3 + i] = Z3[i] / l;
   };
+  // nu.soft (מעלות, עם hard): פאות שכנות שהזווית ביניהן קטנה מ-soft מתמזגות למשטח חלק; רק קפל אמיתי נשאר חד
+  const soft = S.nu && S.nu.hard && S.nu.soft ? Math.cos((S.nu.soft * Math.PI) / 180) : 0;
+  const FN = soft ? new Float32Array((nSt - 1) * M * 3) : null;
+  if (FN) for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
+    const a = s * M + j, b = a + 1, c = a + M, d = c + 1, ux = P[d * 2] - P[a * 2], uy = P[d * 2 + 1] - P[a * 2 + 1], uz = Zs[d] - Zs[a], vx = P[b * 2] - P[c * 2], vy = P[b * 2 + 1] - P[c * 2 + 1], vz = Zs[b] - Zs[c];
+    FN[a * 3] = vy * uz - vz * uy; FN[a * 3 + 1] = vz * ux - vx * uz; FN[a * 3 + 2] = vx * uy - vy * ux;
+  }
+  const softN = (s, j, side) => {
+    const o = (s * M + j) * 3, x = FN[o], y = FN[o + 1], w = FN[o + 2], l = Math.hypot(x, y, w); if (l < 1e-9) return;
+    for (let k = 0; k < 4; k++) {
+      const s1 = s + (k >> 1), j1 = j + (k & 1); let X = 0, Y = 0, W = 0;
+      const mix = (a, b, c) => { const m = Math.hypot(a, b, c); if (m > 1e-9 && (a * x + b * y + c * w) / (m * l) > soft) { X += a; Y += b; W += c; } };
+      for (let e = s1 - 1; e <= s1; e++) for (let f = j1 - 1; f <= j1; f++) { if (e < 0 || e > nSt - 2 || f < 0) continue; const q1 = (e * M + (f === M - 1 ? f - 1 : f)) * 3; mix(f === M - 1 ? -FN[q1] : FN[q1], FN[q1 + 1], FN[q1 + 2]); }
+      const m = Math.hypot(X, Y, W) || 1; q[k * 6 + 3] = (side * X) / m; q[k * 6 + 4] = Y / m; q[k * 6 + 5] = W / m;
+    }
+  };
   for (let s = 0; s < nSt - 1; s++) for (let j = 0; j < M - 1; j++) {
     const ax = P[(s * M + j) * 2], ay = P[(s * M + j) * 2 + 1], bx = P[(s * M + j + 1) * 2], by = P[(s * M + j + 1) * 2 + 1];
     const cx = P[((s + 1) * M + j) * 2], cy = P[((s + 1) * M + j) * 2 + 1], dx = P[((s + 1) * M + j + 1) * 2], dy = P[((s + 1) * M + j + 1) * 2 + 1];
@@ -569,7 +586,7 @@ export function loft(S, st, lod, emit) {
     const gN = NN[grpOf(j)];
     for (let side = 1; side >= -1; side -= 2) {
       const nA = crease.has(j) ? UPP : gN, nB = crease.has(j + 1) ? LOW : gN;
-      if (S.nu && S.nu.hard) { flat(s, j, side); emit(s, idx[j], idx[j + 1], side, q, st, secs); continue; }
+      if (S.nu && S.nu.hard) { flat(s, j, side); if (soft) softN(s, j, side); emit(s, idx[j], idx[j + 1], side, q, st, secs); continue; }
       put(0, s, j, nA, side); put(1, s, j + 1, nB, side); put(2, s + 1, j, nA, side); put(3, s + 1, j + 1, nB, side);
       emit(s, idx[j], idx[j + 1], side, q, st, secs);
     }

@@ -1,5 +1,6 @@
 // r9-cars: הסטיישן של הבעלים (wagon) — נמדד מרכב אמיתי אחד. כל הנקודות במטרים: x מהאמצע, y מהקרקע, d מהחרטום.
 // הקווים (פנסים, סבכה, חלונות, פגוש) הם נקודות על הפח עצמו, ו-ruled מותח משטח בין שני קווים ומצמיד אותו לפח.
+import { A85, RIMS85 } from './looks_c_7.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 const SX = [-1, 1];
 // נקודה על קו שבור לפי האורך
@@ -28,6 +29,7 @@ const K = {
 };
 
 export const OWN_A = {
+  ...A85,
   wagon: {
     d: { L: 4.556, W: 1.823, H: 1.465, wb: 2.648, of: 0.9, hood: 1.05, ws: 0.9, roof: 2.0, rw: 0.31, nose: 0.775, belt: 0.97, tail: 1.0, gc: 0.17, wd: 0.632 },
     doors: [[4.556 - 2.44, 4.556 - 1.32], [4.556 - 3.4, 4.556 - 2.446]], // [קדמית, אחורית], מהזנב
@@ -245,7 +247,8 @@ function run2(P) { const n = P.length - 1; return (u) => { const q = Math.min(n 
 
 // צלחת גלגל כסופה: שמונה עלי כותרת רחבים, חריצים צרים וכהים ביניהם, מרכז קטן וכהה וחורים קטנים בשפה
 const SILVER = { c: [0.62, 0.6, 0.565], mr: [0.3, 0.36] }, sh8 = (m) => ({ c: m.c.map((x) => x * 0.72), mr: m.mr }); // כסוף ניטרלי, מעט חם
-export const OWN_RIMS = () => ({
+export const OWN_RIMS = (FIN) => ({
+  ...RIMS85(FIN),
   a_wagon: { dark: 0.42, ar: 0.69, lip: 0.8, tyre: 'road', cover: 'plate8', lipF: sh8(SILVER), lugs: 5, draw(k) {
     const { B, rIn, xl, seg, lv, lathe, quadF, P3, sh, ao, MET, TAU } = k, X = (r) => xl - 0.004 + 0.018 * (1 - (r / rIn) ** 2), s = sh(SILVER, 0.8);
     lathe(B, [[rIn, X(rIn) - 0.004], [rIn * 0.95, X(rIn * 0.95)], [rIn * 0.6, X(rIn * 0.6)], [rIn * 0.15, X(rIn * 0.15)], [rIn * 0.12, X(0) - 0.003], [0, X(0) - 0.002]], lv ? 12 : seg, [ao(s, 0.75, 1.05), s, sh(s, 1.05), MET.hole, sh(MET.hole, 2)]);
