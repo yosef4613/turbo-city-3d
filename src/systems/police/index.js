@@ -265,6 +265,8 @@ export default function create() {
   }
 
   // מקום לניידת חדשה: צומת 190–380 מ' מהשחקן, שהשחקן לא רואה, לא צמוד לניידת אחרת, ועדיף מאחוריו
+  // צומת שסיור רגוע נוסע אליו: לא על מסלול הראלי או המירוצים. שם נוסעים מהר באמצע הדרך, ניידת שבאה ממול נתנה כוכב על נגיעה (r8-north)
+  const paved = (n) => !n.links.some((l) => l.edge.off);
   function findSpawn(P, { ahead = false, min = C.spawn.min, max = C.spawn.max, noFront = false, strict = false } = {}) {
     if (!net) return null;
     let far = null, tries = 0; // far — קרוב בקו אווירי ורחוק בנסיעה (הגדה השנייה של הנהר): רק כשאין אחר, וב-strict אף פעם
@@ -273,7 +275,7 @@ export default function create() {
     for (const n of net.nodesNear(P.x, P.z, max)) {
       const dx = n.x - P.x, dz = n.z - P.z;
       const d = Math.hypot(dx, dz);
-      if (d < min || !n.links.length) continue;
+      if (d < min || !n.links.length || (level === 0 && !paved(n))) continue;
       let close = false;
       for (const u of units.values()) if (Math.hypot(u.cur.x - n.x, u.cur.z - n.z) < C.spawn.gap) { close = true; break; }
       if (close) continue;
@@ -516,13 +518,14 @@ export default function create() {
         const fx = Math.sin(u.cur.h), fz = -Math.cos(u.cur.h);
         for (let k = 0; net && k < 6 && nd < 0.5; k++) {
           const a = rngSearch.range(0, Math.PI * 2), r = rngSearch.range(120, 360);
-          const q = net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400);
+          const q = net.nearestNode(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r, 400, paved);
           if (!q) continue;
           const dx = q.x - u.cur.x, dz = q.z - u.cur.z, c = (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1);
           if (c > nd) { nd = c; n = q; }
         }
         // סיור — ברחובות, לא בסמטה צרה (הניידת חותכת שם פינות על המדרכה ונתקעת)
         if (n && n.links.every((l) => l.edge.cls === 'lane')) n = net.nodes.get((n.links.find((l) => net.nodes.get(l.to).links.some((q) => q.edge.cls !== 'lane')) || { to: n.id }).to);
+        if (!n && net) n = net.nearestNode(u.cur.x, u.cur.z, 900, paved);
         u.goal = n ? { x: n.x, z: n.z } : { x: P.x, z: P.z };
         u.goalT = t;
       }

@@ -36,12 +36,12 @@ export function createRoadNet(rg) {
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     const c = classes[e.cls] || {};
-    const ed = { id: String(e.id), a, b, cls: e.cls, pts, len: Math.max(1, len), speed: (c.speed || 50) / 3.6, width: c.width || 10 };
+    const ed = { id: String(e.id), a, b, cls: e.cls, pts, len: Math.max(1, len), speed: (c.speed || 50) / 3.6, width: c.width || 10, off: e.tag === 'offroad' || e.tag === 'racetrack' }; // off — מסלול נהיגה (הראלי, המירוצים): אין בו תנועה, וסיור לא נוסע בו
     edges.set(ed.id, ed);
     const k1 = a + '|' + b, k2 = b + '|' + a;
     if (!pair.has(k1) || pair.get(k1).len > ed.len) { pair.set(k1, ed); pair.set(k2, ed); }
     // סמטה צרה "ארוכה" פי 2.5: ניידת נכנסת אליה רק כשאין דרך אחרת (כביש רגיל מהיר ממנה בכל מקרה)
-    if (!g.hasLink(a, b)) g.addLink(a, b, { len: ed.len * (e.cls === 'lane' ? 2.5 : 1) });
+    if (!g.hasLink(a, b)) g.addLink(a, b, { len: ed.len * (e.cls === 'lane' ? 2.5 : ed.off ? 3 : 1) });
     na.links.push({ to: b, edge: ed });
     nb.links.push({ to: a, edge: ed });
     for (let i = 1; i < pts.length; i++) {
@@ -82,10 +82,11 @@ export function createRoadNet(rg) {
     return out;
   }
 
-  function nearestNode(x, z, r = 400) {
+  function nearestNode(x, z, r = 400, ok = null) {
     let best = null, bd = Infinity;
     for (let rr = Math.min(120, r); ; rr *= 2) {
       near(nodeGrid, x, z, rr, (n) => {
+        if (ok && !ok(n)) return;
         const d = (n.x - x) ** 2 + (n.z - z) ** 2;
         if (d < bd || (d === bd && n.id < best.id)) { bd = d; best = n; }
       });
