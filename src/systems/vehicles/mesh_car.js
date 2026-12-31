@@ -358,7 +358,7 @@ function lookData(S, info, door) {
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
   const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab && dm.hood < 0.5 && !((info.ds.doors || 2) >= 4) ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
-  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: S.AX.map((d) => [d - L / 2, S.ra]), L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
+  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: S.AX.map((d) => [d - L / 2, S.ra]), L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info), mono: (info.ds.own && info.ds.own.mono) || 0 };
 }
 
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)

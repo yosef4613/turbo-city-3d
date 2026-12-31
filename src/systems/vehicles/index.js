@@ -370,7 +370,7 @@ export default function create() {
     const lightM = lightMaterial(e, v.plate || v.id);
     const glowM = glowMaterial(lightM.userData.U);
     const shell = new THREE.Mesh(G.shell, paint);
-    const glass = new THREE.Mesh(G.glass, glassMaterial(e));
+    const glass = new THREE.Mesh(G.glass, glassMaterial(e, baseOf(v.type)));
     // (r6-bikes) אופניים: חומר פרטים משלו עם זווית הדוושות
     const crank = info.id === 'bicycle' ? { value: new THREE.Vector4(v.crank || 0, info.r - 0.05, info.zR - 0.43, 1) } : null;
     const detail = new THREE.Mesh(G.detail, detailMaterial(e, crank));
@@ -569,7 +569,7 @@ export default function create() {
     if (id0 === 'pickup' && colorHex(opts.color) === ZEEV) id0 = 'pickup_old'; // שמירה מלפני 3.5: הטנדר של זאב נשמר כ-pickup בצבע שלו (הצבע הזה לא קיים בטנדר הרגיל)
     const info = mkInfo(id0);
     const id = 'v' + nextId++;
-    const color = colorHex(opts.color) || (info.colors.length === 1 ? info.colors[0] : colorRng.pick(info.colors));
+    const color = colorHex(opts.color) || (info.colors.length === 1 || info.ds?.own?.first ? info.colors[0] : colorRng.pick(info.colors)); // own.first — הצבע הראשון הוא ברירת המחדל (הסטיישן: שחור)
     const v = record(id, id0, info, normDriver(opts.driver || 'none'), color, opts.livery || null, opts.plate || null, Number(pose.heading) || 0);
     const isAir = info.kind === 'air';
     if (opts.custom && !isAir) v.custom = info.kind === 'boat' ? customOf(opts.custom) : tuneOf(info, opts.custom);
