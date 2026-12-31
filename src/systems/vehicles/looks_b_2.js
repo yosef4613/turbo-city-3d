@@ -2276,6 +2276,16 @@ function g6shut(B, at3, [a, b, c, d], dep, n, k, sh, A1 = G6M.slat, A2 = G6M.sla
   const h = (d - c) / k;
   for (let i = 0; i < k; i++) { const y = c + i * h, m = y + h * sh; g6q(B, at3(a, y, dep + 0.006), at3(b, y, dep + 0.006), at3(b, m, dep), at3(a, m, dep), n, A2); g6q(B, at3(a, m, dep), at3(b, m, dep), at3(b, y + h, dep), at3(a, y + h, dep), n, A1); }
 }
+// תריס עמוק: כל שלב הוא צלע קמורה (פאה שפונה מעט למטה, שיפוע עליון) וחריץ כהה תחתיה; מסילות צד ותיבת גלילה בולטות, מוט ידית וסף
+function g6shutD(D, at3, [a, b, c, d], n, ez, k) {
+  const g = 0.035, y0 = c + 0.075, y1 = d - 0.05, hh = (y1 - y0) / k, q = (za, zb, ya, da, yb, db, at, m = n) => g6q(D, at3(za, ya, da), at3(zb, ya, da), at3(zb, yb, db), at3(za, yb, db), m, at);
+  for (let i = 0; i < k; i++) { const y = y0 + i * hh; q(a + g, b - g, y, 0.07, y + hh * 0.16, 0.052, G6M.slatD); q(a + g, b - g, y + hh * 0.16, 0.052, y + hh * 0.68, 0.046, G6M.slat); q(a + g, b - g, y + hh * 0.68, 0.046, y + hh, 0.066, G6M.slat); }
+  for (const [za, zb, zi] of [[a, a + g, a + g], [b - g, b, b - g]]) { q(za, zb, c, -0.012, d, -0.012, G6M.aluD); for (const zz of [za, zb]) { const o = zz === zi ? 0.075 : 0; g6q(D, at3(zz, c, -0.012), at3(zz, d, -0.012), at3(zz, d, o), at3(zz, c, o), ez.map((v) => v * (zz === za ? -1 : 1)), zz === zi ? G6M.black : G6M.aluD); } }
+  q(a, b, d - 0.05, 0.004, d, 0.004, G6M.black); g6q(D, at3(a, d - 0.05, 0.004), at3(b, d - 0.05, 0.004), at3(b, d - 0.05, 0.07), at3(a, d - 0.05, 0.07), [0, -1, 0], G6M.void);
+  q(a + g, b - g, c + 0.012, 0.03, c + 0.075, 0.03, G6M.alu); g6q(D, at3(a + g, c + 0.075, 0.03), at3(b - g, c + 0.075, 0.03), at3(b - g, c + 0.075, 0.07), at3(a + g, c + 0.075, 0.07), [0, 1, 0], G6M.alu);
+  const m = (a + b) / 2, w = Math.min(0.3, (b - a) * 0.32), p = (z, y, o) => at3(z, y, o); // מוט הידית על שתי רגליים
+  D.sweep([p(m - w, c + 0.045, 0.03), p(m - w, c + 0.045, -0.014), p(m + w, c + 0.045, -0.014), p(m + w, c + 0.045, 0.03)], 0.011, G6M.black, { seg: 5, ref: [0, 1, 0] });
+}
 // קשת הגלגל: הדופן שבין הקשת לבין y1, והטבעת המודגשת סביבה
 function g6arch(B, x, sx, zc, cy, R, y0, y1, at, seg) {
   const n = [sx, 0, 0], P = (t) => [x, Math.max(y0, cy + Math.sin(t) * R), zc - Math.cos(t) * R];
@@ -2310,7 +2320,7 @@ const g6rtX = (y) => (y <= 1.66 ? 1.238 : 1.238 - (y - 1.66) * 0.0297);
 function g6rtBack(h) {
   const { S, info, B, glows, level } = h, p = g6T.truckPlan(info), z0 = p.z0 - 0.13, z1 = p.z1, zr = p.zr, r = p.r, full = level === 0, P = B.shell, D = full ? B.detail : P, ch = 0.07, zc = z1 - (level === 2 ? 0 : ch), L2 = S.L / 2;
   const M = full ? G6M : { ...G6M, black: g6f('#111316'), gloss: g6f('#0b0c0e'), slat: g6f('#cfd5da'), slatD: g6f('#6d747a'), void: g6f('#060708'), alu: g6f('#b9c0c6'), white: g6f('#f1f1ee'), yel: g6f('#e6d92c'), red: g6f('#c8241c') };
-  const yA = 1.14, R = r + 0.07, lo = G6RT.ys[0], y1 = 2.3, dep = 0.034;
+  const yA = 1.14, R = r + 0.07, lo = G6RT.ys[0], y1 = 2.3, dep = 0.075;
   const bays = [[z0 + 0.14, z0 + 1.06, 0.56, y1], [z0 + 1.13, zr - R - 0.1, 0.56, y1], [zr - R - 0.02, zr + R + 0.02, yA + 0.09, y1], [zr + R + 0.1, zc - 0.07, 0.56, y1]];
   if (full) { p.lid = 1.1; g6T.truckChassis(p, info, B, { tanks: false }); } else if (level === 1) P.box(0, 0.62, (z0 + z1) / 2, 1.5, 0.4, z1 - z0 - 0.1, M.black);
   for (const s of G6S) {
@@ -2318,7 +2328,7 @@ function g6rtBack(h) {
     if (level < 2) {
       g6wall(P, at3, n, z0, zc, G6RT.ys, full ? [...bays, hole] : [hole], G6P, G6PD);
       g6arch(P, s * g6rtX(1), s, zr, r, R, lo, yA, G6P, full ? 10 : 4);
-      if (full) for (const b of bays) { g6reveal(D, at3, b, dep, M.black, [0, 0, 1]); g6shut(D, at3, [b[0] + 0.03, b[1] - 0.03, b[2] + 0.05, b[3] - 0.02], dep - 0.012, n, Math.round((b[3] - b[2]) / 0.125), 0.13); for (const e of [[b[0], b[0] + 0.03, b[2], b[3]], [b[1] - 0.03, b[1], b[2], b[3]], [b[0], b[1], b[2], b[2] + 0.05]]) g6q(D, at3(e[0], e[2], 0.012), at3(e[1], e[2], 0.012), at3(e[1], e[3], 0.012), at3(e[0], e[3], 0.012), n, M.black); D.cbox(s * (g6rtX(b[2]) - 0.004), b[2] + 0.028, (b[0] + b[1]) / 2, 0.02, 0.022, Math.min(0.42, (b[1] - b[0]) * 0.5), 0.006, G6M.alu); }
+      if (full) for (const b of bays) { g6reveal(D, at3, b, dep, M.black, [0, 0, 1]); g6shutD(D, at3, b, n, [0, 0, 1], Math.round((b[3] - b[2]) / 0.125)); }
       else for (const b of bays) g6q(P, at3(b[0], b[2], -0.026), at3(b[1], b[2], -0.026), at3(b[1], b[3], -0.026), at3(b[0], b[3], -0.026), n, M.slat);
     } else {
       g6q(P, at3(z0, yA, 0), at3(zc, yA, 0), at3(zc, 2.72, 0), at3(z0, 2.72, 0), n, G6P);
@@ -2345,21 +2355,25 @@ function g6rtBack(h) {
   back(-bx, bx, lo, b0, G6P); back(-bx, bx, b1, 2.72, G6P);
   for (const s of G6S) for (let i = 1; i < Pb.length; i++) g6q(P, Bk(s * Pb[i - 1][0], 2.72, 0), Bk(s * Pb[i - 1][0], Pb[i - 1][1], 0), Bk(s * Pb[i][0], Pb[i][1], 0), Bk(s * Pb[i][0], 2.72, 0), nb, G6P);
   if (full) {
-    const bb = [-bx, bx, b0, b1]; g6reveal(D, Bk, bb, 0.05, M.black, [1, 0, 0]); g6shut(D, Bk, [-bx + 0.03, bx - 0.03, b0 + 0.05, b1], 0.03, nb, 11, 0.13);
-    for (const e of [[-bx, -bx + 0.03, b0, b1], [bx - 0.03, bx, b0, b1], [-bx, bx, b0, b0 + 0.05]]) back(e[0], e[1], e[2], e[3], M.black, -0.02, D);
-    D.cbox(0, b0 + 0.075, z1 - 0.012, 0.6, 0.026, 0.03, 0.008, G6M.alu);
+    const bb = [-bx, bx, b0, b1]; g6reveal(D, Bk, bb, 0.075, M.black, [1, 0, 0]); g6shutD(D, Bk, bb, nb, [1, 0, 0], 10);
+    // מאחזים אנכיים, ומדרך עם פס זוהר בכל צד
+    for (const s of G6S) D.sweep([[s * 0.73, 1.05, z1], [s * 0.73, 1.08, z1 + 0.06], [s * 0.73, 1.87, z1 + 0.06], [s * 0.73, 1.9, z1]], 0.014, G6M.chrome, { seg: 6, ref: [1, 0, 0] });
   } else back(-bx + 0.03, bx - 0.03, b0 + 0.03, b1 - 0.02, M.slat, 0.012);
   for (const s of G6S) {
     // עמוד: מסגרת שחורה, זנב גבוה, איתות, רוורס, ומעליהם מהבהב
     const xa = s * 0.8, xb = s * 1.09, o = full ? 0.006 : 0.012;
-    if (level < 2) back(xa, xb, 0.98, 2.3, M.gloss, o, D);
+    if (full) { const [x0, x1] = s > 0 ? [0.79, 1.1] : [-1.1, -0.79]; g6box(D, x0, x1, 0.96, 2.32, z1, z1 + 0.035, M.gloss, 'fn'); g6box(D, x0, x1, 1.505, 1.525, z1, z1 + 0.05, M.black, 'f'); g6box(D, x0, x1, 1.83, 1.99, z1, z1 + 0.045, M.black, 'f'); } if (level < 2) back(xa, xb, 0.98, 2.3, M.gloss, o, D);
     g6T.patch(B.lights, (u, v) => [s * g6mix(0.83, 1.06, u), g6mix(1.02, 1.5, v), z1], 1, 1, level === 2 ? 0.014 : 0.018, G6L.tail, nb, (u, v) => [u, v]);
     if (level < 2) { back(s * 0.83, s * 1.06, 1.53, 1.67, g6ind(s), 0.018, B.lights); back(s * 0.83, s * 1.06, 1.7, 1.8, G6L.rev, 0.018, B.lights); back(s * 0.83, s * 1.06, 2.02, 2.27, g6sir(-s), 0.018, B.lights); }
     g6glow(glows, [s * 0.95, 1.26, z1 + 0.05], nb, g6LG.tail, 0.5); g6glow(glows, [s * 0.95, 2.14, z1 + 0.05], nb, s > 0 ? g6LG.sirA : g6LG.sirB, 0.5);
     if (level < 2) for (let k = 0; k < (full ? 5 : 3); k++) { const w = 1.1 / (full ? 5 : 3), a = k * w + 0.02; g6q(P, [s * a, 0.92, z1 + 0.004], [s * (a + w * 0.5), 0.92, z1 + 0.004], [s * Math.min(1.14, a + w * 0.5 + 0.2), 0.5, z1 + 0.004], [s * Math.min(1.14, a + 0.2), 0.5, z1 + 0.004], nb, M.yel); }
   }
   back(-0.29, 0.29, 0.69, 0.84, M.black, 0.012, D); g6T.patch(B.lights, (u, v) => [g6mix(-0.26, 0.26, u), 0.71 + v * 0.11, z1], 1, 1, 0.018, G6L.plateR, nb, (u, v) => [u, v]);
-  if (level < 2) g6box(D, -1.12, 1.12, 0.36, 0.46, z1 - 0.12, z1 + 0.05, M.black, 'f');
+  if (level < 2) g6box(D, -1.14, 1.14, 0.33, 0.45, z1 - 0.12, z1 + 0.1, M.black, 'f');
+  if (full) { // מדרך מחוספס, קצות פגוש עם מחזירי אור, ושקע סביב הלוחית
+    g6box(D, -1.1, 1.1, 0.45, 0.462, z1 + 0.012, z1 + 0.09, M.plate, 'bf'); for (const s of G6S) { D.cbox(s * 1.05, 0.39, z1 + 0.07, 0.2, 0.15, 0.09, 0.02, G6M.black); g6q(B.lights, [s * 0.98, 0.36, z1 + 0.117], [s * 1.12, 0.36, z1 + 0.117], [s * 1.12, 0.41, z1 + 0.117], [s * 0.98, 0.41, z1 + 0.117], nb, G6L.tail); }
+    g6box(D, -0.31, 0.31, 0.84, 0.865, z1, z1 + 0.045, M.black, 'f'); g6box(D, -0.31, 0.31, 0.668, 0.69, z1, z1 + 0.035, M.black, 'f'); for (const s of G6S) g6box(D, s * 0.3 - 0.012, s * 0.3 + 0.012, 0.69, 0.84, z1, z1 + 0.035, M.black, 'ftb');
+  }
   // הסולם: שני חלקים נמוכים על עריסה, בין שתי מסילות של הגג
   const za = -L2 + 1.5, zb = z1 - 0.12, y0 = 2.9;
   if (!full) { P.box(0, y0 + 0.06, (za + zb) / 2, 0.76, 0.12, zb - za, M.alu); return true; }
@@ -2398,11 +2412,34 @@ function g6rtCab(h) {
   }
   const zf6 = (x) => Math.min(...[1.06, 1.12, 1.17, 1.21, 1.25].map((y) => sf.F(x, y)[2])); // הנקודה הכי קדמית של החרטום בגובה המסכה
   if (level < 2) { // המסכה: לוח אחד שעולה ישר אל השמשה, ומדף כהה מעליו
-    const at = (u) => { const x = (u - 0.5) * 2.32; return [x, zf6(x) - (full ? 0.012 : 0.026)]; }, nu = full ? 14 : 5;
-    g6T.patch(D, (u, v) => { const [x, zz] = at(u); return [x, g6mix(full ? 1.06 : 1.0, 1.36, v), zz + v * 0.012]; }, nu, 1, 0, bl, FW);
+    const at = (u) => { const x = (u - 0.5) * 2.32; return [x, zf6(x) - (full ? 0.012 : 0.05)]; }, nu = full ? 14 : 5;
+    g6T.patch(D, (u, v) => { const [x, zz] = at(u); return [x, g6mix(full ? 1.06 : 1.045, 1.36, v), zz + v * 0.012]; }, nu, 1, 0, bl, FW);
     g6T.patch(D, (u, v) => { const [x, zz] = at(u); return [x, 1.36 + v * 0.015, zz + 0.012 + v * 0.17]; }, nu, 1, 0, bl, [0, 1, 0]);
   }
+  if (level < 2) for (const s of G6S) { // המסכה עוטפת את הפינה, ולא נגמרת כלוח
+    const xe = 1.16, z0 = zf6(xe) - (full ? 0.012 : 0.05), ds = full ? [0.27, 0.3] : [0.3], Z = [[xe, z0], ...ds.map((d) => [sf.sideX(d, 1.2) + 0.006, z(d)])];
+    for (let i = 1; i < Z.length; i++) g6q(D, [s * Z[i - 1][0], full ? 1.06 : 1.045, Z[i - 1][1]], [s * Z[i][0], full ? 1.06 : 1.045, Z[i][1]], [s * Z[i][0], 1.375, Z[i][1]], [s * Z[i - 1][0], 1.375, Z[i - 1][1] + 0.012], [s, 0, -0.5], bl);
+  }
+  // הפגוש: שפה צבועה בולטת, גריל בשקע עם להבים, פנסי ערפל בכיסים וחצאית שחורה
+  const T4 = full ? D : B.shell, blk = full ? G6M.black : g6f('#17191c'), X = full ? [0, 0.45, 0.8, 1.0, 1.12] : [0, 0.8, 1.1], end = [0.3];
+  if (level < 2) {
+    g4band(B.shell, g4line(h, 0.6, X, end), 0.555, 0.6, full ? [0.075, 0.06] : 0.09, G6P, { ends: 1, bot: g6f('#0a0b0d') });
+    g4band(T4, g4line(h, 0.4, X, end), 0.27, 0.39, full ? [0.045, 0.08] : [0.06, 0.09], blk, { ends: 1 });
+  }
   if (!full) return;
+  for (const y of [0.425, 0.465, 0.505]) g4band(D, g4line(h, y, [0, 0.45, 0.78]), y - 0.007, y + 0.012, [0.055, 0.03], G6M.aluD, { ends: 1 });
+  for (const s of G6S) {
+    g4band(B.shell, g4line(h, 0.47, [0.78, 0.86]), 0.385, 0.56, [0.078, 0.074], G6P, { ends: 1, one: s });
+    g4band(B.shell, g4line(h, 0.47, [1.1, 1.15], end), 0.385, 0.56, [0.078, 0.074], G6P, { ends: 1, one: s });
+    g6T.patch(D, (u, v) => { const q = sf.F(s * g6mix(0.85, 1.11, u), g6mix(0.385, 0.56, v)); return [q[0], q[1], q[2] - 0.012]; }, 3, 1, 0, G6M.void, FW);
+    g6T.patch(B.lights, (u, v) => { const q = sf.F(s * g6mix(0.88, 1.08, u), g6mix(0.41, 0.53, v)); return [q[0], q[1], q[2] - 0.03]; }, 2, 1, 0, G6L.head, FW, (u, v) => [u, v]);
+    // הפנס: גבה שחורה בולטת מעליו ומסגרת תחתיו
+    g4band(D, g4line(h, 1.05, [0.58, 0.8, 1.0, 1.13]), 1.035, 1.062, [0.05, 0.04], G6M.gloss, { ends: 1, one: s });
+    g4band(D, g4line(h, 0.83, [0.58, 0.8, 1.0, 1.13]), 0.815, 0.838, [0.022, 0.03], G6M.gloss, { ends: 1, one: s });
+    g4band(D, g4line(h, 0.94, [0.575, 0.6]), 0.815, 1.05, 0.03, G6M.gloss, { ends: 1, one: s });
+  }
+  // מסגרת הלוחית
+  { const q = (x, y) => sf.F(x, y)[2]; for (const [x0, x1, y0, y1] of [[-0.3, 0.3, 0.788, 0.806], [-0.3, 0.3, 0.638, 0.654], [-0.3, -0.28, 0.654, 0.788], [0.28, 0.3, 0.654, 0.788]]) g6box(D, x0, x1, y0, y1, q((x0 + x1) / 2, 0.66) - 0.04, q(0.3, 0.66) + 0.02, G6M.black, 'n'); }
   // השלט על המסכה, ושני הבזקים קטנים מתחת לפנסים
   g6T.patch(B.lights, (u, v) => { const x = (u - 0.5) * 1.0; return [x, 1.09 + v * 0.23, zf6(x) - 0.022 + v * 0.01]; }, 8, 1, 0, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, FW, (u, v) => g6D('fire', 1 - u, v));
   // סף ומדרגה תחתונה מוארת בצבע צהוב מתחת לכל דלת
