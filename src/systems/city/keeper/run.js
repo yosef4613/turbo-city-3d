@@ -80,9 +80,10 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   function step(dt) {
     if (over || !G) return; if (ctx.input.pressed('action')) free = 1;
     if (Math.abs(ctx.clock.tod - TOD) > 0.01) ctx.clock.view(TOD); ctx.clock.frozen = true; const RM = lm.rooms, st = RM.state();
-    if (R && (st === 'out' || (st === 'in' && RM.R() !== R))) { R = null; where = 'out'; out.show(true); if (G.S.lv !== 1 && !moving) G.enter(1); nati(); }
+    if (R && st !== 'entering' && (st !== 'in' || RM.R() !== R)) { R = null; where = 'out'; out.show(true); if (G.S.lv !== 1 && !moving) G.enter(1); nati(); }
     if (sea) { const n = Math.max(1, ...Object.keys(G.S.seen).map(Number)); near += ((n - 1) / 4 - near) * Math.min(1, dt * 0.05); sea.at(near); sea.step(dt, ctx.clock.t); }
     if (where === 'deck' && !moving) { if (lm.decks.active() === DECK) { if (G.ui.open) { call('player', 'setControlEnabled', false); call('ui', 'prompt', null); } deck.step(dt, pos(), !G.ui.open && !scene); } else if (st === 'out') { offDeck(); G.enter(1); nati(); } }
+    if (!R && where === 'out' && st === 'out' && G.shown && !scene && !moving && G.S.lv !== 1) { if (!G.S.lv) call('player', 'teleport', AT.cave[0] - 8.4, AT.cave[1], Math.PI * 1.5); G.enter(1); nati(); } // יצאו בהליכה (מהמערה או מהמגדלור): שוב באי. לפני המערה עומדים קצת רחוק, כדי שהמצלמה לא תהיה בתוך הסלע
     if (out && out.live) out.live(dt); if (scene || moving) { call('ui', 'prompt', null); if (scene) call('player', 'setControlEnabled', false); }
     if (where === 'out' && st === 'out' && !scene && !moving) {
       if (G.ui.open) { call('player', 'setControlEnabled', false); call('ui', 'prompt', null); } else out.step(dt, pos());

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // "שומר האור" (r9-keeper) — משחק את כל הלילה מההתחלה ועד הסוף, במקשים אמיתיים: עומד ליד המקום, רואה את ההנחיה, F, וכפתורי החידה.
 //   node tests/city/keeper.mjs [dist] [--mode easy|medium|hard] [--from 1] [--to 5] [--shots תיקייה] [--save] [--clean]
-//   ‎--from n — מתחיל מקומה n (מה שלפניה מסומן כפתור) · ‎--save — שמירה וטעינה אמיתיות בכל קומה · ‎--clean — יוצאים באמצע ובודקים שהעולם כמו קודם
+//   ‎--from n — מתחיל מקומה n (מה שלפניה מסומן כפתור); ‎0 — המערה הסודית, אחרי עשרה צדפים · ‎--save — שמירה וטעינה אמיתיות בכל קומה · ‎--clean — יוצאים באמצע ובודקים שהעולם כמו קודם
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
 import { PLAY } from './keeper_play.mjs'; import { toDeck } from './keeper_play/p5.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), av = process.argv.slice(2), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; }, has = (k) => av.includes('--' + k);
@@ -42,10 +42,12 @@ try {
   const seed = from > 1 ? await ev(([f, m]) => { const k = window.__TC3D.api('city').keeper(); return [f, m, !!k]; }, [from, mode]) : null; void seed;
   const start = (o) => ev(async (q) => { const k = window.__TC3D.api('city').keeper(); let done = null; k.start(q).then((r) => { done = r; }); await K.until(() => done !== null, 60); return done; }, o);
   ok('מתחילים', (await start({ mode, fresh: true })) === true); await shot('l1_start');
+  // המערה (--from 0): כל הקומות 1–5 פתורות, עם עשרה צדפים; קומה שעוד לא קיימת ב-LEVELS רק משלימה צדפים
+  if (from === 0) await ev(async () => { const G = K.G(); for (let n = 1; n < 6; n++) if (G.LEVELS[n]) { for (const p of Object.values(G.LEVELS[n].puzzles)) { G.S.solved[p.id] = 1; if (p.kind === 'bonus') G.S.gold.push(p.id); } G.S.seen[n] = 1; } while (G.S.gold.length < 10) G.S.gold.push('test' + G.S.gold.length); G.C(1).sync(); await K.pump(10); });
   if (from > 1) await ev(async ([f]) => { const G = K.G(); for (let n = 1; n < f; n++) if (G.LEVELS[n]) for (const p of Object.values(G.LEVELS[n].puzzles)) { G.S.solved[p.id] = 1; if (p.kind === 'bonus') G.S.gold.push(p.id); } for (let n = 1; n < f; n++) G.S.seen[n] = 1; await K.run().go(f); await K.pump(20); }, [from]);
   for (let n = from; n <= to; n++) {
     if (!PLAY[n]) { ok('אין מהלך לקומה ' + n, false); continue; } console.log('── קומה ' + n);
-    if (n > from) { await h.idle(); await ev((q) => K.run().go(q), n); await h.pump(40); } ok('בקומה ' + n, (await h.S()).lv === n);
+    if (n > from && n > 0) { await h.idle(); await ev((q) => K.run().go(q), n); await h.pump(40); } if (n) ok('בקומה ' + n, (await h.S()).lv === n);
     await PLAY[n](h); await h.dialogs(); const s = await h.S(); ok(`קומה ${n}: כל החידות`, await ev((q) => Object.values(K.G().LEVELS[q].puzzles).every((p) => K.G().S.solved[p.id]), n), `צדפים ${s.gold.length}`);
     if (n === 5 && (has('save') || has('clean'))) await toDeck(h); // קומה 5: השמירה והיציאה קורות כשעומדים על המרפסת
     if (has('save')) { // שמירה באמצע, טעינה, וממשיכים מאותה קומה
