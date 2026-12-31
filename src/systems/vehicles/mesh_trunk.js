@@ -140,7 +140,7 @@ export function finishTrunk(S, info, B, K) {
     if (q.kind === 'wings') { // השפה שבין הכנפיים, וראש הכנף
       const s = g === 7 ? 1 : -1, ys = [q.yL, (q.yL + q.yTop) / 2, q.yTop];
       for (let i = 1; i < 3; i++) face(M, [0, ys[i - 1], z(rearAt(0, ys[i - 1]))], [0, ys[i], z(rearAt(0, ys[i]))], [0, ys[i], z(rearAt(0, ys[i]) - 0.024)], [0, ys[i - 1], z(rearAt(0, ys[i - 1]) - 0.024)], PAINT, [s, 0, 0], g, 0.6);
-      const xt = edgeX(q, q.yTop); across(g === 7 ? -xt : 0, g === 7 ? 0 : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
+      let xt = edgeX(q, q.yTop); while (!q.truck && xt > 0.3 && rearAt(xt, q.yTop) < q.d0 + 0.01) xt -= 0.02; across(g === 7 ? -xt : 0, g === 7 ? 0 : xt, q.yTop, (a, b, da, db) => { face(M, [a, q.yTop, z(da)], [b, q.yTop, z(db)], [b, q.yTop, z(db - 0.024)], [a, q.yTop, z(da - 0.024)], PAINT, [0, 1, 0], g, 0.6); });
     }
   }
   across(-e0[0], e0[0], q.yL, (a, b, da, db) => {
