@@ -50,7 +50,7 @@ try {
     o.foot = P.mode();
     // הדלתות: הנתונים מול הדלתות שבנויות בעיר (חנות החווה — בשער החווה, ושדה הכדורים — אין להם בניין בעיר)
     const D = new Map(C.inside().doors().map((d) => [d.bid, d]));
-    o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel', 'farmshop', 'safari', 'balloons'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
+    o.doors = E.businesses('biz').filter((b) => !['mall', 'fuel', 'farmshop', 'safari', 'balloons', 'trawler'].includes(b.id)).filter((b) => { const d = D.get(b.building); return !d || Math.hypot(d.x - b.x, d.z - b.z) > 0.3 || d.biz !== b.id; }).map((b) => b.id);
     // מקום ובנק
     E.add(3000, 'test');
     o.gate = [E.whyNot('corner'), E.businesses().some((b) => b.available)]; E.unlock('garage'); // סוף משימה 2
