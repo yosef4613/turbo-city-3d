@@ -184,7 +184,7 @@ export function createForklift(E, opt) {
       // ההתנגשויות מזיזות את v.p — ממשיכים משם
       S.x = v.p.x + Math.sin(v.heading) * comZ; S.z = v.p.z - Math.cos(v.heading) * comZ; S.h = v.heading;
       let sp = v.speed;
-      const high = S.y > 0.7, top = high ? V_HIGH : S.load ? V_LOAD : V_FWD, drive = v.driver === 'player' && !c.handbrake ? (c.throttle || 0) - (c.brake || 0) : 0;
+      const high = S.y > 0.7, top = high ? V_HIGH : S.load ? V_LOAD : V_FWD, drive = v.driver === 'player' && !c.handbrake && !c.foot ? (c.throttle || 0) - (c.brake || 0) : 0;
       const want = S.placing ? 0 : drive > 0 ? top * drive : (high ? V_HIGH : V_REV) * drive;
       const acc = want === 0 ? 3.6 : want * sp < 0 ? 5.5 : S.load ? 1.5 : 2.1;
       sp += clamp(want - sp, -acc * dt, acc * dt);

@@ -361,7 +361,7 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
     if (b.glass && s >= 1 && Math.min(L, W) > 14) box(-(h1 - 0.5) * L * 0.4, -(h2 - 0.5) * W * 0.3, 6, 3, 3, '#aeb8c0');
   }
   function building(g, S, b) {
-    if (b.style === 'containers') return stacks(g, S, b);
+    if (b.style === 'containers') return b.gone ? undefined : stacks(g, S, b);
     const M = MARK[b.style];
     if (M) return landmark(g, S, b, M);
     const m = b.m || (b.style === 'tower' ? [[b.ring, b.h - 12], [b.ring.map((p) => [b.cx + (p[0] - b.cx) * 0.66, b.cz + (p[1] - b.cz) * 0.66]), b.h]] : [[b.ring, b.h]]);

@@ -196,7 +196,7 @@
      "lines": [
       {"id": "ss_clock.24", "char": "yosef", "text": "למי אמרת ערב טוב?"},
       {"id": "ss_clock.25", "char": "ss_shimon", "text": "לשעון. כולם הולכים הביתה כשאני מתחיל לעבוד, ורק הוא נשאר. אתה מהעירייה?"},
-      {"id": "ss_clock.26", "char": "yosef", "text": "אני מהשען."},
+      {"id": "ss_clock.26", "char": "yosef", "text": "השען שלח אותי."},
       {"id": "ss_clock.27", "char": "ss_shimon", "text": "ידעתי. יום אחד הוא ישלח מישהו עם ברכיים."},
       {"id": "ss_clock.28", "char": "yosef", "text": "למה דווקא שבע דקות?"},
       {"id": "ss_clock.29", "char": "ss_shimon", "text": "בוא החוצה. את זה יותר קל להראות."}
@@ -230,7 +230,7 @@
       {"id": "ss_clock.34", "char": "yosef", "text": "ולבקש מהנהג שיחכה?", "cam": "both"},
       {"id": "ss_clock.35", "char": "ss_shimon", "text": "ביקשתי. הוא אמר שעשר זה עשר. אז הזזתי לו את העשר.", "cam": "both"},
       {"id": "ss_clock.36", "char": "yosef", "text": "הערב מחליפים את השעון במסך.", "cam": "both"},
-      {"id": "ss_clock.37", "char": "ss_shimon", "text": "למסך אין איפה לשים טריז.", "cam": "both"}
+      {"id": "ss_clock.37", "char": "ss_shimon", "text": "במסך אין איפה לתקוע חתיכת עץ.", "cam": "both"}
      ]
     }
    ]
@@ -333,7 +333,7 @@
      "hint": "רד עם שמעון אל ר׳ זלמן",
      "lines": [
       {"id": "ss_clock.50", "char": "ss_zalman", "text": "הוא קפץ! שבע דקות, בבת אחת! מה מצאת שם?"},
-      {"id": "ss_clock.51", "char": "yosef", "text": "טריז."},
+      {"id": "ss_clock.51", "char": "yosef", "text": "חתיכת עץ. טריז."},
       {"id": "ss_clock.52", "char": "ss_zalman", "text": "מי שם טריז בשעון שלי?"},
       {"id": "ss_clock.53", "char": "ss_shimon", "text": "אני."},
       {"id": "ss_clock.54", "char": "ss_zalman", "text": "עטוף בבד. ומשומן. ככה לא מקלקלים שעון, ככה שומרים עליו."},
@@ -487,7 +487,7 @@
       {"id": "ss_clock.70", "char": "ss_zalman", "text": "אז השעון שלי לא היה מקולקל."},
       {"id": "ss_clock.71", "char": "ss_shimon", "text": "הוא היה עסוק."},
       {"id": "ss_clock.72", "char": "yosef", "text": "נחכה לעשר?"},
-      {"id": "ss_clock.73", "char": "ss_shimon", "text": "לעשר ושבע."}
+      {"id": "ss_clock.73", "char": "ss_shimon", "text": "לעשר ושבע דקות."}
      ]
     }
    ]

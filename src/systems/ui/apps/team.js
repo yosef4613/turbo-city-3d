@@ -125,7 +125,7 @@ export default function create(K) {
     const rivi = U.char('rivi');
     const act = U.api('missions', 'active');
     const list = U.api('missions', 'list') || [];
-    const avail = list.filter((m) => m.status === 'available');
+    const avail = list.filter((m) => m.status === 'available' && !/^esc_/.test(m.id)); // חדרי הבריחה — ברשימה משלהם
     const done = list.filter((m) => m.status === 'done');
     const mJobs = (U.api('missions', 'jobs') || []).filter(Boolean);
     const eJobs = (U.api('economy', 'jobs') || []).filter(Boolean);
@@ -165,6 +165,19 @@ export default function create(K) {
           if (U.api('missions', 'start', m.id)) { U.toast('משימה: ' + m.title, { kind: 'ok' }); K.close(); }
           else U.toast('המשימה לא זמינה כרגע', { kind: 'warn' });
         }));
+      }
+    }
+    // חדרי הבריחה: משימות צד עם קושי, התקדמות וכוכבים (missions.escapeRooms)
+    const esc = U.api('missions', 'escapeRooms') || [];
+    if (esc.length) {
+      out.push(sec('חדרי בריחה'));
+      for (const r of esc) {
+        const on = !!r.run, won = r.wins > 0, stars = r.best ? h('span', { class: 'es-stars', title: 'כוכבים', dir: 'ltr' }, ...[1, 2, 3].map((k) => h('i', { class: k <= r.best.stars ? 'on' : '', text: '★' }))) : null;
+        const what = on ? `${r.level} · ${r.run.n != null ? `${r.run.n} מתוך ${r.run.of} חידות` : r.run.label}` : won ? `${r.level} · הושלם` : `${r.level} · ${r.near || ''}`;
+        out.push(h('div', { class: 'es-row', vars: { '--ec': (r.color && r.color[1]) || '' } }, item(r.id, h('div', { class: 'jb-ic' }, iconEl('key', 24, (r.color && r.color[1]) || tok['tc-gold'])), r.name, what, stars && !on ? stars : h('span', { class: 'pill gold', text: on ? 'להמשיך' : 'להיכנס' }), () => {
+          if (act) { U.toast('קודם לסיים את המשימה הפעילה', { kind: 'warn', icon: 'missions' }); return; }
+          K.close(); if (won && !on) U.escapeHall({ pick: r.room }); else if (!U.api('missions', 'start', r.id)) U.toast('אי אפשר להיכנס עכשיו', { kind: 'warn' });
+        }), on ? h('div', { class: 'meter es-bar' }, h('i', { style: { width: Math.max(3, Math.round((r.run.k || 0) * 100)) + '%' } })) : null));
       }
     }
     // העבודות: הרשימה של missions (מה אפשר להתחיל), הדרגות והשכר — של economy

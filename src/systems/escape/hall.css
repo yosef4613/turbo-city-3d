@@ -1,44 +1,53 @@
-/* מסך חדרי הבריחה (hall.js): כרטיס גדול לכל חדר, צילום למעלה ומה שעושים למטה */
+/* מסך חדרי הבריחה (hall.js): ארבעה כרטיסים גבוהים בשורה, מהקל אל הקשה. צילום למעלה, ומה שעושים למטה */
 .eschall { display: flex; flex-direction: column; background: radial-gradient(120% 90% at 50% 0%, #1c2536 0%, #0b1018 70%); color: #f4efe4; font-family: var(--tc-font); }
-.eschall header { display: flex; align-items: center; gap: 24px; padding: 20px 44px 12px; }
+.eschall header { display: flex; align-items: center; gap: 24px; padding: 22px 40px 14px; }
 .eschall header .tt { flex: 1; }
 .eschall h2 { margin: 0; font-size: 44px; line-height: 1.05; font-weight: 800; }
 .eschall header p { margin: 4px 0 0; font-size: 19px; color: #b9c0cc; }
 .eschall .eh-x { display: flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: inherit; font: 700 18px var(--tc-font); cursor: pointer; }
-.eschall .eh-grid { flex: 1; min-height: 0; display: grid; gap: 26px; padding: 8px 44px 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto; }
-.eschall .eh-grid.n1 { grid-template-columns: minmax(0, 1fr); padding-inline: 14vw; }
+.eschall .eh-grid { flex: 1; min-height: 0; width: 100%; max-width: 1960px; margin-inline: auto; display: grid; gap: 20px; padding: 4px 40px 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-y: auto; }
 .eschall .eh-grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.eh-card { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--c) 78%, #05070b); border: 2px solid color-mix(in srgb, var(--a) 26%, transparent); }
+.eschall .eh-grid.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 10vw; }
+.eschall .eh-grid.n1 { grid-template-columns: minmax(0, 1fr); padding-inline: 26vw; }
+.eh-card { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--c) 78%, #05070b); border: 3px solid color-mix(in srgb, var(--a) 26%, transparent); }
 .eh-card:has(.focus) { border-color: var(--a); }
-.eh-top { position: relative; flex: 1 1 46%; min-height: 170px; }
+.eh-top { position: relative; flex: 1 1 auto; min-height: 150px; }
 .eh-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.eh-top::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--c) 82%, #05070b)); }
-.eh-name { position: absolute; z-index: 1; inset: auto 26px 6px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75); }
-.eh-name small { font-size: 18px; font-weight: 600; color: var(--a); }
-.eh-name h3 { margin: 0; font-size: 46px; line-height: 1.05; font-weight: 800; }
-.eh-done { position: absolute; z-index: 1; top: 16px; left: 16px; padding: 5px 13px; border-radius: 8px; background: #1f7a4a; font-size: 17px; font-weight: 700; }
-.eh-body { flex: none; padding: 10px 26px 20px; display: grid; gap: 11px; }
-.eh-text { margin: 0; font-size: 20px; line-height: 1.42; max-width: 62ch; }
-.eh-chips { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 17px; color: #d9d2c2; }
-.eh-chips span + span::before { content: '·'; margin-left: 16px; color: var(--a); }
-.eh-facts { display: flex; gap: 34px; margin: 0; }
-.eh-facts dt { font-size: 16px; color: #b9b2a3; }
-.eh-facts dd { margin: 2px 0 0; min-height: 26px; display: flex; align-items: center; gap: 5px; font-size: 20px; font-weight: 700; }
-.eh-diff { display: inline-flex; gap: 4px; margin-left: 6px; }
-.eh-diff i { width: 9px; height: 18px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
-.eh-diff i.on { background: var(--a); }
-.eh-star svg { width: 24px; height: 24px; display: block; fill: rgba(255, 255, 255, 0.16); }
+.eh-top::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--c) 78%, #05070b)); }
+.eh-name { position: absolute; z-index: 1; inset: auto 20px 4px; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+.eh-name small { font-size: 17px; font-weight: 600; color: var(--a); }
+.eh-name h3 { margin: 0; font-size: 38px; line-height: 1.05; font-weight: 800; }
+.eh-diff { position: absolute; z-index: 1; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 13px; border-radius: 8px; background: rgba(5, 8, 13, 0.82); font-size: 19px; font-weight: 800; }
+.eh-diff i { width: 8px; height: 17px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+.eh-diff i:last-of-type { margin-left: 6px; }
+.d1 .eh-diff i.on { background: #6fdc8c; } .d2 .eh-diff i.on { background: #ffc857; } .d3 .eh-diff i.on { background: #ff7a5c; }
+.eh-done { position: absolute; z-index: 1; top: 14px; left: 14px; padding: 5px 13px; border-radius: 8px; background: #1f7a4a; font-size: 17px; font-weight: 700; }
+.eh-body { flex: none; padding: 8px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+.eh-text { margin: 0; font-size: 19px; line-height: 1.4; }
+.eh-chips { margin: 0; font-size: 16px; line-height: 1.4; color: #d9d2c2; }
+.eh-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 16px; color: #d9d2c2; min-height: 26px; }
+.eh-stars { display: inline-flex; gap: 3px; }
+.eh-star svg { width: 24px; height: 24px; display: block; fill: rgba(255, 255, 255, 0.18); }
 .eh-star.on svg { fill: #ffcf4a; }
 .eh-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .eh-bar i { display: block; height: 100%; background: var(--a); }
-.eh-why { margin: 0; padding: 9px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.34); font-size: 18px; line-height: 1.4; }
-.eh-acts { display: flex; gap: 12px; }
-.eh-btn { flex: 1; min-height: 60px; padding: 9px 20px; border-radius: 10px; border: 2px solid color-mix(in srgb, var(--a) 45%, transparent); background: rgba(0, 0, 0, 0.25); color: #f4efe4; text-align: right; cursor: pointer; font-family: inherit; }
+.eh-why { margin: 0; padding: 8px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.34); font-size: 17px; line-height: 1.35; }
+.eh-acts { display: flex; flex-direction: column; gap: 9px; }
+.eh-btn { min-height: 56px; padding: 8px 18px; border-radius: 10px; border: 2px solid color-mix(in srgb, var(--a) 45%, transparent); background: rgba(0, 0, 0, 0.25); color: #f4efe4; text-align: right; cursor: pointer; font-family: inherit; }
 .eh-btn b { display: block; font-size: 23px; line-height: 1.2; }
-.eh-btn small { display: block; font-size: 16px; line-height: 1.3; opacity: 0.86; }
+.eh-btn small { display: block; font-size: 16px; line-height: 1.3; opacity: 0.88; }
 .eh-btn.main { background: var(--a); color: #17120a; border-color: transparent; }
-.eh-btn.thin { flex: none; }
+.eh-btn.thin { min-height: 42px; padding-block: 5px; }
+.eh-btn.thin b { font-size: 19px; }
 .eh-btn.focus { outline: 4px solid #fff; outline-offset: 2px; }
 .eh-card.shut .eh-btn { opacity: 0.55; }
-.eschall footer { display: flex; justify-content: center; gap: 34px; padding: 8px 0 16px; font-size: 17px; color: #b9c0cc; }
-@media (max-height: 780px) { .eh-name h3 { font-size: 38px; } .eh-text { font-size: 18px; } .eschall h2 { font-size: 36px; } .eh-btn { min-height: 52px; } .eschall header { padding-top: 14px; } }
+.eschall footer { display: flex; justify-content: center; gap: 34px; padding: 8px 0 14px; font-size: 17px; color: #b9c0cc; }
+@media (max-width: 1500px), (max-height: 780px) {
+  .eschall header { padding: 12px 26px 8px; } .eschall h2 { font-size: 34px; } .eschall header p { font-size: 17px; }
+  .eschall .eh-grid { gap: 14px; padding-inline: 26px; }
+  .eh-name { inset-inline: 15px; } .eh-name h3 { font-size: 31px; } .eh-name small { font-size: 16px; }
+  .eh-body { padding: 6px 15px 14px; gap: 8px; } .eh-text { font-size: 17px; line-height: 1.36; } .eh-btn { min-height: 50px; padding-inline: 14px; } .eh-btn b { font-size: 21px; }
+  .eschall footer { padding: 6px 0 9px; }
+}
+/* מסך צר: שני כרטיסים בשורה */
+@media (max-width: 1040px) { .eschall .eh-grid.n3, .eschall .eh-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eh-card { min-height: 460px; } }

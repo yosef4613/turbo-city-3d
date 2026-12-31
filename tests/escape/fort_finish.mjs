@@ -1,0 +1,8 @@
+// "סוד המבצר" — אחרי החידה האחרונה: הסיום, הפרסים, מה שנשאר במבצר, ומשחק חוזר
+export default async (h, w0, world) => {
+  const { ev, ok } = h, m0 = await ev(() => window.__TC3D.api('economy').money());
+  ok('חלון הסיום', await ev(() => K.until(() => K.sel('button[data-v="ok"]'), 60))); await h.shot('25_end'); const r = await ev(async () => { K.key('KeyF'); await K.pump(60); const T = window.__TC3D, k = T.api('city').fortSecret(), m = k.mem(); return { active: k.active(), wins: m.wins, best: m.best, done: m.S.done, money: T.api('economy').money(), goals: (() => { try { return T.api('goals').stat ? [T.api('goals').stat('fortSecret'), T.api('goals').stat('fortMaster')] : null; } catch (e) { return String(e); } })() }; });
+  ok('הסיום נרשם', !r.active && r.wins === 1 && r.done && r.best.stars === 3, JSON.stringify(r)); const w1 = await world(); ok('העולם חזר', w1.left === 0 && w1.dom === 0 && w1.ctl && w1.wx === w0.wx && Math.hypot(w1.x - w0.x, w1.z - w0.z) < 3, JSON.stringify([w0, w1])); void m0;
+  const f = await ev(async () => { const T = window.__TC3D, F = T.api('city').landmarks ? null : null; void F; T.api('player').teleport(3455, 418, 0, 197); await K.until(() => T.api('city').fortSecret().flow(), 40); return { flow: T.api('city').fortSecret().flow() }; }); ok('המים נשארו במבצר', f.flow); await h.pump(60); await h.shot('26_after');
+  const away = await ev(async () => { const T = window.__TC3D; T.api('player').teleport(1935, 1780, 0); await K.until(() => !T.api('city').fortSecret().flow(), 30); return !T.api('city').fortSecret().flow(); }); ok('רחוק מהמבצר המים משתחררים', away);
+};

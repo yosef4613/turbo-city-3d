@@ -77,7 +77,7 @@ export default function create() {
     ctx.on('album:photo', () => { dirty = true; }); ctx.on('album:done', () => { dirty = true; }); ctx.on('fishing:landed', () => { if (album) ctx.defer(() => album.prizes().forEach((w) => call('ui', 'toast', `השלמת אלבום: ${w.name}${w.n ? ` · +₪${w.n.toLocaleString('he-IL')}` : ''}`, { kind: 'ok', icon: 'image', ms: 6000 })), { key: 'goals.albumFish' }); });
     for (const t of DIRTY) ctx.on(t, () => { dirty = true; });
     ctx.on('player:district', (e) => { if (e && e.id) mark('districts', e.id); });
-    ctx.on('rooms:enter', (e) => e && !/^keeper/.test(e.building) && mark('places', 'room_' + e.building));
+    ctx.on('rooms:enter', (e) => e && !/^(keeper|recipe)/.test(e.building) && mark('places', 'room_' + e.building));
     ctx.on('inside:entered', (e) => e && mark('places', 'shop_' + e.brand));
     for (const [t, g] of [['mall:entered', 'mall'], ['terminal:entered', 'terminal'], ['skytower:entered', 'skytower'], ['farm:visited', 'farm']]) ctx.on(t, () => mark('places', g));
     ctx.on('growth:interior', (e) => { if (e && e.inside) mark('places', 'garage_' + e.place); });
@@ -117,7 +117,10 @@ export default function create() {
   }
   // המדף בבית (shelf.js) — הקוד נטען אחרי שהמשחק עלה, והגביעים נבנים בכניסה לבית
   let shelfP = null, inHome = false, walls = null;
-  const loadShelf = () => shelfP || (shelfP = Promise.all([import('./shelf.js'), ctx.data.json('home/goal_shelf.json'), import('./walls.js'), ctx.data.json('home/photo_frames.json')]).then(([m, c, mw, cw]) => { if (cw && cw.levels) walls = mw.createWalls({ ctx, call, cfg: cw, album: () => album }); if (c && c.levels) shelf = m.createShelf({ ctx, call, cfg: c, cups: () => all().filter((g) => g.cup), dayText: (d) => (d === day() ? 'היום' : `ביום ${d}`) }); if (inHome) showShelf(); return shelf; }).catch((e) => { shelfP = null; ctx.warn('מדף הגביעים: ' + (e && e.message)); }));
+  const loadShelf = () => shelfP || (shelfP = Promise.all([import('./shelf.js'), import('./walls.js')]).then(([m, mw]) => { walls = mw.createWalls({ ctx, call, album: () => album }); shelf = m.createShelf({ ctx, call, cups: () => wins(), dayText: (d) => (!d ? '' : d === day() ? 'היום' : `ביום ${d}`) }); if (inHome) showShelf(); return shelf; }).catch((e) => { shelfP = null; ctx.warn('מדף הגביעים: ' + (e && e.message)); return null; }));
+  // כל מה שמקבלים עליו גביע בבית: ההישגים שיש להם גביע, וכל מירוץ שניצחת בו (שיאי הדיג — על קיר הדגים, fishing/life/trophy.js)
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const wins = () => all().filter((g) => g.cup).concat((call('missions', 'racesWon') || []).map((q) => ({ id: 'won-' + q.id, name: q.name, desc: q.time > 0 ? `ניצחת במירוץ. השיא שלך: ${mmss(q.time)}` : 'ניצחת במירוץ', tier: 1, top: 'flag', cup: true, art: { kind: 'flag' }, on: true, day: 0 })));
   const showWalls = () => { if (walls) walls.show().catch((e) => ctx.warn('תמונות בבית: ' + (e && e.message))); };
   function showShelf() { check(); showWalls(); try { shelf.show(); } catch (e) { ctx.warn('מדף הגביעים: ' + (e && e.message)); shelf.hide(); } }
   const nameOf = (id) => { const j = (call('economy', 'jobs') || []).find((q) => q.id === id); return (j && j.name) || 'עבודה'; };
@@ -158,10 +161,12 @@ export default function create() {
     careers: () => { F.begin(); return F.jobs().map((j) => ({ ...j, max: MAX_RANK, gold: isGold(S, j.id), did: (S.sp[j.id] || []).slice(), special: j.count ? openSpecial(S, j.id, j.rank) : null, armed: !!(S.arm && S.arm.job === j.id) })); },
     arm(job) { const j = api.careers().find((q) => q.id === job); if (!j || !j.special || !j.unlocked) return false; S.arm = { job, rank: j.special }; ctx.emit('goals:arm', { ...S.arm }); return true; },
     disarm() { S.arm = null; return true; }, golds: () => golds(S),
+    /** הגביעים של הבית (home/mine): הרשימה, ומפתח שמשתנה כשנוסף גביע */
+    wins, cupOpen: () => !!(shelf && shelf.open), winsKey: () => Object.keys(S.got).length + '.' + ((call('missions', 'tally') || {}).races || 0), openCups: (x, z, f) => !!(shelf && shelf.openAt(x, z, f)),
     myStuff: () => { const c = api.count(); return c.have ? [{ cat: 'prizes', id: 'goals', name: 'הישגים', sub: `${c.have} מתוך ${c.n}`, app: 'goals' }] : []; },
     /** האלבומים של מצלמת הטלפון (album/index.js) */
-    album: () => album, frames: () => (walls ? walls.names() : []),
-    photo: () => { const P = call('ui', 'photo'); return !!(P && P.open()); }, photoOpen: () => !!(photo && photo.on), shelf: () => (shelf && shelf.on ? { spot: shelf.spot(), slots: shelf.slots, open: shelf.open } : null), loadShelf,
+    album: () => album, frames: () => call('home', 'frameNames') || [], hungNow: () => (walls ? walls.shown() : []),
+    photo: () => { const P = call('ui', 'photo'); return !!(P && P.open()); }, photoOpen: () => !!(photo && photo.on), shelf: () => (shelf && shelf.on ? { spot: shelf.spot(), slots: shelf.slots, places: shelf.places(), open: shelf.open } : null), loadShelf,
   };
 
   return {

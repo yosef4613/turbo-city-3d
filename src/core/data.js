@@ -42,26 +42,28 @@ export function createData(base = './data/') {
     return manifest;
   }
 
+  // קובץ שלא הגיע או הגיע פגום: עוד ניסיון אחד אחרי רגע, ישר מהרשת (העותק הפגום יכול לשבת במטמון של הדפדפן)
+  const pull = async (path, read, fresh) => {
+    for (let i = fresh ? 1 : 0; i < 2; i++) {
+      try { const v = await read(await fetch(base + path, i ? { cache: 'reload' } : undefined)); if (v != null) return v; } catch { /* הניסיון הבא */ }
+      if (!i) await new Promise((r) => { setTimeout(r, 500); });
+    }
+    return null;
+  };
   async function json(path) {
     await ready();
     if (!manifest.has(path)) return null;
     if (cache.has(path)) return cache.get(path);
-    const p = fetch(base + path)
-      .then(parse(path))
-      .catch(() => null);
+    const p = pull(path, parse(path)).then((v) => { if (v == null) cache.delete(path); return v; }); // נכשל: הבקשה הבאה תנסה שוב
     cache.set(path, p);
     return p;
   }
 
-  async function text(path) {
+  // fresh — לא מהמטמון של הדפדפן (הפענוח של העותק הקודם נכשל)
+  async function text(path, { fresh = false } = {}) {
     await ready();
     if (!manifest.has(path)) return null;
-    try {
-      const r = await fetch(base + path);
-      return r.ok ? r.text() : null;
-    } catch {
-      return null;
-    }
+    return pull(path, (r) => (r.ok ? r.text() : null), fresh);
   }
 
   // מכונה 46: מה שהעלייה צריכה — הבקשות יוצאות יחד מיד בהתחלה (כל מערכת ביקשה את שלה בתורה, אחת אחרי השנייה — ברשת אמיתית

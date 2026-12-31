@@ -11,12 +11,12 @@ import { APP_MODULES } from './apps/index.js';
 // האפליקציות (הצבעים — כמו PHONE_APPS במחצבה; "צוות טורבו" — בצבע של ריבי)
 export const APPS = [
   { id: 'team', name: 'צוות טורבו', icon: 'team', c: '#8e5bd6' },
+  { id: 'mycar', name: 'הרכב שלי', icon: 'car', c: '#d9772e' }, // r9-mygarage: הרכבים שלי מגיעים אליי, ודלק, מצב וגרירה (apps/mycar.js)
   { id: 'contacts', name: 'אנשי קשר', icon: 'card', c: '#19a7c7' },
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },
   { id: 'camera', name: 'מצלמה', icon: 'camera', c: '#e0556a' }, // r8-goals: מצלמים דרך הטלפון (ui/camera.js)
   { id: 'gallery', name: 'גלריה', icon: 'image', c: '#3aa6a0' }, // התמונות, האלבומים והמסך הגדול (apps/gallery.js)
-  { id: 'mycar', name: 'הרכב שלי', icon: 'fuel', c: '#d9772e' }, // r5-careers: דלק, מצב, שירות גרירה (apps/mycar.js)
   { id: 'garage', name: 'מוסך', icon: 'garage', c: '#e0a43a' },
   // מוסך טורבו גדל (apps/growth.js): השלבים, ההשקעה, ומדד טורבו מול מגה — אחרי שהמוסך נפתח (m02)
   { id: 'growth', name: 'טורבו גדל', icon: 'trophy', c: '#f5b700', when: (U) => !!(U.api('economy', 'unlocked', 'garage')) },
@@ -87,7 +87,7 @@ export function createPhone(U) {
     U.emit('ui:phone-app', { app: view.app });
   }
   // מסך רחב (טאבלט) לאפליקציות עם הרבה כרטיסים: המוסך, הנכסים, הבית, הדברים שלי. בנסיעה נשאר טלפון צר, שרואים את הכביש
-  const WIDE = new Set(['garage', 'growth', 'business', 'bizinfo', 'bizbranches', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
+  const WIDE = new Set(['garage', 'mycar', 'growth', 'business', 'bizinfo', 'bizbranches', 'house', 'stuff', 'stuffcat', 'fish', 'team', 'flights', 'news', 'goals', 'gallery', 'galbum', 'gphoto', 'ghang']);
   const isWide = () => root.classList.contains('tab');
   function shape(app) { root.dataset.app = app; const p = U.playerPose && U.playerPose(); root.classList.toggle('tab', P.big || WIDE.has(app) && !(p && Math.abs(p.kmh || 0) > 8 && !isWide())); }
   function setBig(on, quiet) {

@@ -94,6 +94,7 @@ export function createKolTurbo(o) {
     }
     if (songs) D.songs = ((songs && songs.songs) || []).filter((s) => s && typeof s.id === 'string' && s.id);
   }
+  const guestNames = (s) => s.guests || (s.guest ? o.charName(s.guest) || '' : '');   // guests: שמות מוכנים לפרק עם כמה אורחים
   const keysOf = (show) => (show.segments ? show.segments.map((s) => s.key) : [show.key]);
   const recorded = (show) => { const K = keysOf(show); return K.length > 0 && K.every((k) => k && o.rec(k)); };
   const unlocked = (show) => (+show.afterChapter || 0) <= o.chapter();
@@ -259,7 +260,7 @@ export function createKolTurbo(o) {
     const kind = next.kind;
     R.phase = 'item';
     R.item = { kind, id: sh.id, title: sh.title || '', series: sh.series || st.series, episode: st.episode, guest: sh.guest || null,
-      guestName: sh.guest ? o.charName(sh.guest) || '' : '', sk: next.sk || null, mord: withMord(sh) };
+      guestName: guestNames(sh), sk: next.sk || null, mord: withMord(sh) };
     if (kind === 'pod') {
       if (!P.heard.includes(sh.id)) P.heard.push(sh.id);
       P.cur = { id: sh.id, i: next.resume ? next.resume.i : 0, t: next.resume ? next.resume.t : 0 };
@@ -466,7 +467,7 @@ export function createKolTurbo(o) {
       return {
         mode: R.mode, phase: R.phase, now: this.nowPlaying(),
         pods: D.pods.map((p) => { const t = splitTitle(p.title); return { id: p.id, title: p.title, series: p.series || t.series, episode: t.episode, guest: p.guest || null,
-          guestName: p.guest ? o.charName(p.guest) || '' : '', mord: withMord(p), after: +p.afterChapter || 0, state: p.id === cur ? 'now' : !unlocked(p) ? 'locked' : !recorded(p) ? 'norec' : H.has(p.id) ? 'heard' : '' }; }),
+          guestName: guestNames(p), mord: withMord(p), after: +p.afterChapter || 0, state: p.id === cur ? 'now' : !unlocked(p) ? 'locked' : !recorded(p) ? 'norec' : H.has(p.id) ? 'heard' : '' }; }),
         segs: segsNow().length, songs: { total: D.songs.length, open: songOpen().length },
       };
     },

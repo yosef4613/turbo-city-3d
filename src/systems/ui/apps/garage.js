@@ -242,7 +242,7 @@ export default function createGarage(K) {
       U.poi && U.poi('car_dealer') ? h('button', { class: 'gr-row dealer tc-interactive', data: { nav: '1', id: 'g_catalog' }, on: { click: openCatalog } }, h('span', { class: 'cic' }, iconEl('eye', 24, tok['tc-gold'], 'ico', 2)), h('div', { class: 'tx' }, h('b', { text: 'הקטלוג של הסוכנות' }), h('small', { text: 'כל הרכבים בתמונות, לראות בלבד. הקנייה בסוכנות' }))) : null,
       h('div', { class: 'gr-sec' }, h('span', { text: 'הרכבים שלך' }), h('small', {}, num(String(mine.length))))];
     out.push(h('div', { class: 'gr-cars' }, ...mine.map((v) => {
-      const T = eco('takeInfo', v.id) || {}, note = T.garage ? 'מחכה במוסך — לנווט לשם' : T.reason || (T.fee > 0 ? 'מושבת · גרירה ותיקון ' + fmtMoney(T.fee) : T.far ? 'להביא אותו לכאן' : 'להוציא');
+      const T = eco('takeInfo', v.id) || {}, note = T.garage ? 'להזמין אותו אליי' : T.reason || (T.fee > 0 ? 'מושבת · גרירה ותיקון ' + fmtMoney(T.fee) : T.far ? 'להביא אותו לכאן' : 'להוציא');
       return h('button', { class: 'gr-mine tc-interactive', data: { nav: '1', id: 'v_' + v.id }, on: { click: () => takeOut(v.id) } }, carShot(U, v, 'mine'), h('b', { text: v.name }), h('small', { class: T.fee > 0 ? 'warn' : '', text: note }));
     })));
     return out;
@@ -317,7 +317,7 @@ export default function createGarage(K) {
     const T = pv.kind === 'vehicle' && owned ? eco('takeInfo', pv.key) || {} : {};
     if (T.reason) sub = T.reason; else if (T.fee > 0) sub = 'הרכב מושבת · גרירה ותיקון ' + fmtMoney(T.fee);
     const acts = h('div', { class: 'gr-pvacts' },
-      pv.kind === 'vehicle' && owned ? tbtn(T.garage ? 'נווט למוסך' : 'הוצא מהמוסך', () => takeOut(pv.key), 'primary', T.garage ? 'nav' : 'key', 'pv_take')
+      pv.kind === 'vehicle' && owned ? tbtn(T.garage ? 'להזמין אליי' : 'הוצא מהמוסך', () => takeOut(pv.key), 'primary', T.garage ? 'car' : 'key', 'pv_take')
         : owned ? null
           : h('button', { class: 'gr-btn buy tc-interactive primary' + (canBuy ? '' : ' dis'), data: { nav: '1', id: 'pv_buy' }, on: { click: () => (canBuy ? U.sureBuy(pv.kind + ':' + pv.key, price) && buy() : U.toast(reason || 'לא זמין', { kind: 'warn' })) } },
             iconEl(canBuy ? 'check' : 'lock', 18, tok['tc-bg'], 'ico', 2.4), h('span', { text: 'קנה' }), money(price)),

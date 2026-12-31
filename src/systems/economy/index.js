@@ -13,6 +13,7 @@ import { createInstaller } from './install.js';
 import { createDemo } from './demo.js';
 import { createStyle } from './style.js'; // חישוקים וגג (r5-careers)
 import { createFuel } from './fuel.js'; // דלק ותדלוק (r5-careers)
+import { createSummon } from './summon.js'; // הרכב שלי מגיע אליי (r9-mygarage)
 import { createTow } from './towservice.js'; // שירות הגרירה בטלפון (r5-careers)
 
 const HIST_MAX = 40;
@@ -59,6 +60,7 @@ export default function create() {
   let demo = null;
   let style = null, fuel = null, tow = null; // r5-careers
   let tuning = null; // השדרוגים שרואים על הרכב (tuning.js)
+  let summon = null; // הזמנת רכב שלי מהטלפון (summon.js)
   let installer = null; // הרכב על מתקן ההרמה (install.js)
 
   // ---------- עזר ----------
@@ -83,7 +85,7 @@ export default function create() {
 
   const jobXp = () => { let xp = 0; for (const s of Object.values(jobs)) xp += s.xp || 0; return xp; };
   // נעילת נכס (model.js assetLock). story — קנייה מהסיפור או מבדיקה (buyBusiness): בלי התנאי של משימה 2
-  const lockOf = (a, story) => assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
+  const lockOf = (a, story) => (a.trips && !story && (call('fishing', 'trawlTrips') || 0) < a.trips ? `אחרי ${a.trips} הפלגות עם הצוות (עשית ${call('fishing', 'trawlTrips') || 0})` : null) || assetLock(cfg, a, { ready: story || isUnlocked(cfg.businesses.firstNeed.unlock), chapter: cur(), xp: jobXp() });
   const priceOff = (p, off) => (off > 0 ? Math.round((p * (1 - Math.min(0.08, off))) / 10) * 10 : p);
   function lockReason(unlock, ch, price) {
     if (unlock && !isUnlocked(unlock)) return UNLOCK_TEXT[unlock] || 'עוד לא נפתח';
@@ -228,14 +230,10 @@ export default function create() {
     if (vid && vid === mine) { out.reason = 'אתה כבר נוהג ברכב הזה'; return out; }
     const P = call('player', 'position'), v = vid ? call('vehicles', 'get', vid) : null, me = mine ? call('vehicles', 'get', mine) : null;
     const d = P && v ? Math.hypot(v.x - P.x, v.z - P.z) : Infinity;
+    if (v) { const tm = call('vehicles', 'telemetry', vid) || {}; out.broken = v.damage >= 1 || !!tm.inWater || !!call('world', 'isWater', v.x, v.z); if (out.broken) out.fee = Math.min(TOW_FEE, money); } // כמו R ברכב מושבת (player/rescue.js)
     if (!garage.at && d > TAKE_R) { out.reason = 'הרכב מחכה לך במוסך של טורבו'; out.garage = true; return out; }
     if (me && Math.abs(me.kmh || 0) > 6) { out.reason = 'קודם עוצרים את הרכב'; return out; }
-    if (v) {
-      const tm = call('vehicles', 'telemetry', vid) || {};
-      out.far = d > TAKE_R;
-      out.broken = v.damage >= 1 || !!tm.inWater || !!call('world', 'isWater', v.x, v.z);
-      if (out.broken) out.fee = Math.min(TOW_FEE, money); // כמו R ברכב מושבת (player/rescue.js)
-    }
+    if (v) out.far = d > TAKE_R;
     return out;
   }
 
@@ -251,6 +249,7 @@ export default function create() {
     myCars.set(vid, id); if (tuning) tuning.born(vid, id);
     if (color) knownColor.set(vid, color);
     if (style) style.applyTo(vid, id);
+    if (summon && summon.damageOf(id) > 0) call('vehicles', 'setDamage', vid, summon.damageOf(id)); // הנזק לא נעלם כשהרכב חוזר למוסך
     return vid;
   }
 
@@ -572,6 +571,9 @@ export default function create() {
         Object.assign(api, style.api, fuel.api, tow.api);
       }
       installer = createInstaller({ ctx, call, showroom });
+      summon = createSummon({ ctx, call, isMine, modelOf, resolveType, vidOf, playerVid, myCars, customOf: (id) => (tuning ? tuning.customOf(id) : null), held: () => (installer && installer.info() ? installer.info().vid : null),
+        spawnAt: (id, pose) => spawnOwned(id, pose), payTow: () => { const f = Math.min(TOW_FEE, money); if (f > 0) change(-f, 'rescue:tow', 'repair'); }, fallbackId: () => curCar || ([...ownedCars].filter((q) => !q.startsWith('story:')).pop() || (cfg.vehicles.list.find((v) => v.owned) || {}).id || [...ownedCars][0] || null) });
+      Object.assign(api, summon.api);
       portMark = createPortMark(ctx, () => api.own('co_port'));
       live = createLive({ ctx, cfg, call, money: () => money, change, hold });
       Object.assign(api, live.api);
@@ -585,6 +587,7 @@ export default function create() {
       ctx.on('job:completed', onJobCompleted);
       // דיג: ניסיון (XP) לכל תפיסה, בקצב של עבודה רגילה ולא לפי הכסף — אחרת דג יקר פותח נכסים מהר מדי. המספר מ-fishing (gear.json · pay.xp)
       ctx.on('fishing:landed', (e) => { if (e && e.xp > 0) { const s = jobState('fishing'); s.count++; s.xp += e.xp; } });
+      ctx.on('fishing:trawl', (e) => { if (e && e.xp > 0) { const s = jobState('fishing'); s.count++; s.xp += e.xp; } }); // הפלגה שלמה בספינת הדיג (trawl.json · pay.xp)
       ctx.on('story:chapter', (e) => { if (e && Number.isFinite(e.chapter)) chapter = Math.max(chapter, Math.min(6, e.chapter)); });
       ctx.on('player:poi-enter', (e) => { if (e && e.poi === cfg.vehicles.spot.poi) { garage.at = true; } });
       ctx.on('player:poi-leave', (e) => {
@@ -620,6 +623,7 @@ export default function create() {
       fuel.update(1 / 60);
       tow.update(1 / 60);
       if (installer) installer.update(dt);
+      if (summon) summon.update(dt);
       if (portMark) portMark.update(1 / 60);
       if (tick % 15 !== 0) return;
       live.slowStep();
@@ -628,7 +632,8 @@ export default function create() {
       const vid = playerVid();
       const key = vid ? vid + ':' + PARTS.map((p) => up[p]).join('') : '';
       if (vid && key !== appliedKey) applyUpgrades(vid);
-      if (!vid) appliedKey = ''; else curCar = myCars.get(vid) || null;
+      if (!vid) appliedKey = ''; else { curCar = myCars.get(vid) || null; if (curCar && summon) summon.drove(curCar); }
+      if (summon) summon.slow();
       if (tuning) { tuning.sync(vid); if (tick % 60 === 0) tuning.syncAll(myCars); }
       // איסוף אוטומטי של הקופה כשעוברים ליד עסק שלך (פעם בשנייה)
       if (tick % 60 === 0) {
@@ -644,7 +649,7 @@ export default function create() {
         jobs: Object.fromEntries(Object.entries(jobs).map(([k, s]) => [k, { xp: Math.round(s.xp), count: s.count, earned: Math.round(s.earned) }])),
         done: [...done], chapter, hist: hist.slice(-20), stats,
         style: style.save(), fuel: fuel.save(),
-        paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
+        paint: { ...carPaint }, tune: tuning ? tuning.save() : undefined, call: summon ? summon.save() : undefined, car: curCar && [...myCars.values()].includes(curCar) ? curCar : null,
       };
     },
     load(s) {
@@ -668,6 +673,7 @@ export default function create() {
       if (s.paint && typeof s.paint === 'object') for (const [k, h] of Object.entries(s.paint)) if (/^#[0-9a-f]{6}$/i.test(h)) carPaint[k] = h;
       tow.reset(); style.load(tuning ? null : s.style); fuel.load(s.fuel);
       if (installer) installer.finish();
+      if (summon) summon.load(s.call);
       if (tuning) tuning.load(s.tune, s.style);
       curCar = typeof s.car === 'string' ? s.car : null;
       if (curCar) { const vid = playerVid() || call('player', 'lastVehicle'); if (vid) myCars.set(vid, curCar); }

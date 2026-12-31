@@ -262,8 +262,8 @@
      "open": "case1",
      "show": ["drum"],
      "lines": [
-      {"id": "ss_suitcase.42", "char": "ss_nathanael", "text": "המזוודה שלי! היא ניגנה בדרך?", "act": {"gesture": "open"}},
-      {"id": "ss_suitcase.43", "char": "yosef", "text": "לאיש אחר. הוא נבהל."},
+      {"id": "ss_suitcase.42", "char": "ss_nathanael", "text": "המזוודה שלי! היא עשתה מנגינות בדרך?", "act": {"gesture": "open"}},
+      {"id": "ss_suitcase.43", "char": "yosef", "text": "כן, לאיש אחר. הוא נבהל."},
       {"id": "ss_suitcase.44", "char": "yosef", "text": "דיווחתי עליך למשטרה.", "if": "first=alon"},
       {"id": "ss_suitcase.45", "char": "ss_nathanael", "text": "בגלל הרגל? בצדק. שלוש בובות מחכות לה.", "act": {"gesture": "thanks"}, "if": "first=alon"},
       {"id": "ss_suitcase.46", "char": "yosef", "text": "ומה זה האיקס?"},
@@ -331,7 +331,7 @@
      "go": [{"char": "ss_noam", "at": [-5.72, -17.72, -2.2], "speed": 1.8}],
      "shot": {"from": [-6.32, 1.6, -20.25], "look": [-5.98, 0.98, -18.1], "fov": 52},
      "lines": [
-      {"id": "ss_suitcase.56", "char": "ss_noam", "text": "היא הבריאה!"},
+      {"id": "ss_suitcase.56", "char": "ss_noam", "text": "היא כבר הבריאה!"},
       {"id": "ss_suitcase.57", "char": "ss_nathanael", "text": "לגמרי לבד. נכון, נהג?"},
       {"id": "ss_suitcase.58", "char": "yosef", "text": "ראיתי במו עיניי."},
       {"id": "ss_suitcase.59", "char": "ss_noam", "text": "אבל זה קורה רק בלילה!"},
@@ -556,7 +556,7 @@
       {"id": "ss_suitcase.95", "char": "ss_fogel", "text": "הצריח היה פה.", "act": {"gesture": "point"}},
       {"id": "ss_suitcase.96", "char": "ss_kalman", "text": "הצריח היה שם."},
       {"id": "ss_suitcase.97", "char": "ss_fogel", "text": "פה."},
-      {"id": "ss_suitcase.98", "char": "ss_kalman", "text": "ומה יש במזוודה?"},
+      {"id": "ss_suitcase.98", "char": "ss_kalman", "text": "ומה יש בתוך המזוודה?"},
       {"id": "ss_suitcase.99", "char": "ss_fogel", "text": "גרביים."},
       {"id": "ss_suitcase.100", "char": "ss_kalman", "text": "תשאיר אותם. קר פה בלילה."},
       {"id": "ss_suitcase.101", "char": "ss_kalman", "text": "ושב, פישל. התה מתקרר.", "shot": {"from": [3.35, 1.5, -1.75], "look": [4.75, 1.35, -3.0], "fov": 44}}
@@ -765,7 +765,7 @@
    "gesture": "watch",
    "say": [
     {"id": "ss_suitcase.147", "char": "ss_fogel", "text": "אתה עוד פה? גם אני. המכתב נוסע, ואני עומד. ככה זה מתחלק.", "if": "!later"},
-    {"id": "ss_suitcase.137", "char": "ss_fogel", "text": "הוא ענה לי. גלויה, ועליה מילה אחת: ׳תורך׳.", "if": "later"},
+    {"id": "ss_suitcase.137", "char": "ss_fogel", "text": "הוא ענה לי. גלויה, ועליה שתי מילים: עכשיו תורך.", "if": "later"},
     {"id": "ss_suitcase.138", "char": "ss_fogel", "text": "אנחנו משחקים בדואר. יומיים למהלך. אני לא ממהר, וגם הוא לא.", "if": "later"},
     {"id": "ss_suitcase.139", "char": "ss_fogel", "text": "נשארו שלושים ותשעה. אני שולח אחד בשבוע, שלא ייבהל.", "if": "later"}
    ]

@@ -263,6 +263,7 @@ const PAINT_BY = {
   // מתכתי עמוק, לכה כמו מראה
   sport: { m: 0.6, r: 0.26, f: 0.26, cr: 0.015 }, wedge: { m: 0.55, r: 0.24, f: 0.24, cr: 0.015 }, comet: { m: 0.62, r: 0.24, f: 0.26, cr: 0.015 },
   wagon: { m: 0.5, r: 0.24, f: 0.1, cr: 0.008 }, luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
+  cyber: { m: 0.82, r: 0.4, f: 0, cr: 0.42 }, // נירוסטה מוברשת: החזרה רכה, בלי לכה מבריקה ובלי נצנוץ
   // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
   jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup_old: { m: 0.02, r: 0.72, f: 0, cr: 0.42 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
   // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
@@ -848,11 +849,27 @@ export function detailMaterial(env, crank) {
 const LIGHT_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\n';
 const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform sampler2D uAtlas;\nuniform vec2 uBrand;\nuniform vec4 uPlate;\nuniform vec3 uLens;\nuniform mat3 normalMatrix;\n';
 // הדגימה מחוץ לתנאים (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
+// קבוצה 13 — מספר קו של אוטובוס: ספרות מפסים, לפי אותו מספר שקובע את השלט של הרכב (uBrand) — בלי טקסטורה ובלי ציור נוסף
+const LIGHT_LINE = /* glsl */`
+float tcSeg( int d, vec2 p  ) {
+	int m = d == 0 ? 63 : d == 1 ? 6 : d == 2 ? 91 : d == 3 ? 79 : d == 4 ? 102 : d == 5 ? 109 : d == 6 ? 125 : d == 7 ? 7 : d == 8 ? 127 : 111;
+	if ( p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ) return 0.0;
+	float v = ( ( m & 1 ) != 0 && p.y > 0.87 ) || ( ( m & 8 ) != 0 && p.y < 0.13 ) || ( ( m & 64 ) != 0 && abs( p.y - 0.5 ) < 0.065 ) ? 1.0 : 0.0;
+	if ( p.y > 0.5 ? ( ( m & 32 ) != 0 && p.x < 0.24 ) || ( ( m & 2 ) != 0 && p.x > 0.76 ) : ( ( m & 16 ) != 0 && p.x < 0.24 ) || ( ( m & 4 ) != 0 && p.x > 0.76 ) ) v = 1.0;
+	return v;
+}
+vec3 tcLineNo( vec2 uv, vec2 b ) {
+	int k = int( step( 0.25, b.x ) ) + 2 * int( floor( - b.y * 12.0 + 0.5 ) );
+	int n = k == 0 ? 5 : k == 1 ? 12 : k == 2 ? 18 : k == 3 ? 26 : k == 4 ? 40 : 3;
+	float v = n < 10 ? tcSeg( n, vec2( uv.x * 2.3, uv.y ) ) : max( tcSeg( n / 10, vec2( uv.x * 2.3, uv.y ) ), tcSeg( n - n / 10 * 10, vec2( uv.x * 2.3 - 1.3, uv.y ) ) );
+	return mix( vec3( 0.006, 0.007, 0.008 ), vec3( 1.0, 0.7, 0.26 ), v );
+}
+`;
 const LIGHT_COLOR = /* glsl */`
 	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
 	vec3 tcPt = texture2D( uPlateTex, uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb;
 	vec3 tcSg = texture2D( uAtlas, vPUv + ( vGrp > 10.5 ? uBrand : vec2( 0.0 ) ) ).rgb; // קבוצה 10 — כיתוב (UV מוחלט), 11 — שלט העסק של הרכב הזה (plates.js · brandShift)
-	if ( vGrp > 9.5 ) tcPt = vGrp > 11.5 ? vec3( 0.95 ) : tcSg; // 12 — נורת התקרה בתא האמבולנס (mesh_ambulance.js)
+	if ( vGrp > 9.5 ) tcPt = vGrp > 12.5 ? tcLineNo( vPUv, uBrand ) : vGrp > 11.5 ? vec3( 0.95 ) : tcSg; // 12 — נורת התקרה בתא האמבולנס (mesh_ambulance.js)
 	int tcGi = int( vGrp + 0.5 );
 	// גודל הפיקסל במטרים, והמידות של הפנס מה-UV (אם יש: u לרוחב, v לגובה, 0..1) — מהנגזרות
 	vec3 tcDpx = dFdx( vOP ), tcDpy = dFdy( vOP );
@@ -973,7 +990,7 @@ const LIGHT_EMIT = /* glsl */`
 		// ליבה כמעט לבנה (bloom) והצבע סביבה; כבוי — רק העדשה
 		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( ( tcGi == 1 ? 0.07 : 0.24 ) * smoothstep( 0.6, 1.2, I ) ); // בלם — נשאר אדום, לא "נשרף" ללבן
 	} else if ( tcGi == 12 ) totalEmissiveRadiance += vec3( 1.5, 1.46, 1.36 );
-	else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
+	else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( tcGi == 13 ? 0.35 + 0.5 * smoothstep( 0.5, 1.0, uL[ 0 ] ) : 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
 `;
 const LIGHT_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
@@ -1003,7 +1020,7 @@ export function lightMaterial(env, plateSeed) {
   m.onBeforeCompile = edited('lights', (sh) => Object.assign(sh.uniforms, m.userData.U, SH), (sh) => {
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR)), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + '; vPUv = uv; vOP = position; vON = normal;' + DOOR_P);
     let fs = sh.fragmentShader;
-    fs = parsAt(fs, TC_DIRECT);
+    fs = parsAt(fs, TC_DIRECT + LIGHT_LINE);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + LIGHT_COLOR);
     fs = rep(fs, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = tcRgh;');
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
