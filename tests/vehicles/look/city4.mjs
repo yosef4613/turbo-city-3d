@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // r9-cars-a (3.6): לוח של שמונה זוויות לכל דגם, במשחק עצמו, ברחוב ביום: חזית ישרה, 36°, 62°, צד מלא, 118°, 146°, אחור ישר, ומלמעלה. 1600×2000. עם --drive 1 גם שורה מ-10 מטר בנסיעה.
-// TC3D_DIST=<בנייה> node tests/vehicles/look/city4.mjs --m a,b [--out docs/v2/r9-cars-a/85] [--c '#24476B'] [--tod 11] [--q high] [--jq 84]
+// TC3D_DIST=<בנייה> node tests/vehicles/look/city4.mjs --m a,b [--out docs/v2/r9-cars-a/85] [--c '#24476B'] [--tod 11] [--q high] [--jq 84] [--az '146,10;180,5' — רק הזוויות האלה]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,10 +22,10 @@ const S = await p.evaluate(async () => {
   for (let i = 0; i < 40; i++) { T.step(20); await new Promise((r) => setTimeout(r, 60)); }
   T.api('traffic').clearArea(n.x, n.z, 200); const h = n.heading || 0; return { x: n.x + Math.cos(h) * 2.6, z: n.z + Math.sin(h) * 2.6, h };
 });
-const sp = await browser.newPage({ viewport: { width: W * 2, height: H * (+arg('drive', 0) ? 5 : 4) } });
+const sp = await browser.newPage({ viewport: { width: W * 2, height: H * (arg('az', '') ? Math.ceil(arg('az').split(';').length / 2) : +arg('drive', 0) ? 5 : 4) } });
 for (const t of list) {
   const i = mkInfo(t), cells = [];
-  for (const [az, el, far] of [[0, 3], [36, 9], [62, 6], [90, 3], [118, 8], [146, 10], [180, 5], [35, 38], ...(+arg('drive', 0) ? [[150, 14, 10], [32, 12, 10]] : [])]) { // השלישי בזוג: 10 מטר מהרכב, בנסיעה
+  for (const [az, el, far] of arg('az', '') ? arg('az').split(';').map((v) => v.split(',').map(Number)) : [[0, 3], [36, 9], [62, 6], [90, 3], [118, 8], [146, 10], [180, 5], [35, 38], ...(+arg('drive', 0) ? [[150, 14, 10], [32, 12, 10]] : [])]) { // השלישי בזוג: 10 מטר מהרכב, בנסיעה
     await p.evaluate(async ([t, c, S, g, az, el, far]) => {
       const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render'), P = T.api('player');
       for (const v of V.list()) V.despawn(v.id);
