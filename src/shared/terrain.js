@@ -4,6 +4,7 @@
 // השלד (קו החוף, האי, הנהר, הגבעות, אזורים שטוחים) מוגדר כאן — מקור אמת אחד לגובה ולמים.
 
 import { palmDist, palmProfile, PALM_FAR } from './palm.js'; // אי הדקל (r4-island)
+import { LOT_FLAT } from './importlot.js';
 import { siteHeight } from './homesite.js'; // המגרש של בית השכן
 import { northHeight, setNorthBase, inNorthLand, inLake, lakeEdge, LAKE } from './north.js'; // הצפון (r8-north): רכס, אגם ודרכים מעבר לקצה הצפוני
 import { HILL_ROAD, HILL_SIDE, HILL_STEP } from './hillroad.js'; // דרך הגבעה (r5): הציר והגובה המתוכנן, ושני רחובות שיוצאים ממנה
@@ -216,6 +217,7 @@ export const FLATS = [
   { id: 'marina', h: 2.2, blend: 70, poly: [[780, 960], [1010, 960], [1010, 1300], [780, 1300]] },
   { id: 'downtown', h: 6.0, blend: 260, poly: [[1620, 1180], [2440, 1130], [2500, 1980], [1660, 2010]] },
   { id: 'sports', h: 6.5, blend: 170, poly: [[2950, 3170], [3920, 3120], [3920, 3880], [2950, 3880]] },
+  LOT_FLAT, // מגרש היבוא (r9-import) — אחרי הנמל, שהמעבר שלו מכסה את השדה
 ];
 
 // טבלאות שטוחות לחישוב הגובה (סבב 4): [x, z, h, r] לכל גבעה, [blend, h] לכל אזור שטוח

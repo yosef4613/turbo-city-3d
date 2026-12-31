@@ -41,7 +41,7 @@ export const POI_STYLE = {
   marina: { icon: 'anchor', tone: 'teal' },
   cruise_terminal: { icon: 'anchor', tone: 'blue' },
   boat_shop: { icon: 'anchor', tone: 'gold', short: 'סירות' }, // r5-boats
-  port_gate: { icon: 'crane', tone: 'steel' },
+  port_gate: { icon: 'crane', tone: 'steel' }, import_lot: { icon: 'car', tone: 'blue' }, // מגרש היבוא (r9-import)
   port_containers: { icon: 'crane', tone: 'steel' },
   airport_terminal: { icon: 'plane', tone: 'blue' },
   airport_runway: { icon: 'plane', tone: 'steel' },

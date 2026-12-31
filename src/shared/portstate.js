@@ -6,3 +6,6 @@
 // ferry — הסיפון החי של המעבורת לאי (port/ferry.js, shared/ferry.js) או null; onFerry — השחקן על הסיפון.
 // ship — אוניית המכולות שברציף או null: { sh, kind, slots, docked, dockT, dwell } (port/fleet.js); fleet — כל האוניות (אובייקטי sh).
 export const PORT = { docked: false, dockT: 0, lifts: 0, craneMoves: 0, cranes: [], trucks: false, picked: 0, ship: null, fleet: null, ferry: null, onFerry: false };
+// מגרש היבוא (r9-import): slots — כל המקומות (importlot.js SLOTS, ועוד on — עומד בו רכב, item — הפריט ברשת התפאורה, box — קיר זמני),
+// movers — דגם ← הפריט שנוסע, set — רשת התפאורה (city/pull.js). city/importyard.js בונה, port/imports.js מפעיל.
+export const YARD = { slots: [], movers: new Map(), set: null, live: null };

@@ -9,6 +9,7 @@ import { createView } from './view.js';
 import { createShift } from './shift.js';
 import { createFerry } from './ferry.js';
 import { createLife } from './life.js';
+import { createImports } from './imports.js';
 import { CENTER, CROSS, RAIL_H, BOX_H } from './plan.js';
 
 export function createPort(E, group, freight) {
@@ -35,7 +36,8 @@ export function createPort(E, group, freight) {
   const shift = PORT.shift = createShift({ ctx, sim, road, groundAt }); // משמרות השחקן (missions/jobs/port.js)
   const ferry = createFerry(E); // המעבורת לאי
   const life = createLife({ ctx, group, sim, road, groundAt, far: E.far }); // שערים, מלגזות, עובדים, חבלים וצליל
-  view.extra.push(shift, ferry.extra, road.drops, life.extra);
+  const imports = createImports({ ctx, sim, road, roadAt, crossClear }); // מגרש היבוא (r9-import)
+  view.extra.push(shift, ferry.extra, road.drops, life.extra, imports.extra);
 
   // ---------- הרכבת: הקרונות הם מחזיקים בפנקס; בשדה התעופה עגורן שני פורק ----------
   const W = sim.S.wagons;
@@ -132,7 +134,7 @@ export function createPort(E, group, freight) {
     shift.step(dt);
     // המעבורת רחוקה: פעם ב-8 צעדים, עם הזמן שהצטבר
     ferT += dt; if (ferry.near() || ++ferN >= 8) { ferry.update(ferT, f); ferT = 0; ferN = 0; }
-    life.step(dt, d, f, plOk ? pl : null);
+    life.step(dt, d, f, plOk ? pl : null); imports.step(dt, plOk ? pl : null);
     near = d < 850 || shift.drawing() > 0;
     road.step(dt, f, near);
     acc += dt;
@@ -160,7 +162,7 @@ export function createPort(E, group, freight) {
   const CAM = { t: 0 };
   function frame(cam, alpha, real, night) { CAM.t += 1; life.frame(cam, real || 1 / 60, night); view.frame(cam, alpha, real || 1 / 60); if (CAM.t % 30 === 1) view.night(night); }
   return {
-    sim, road, ferry, life, update, frame, view, rail, events, shift,
+    sim, road, ferry, life, imports, update, frame, view, rail, events, shift,
     yardCars() { const l = road.yardCars(); ferry.yardCars(l); return l; },
     haulAcc: road.acc, onDrop: road.onDrop,
     // הגוררים שחוצים את רחוב הרציף — מכשול לתנועה
@@ -169,11 +171,11 @@ export function createPort(E, group, freight) {
     near(x, z, r, out) {
       if (road.rigs.list.length) { const P = ctx.api('player'); road.rigs.near(x, z, r, out, P && P.vehicle ? P.vehicle() : null); }
       if ((x - CENTER.x) ** 2 + (z - CENTER.z) ** 2 > 420 * 420) return;
-      life.near(x, z, r, out);
+      life.near(x, z, r, out); imports.near(x, z, r, out);
       for (const t of sim.S.tractors) { const mx = t.x - Math.sin(t.th) * 5, mz = t.z + Math.cos(t.th) * 5; if ((mx - x) ** 2 + (mz - z) ** 2 < (r + 9) ** 2) out.push({ x: mx, y: t.gy, z: mz, heading: t.th, len: 15.5, w: 2.6, h: 3.4, side: t.v > 0.5, v: t.v }); }
     },
     find: sim.find,
     snapshot: () => ({ t: Math.round(sim.S.t), stats: { ...sim.S.stats }, stack: sim.count(), buf: sim.S.buf.length, wagons: W.map((u) => (u ? u.boxes[0].num : null)), tractors: sim.S.tractors.map((t) => [Math.round(t.x), Math.round(t.z), t.cargo ? 1 : 0, Math.round(t.wait)]), sts: sim.sts.map((c) => (c.job ? c.ph : -1)), road: road.ready() ? road.snapshot() : null, dests: road.dests.map((d) => d.D.id), events: events.slice(-6) }),
-    dispose() { if (PORT.shift === shift) PORT.shift = null; road.dispose(); ferry.dispose(); life.dispose(); view.dispose(); },
+    dispose() { if (PORT.shift === shift) PORT.shift = null; road.dispose(); ferry.dispose(); imports.dispose(); life.dispose(); view.dispose(); },
   };
 }
