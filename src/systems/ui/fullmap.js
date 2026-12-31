@@ -99,6 +99,8 @@ export function createFullMap(U) {
       li(disc('plane', 'blue'), 'שדה התעופה'),
       li(disc('fish', 'teal'), 'דיג'),
       li(disc('flag', 'red'), 'מסלול המירוצים'),
+      li(disc('ferris', 'red'), 'פארק הטיילת'),
+      li(disc('paw', 'orange'), 'ספארי'),
       li(disc('door', 'green'), 'נכנסים פנימה (מקרוב)'),
       li(h('span', { class: 'sw2' }, h('span', { style: { width: '12px', height: '12px', borderRadius: '50%', background: MINE, boxShadow: '0 0 0 2px #14202e' } })), 'הסניפים והנכסים שלי'),
       U.colorMap ? li(h('span', { class: 'sw2' }, h('span', { style: { width: '9px', height: '9px', borderRadius: '50%', background: tok['ui-tone-pink'], boxShadow: '0 0 0 1.5px #ffffff' } })), 'חנות (מעבר עכבר — השם)') : null,

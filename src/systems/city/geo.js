@@ -215,6 +215,11 @@ export class Geo {
     }
     if (kind != null) for (let i = o; i < this.count; i++) this.q[i * 4] = kind;
   }
+  /** append(src) בצעדים (הכול, בלי בחירה) */
+  *appendSteps(src, m = 24000) {
+    if (!src || !src.count) return; while (this.cap < this.count + src.count) { this.grow(); yield; }
+    for (let i = 0; i < src.count; i += m) { const e = Math.min(src.count, i + m); copyVerts(src, i, e, this, this.count); this.count += e - i; yield; }
+  }
   // r3-perf3: אותה בנייה בשלבים (מחולל) — כל מאפיין בשלב משלו, כדי שתא פרטים גדול (medium/high: עד ~16 מ"ש) יתחלק
   // על פני כמה פריימים. התוצאה זהה ל-build()
   *buildSteps() {
@@ -222,14 +227,14 @@ export class Geo {
     const n = this.count;
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n * 3), 3));
     yield;
-    g.setAttribute('normal', packNormals(this.n, n));
+    g.setAttribute('normal', yield* packNormalSteps(this.n, n));
     yield;
-    g.setAttribute('color', packColors(this.c, n));
+    g.setAttribute('color', yield* packColorSteps(this.c, n));
     yield;
-    g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2));
+    g.setAttribute('aFac', new THREE.BufferAttribute(this.f.slice(0, n * 2), 2)); yield;
     g.setAttribute('aPar', new THREE.BufferAttribute(this.q.slice(0, n * 4), 4));
     yield;
-    g.computeBoundingSphere(); g.computeBoundingBox();
+    yield* boundSteps(g);
     return g;
   }
   // own — (r4-load) הבונה לא ישמש שוב לכתיבה: כשהוא מלא בדיוק, המאפיינים לוקחים את המערכים שלו בלי העתקה
@@ -261,6 +266,26 @@ function copyVerts(src, i, e, dst, d) {
   for (let a = i * 3, b = d * 3; a < e * 3; a++, b++) { dp[b] = sp[a]; dn[b] = sn[a]; dc[b] = sc[a]; }
   for (let a = i * 2, b = d * 2; a < e * 2; a++, b++) df[b] = sf[a];
   for (let a = i * 4, b = d * 4; a < e * 4; a++, b++) dq[b] = sq[a];
+}
+// אותם חישובים בצעדים של CH מספרים (r8-smooth: רשת של 200 אלף קודקודים לא עוצרת פריים); אותה תוצאה בדיוק
+const CH = 90000;
+function* packNormalSteps(src, n) {
+  const out = new Int8Array(n * 3);
+  for (let a = 0; a < n * 3; a += CH) { const e = Math.min(n * 3, a + CH); for (let i = a; i < e; i++) { const v = src[i]; out[i] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * 127); } if (e < n * 3) yield; }
+  return new THREE.BufferAttribute(out, 3, true);
+}
+function* packColorSteps(src, n) {
+  for (let a = 0; a < n * 3; a += CH * 3) { const e = Math.min(n * 3, a + CH * 3); for (let i = a; i < e; i++) { const v = src[i]; if (!(v >= 0 && v <= 1)) return new THREE.BufferAttribute(src.slice(0, n * 3), 3); } if (e < n * 3) yield; }
+  const out = new Uint16Array(n * 3);
+  for (let a = 0; a < n * 3; a += CH) { const e = Math.min(n * 3, a + CH); for (let i = a; i < e; i++) out[i] = Math.round(src[i] * 65535); if (e < n * 3) yield; }
+  return new THREE.BufferAttribute(out, 3, true);
+}
+function* boundSteps(g) { // כמו computeBoundingBox ואז computeBoundingSphere של three
+  const P = g.attributes.position.array, n = P.length, b = new THREE.Box3(), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let a = 0; a < n; a += CH) { const e = Math.min(n, a + CH); for (let i = a; i < e; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } if (e < n) yield; }
+  b.min.fromArray(lo); b.max.fromArray(hi); g.boundingBox = b; const s = new THREE.Sphere(); b.getCenter(s.center); let r = 0; const { x, y, z } = s.center;
+  for (let a = 0; a < n; a += CH) { const e = Math.min(n, a + CH); for (let i = a; i < e; i += 3) { const d = (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2; if (d > r) r = d; } if (e < n) yield; }
+  s.radius = Math.sqrt(r); g.boundingSphere = s;
 }
 function packNormals(src, n) {
   const out = new Int8Array(n * 3);

@@ -40,6 +40,7 @@ export default function create() {
   let lastSeen = null; // {x,z,t,heading,speed}
   let search = null; // {x,z,r}
   let evade = 0, bust = 0;
+  let hush = 0; // צעדים עד שמוחקים הנחיה שנשארה מהמקום שבו נעצר
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
   let lastBustWarn = -99;
@@ -920,6 +921,8 @@ export default function create() {
       V().teleport(id, at);
     }
     A('player').teleport(r.x, r.z, r.heading);
+    // ההנחיה מהמקום שבו נעצר ("סגור — המשטרה מחפשת אותך" ליד דלת) לא באה איתו: הדלת כבר רחוקה, ולא תמחק אותה. כמה צעדים אחרי: באותו צעד היא עוד כותבת אותה שוב
+    hush = 4;
     if (disabledControl) { A('player').setControlEnabled(true); disabledControl = false; }
     A('ui').fade(false, 600);
     // הניידות שהיו במקום — כבר מאחור; מוחקים את אלה שהשחקן לא יראה שוב
@@ -1204,6 +1207,7 @@ export default function create() {
       if (scenario) { const a = performance.now(); scenario.update(dt, P); scMs = performance.now() - a; }
       if (!P) return;
       recentKmh = Math.max(Math.abs(P.kmh || 0), recentKmh - 60 * dt);
+      if (hush > 0 && --hush === 0) { A('ui').prompt(null); A('ui').promptLow(null); }
       if (release) {
         for (const u of units.values()) V().setControls(u.vid, { handbrake: 1 });
         if (t >= release.t) finishRelease();

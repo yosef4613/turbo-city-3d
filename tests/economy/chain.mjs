@@ -65,14 +65,18 @@ try {
     return { n, doors: doors.filter((d) => d.brand === 'cafe').length, cafe: cafe.length, mall: cafe.some((q) => q.mall), main: cafe[0].main && cafe[0].bid === H.b('cafe').building, ids: new Set(cafe.map((q) => q.bid)).size, ms: (performance.now() - t) / 500 };
   });
   ok('הסניפים: הדלתות של המותג בעיר ועוד החנות שבקניון, בלי כפילויות', r0.cafe === r0.doors + 1 && r0.mall && r0.main && r0.ids === r0.cafe && r0.cafe > 30, r0);
-  ok('עסקים של סניף אחד, דירות, משרדים וחברות: בלי רשת', ['lakek', 'lakec', 'hotel', 'farmshop', 'mall', 'fuel', 'apt_w12a', 'off_hq5', 'co_taxi'].every((id) => r0.n[id] === 1), r0.n);
+  ok('עסקים של סניף אחד, דירות, משרדים וחברות: בלי רשת (לקיוסק ולקפה של האגם יש סניף גם בצפון)', r0.n.lakek === 2 && r0.n.lakec === 2 && ['hotel', 'farmshop', 'mall', 'fuel', 'apt_w12a', 'off_hq5', 'co_taxi'].every((id) => r0.n[id] === 1), r0.n);
   ok('businesses() נשאר זול', r0.ms < 0.3, r0.ms.toFixed(3) + ' מ"ש');
 
   // --- סניף אחד, מתוך סניף שאינו הראשי, במסך הגדול ---
   const d = await ev(() => { const H = window.H; H.E.add(2000, 'test'); H.d = H.I().open().filter((q) => q.brand === 'cafe' && !q.biz)[3]; H.go(H.d.x + H.d.nx * 2, H.d.z + H.d.nz * 2); H.I().enter(H.d); return H.d.bid; });
   await until(() => { window.H.T.step(1); return window.H.I().inside(); });
   await ev(() => { window.H.I().openShop(); }); await shot('branch_shop');
+  // 3.3: הכרטיס "לקנות את העסק" (אין לו צילום) העלים את התמונות של כל המוצרים. ובקניית סניף: ציור לכל אפשרות, והכפתור "לקנות"
+  const seen = async () => { for (let i = 0; i < 80; i++) { const q = await ev(() => window.H.T.state().ui.shop); if (q && q.items.length && q.layout) return q; await page.waitForTimeout(150); } return null; };
+  const pic1 = await seen(); ok('בתפריט החנות: תמונה לכל מוצר, גם כשיש כרטיס "לקנות את העסק"', !!pic1 && pic1.items.length > 3 && pic1.items.some((q) => /לקנות את העסק/.test(q.name)) && pic1.items.every((q) => q.shot), pic1 && pic1.items.map((q) => [q.name, q.shot]));
   const s1 = await ev(() => { const H = window.H, m0 = H.I().menu(); H.I().choose(/לקנות את העסק/); return { first: m0.options, m: H.I().menu(), one: H.E.branchDeal('cafe', H.d.bid), all: H.E.branchDeal('cafe', 'all') }; });
+  const pic2 = await seen(); ok('בקניית סניף: ציור לכל אפשרות, והכפתור "לקנות"', !!pic2 && pic2.items.length >= 2 && pic2.items.every((q) => q.shot) && /לקנות/.test(pic2.buy) && !/להזמין/.test(pic2.buy), pic2 && [pic2.buy, pic2.items.map((q) => [q.name, q.shot])]);
   ok('בתפריט החנות יש שורה "לקנות את העסק"', s1.first.some((o) => /לקנות את העסק/.test(o)), s1.first);
   ok('בסניף: "הסניף הזה" ו"כל הרשת — N סניפים", עם המחירים', s1.m.options[0] === 'הסניף הזה · ₪660' && s1.m.options[1] === `כל הרשת — ${r0.cafe} סניפים · ₪${s1.all.price.toLocaleString('en-US')}`, s1.m);
   ok('המחיר של הרשת: סכום הסניפים פחות 10%', s1.all.price === Math.round(660 * r0.cafe * 0.9) && s1.all.reason === 'אין מספיק כסף' && s1.one.add === 11 && s1.one.back === 60, s1.all.price);

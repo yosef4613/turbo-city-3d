@@ -108,6 +108,7 @@ const damp = (a, b, lambda, dt) => a + (b - a) * (1 - Math.exp(-lambda * dt));
 const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export function interiorCamMode(ctx) {
+  if (ctx && ctx.engine && ctx.engine.phoneCam) return 'first'; // מצלמת הטלפון (ui/camera.js): רואים דרך המסך שביד
   const v = ctx && ctx.settings ? ctx.settings.get('interiorCam') : null;
   return v === 'first' ? 'first' : 'behind';
 }
@@ -215,7 +216,7 @@ export function createInteriorView(ctx, o) {
     if (o.steer) { const q = shoulderFree(st, Math.cos(yaw) * Math.sign(v.sh || 1), Math.sin(yaw) * Math.sign(v.sh || 1), py, C.shoulder * Math.abs(v.sh)) * Math.sign(v.sh || 1); px = st.x + Math.cos(yaw) * q; pz = st.z + Math.sin(yaw) * q; }
     else if (o.block(px, pz, py)) { px = st.x; pz = st.z; }
     v.pivot.set(px, py, pz);
-    const want = near ? 1.25 : C.dist + C.run * (st.run || 0);
+    const want = near ? 1.25 : C.dist + C.run * (st.run || 0) + (st.far || 0); // far, up — מקום שמסתכלים בו על משהו גדול (קיר מפה): רחוק יותר, והמבט גבוה יותר
     // הקרן מהציר אחורה (בזווית e): עד הקיר/הרהיט הגבוה הראשון, או עד התקרה/הרצפה
     const ray = (e) => {
       const ce = Math.cos(e), se = Math.sin(e);
@@ -248,7 +249,7 @@ export function createInteriorView(ctx, o) {
     v.pos.set(px + bx * v.dist, py + by * v.dist, pz + bz * v.dist);
     // מבט: מעט לפני השחקן ומתחת לראש — כל הגוף בפריים (הראש בשליש העליון, הרגליים מעל תחתית המסך)
     const ahead = 2.0;
-    v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6), st.z - Math.cos(yaw) * ahead);
+    v.look.set(st.x + Math.sin(yaw) * ahead, floorY + (near ? 1.52 : 0.95) - seatDrop * 0.6 - Math.min(0.9, (elev - C.elev) * 1.6) + (st.up || 0), st.z - Math.cos(yaw) * ahead);
     // לצד מסך הארון (side): המצלמה מסתובבת מעט, ויוסף עומד בצד המסך ולא מאחורי הלוח
     v.side = damp(v.side, v.mir > 0 ? v.mirSide : 0, 5, dt);
     if (Math.abs(v.side) > 0.002) { const c = Math.cos(v.side), s = Math.sin(v.side), x = v.look.x - v.pos.x, z = v.look.z - v.pos.z; v.look.x = v.pos.x + x * c - z * s; v.look.z = v.pos.z + x * s + z * c; }

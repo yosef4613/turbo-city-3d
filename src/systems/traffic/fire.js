@@ -105,7 +105,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     const a = T.spawnAt(from.lane, from.s, carOpts(type)); if (!a) return null;
     a.ignoreSig = true; a.p.vf = 1.35; a.p.T = 0.9; a.p.a = type === 'firetruck' ? 1.9 : 2; a.p.b = 2.8;
     setCourse(a, halt);
-    T.V().setSiren(a.vid, true);
+    T.V().setSiren(a.vid, true); T.V().setLocked(a.vid, true, type === 'firetruck' ? 'הכבאים צריכים אותה עכשיו' : 'השוטרים צריכים אותה עכשיו'); // הכבאית והניידת עובדות: לא לוקחים אותן באמצע הכיבוי
     return { vid: a.vid, halt, parked: false, t0: ev.t };
   }
   // wide — גם מרחוק (רק לכבאית שנייה ולטעינה). שריפה חדשה: אם אין מאיפה להגיע תוך כדקה, בוחרים בניין אחר
@@ -137,7 +137,7 @@ export function createFire({ ctx, root, rng, T, now }) {
   }
   function leave(c) {
     if (!c || !c.parked) return; c.parked = false; rezone();
-    call('vehicles', 'setSiren', c.vid, false);
+    call('vehicles', 'setSiren', c.vid, false); call('vehicles', 'setLocked', c.vid, false);
     const a = T.adopt(c.vid, c.lane, c.s); if (a) { a.goal = { x: spots.station.x, z: spots.station.z }; a.owner = 'traffic'; } c.gone = true;
   }
   function follow(c, dt) {
@@ -270,7 +270,7 @@ export function createFire({ ctx, root, rng, T, now }) {
     if (!ev) return;
     calm(true);
     place(false); mark(false); hold(false);
-    for (const c of [ev.truck, ev.police]) if (c && c.vid) { if (c.parked) leave(c); else if (!c.gone) { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); } } }
+    for (const c of [ev.truck, ev.police]) if (c && c.vid) { if (c.parked) leave(c); else if (!c.gone) { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); T.V().setLocked(c.vid, false); } } }
     zone.on = false; zone.vids = []; people.clear(); fx.hide(); fx.B.hide(); light.intensity = 0; hush(); ev = null;
   }
   function hush() { if (siren) { call('audio', 'stop', siren.h); siren = null; } }
@@ -344,7 +344,7 @@ export function createFire({ ctx, root, rng, T, now }) {
       // בדרך אחרת: הנתיב שבו היא עומדת, ומה שלפניה, יקרים עכשיו מאוד
       const s0 = r !== 'lost' && T.agent(c.vid); if (s0) { ev.avoid = ev.avoid || new Set(); ev.avoid.add(s0.lane.id); if (s0.lane.group !== ev.F.lane.group) { ev.D = spots.distances(ev.F.lane.group, ev.avoid); ev.halt.D = ev.haltP.D = ev.D; } }
       const from = findStart(ev.F, ev.D, true); if (!from) return;
-      if (r !== 'lost') { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); } }
+      if (r !== 'lost') { const a = T.agent(c.vid); if (a) { a.halt = null; a.route = null; a.owner = 'traffic'; a.ignoreSig = false; a.p.vf = 1; a.wantFor = -1; T.rebuild(a); T.V().setSiren(c.vid, false); T.V().setLocked(c.vid, false); } }
       ev.truck = null; stat.redo++; dispatch(from);
     }
   }

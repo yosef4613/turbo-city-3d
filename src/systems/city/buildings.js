@@ -92,7 +92,7 @@ const STYLE = {
 // בנייני ציון מטופלים ב-landmarks.js
 export const LANDMARK_STYLES = new Set(['garage', 'showroom', 'radio', 'civic', 'hospital', 'firehouse', 'mall', 'marina', 'terminal',
   'control_tower', 'stadium', 'lighthouse', 'gas', 'containers',
-  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
+  'skytower', 'skylobby', 'souk', 'twin', 'dome', 'wheel', 'synagogue', 'dealer', 'shul', 'aquarium']); // מגדל הרקיע, ביתן המבקרים, מבני השוק סביב האגם, התאומים, כיפת המוזיאון והגלגל — skytower/
 
 export function ringArea(p) {
   let a = 0;
@@ -243,7 +243,7 @@ let LOOKS = new Map();
 export function takeLooks() { const m = LOOKS; LOOKS = new Map(); return m; }
 const toHex = (c) => '#' + c.map((v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055))).toString(16).padStart(2, '0')).join('');
 const look = (id, wall, roof, kind, mass) => LOOKS.set(id, { wall: toHex(wall), roof: toHex(roof), kind, m: mass });
-
+const LOBBY = { tower: 'bank', glass: 'office', office: 'office', apartment: 'stairs', white: 'stairs' };
 export function buildBuildings(world, env) { return drain(buildBuildingsSteps(world, env)); }
 // (r4-load) כמחולל — yield אחרי כל בניין (shared/slice.js)
 export function* buildBuildingsSteps(world, env) {
@@ -252,7 +252,11 @@ export function* buildBuildingsSteps(world, env) {
     if (!b.poly || b.poly.length < 3) continue;
     if (LANDMARK_STYLES.has(b.style) && b.style !== 'containers') continue; // landmarks.js
     if (b.style === 'containers') continue;
-    try { out.push(buildOne(b, env)); } catch (e) { /* בניין פגום — מדלגים */ }
+    try {
+      const info = buildOne(b, env); out.push(info);
+      // הכניסות של מגדלים, משרדים ובנייני דירות: יש להן פנים (rooms/lobby.place.js)
+      const E = info && LOBBY[b.style] && entrancePose(info); if (E) (env.doorways || (env.doorways = [])).push({ bid: b.id, style: b.style, kind: LOBBY[b.style], shop: !!(b.use === 'mixed' || b.use === 'commercial' || b.use === 'hotel'), x: E.px, z: E.pz, y: info.y0, nx: E.nx, nz: E.nz, w: E.w, h: E.dh, deep: info.A && info.A.pilotis ? 1.5 : 0 });
+    } catch (e) { /* בניין פגום — מדלגים */ }
     yield;
   }
   return out;
@@ -1237,28 +1241,28 @@ function details(g, info, env) {
 // משרדים ומגדלים — כניסת זכוכית רחבה עם גגון גדול ותאורה מתחתיו. (מחסנים — בלי: חיסכון בקריאות ציור בנמל.)
 // נקודת חיבור למכונות אחרות (חנוכייה בחלון/בכניסה וכו'): env.entrances — {bid, x, y, z, nx, nz, ang, w, h, use, style}
 const DOORS = ['#7A5232', '#8C6238', '#3F6B52', '#3F5F8F', '#7D8286', '#8F3E32', '#9A6A3E', '#2F7391'];
-function entrance(g, info, env) {
-  const { b, ring, y0, seed, shop, streetWall } = info;
+/** איפה דלת הכניסה של הבניין ומה המידות שלה, או null. משמש גם את הפנים (rooms/lobby.place.js) */
+export function entrancePose(info) {
+  const { b, ring, shop, streetWall } = info;
   const A = info.A || {};
-  if (streetWall < 0) return;
+  if (streetWall < 0) return null;
   const tall = b.style === 'tower' || b.style === 'glass' || b.style === 'office';
-  const ind = b.style === 'warehouse' || b.style === 'shed' || b.style === 'hangar' || b.style === 'hall';
-  if (shop && !tall) return;                       // חזית חנויות — יש לה דלתות משלה (בשיידר)
   // מחסנים ואולמות: בלי (לא היו להם פרטים קרובים — כניסה הייתה מוסיפה רשת וקריאת ציור לאריח בנמל)
-  if (ind) return;
-  if (b.style === 'farm' || b.style === 'villa') return;
+  if (b.style === 'warehouse' || b.style === 'shed' || b.style === 'hangar' || b.style === 'hall' || b.style === 'farm' || b.style === 'villa') return null;
+  if (shop && !tall) return null;                       // חזית חנויות — הדלת שלה מתחת לשלט (inside/doorway.js)
   const n = ring.length;
   let a = ring[streetWall], c = ring[(streetWall + 1) % n];
   if (A.pilotis) { const inner = offsetRing(ring, -1.5); a = inner[streetWall]; c = inner[(streetWall + 1) % n]; }
   const L = edgeLen(a, c);
-  if (L < 3) return;
-  let ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L;
-  let nx = uz, nz = -ux;
-  const t = b.style === 'house' || b.style === 'fisher' ? 0.5 + (hash1(b.id * 47 + 1) - 0.5) * 0.5 : 0.5;
-  let px = a[0] + (c[0] - a[0]) * t, pz = a[1] + (c[1] - a[1]) * t;
-  if (info.stair) { px = info.stair.x; pz = info.stair.z; }
-  const w = tall ? Math.min(3.2, L * 0.3) : ind ? Math.min(4.6, L * 0.4) : b.style === 'house' || b.style === 'fisher' ? 1.0 : 1.5;
-  const dh = tall ? 3.2 : ind ? 4.2 : b.style === 'house' || b.style === 'fisher' ? 2.2 : 2.45;
+  if (L < 3) return null;
+  const small = b.style === 'house' || b.style === 'fisher', ux = (c[0] - a[0]) / L, uz = (c[1] - a[1]) / L, t = small ? 0.5 + (hash1(b.id * 47 + 1) - 0.5) * 0.5 : 0.5;
+  const px = info.stair ? info.stair.x : a[0] + (c[0] - a[0]) * t, pz = info.stair ? info.stair.z : a[1] + (c[1] - a[1]) * t;
+  return { px, pz, ux, uz, nx: uz, nz: -ux, L, tall, w: tall ? Math.min(3.2, L * 0.3) : small ? 1.0 : 1.5, dh: tall ? 3.2 : small ? 2.2 : 2.45 };
+}
+function entrance(g, info, env) {
+  const { b, y0, seed, shop } = info, A = info.A || {}, E = entrancePose(info);
+  if (!E) return;
+  const { px, pz, ux, uz, nx, nz, L, tall, w, dh } = E, ind = false;
   const off = 0.04, ang = Math.atan2(uz, ux);
   const P = (u, v) => [px + ux * u + nx * v, pz + uz * u + nz * v];
   const p1 = P(-w / 2, off), p2 = P(w / 2, off);

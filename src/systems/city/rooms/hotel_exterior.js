@@ -217,20 +217,21 @@ function createLobbyLife({ ctx }) {
   const open = (title, options) => { menu = { id: 'hotel-lobby:' + ++n, options }; call('ui', 'choice', menu.id, title, options.map((o, i) => ({ id: i, label: o.label, item: o.item })).concat([{ id: -1, label: 'לסגור' }]), { shop: 'auto' }); return true; };
   ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const m = menu; menu = null; const o = m.options[e.choice]; if (o) { const r = o.run(); if (typeof r === 'string') toast(r); } });
   const foot = () => call('player', 'mode') === 'foot' && call('player', 'position') && call('player', 'position').y < Y + 3;
+  const fromFloor = (y) => ({ x: HOTEL.I[0] + 34, y, z: Z + 8, lx: HOTEL.I[0] + 420, ly: y * 0.42, lz: Z + 40, fov: 60 }); // הנוף מהקומה אל העיר, לתפריט המעלית
   function lift() {
     const R = rooms(), go = (o) => () => { if (R) R.enter('hotel', { keep: true, force: true, sub: 'המעלית עולה…', ...o }); };
-    return open('המעלית — לאן?', [{ label: 'קומה 24 · החדרים', run: go({ room: 'lifts', at: [-1.4, -1.6], yaw: 0 }) }, { label: 'קומה 33 · מסעדת המפרש', run: go({ room: 'rlift', at: [-1.4, -1.6], yaw: 0, storey: 1 }) }, { label: 'גג התצפית · 134 מטר', run: () => { const D = decks(); if (D) D.open('hotel_roof'); } }]);
+    return open('המעלית — לאן?', [{ label: 'קומה 24 · החדרים', item: { art: { city: fromFloor(104) } }, run: go({ room: 'lifts', at: [-1.4, -1.6], yaw: 0 }) }, { label: 'קומה 33 · מסעדת המפרש', item: { art: { city: fromFloor(140) } }, run: go({ room: 'rlift', at: [-1.4, -1.6], yaw: 0, storey: 1 }) }, { label: 'גג התצפית · 134 מטר', item: { art: { city: fromFloor(168) } }, run: () => { const D = decks(); if (D) D.open('hotel_roof'); } }]);
   }
   function desk() {
     const R = rooms(), mem = R && R.mem ? R.mem('hotel') : null;
     return open('הקבלה — במה אפשר לעזור?', [
-      { label: mem && mem.booked ? 'יש לך חדר: 2407, קומה 24' : `חדר ללילה · ₪${NIGHT}`, run: () => {
+      { label: mem && mem.booked ? 'יש לך חדר: 2407, קומה 24' : `חדר ללילה · ₪${NIGHT}`, item: { art: { kind: 'bed' } }, run: () => {
         if (mem && mem.booked) return 'המפתח כבר אצלך. המעלית מאחורי הבריכה';
         if (call('economy', 'spend', NIGHT, 'hotel:night') === false) return `אין מספיק כסף — ₪${NIGHT}`;
         if (mem) mem.booked = 1; ctx.emit('hotel:booked', { price: NIGHT }); return 'חדר 2407, קומה 24, עם נוף לים. לילה טוב!'; } },
-      { label: 'איפה המסעדה?', run: () => 'קומה 33. כשרה למהדרין, והדג של היום באמת של היום' },
-      { label: 'אפשר לעלות לגג?', run: () => 'בטח, בחינם. המעלית, הכפתור העליון. להחזיק את הכובע' },
-      { label: 'לצלצל בפעמון', run: () => { bell++; call('audio', 'play', 'ding', { volume: 0.7 }); return bell < 3 ? 'דינג!' : bell < 6 ? 'שמענו, שמענו' : 'הפעמון ביקש הפסקה'; } },
+      { label: 'איפה המסעדה?', item: { verb: 'לשאול', art: { kind: 'fish' } }, run: () => 'קומה 33. כשרה למהדרין, והדג של היום באמת של היום' },
+      { label: 'אפשר לעלות לגג?', item: { verb: 'לשאול', art: { city: fromFloor(168) } }, run: () => 'בטח, בחינם. המעלית, הכפתור העליון. להחזיק את הכובע' },
+      { label: 'לצלצל בפעמון', item: { verb: 'לצלצל', art: { kind: 'bell' } }, run: () => { bell++; call('audio', 'play', 'ding', { volume: 0.7 }); return bell < 3 ? 'דינג!' : bell < 6 ? 'שמענו, שמענו' : 'הפעמון ביקש הפסקה'; } },
     ]);
   }
   function setup() {

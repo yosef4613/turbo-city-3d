@@ -26,12 +26,12 @@ export function buyMenu(H, b, bid) {
   const E = (what) => H.call('economy', 'branchDeal', b.id, what), one = E(bid), all = b.total > 1 ? E('all') : null, opts = [];
   const locked = (D) => (D.reason && !/כסף/.test(D.reason) ? { state: D.reason, verb: 'עוד לא נפתח' } : {}); // פרק מאוחר יותר
   const add = (what, D, name, facts, art, say) => opts.push({
-    item: { name, price: D.price, facts, ...locked(D), art: { kind: art, c: color(b) }, say }, label: `${name} · ${N(D.price)}`,
+    item: { name, price: D.price, ask: D.confirm ? false : undefined, /* יש מסך אישור משלו */ facts, ...locked(D), art: { kind: art, c: color(b) }, say }, label: `${name} · ${N(D.price)}`,
     run: () => {
       if (D.reason) { H.toast(D.reason, 'coin'); return; }
       if (!D.confirm) { pay(H, b, what, D); return; }
       H.open({ shop: true, title: D.n > 1 ? `לקנות ${D.n} סניפים של ${b.name}?` : `לקנות את ${b.name}?`, opts: [
-        { item: { name: 'כן, לקנות', price: D.price, facts: [...facts, `יישארו לך ${N((H.call('economy', 'money') || 0) - D.price)}`], art: { kind: art, c: color(b) } }, label: `כן, לקנות · ${N(D.price)}`, run: () => pay(H, b, what, D) },
+        { item: { name: 'כן, לקנות', price: D.price, ask: false, facts: [...facts, `יישארו לך ${N((H.call('economy', 'money') || 0) - D.price)}`], art: { kind: art, c: color(b) } }, label: `כן, לקנות · ${N(D.price)}`, run: () => pay(H, b, what, D) },
         { item: { art: { kind: 'back' } }, label: 'לא, לחזור', run: () => H.open(buyMenu(H, b, bid)) }] });
     } });
   const facts = (D) => [`עוד ${N(D.add)} לשעה`, `חוזר תוך ${D.back} דקות אמיתיות`];

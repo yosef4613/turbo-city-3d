@@ -362,7 +362,7 @@ function raceStage(k) {
 // ---------- על הצוק ----------
 // הרחבה שבין דלת המגדלור לדרך: יוסף והצוות ליד הדלת, הקהל בחצי עיגול סביבם
 export const CLIFF = { x: 209.5, z: 2050.6, h: Math.PI / 2 };
-const CAST = { gideon: [0.05, 1.3], alon: [1.75, 2.35], mayor: [-1.95, 2.1], shabtai: [-2.6, 0.55], shuki: [2.75, 0.9], yoni: [2.5, -0.6] };
+const CAST = { gideon: [0.05, 1.3], alon: [1.75, 2.35], mayor: [-1.95, 2.1], shabtai: [-2.35, 1.05], shuki: [2.75, 0.9], yoni: [2.5, -0.6] };
 function cliffSet(k) {
   const E = k.E, crowd = k.crowd(100), r = rand(311), C = E.api('city'), y0 = k.ground(CLIFF.x, CLIFF.z);
   for (let i = 0, t = 0; i < 62 && t < 400; t++) {
@@ -396,9 +396,9 @@ function cliffStage(k) {
   }
   function talk() {
     const y = k.ground(CLIFF.x, CLIFF.z), c = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
-    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 5.4, 60), 6.5);
+    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 3.9, 60) /* האנשים מעל הכתובית */, 6.5);
     k.dialogue(s.lines, {
-      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(2.5, 2.3, 1.62, -0.35, 0.45, 1.38, 44) }, holdCam: true,
+      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(-1.25, -0.75, 1.62, 0.1, 0.75, 1.56, 42) /* מאחורי הכתף של יוסף: רואים את הפנים של גדעון ואת לחיצת היד */ }, holdCam: true,
       onLine(id) {
         if (id !== 'm30.10') { d.stop(); crowd.cheer = 0.18; }
         if (id === 'm30.11') { k.pose('give'); k.after(3.2, () => k.pose(null)); } // לחיצת היד

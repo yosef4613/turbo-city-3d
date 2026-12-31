@@ -1,5 +1,5 @@
 // חוות טורבו — מעטפת בטעינה עצלה (כמו growth/lazy.js): הקוד נטען ב-init בקובץ נפרד. ה-api יציב מרגע היצירה.
-const API = { info: null, plots: [], plot: null, markets: [], near: null, sow: false, work: false, buySeed: false, useAtHome: 0, sell: 0, price: 0, value: 0, fullPrice: 0, setPref: null, tractor: null, openShop: false, grow: 0, draw: null, camHit: null, site: null, herd: null, herdTodo: [], riding: false, debugStage: null, debugSeeds: null };
+const API = { info: null, plots: [], plot: null, markets: [], near: null, sow: false, work: false, buySeed: false, useAtHome: 0, sell: 0, price: 0, value: 0, fullPrice: 0, setPref: null, tractor: null, openShop: false, grow: 0, draw: null, camHit: null, site: null, herd: null, herdTodo: [], photoList: [], photoShape: null, riding: false, debugStage: null, debugSeeds: null };
 export default function create() {
   let inst = null, pending = null;
   const api = {};

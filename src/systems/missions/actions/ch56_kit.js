@@ -148,7 +148,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, yl = null, wf = null, fxo = null;
+  let group = null, crowd = null, lockN = 0, cine = false, t = 0, clr = 0, dead = false, talk = null, locked = false, yl = null, wf = null, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -320,6 +320,7 @@ export function createKit(M, s, st, E) {
       t += dt;
       for (let i = 0; i < timers.length; i++) if (t >= timers[i].at) { const f = timers.splice(i--, 1)[0].f; f(); if (dead) return; }
       for (const f of ticks.slice()) { f(dt); if (dead) return; }
+      if (locked && t > clr) { clr = t + 0.2; clearPeds(); }
       if (talk && talk.who && N) shootTick();
     },
     event(type, e) {
@@ -386,6 +387,15 @@ export function createKit(M, s, st, E) {
     if (sh === 'wide' || !who || (i === 0 && c.o.wide)) { if (c.o.wide) P.cameraCut({ fov: 46, ...c.o.wide, duration: 3, then: 'hold' }); return; }
     closeUp(sh === 'yosef' ? 'yosef' : who, c);
   }
+  // גובה העיניים של הדמות כמו שהיא מצוירת (עצם הראש): ברחבת המוסך ועל מדרכה הציור גבוה מקרקע המשחק, והמסגרת חתכה את הכיפה
+  function eyeOf(who) {
+    const sc = k.group().parent, g = sc && sc.getObjectByName(who === 'yosef' ? 'yosef-root' : 'npc-' + who); let b = null;
+    if (g) g.traverse((o) => { if (!b && o.isBone && o.name === 'head') b = o; });
+    if (!b) return null;
+    b.updateWorldMatrix(true, false);
+    const y = b.matrixWorld.elements[13] + 0.09, h = headAt(who);
+    return h && Math.abs(y - h.y) < 0.7 ? y : null;
+  }
   // תקריב על הדובר, מעל הכתף של מי שהוא מדבר איתו; הצד — לפי הצילום הכללי (לא חוצים את הקו)
   function closeUp(who, c) {
     const a = headAt(who);
@@ -393,10 +403,13 @@ export function createKit(M, s, st, E) {
     const o = headAt(who === 'yosef' ? (c.last && c.last !== 'yosef' ? c.last : [...npcs.keys()][0]) : 'yosef') || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
     let dx = o.x - a.x, dz = o.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const w = c.o.wide, side = w && ((w.x - a.x) * -dz + (w.z - a.z) * dx) < 0 ? -1 : 1;
+    a.y = eyeOf(who) ?? a.y + 0.07;
     const D = 1.75, off = 0.62 * side;
     const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
     P.cameraCut({ ...c1, duration: 3, then: 'hold' });
   }
   function shootTick() { /* מקום להרחבה: תנועת מצלמה עדינה */ }
+  // עוברי אורח לא נכנסים לשיחה: לא בין המצלמה לדובר ולא אל תוך השולחן (הקהל של הבמה — k.crowd — לא מושפע)
+  function clearPeds() { const p = E.pos(); try { E.api('peds').keepClear(p.x, p.z, 7, 0.6); } catch { /* */ } }
   return k;
 }

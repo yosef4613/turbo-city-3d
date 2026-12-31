@@ -25,7 +25,8 @@ export const POI_STYLE = {
   sky_tower: { icon: 'skytower', tone: 'gold', big: true }, // מגדל הרקיע ואגם המזרקות (r3-skytower)
   market_shul: { icon: 'shul', tone: 'sand' }, old_shul: { icon: 'shul', tone: 'sand' }, new_shul: { icon: 'shul', tone: 'sand' }, yeshiva: { icon: 'shul', tone: 'gold' }, // בתי הכנסת בשכונות והישיבה (r8-shuls)
   great_synagogue: { icon: 'shul', tone: 'gold', big: true }, // בית הכנסת הגדול (r4-synagogue)
-  twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'target', tone: 'gold' }, sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
+  twin_towers: { icon: 'skytower', tone: 'steel' }, science_museum: { icon: 'civic', tone: 'blue' }, beach_wheel: { icon: 'ferris', tone: 'gold' }, funpark: { icon: 'ferris', tone: 'red', big: true }, // פארק הטיילת (r8-park)
+  sail_hotel: { icon: 'anchor', tone: 'teal' }, // בנייני הציון (r3-skytower)
   radio_station: { icon: 'mic', tone: 'orange' },
   city_square: { icon: 'civic', tone: 'sand' },
   city_hall: { icon: 'civic', tone: 'sand' },
@@ -56,6 +57,8 @@ export const POI_STYLE = {
   cablecar_top: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' }, // הרכבל מההר לעיר (r3-cablecar)
   fortress: { icon: 'fortress', tone: 'sand', big: true, short: 'מבצר' }, // r4-fortress
   turbo_farm: { icon: 'flower', tone: 'green', big: true, short: 'חווה' }, // r5-farm
+  north_lake: { icon: 'fish', tone: 'blue', big: true, short: 'אגם' }, north_village: { icon: 'home', tone: 'orange', big: true, short: 'כפר' }, north_lookout: { icon: 'eye', tone: 'green', big: true, short: 'מצפה' }, north_rally: { icon: 'flag', tone: 'red', big: true, short: 'ראלי' }, // r8-north
+  turbo_safari: { icon: 'paw', tone: 'orange', big: true, short: 'ספארי' }, // r8-safari
   fortress_top: { icon: 'fortress', tone: 'sand' },
   clock_tower: { icon: 'clocktower', tone: 'sand', big: true, short: 'שעון' }, // r4-fortress
   cablecar_bottom: { icon: 'cablecar', tone: 'teal', big: true, short: 'רכבל' },
@@ -121,6 +124,7 @@ export function buildMap(world) {
   const w = world.water || {};
   polyPath(M.sea, w.sea);
   polyPath(M.river, w.river);
+  polyPath(M.river, w.north); // אגם הצפון (r8-north)
   polyPath(M.island, w.island);
   if (Array.isArray(w.palm)) { M.palm = new Path2D(); for (const p of w.palm) ringPath(M.palm, p); } // אי הדקל (r4-island) — איחוד, nonzero
 
@@ -181,6 +185,7 @@ export function buildMap(world) {
       linePath(c.roads[cls], e.pts);
       if (e.bridge) linePath(c.bridges, e.pts);
     }
+    if ((e.north && e.cls === 'lane') || (world.north && e.name === 'דרך החורש' && e.cls === 'lane')) linePath(M.north || (M.north = new Path2D()), e.pts);
     // קטעים לחיפוש "הכביש הקרוב" (GPS)
     for (let s = 0; s < e.pts.length - 1; s++) {
       const a = e.pts[s], b = e.pts[s + 1];
@@ -377,6 +382,7 @@ export function* drawBaseSteps(g, M, cam, pal, opts = {}) {
     for (const c of vis) if (c.roads[cls]) { g.stroke(c.roads[cls]); if (++nr % CHUNK === 0) yield; }
     yield;
   }
+  if (s < 0.12 && M.north && opts.roads !== false) { g.strokeStyle = pal.r_lane || pal.r_street; g.lineWidth = 1.5 * px; g.stroke(M.north); } // הדרך לצפון — גם כשרואים את כל המפה (r8-north)
   // גשרים — קו בהיר באמצע
   g.strokeStyle = pal.bridge;
   g.lineWidth = Math.max(2 * px, 4);
