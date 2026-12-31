@@ -77,7 +77,7 @@ async function part2() {
 async function part3() {
   const g = await open(L); const ev = (fn, a) => g.page.evaluate(fn, a);
   const S = await ev(() => window.__TC3D.api('fishing').spots()); const n = (w) => S.filter((s) => s.water === w).length;
-  ok('עמדות: 4 בבריכה, ומזח הדיג, המרינה, האי והחוף', n('pond') === 4 && n('shore') === 11, `${n('pond')} + ${n('shore')}`);
+  ok('עמדות: 4 בבריכה, 3 באגם הצפון, ומזח הדיג, המרינה, האי והחוף', n('pond') === 7 && n('shore') === 11, `${n('pond')} + ${n('shore')}`);
   const P = S.find((s) => s.id === 'pond_w'); await g.at(P.x - 2.5, P.z, Math.PI / 2); await g.ready(); await g.step(1.2);
   let s = await g.snap(); ok('בבריכה: "לדוג כאן"', s.place === 'לדוג כאן'); await g.press('KeyF'); await g.step(1); s = await g.cast(0.9); ok('הטלה בבריכה — עד הטווח של החכה באגם', s.phase === 'wait' && s.state.dist > 1.5 && s.state.dist < 6, `${s.state.dist.toFixed(1)} מ׳`);
   await g.until('bite', 20); await g.press('KeyF'); await g.fight(); s = await g.until('show', 6); let f = await g.full();

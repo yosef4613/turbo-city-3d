@@ -173,7 +173,9 @@ export function withFunpark(lm, { world, env, ctx }) {
     R.eye(eye); if ((S.tele -= dt) <= 0) { S.tele = 0.25; call('player', 'teleport', clamp(eye.x, PARK.x0 - 40, PARK.x1), eye.z, Math.atan2(eye.fx, -eye.fz)); }
     if (R.use && inp.pressed('use')) { R.use(); S.yaw = S.pitch = 0; }
     if (R.looking && (S.lookT = (S.lookT || 0) - dt) <= 0) { S.lookT = 0.4; const y = Math.atan2(eye.fz, eye.fx) + S.yaw; S.saw = R.looking(eye.x, eye.z, Math.cos(y), Math.sin(y)); }
-    if (R.looking && S.t > 2.5) prompt({ keys: ['F'], text: S.skip ? 'לרדת עכשיו' : 'לדלג לסוף הסיבוב', sub: (S.saw ? `רואים: ${S.saw} · ` : '') + R.keys });
+    // ההנחיה הגדולה מסתירה את הנוף: כמה שניות, ושוב כשרואים משהו חדש. המקשים עצמם נשארים בשורה הקבועה (keys)
+    if (S.saw !== S.sawWas) { S.sawWas = S.saw; if (S.saw) S.tip = S.t; } if (S.t < 1) S.tip = 0; const tip = S.t < 9 || S.t - (S.tip || 0) < 4;
+    if (S.t > 2.5 && !tip) prompt(null); else if (R.looking && S.t > 2.5) prompt({ keys: ['F'], text: S.skip ? 'לרדת עכשיו' : 'לדלג לסוף הסיבוב', sub: (S.saw ? `רואים: ${S.saw} · ` : '') + R.keys });
     else if (S.t > 2.5) prompt({ keys: ['F'], text: 'לסיים ולרדת', sub: R.keys || 'עכבר או A / D — להסתכל · C — מבט מבחוץ' });
     if (R.done()) leave(); else if (S.t > 2.5 && inp.pressed('action') && !storyF()) { if (!S.skip && R.skip && R.skip()) S.skip = true; else leave('early'); } else if (S.t > 400) leave('timeout');
   }
@@ -216,7 +218,8 @@ export function withFunpark(lm, { world, env, ctx }) {
   }
 
   const A = {
-    riding: () => S.mode !== 'idle', abort: (why = 'abort') => { if (S.mode !== 'idle') leave(why); S.ticket = null; prompt(null); },
+    riding: () => S.mode !== 'idle',
+    /** השורה הקבועה בזמן נסיעה (ui/help) */ keys: () => (S.mode !== 'riding' ? [] : [['F', S.ride.looking && !S.skip ? 'לדלג לסוף הסיבוב' : 'לסיים ולרדת', true], ...(S.ride.drive ? [['W A S D', 'נהיגה']] : [['A D', 'להסתכל מסביב']]), ['C', S.out ? 'מבט מבפנים' : 'מבט מבחוץ'], ...(S.ride.use ? [['E', 'להחליף מקום']] : [])]), abort: (why = 'abort') => { if (S.mode !== 'idle') leave(why); S.ticket = null; prompt(null); },
     state: () => ({ mode: S.mode, ride: S.ride && S.ride.id, ticket: S.ticket && S.ticket.id, rides: S.rides, spent: S.spent, done: { ...save.rides }, own: { ...own }, free: save.free, peak: !!save.peak, till: manage.till(), game: S.game || null, last: S.last, open: open(), dist: S.dist, stat: B.stat, people: crowd.stats(), tris: { shadow: walls.userData.shadowTris, walls: walls.geometry.attributes.position.count / 3, deck: ground.geometry.attributes.position.count / 3, movers: M.tris() }, bones: M.count() }),
     rides: () => rides.map((R) => ({ id: R.id, name: R.name, price: R.price, at: R.at, out: R.out, ready: R.ready(), info: R.info ? R.info() : null })),
     ride: (id) => rides.find((R) => R.id === id) || null, buy: (id, extra) => buy(rides.find((R) => R.id === id), extra), look: (y, p) => { S.yaw = y; S.pitch = p || 0; }, outside: (on) => { S.out = !!on; },
