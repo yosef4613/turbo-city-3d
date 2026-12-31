@@ -59,7 +59,7 @@
     ]
    },
    "gust": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m43.24",
@@ -71,7 +71,7 @@
     ]
    },
    "lull": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m43.25",
@@ -83,29 +83,27 @@
     ]
    },
    "swing": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m43.26",
       "char": "yoni",
-      "text": "הקרון זז! אני בסדר! אני לא בסדר!",
-      "note": "בטלפון"
+      "text": "הקרון זז! אני בסדר! אני לא בסדר!"
      }
     ]
    },
    "half": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m43.27",
       "char": "elyakim",
-      "text": "אני רואה את הענף! יש עליו קן! …הוא ריק. בדקתי.",
-      "note": "בטלפון"
+      "text": "אני רואה את הענף! יש עליו קן! …הוא ריק. בדקתי."
      }
     ]
    },
    "free": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m43.28",
@@ -345,7 +343,7 @@
     ]
    },
    "helm": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m44.15",
@@ -491,7 +489,7 @@
     ]
    },
    "fast": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m45.09",
@@ -502,7 +500,7 @@
     ]
    },
    "noise": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m45.10",
@@ -843,7 +841,7 @@
     ]
    },
    "rope": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m47.10",
@@ -882,7 +880,7 @@
     ]
    },
    "swing": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m47.14",
@@ -901,7 +899,7 @@
     ]
    },
    "half": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m47.16",
@@ -1021,7 +1019,7 @@
   "name": "הרכב שאוכל",
   "talk": {
    "see": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.08",
@@ -1032,7 +1030,7 @@
     ]
    },
    "lost": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.09",
@@ -1044,7 +1042,7 @@
     ]
    },
    "jump": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.10",
@@ -1055,7 +1053,7 @@
     ]
    },
    "lake": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.11",
@@ -1067,7 +1065,7 @@
     ]
    },
    "scared": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.12",
@@ -1079,7 +1077,7 @@
     ]
    },
    "calm": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m48.13",
@@ -1220,7 +1218,7 @@
     ]
    },
    "short": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m49.11",
@@ -1231,7 +1229,7 @@
     ]
    },
    "over": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m49.12",
@@ -1242,7 +1240,7 @@
     ]
    },
    "spot": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m49.13",
@@ -1687,7 +1685,7 @@
     ]
    },
    "lift": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m52.09",
@@ -1698,7 +1696,7 @@
     ]
    },
    "tilt": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m52.10",
@@ -1739,7 +1737,7 @@
     ]
    },
    "place": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m52.14",
@@ -1750,7 +1748,7 @@
     ]
    },
    "crooked": {
-    "kind": "call",
+    "kind": "scene",
     "lines": [
      {
       "id": "m52.15",
