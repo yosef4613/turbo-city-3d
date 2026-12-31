@@ -91,6 +91,10 @@ await ev(() => {
   T.setTime(11);
   H.st(600);
 });
+// מסך הבחירה הגדול נטען בפעם הראשונה ברקע (קובצי המראה): מחכים לו פעם אחת, ומכאן הכפתורים קיימים מיד
+await ev(() => window.__TC3D.api('ui').choice('port:warm', 'חימום', ['אחת', 'שתיים', 'שלוש', 'ארבע']));
+await page.waitForFunction(() => document.querySelector('.choice [data-opt], .choice .opts button'), null, { timeout: 60000, polling: 100 });
+await ev(() => window.__TC3D.api('ui').closeChoice('port:warm'));
 {
   const j = await ev(() => window.__TC3D.api('missions').jobs().find((x) => x.id === 'port'));
   ok(j && j.available, 'העבודה "משמרת בנמל" ברשימה ופתוחה אחרי m16', JSON.stringify(j));
