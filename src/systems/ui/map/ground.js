@@ -3,6 +3,7 @@
 // בלי three ובלי DOM (חוץ מקנבס עזר למילוי מצולעים) — רץ ב-Worker (worker.js).
 import { palmDist, PALM } from '../../../shared/palm.js';
 import { heightAt, coastSigned, riverInfo } from '../../../shared/terrain.js';
+import { shoreDist } from './outskirts.js';
 
 const CG = 8, HG = 16; // רשת החוף, הנהר והמסכות: 8 מ' · רשת הגובה: 16 מ'
 
@@ -65,7 +66,7 @@ function hash32(px, py) {
 }
 
 /** ההכנה (פעם אחת): מחולל — yield בין שורות, כדי שה-Worker ימשיך לענות. מחזיר { fill, water } */
-export function* createGround(world, makeCanvas, region, area) {
+export function* createGround(world, makeCanvas, region, area, trees) {
   // השטח שהמפה מכסה: [x0, z0, x1, z1] — מגבולות העולם (mapdata.js · bounds) ועוד שוליים
   const [OX, OZ, EX, EZ] = region, NX = (EX - OX) / CG + 1, NZ = (EZ - OZ) / CG + 1, NHX = (EX - OX) / HG + 1, NHZ = (EZ - OZ) / HG + 1;
   const hasPalm = !!(world.water && world.water.palm);
@@ -73,7 +74,7 @@ export function* createGround(world, makeCanvas, region, area) {
   for (let j = 0; j < NZ; j++) {
     for (let i = 0; i < NX; i++) {
       const x = OX + i * CG, z = OZ + j * CG, k = j * NX + i;
-      let c = coastSigned(x, z);
+      let c = shoreDist(x, z, coastSigned(x, z));
       if (hasPalm && x > -300 && x < 960 && z > 640 && z < 1900) { let p = palmDist(x, z); if (p <= -59) p = Math.min(-59, PALM.R + PALM.RW - Math.hypot(x - PALM.C[0], z - PALM.C[1])); if (p > 0) c = p; else if (c <= 0) c = Math.max(c, p); } // המרחק מאי הדקל — רציף, גם מהמים וגם מהיבשה
       coast[k] = Math.max(-420, Math.min(200, c));
       river[k] = Math.max(-60, Math.min(80, riverInfo(x, z).edge));
@@ -138,7 +139,7 @@ export function* createGround(world, makeCanvas, region, area) {
   // צפיפות העצים: ביער אין שדות, והקרקע ירוקה וכהה יותר (כל יער שנוסף לעולם — לבד)
   const wood = blur(mask((g) => {
     g.fillStyle = '#000'; g.fillRect(OX, OZ, EX - OX, EZ - OZ); g.fillStyle = 'rgba(255,0,0,.5)';
-    for (const t of (world.props && world.props.trees) || []) g.fillRect(t[0] - 7, t[1] - 7, 14, 14);
+    for (const t of trees) g.fillRect(t[0] - 7, t[1] - 7, 14, 14);
   }), 0, 3);
   yield;
   const N1 = noiseTile(907, 4, 6), N2 = noiseTile(331, 6, 5);
