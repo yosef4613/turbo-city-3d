@@ -32,9 +32,11 @@ const PAGE = (steps) => {
     const head = (a) => (a.b ? a.b.y : a.y + (a.sit ? 1.15 : 1.6)), sub = document.querySelector('.tcui .sub.on, .subs .on'), sr = sub && sub.getBoundingClientRect(), W = innerWidth, H = innerHeight;
     out.sub = sr ? [sr.left / W, sr.top / H, sr.right / W, sr.bottom / H].map((v) => +v.toFixed(2)) : null;
     out.near = all.filter((a) => !a.ped && Math.hypot(a.x - C.x, a.z - C.z) < 25).map((a) => { const q = proj(a.x, head(a), a.z); return [a.id, +Math.hypot(a.x - C.x, head(a) - C.y, a.z - C.z).toFixed(1), q ? [+q.x.toFixed(2), +q.y.toFixed(2)] : null]; });
+    out.lift = me ? +((T.api('city').standLift && T.api('city').standLift(me.x, me.z)) || 0).toFixed(2) : 0;
     const inside = (q, m = 0) => q && q.x > m && q.x < 1 - m && q.y > m && q.y < 1 - m;
     const top = out.cine ? 0.1 : 0, face = (a) => a.b && (() => { const x = C.x - a.x, z = C.z - a.z, L = Math.hypot(x, z) * Math.hypot(a.b.fx, a.b.fz) || 1; return Math.round((Math.acos(Math.max(-1, Math.min(1, (x * a.b.fx + z * a.b.fz) / L))) * 180) / Math.PI); })();
     if (/^(rivi|client)$/.test(l.char) || l.kind === 'radio' || l.kind === 'call' || l.kind === 'msg') out.voice = true; // קול בלבד: אין את מי לראות
+    else if (!me && l.char === 'mordechai') out.voice = true; // משדר: אם הוא לא על הבמה, הקול מהרדיו
     else if (!me) out.bad.push('אין דמות כזאת בעולם');
     else {
       const hy = head(me), q = proj(me.x, hy, me.z), dx = me.x - C.x, dy = hy - C.y, dz = me.z - C.z, L = Math.hypot(dx, dy, dz) || 1; out.dist = +L.toFixed(1);
@@ -71,9 +73,9 @@ for (const id of ids) {
   await page.exposeFunction('__snap', (name) => page.screenshot({ path: path.join(SHOTS, name + '.png') }).then(() => true, () => false));
   await page.goto(srv.url + '?test&rstill&nosave'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 240000 });
   await page.evaluate(solver); await page.evaluate(PAGE, only.length ? only : STEPS[id] || []);
-  const r = await page.evaluate(async ([id, from]) => { if (from != null) window.__TC3D.api('missions').start(id, { force: true, from }); const r = await window.__solveMission(id, { noStart: from != null, maxTicks: 60 * 1500, patience: 120 }); return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, log: window.__stg.log }; }, [id, id === 'm05' ? 5 : null]); // m05: מהמסירה לאלון; הפותר לא מחכה לטעינת האולפן
+  const r = await page.evaluate(async ([id, from]) => { if (from != null) window.__TC3D.api('missions').start(id, { force: true, from }); const r = await window.__solveMission(id, { noStart: from != null, maxTicks: 60 * 1500, patience: 120 }); return { ok: r.ok, why: r.why, forced: r.forced, steps: r.steps, log: window.__stg.log }; }, [id, id === 'm05' ? 6 : null]); // m05: מהמסירה לאלון; הפותר לא מחכה לטעינת האולפן
   console.log(`— ${id}: ${r.log.length} צילומים`); ok(`${id}: המשימה נגמרה`, r.ok && !errs.length, [r.why, ...r.forced, ...errs.slice(0, 2)].filter(Boolean).join(' | ').slice(0, 400));
-  for (const o of r.log) { ok(`${o.step} ${o.id} ${o.char} (${o.at} שנ')`, !o.bad.length, `${o.bad.join(' · ') || (o.voice ? 'קול בלבד' : 'תקין')}${o.dist ? ' · ' + o.dist + " מ'" : ''}${o.cine ? '' : ' · בלי מצב סצנה'}`); if (o.bad.length) console.log('    ' + JSON.stringify({ cam: o.cam, fov: o.fov, sub: o.sub, near: o.near }).slice(0, 700)); }
+  for (const o of r.log) { ok(`${o.step} ${o.id} ${o.char} (${o.at} שנ')`, !o.bad.length, `${o.bad.join(' · ') || (o.voice ? 'קול בלבד' : 'תקין')}${o.dist ? ' · ' + o.dist + " מ'" : ''}${o.cine ? '' : ' · בלי מצב סצנה'}`); if (o.bad.length || process.argv.includes('--full')) console.log('    ' + JSON.stringify({ cam: o.cam, fov: o.fov, sub: o.sub, near: o.near }).slice(0, 700)); }
   await page.close();
 }
 await browser.close(); console.log(`${n - bad}/${n} עברו · צילומים: ${SHOTS}`); process.exit(bad ? 1 : 0);

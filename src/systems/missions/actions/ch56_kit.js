@@ -380,6 +380,9 @@ export function createKit(M, s, st, E) {
     const o = headAt(who === 'yosef' ? (c.last && c.last !== 'yosef' ? c.last : [...npcs.keys()][0]) : 'yosef') || { x: a.x + fx(a.h), z: a.z + fz(a.h), y: a.y };
     let dx = o.x - a.x, dz = o.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const w = c.o.wide, side = w && ((w.x - a.x) * -dz + (w.z - a.z) * dx) < 0 ? -1 : 1;
+    // הראש המצויר: על מדרכה הדמות מצוירת גבוה יותר מקרקע המשחק (city.standLift), והעיניים בגובה 1.69 — בלי זה המסגרת חתכה את הכיפה
+    const base = a.y - (who === 'yosef' ? 1.62 : 1.6); let up = 0.07; try { if (Math.abs(base - groundY(E, a.x, a.z)) < 0.05) up += E.api('city').standLift(a.x, a.z) || 0; } catch { /* */ }
+    a.y += up;
     const D = 1.75, off = 0.62 * side;
     const c1 = { x: a.x + dx * D - dz * off, y: a.y + 0.05, z: a.z + dz * D + dx * off, lx: a.x, ly: a.y - 0.1, lz: a.z, fov: 38 };
     P.cameraCut({ ...c1, duration: 3, then: 'hold' });
