@@ -212,14 +212,14 @@ export class SignBoard {
     this.tex.mipmapsAutoUpdate = true; // המיפמפים נבנים בכרטיס, אחרי התא
     try { r.copyTextureToTexture(src, this.tex, null, new THREE.Vector2(c.x, this.H - c.y - c.ph), 0, 0); } finally { this.tex.mipmapsAutoUpdate = auto; }
   }
-  // כמו patch, אבל רק מלבן R בתוך תא (ביחידות הציור) — שלט של חנות אחת באטלס השלטים. last — לבנות את המיפמפים (פעם אחת, אחרי כל המלבנים)
-  patchRect(i, R, fn, r, last = true) {
-    const c = this.cells[i], sx = c.pw / c.w, sy = c.ph / c.h, x0 = Math.ceil(c.x + R.x * sx), y0 = Math.ceil(c.y + R.y * sy), w = Math.floor(c.x + (R.x + R.w) * sx) - x0, h = Math.floor(c.y + (R.y + R.h) * sy) - y0;
-    const draw = (cv, ox, oy) => { const g = cv.getContext('2d'); g.save(); g.beginPath(); g.rect(x0 - ox, y0 - oy, w, h); g.clip(); g.clearRect(x0 - ox, y0 - oy, w, h); g.translate(c.x - ox, c.y - oy); g.scale(sx, sy); try { fn(g); } catch { /* שלט פגום */ } g.restore(); };
-    if (!this.tex || w < 1 || h < 1) return; if (this.canvas) { draw(this.canvas, 0, 0); if (!this.live(r)) { this.tex.needsUpdate = true; return; } } if (!r) return;
-    const cv = document.createElement('canvas'), gl = r.getContext(), auto = this.tex.mipmapsAutoUpdate, gen = this.tex.generateMipmaps; cv.width = w; cv.height = h; draw(cv, x0, y0);
-    r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); this.tex.mipmapsAutoUpdate = last; this.tex.generateMipmaps = last && gen;
-    const src = new THREE.Texture(cv); try { r.copyTextureToTexture(src, this.tex, null, new THREE.Vector2(x0, this.H - y0 - h), 0, 0); } finally { this.tex.mipmapsAutoUpdate = auto; this.tex.generateMipmaps = gen; src.dispose(); }
+  /** מלבן R בתוך תא (ביחידות הציור שלו) → פיקסלים בטקסטורה, מלמעלה */
+  texRect(i, R) { const c = this.cells[i], sx = c.pw / c.w, sy = c.ph / c.h; return { W, H: this.H, x: c.x + R[0] * sx, y: c.y + R[1] * sy, w: R[2] * sx, h: R[3] * sy }; }
+  /** פיקסלים מוכנים מה-Worker (brands/art.js) אל כל רמות ההקטנה של מלבן קטן — בלי קנבס ובלי בניית מיפמפים לכל הגיליון */
+  pasteLevels(levels, r) {
+    if (!this.live(r)) return false; const T = this.tex, auto = T.mipmapsAutoUpdate, gen = T.generateMipmaps, gl = r.getContext(), at = new THREE.Vector2();
+    r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); T.mipmapsAutoUpdate = false; T.generateMipmaps = false;
+    try { for (const l of levels) r.copyTextureToTexture(new THREE.DataTexture(l.data, l.w, l.h), T, null, at.set(l.x, Math.max(1, this.H >> l.k) - l.y - l.h), 0, l.k); } finally { T.mipmapsAutoUpdate = auto; T.generateMipmaps = gen; }
+    return true;
   }
   // הקנבס של הגיליון לא נחוץ אחרי שהוא בכרטיס (עשרות מ"ב בזיכרון הרגיל): משתחרר אחרי ההעלאה הבאה. redraw ממשיך לעבוד, תא תא
   release(renderer = null) {

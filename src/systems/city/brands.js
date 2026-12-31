@@ -55,6 +55,9 @@ export async function loadFiles(names) {
 export const hasArtFile = (id) => !!FILES[`art_${id}.js`];
 /** הלוגו העשיר של מותג (אם יש): true כשאפשר לצייר אותו */
 export const loadArt = (id) => (hasArtFile(id) ? loadFiles([`art_${id}.js`]).then(() => PARTS.has(id + '/logo')) : Promise.resolve(false));
+export const artPart = (id) => PARTS.get(id + '/logo') || null;
+/** המקום של הלוגו העשיר באטלס השלטים: בשלט ובמדבקה של החלון (אותו ציור כמו drawShopSign ו-drawDecal) */
+export function artRects(id, atlas) { const a = atlas.cells.get(id), d = atlas.cells.get(id + '#d'), P = PARTS.get(id + '/logo'); return P ? [...(a ? [signLogoBox(P, a.x, a.y, a.w, a.h)] : []), ...(d ? [decalBox(d.x, d.y, d.w, d.h)] : [])] : []; }
 export const brandMeta = (id) => brandInfo(id);
 export const hasPart = (id, part) => PARTS.has(id + '/' + part);
 export const hasExtra = (id) => !!EXTRA[id];
@@ -224,8 +227,9 @@ export function drawShopSign(g, id, x, y, w, h) {
   } else if (hasFull(id)) { // הלוגו המלא של הטרמינל, ברוחב 5:4
     const lw = lh * 1.25; g.save(); roundRect(g, x + w - 14 - lw, y + 8, lw, lh, 5); g.clip(); drawFull(g, id, x + w - 14 - lw, y + 8, lw, lh); g.restore(); textRight = x + w - 26 - lw;
   } else if (EXTRA[id]) {
-    drawExtraLogo(g, id, x + w - 14 - lh, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
-    textRight = x + w - 26 - lh;
+    const lw = hasArtFile(id) ? Math.min(150, lh * 1.5) : lh; // לוגו עשיר בדרך (brands/art.js): הרוחב שלו כבר שמור, והשם לא יזוז
+    drawExtraLogo(g, id, x + w - 14 - lw + (lw - lh) / 2, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
+    textRight = x + w - 26 - lw;
   }
   const name = m ? m.name : id;
   g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';
