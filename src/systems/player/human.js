@@ -132,7 +132,10 @@ export function* buildHumanSteps(lookIn = {}, { lods = [0, 1], geos = null, face
   };
 }
 
-const emptyGeo = () => { const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); geometry.setIndex([]); return { geometry, pivots: {}, headTop: 1.8, parts: [] }; };
+// גוף ריק עד שה-Worker עונה — עם אותן תכונות כמו הגוף האמיתי (npc/mesh.js): three בוחר תוכנית גם לפי normal ו-color, ובלעדיהן הודרה
+// תוכנית אחרת, שהתחלפה בפריים שבו הגוף הגיע (עצירה בתחילת שיחה, no_compiles ‏npc)
+const EMPTY_ATTRS = [['position', Float32Array, 3, false], ['normal', Int8Array, 4, true], ['color', Uint16Array, 4, true], ['uv', Float32Array, 2, false], ['aK', Uint8Array, 4, false], ['skinIndex', Uint8Array, 4, false], ['skinWeight', Uint16Array, 4, true]];
+const emptyGeo = () => { const geometry = new THREE.BufferGeometry(); for (const [n, A, size, norm] of EMPTY_ATTRS) geometry.setAttribute(n, new THREE.BufferAttribute(new A(0), size, norm)); geometry.setIndex([]); return { geometry, pivots: {}, headTop: 1.8, parts: [] }; };
 
 // רק הרשתות (קוד טהור, רץ גם ב-Worker)
 export function buildHumanGeometry(look = {}, lods = [0, 1]) {
