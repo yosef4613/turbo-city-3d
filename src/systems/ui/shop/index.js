@@ -67,7 +67,7 @@ export function createShopScreen(el, U) {
   // ---------- המסך המלא ----------
   function showFull(question, same) {
     const w = lib.whereIs(api, info.id, info.o); th = lib.themeOf(w, question); const n = L.length;
-    const subj = L.map((q) => lib.subjectOf(q, api, th.key)), all = n > 0 && subj.filter(Boolean).length >= n - (n > 5 ? 1 : 0); L.forEach((q, i) => { q.subj = all || subj[i] && subj[i].type !== 'model' ? subj[i] : null; }); const pic = L.some((q) => q.subj);
+    const subj = L.map((q) => lib.subjectOf(q, api, th.key)), base = L.filter((q) => !q.lead).length, all = n > 0 && L.filter((q, i) => subj[i] && !q.lead).length >= base - (n > 5 ? 1 : 0); L.forEach((q, i) => { q.subj = all || subj[i] && !/^(model|flat)$/.test(subj[i].type) ? subj[i] : null; }); const pic = L.some((q) => q.subj);
     if (!pic && th.layout !== 'board' && th.layout !== 'tower') th = { ...th, from: th.layout, layout: 'talk' }; rows = !pic || th.layout === 'board'; const sz = SIZE[th.layout] || [320, 240];
     groups((q) => {
       const own = q.state != null; q.pic = q.subj ? h('canvas', { class: 'pic', width: sz[0], height: sz[1] }) : null; if (q.pic) q.pic._q = q; const nm = q.name.replace(/^(.+?) · (רמה \d)$/, '$1 · $2');
@@ -110,7 +110,7 @@ export function createShopScreen(el, U) {
   const flat = (q, c) => { const a = lib.art(q.name, q.art && q.art.kind ? q.art : null), g = c.getContext('2d'), k = Math.min(c.width / a.width, c.height / a.height); g.fillStyle = '#dfe7eb'; g.fillRect(0, 0, c.width, c.height); g.drawImage(a, (c.width - a.width * k) / 2, (c.height - a.height * k) / 2, a.width * k, a.height * k); };
   // התמונה הגדולה: מוצר או יוסף — מסתובבים לאט; חדר — צילום; בלי תמונה — המקום עצמו
   function hero(q) {
-    if (side || !E.hero || !lib) return; const s = q && q.subj, k = s ? q.key : 'here'; if (k === heroK) return; heroK = k; clearTimeout(heroT); const box = E.heroBox, c = E.hero, me = gen;
+    if (side || !E.hero || !lib) return; const s = q && q.subj && q.subj.type !== 'flat' ? q.subj : null, k = s ? q.key : 'here'; /* flat — ציור קטן: הגדולה היא המקום עצמו */ if (k === heroK) return; heroK = k; clearTimeout(heroT); const box = E.heroBox, c = E.hero, me = gen;
     if (lib.studio && (!s || !/model|wear/.test(s.type))) lib.studio.turn(null); { const P = hero.car; if (P && (!s || s.type !== 'car')) { P.turn(null); hero.car = null; } }
     box.dataset.k = s ? s.type : 'here'; if (!s) { heroHere(); return; }
     const small = pics.get(q.key), g = c.getContext('2d'); if (small && small.classList.contains('ready')) { const z = Math.max(c.width / small.width, c.height / small.height); g.imageSmoothingQuality = 'high'; g.drawImage(small, (c.width - small.width * z) / 2, (c.height - small.height * z) / 2, small.width * z, small.height * z); box.classList.add('on'); } else box.classList.remove('on');
@@ -142,7 +142,7 @@ export function createShopScreen(el, U) {
   function cost() {
     const q = cur; if (!q || !E.buy) return; const m = U.money(), short = q.price != null && !q.gain && q.state == null && m < q.price;
     E.price.replaceChildren(...(q.price != null && q.state == null ? [num(fmtMoney(q.price))] : [])); E.price.className = 'cost' + (q.gain ? ' gain' : short ? ' short' : ''); E.left.textContent = q.price != null && q.state == null && !short ? (q.gain ? `יהיו לך ${fmtMoney(m + q.price)}` : `יישאר לך ${fmtMoney(m - q.price)}`) : '';
-    const text = q.no ? 'עוד אי אפשר' : q.verb || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? (q.name.length < 26 ? q.name.replace(/\s*\(\d+\)$/, '') : 'לאשר') : (th && q.price == null ? (/^(menu|market|catalog|clinic|bench)$/.test(th.layout) ? 'לבחור' : VERBS[th.layout]) : th && VERBS[th.layout] !== 'לבחור' && VERBS[th.layout]) || (q.price != null ? 'לקנות' : 'לבחור'));
+    const text = q.no ? 'עוד אי אפשר' : q.verb || (q.facts && q.price != null && q.state == null && !short ? 'לקנות' : '') || (side && q.price == null ? q.state || 'לבחור' : q.state != null ? 'כבר יש לך' : short ? `חסרים לך ${fmtMoney(q.price - m)}` : isAct(q) ? (q.name.length < 26 ? q.name.replace(/\s*\(\d+\)$/, '') : 'לאשר') : (th && q.price == null ? (/^(menu|market|catalog|clinic|bench)$/.test(th.layout) ? 'לבחור' : VERBS[th.layout]) : th && VERBS[th.layout] !== 'לבחור' && VERBS[th.layout]) || (q.price != null ? 'לקנות' : 'לבחור'));
     E.buy.className = 'sh-buy tc-interactive' + (short || q.no || (q.state != null && !q.verb) || /נעול/.test(q.verb || '') ? ' off' : ''); E.buy.replaceChildren(h('span', { class: 'keycap', text: 'F' }), text);
   }
   function money() { const m = U.money(); if (m === cash || !E.cash) return; cash = m; E.cash.replaceChildren('יש לך ', num(fmtMoney(m))); for (const q of L) q.el.classList.toggle('dear', q.price != null && !q.gain && q.state == null && q.price > m); cost(); }
