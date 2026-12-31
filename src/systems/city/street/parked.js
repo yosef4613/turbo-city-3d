@@ -12,6 +12,7 @@ import { DRIVE } from '../../../shared/villa_cars.js';
 import { CARS } from './parked_data.js';
 import { LINEUPS } from '../../../shared/dealer.js';
 import { HI, carPart, showPart } from './parked_kinds.js';
+import { BIG, FLEET, createYard } from './yard_cars.js';
 import { PARK_PLATES, parkPlate } from '../../vehicles/plates.js';
 
 export const CLS_CAR = 7;
@@ -34,7 +35,7 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
   // (r8-bikes) שלוש רמות: עד 13 מ' (רכבי היוקרה 24) — הדגם האמיתי ברמה 1, עם הלוחית והכיתובים; עד 36 — הבינוני; משם — הצללית
   const kindFor = (t) => {
     const mid = kindOf('parked:' + t, () => carPart(t, true, P)), hi = HI.has(t);
-    if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : 36, hi);
+    if (set.lod[mid] == null) set.setLod(mid, kindOf('parked-far:' + t, () => carPart(t, false, P)), hi ? 24 : BIG.has(t) ? 90 : 36, hi);
     if (hi) return mid;
     const top = kindOf('parked-hi:' + t, () => carPart(t, 'hi', P));
     if (set.lod[top] == null) set.setLod(top, mid, 13, true);
@@ -135,6 +136,8 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     if (p.bay) st.street++; else st.lot++;
   });
   st.slots = slots.length;
+  for (const t of FLEET) kindFor(t); // הצי של טורבו — הסוגים חייבים להירשם לפני finish; הרכבים עצמם מגיעים עם שלבי המוסך
+  set.spare = 1500;
   // רכבי התצוגה שמאחורי חלונות הראווה (landmarks.js: vitrine) — תפאורה בלבד: לא נפגעים ולא נכנסים אליהם
   // day — תצוגה שמתחלפת כל יום (סוכנות הרכב): רק של היום מוצגת. lot — עומד בחוץ למכירה: הדגם של הרחוב, באור היום ועם צל
   const daily = [];
@@ -149,7 +152,8 @@ export function buildParked({ world, net, env, set, kindOf, P, signalHeads = [] 
     const it = set.add(k, basis(s.x, s.y, s.z, Math.sin(s.h), 0, -Math.cos(s.h), 0), null, CLS_CAR, false);
     if (s.day != null) daily.push([s.day, it]);
   }
-  return { slots, st, ...runtime(slots, set, env, daily) };
+  const run = runtime(slots, set, env, daily);
+  return { slots, st, ...run, yard: createYard({ set, env, kindFor, basis, park: run.park }) };
 }
 
 // בסיס מקומי: קדימה (−z מקומי) בכיוון fx,fz עם שיפוע dy, ימינה (+x) עם הטיה rl
@@ -169,6 +173,13 @@ function runtime(slots, set, env, daily = []) {
   const G = 48, grid = new Map(), live = [];
   slots.forEach((s) => { const k = Math.floor(s.x / G) * 4096 + Math.floor(s.z / G), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); });
   let cur = 0, tick = 0, inited = false, hourNow = 12;
+  // (r9-realcars) מקומות שנוספים ויורדים באמצע המשחק (yard_cars.js)
+  const cell = (s) => Math.floor(s.x / G) * 4096 + Math.floor(s.z / G);
+  const park = {
+    add(s) { slots.push(s); const k = cell(s), l = grid.get(k); if (l) l.push(s); else grid.set(k, [s]); if (left) for (const e of left.list()) if (e.from && e.from[0] === 'car' && Math.abs(e.from[1] - s.x) < 0.5 && Math.abs(e.from[2] - s.z) < 0.5) { s.tv = e.vid; s.gone = true; show(s, false); } },
+    remove(s, V) { const l = grid.get(cell(s)), i = l ? l.indexOf(s) : -1, j = slots.indexOf(s); if (i >= 0) l.splice(i, 1); if (j >= 0) slots.splice(j, 1); if (s.vid) { if (V) V.despawn(s.vid); drop(s); } },
+    hold(s, on) { if (on) { if (s.vid || s.tv || !s.on) return false; s.held = true; show(s, false); } else if (s.held) { s.held = false; show(s, true); } return true; },
+  };
   const show = (s, on) => { if (s.on !== on) { s.on = on; set.setOff(s.item, !on); } };
   // המרחק ממלבן הרכב
   const rectD = (s, x, z) => { const dx = x - s.x, dz = z - s.z, S = Math.sin(s.h), Co = Math.cos(s.h); return Math.hypot(Math.max(0, Math.abs(dx * S - dz * Co) - s.L), Math.max(0, Math.abs(dx * Co + dz * S) - s.W)); };
@@ -269,7 +280,7 @@ function runtime(slots, set, env, daily = []) {
   const setDay = (day) => { const n = ((Math.floor(day) || 0) % LINEUPS + LINEUPS) % LINEUPS; if (n === shown) return; shown = n; for (const [d, it] of daily) set.setOff(it, d !== n); };
   setDay(1);
   return {
-    step,
+    step, park,
     setLeft(l) { left = l; },
     /** המקום ב-(x, z), ל-left.js: free — חוזר לשגרה, hold(vid) — ריק כל עוד vid קיים */
     spot(x, z) { let s = null; around(x, z, 2, (q) => { if (Math.abs(q.x - x) < 0.5 && Math.abs(q.z - z) < 0.5) s = q; }); return s && { free() { s.tv = null; s.gone = false; if (!s.vid && !s.held) show(s, s.r < fillAt(s.d, hourNow)); }, hold(vid) { s.tv = vid; s.gone = true; if (!s.vid) show(s, false); } }; },

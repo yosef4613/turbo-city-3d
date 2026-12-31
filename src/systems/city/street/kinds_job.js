@@ -5,21 +5,20 @@
 import { Geo } from '../geo.js';
 import { partOf } from '../pull.js';
 import { KINDS, WHITE_UV, partsOf } from './furniture_kinds.js';
-import { CAR_SIZE } from '../../../shared/villa_cars.js';
 import { CAR_TYPES, HI, PLF, SHOW, SHOW_DEALER, bikePart, carPart, showPart } from './parked_kinds.js';
 
 // בונה גאומטריה מקומית → מערך שטוח לשליפה (pull.js)
 export const buildPart = (fn, uvFn) => { const g = new Geo(); fn(g); const geo = g.build(); const a = partOf(geo, uvFn, WHITE_UV); geo.dispose(); return a; };
 
-// רכבי אי הדקל לא עומדים בחצר של המוסך — בלי עותק שני שלהם בזיכרון
-const NO_YARD = new Set(Object.keys(CAR_SIZE).filter((t) => !['ev', 'sport', 'luxury'].includes(t)));
+// (r9-realcars) הרכבים בחצר הם פריטים של התפאורה (street/yard_cars.js). עותק גולמי צריך רק למכוניות שעל המובילית (growth/yard.js transporter)
+const YARD = new Set(['suv', 'sedan', 'hatch', 'crossover']);
 
 // בחצר אין אטלס: הלוחית — צהובה חלקה
 const yellow = (g, n) => { const c = g.c.slice(0, n * 3); for (let i = 0; i < n; i++) if (g.f[i * 2] === PLF) { c[i * 3] = 0.887; c[i * 3 + 1] = 0.539; c[i * 3 + 2] = 0.015; } return c; };
 
 export function buildKinds() {
   const out = { yard: {} }, P = buildPart;
-  for (const t of CAR_TYPES) { out['parked:' + t] = carPart(t, true, (fn, uvFn) => buildPart((g) => { fn(g); const n = g.count; if (!NO_YARD.has(t)) out.yard[t] = { count: n, p: g.p.slice(0, n * 3), n: g.n.slice(0, n * 3), c: yellow(g, n), q: g.q.slice(0, n * 4) }; }, uvFn)); if (!HI.has(t)) out['parked-hi:' + t] = carPart(t, 'hi', P); out['parked-far:' + t] = carPart(t, false, P); }
+  for (const t of CAR_TYPES) { out['parked:' + t] = carPart(t, true, (fn, uvFn) => buildPart((g) => { fn(g); const n = g.count; if (YARD.has(t)) out.yard[t] = { count: n, p: g.p.slice(0, n * 3), n: g.n.slice(0, n * 3), c: yellow(g, n), q: g.q.slice(0, n * 4) }; }, uvFn)); if (!HI.has(t)) out['parked-hi:' + t] = carPart(t, 'hi', P); out['parked-far:' + t] = carPart(t, false, P); }
   for (const [t, hex] of [...SHOW, ...SHOW_DEALER]) { out['show:' + t + hex] = showPart(t, hex, true, P); out['show-far:' + t + hex] = showPart(t, hex, false, P); }
   out['st:bikeHi'] = bikePart(0, P); out['st:bikeMid'] = bikePart(1, P);
   for (const k of Object.keys(KINDS)) out['st:' + k] = partsOf(KINDS[k], P);

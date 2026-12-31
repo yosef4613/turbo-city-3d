@@ -8,7 +8,7 @@ import * as art from './art.js';
 const P0 = [K.PLAIN, 0, 3, 0], GL = [K.GLOW, 0, 3, 0], LAMP = [K.LAMP, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0];
 export const Y = { gold: '#F7B500', navy: '#22364a', white: '#f3f5f6', steel: '#8f989f', dark: '#23282d', sky: '#62C8F4' };
 
-// ---------- רכב רגיל קל (כ-250 משולשים, אותה צללית של הרכבים בעיר; כולל צל מגע) ----------
+// ---------- המכוניות שעל המובילית: נוספות לרשת של האתר ----------
 export function parkedCar(G, type, color, x, y, z, yaw) {
   let s = CARS.get(type);
   if (!s) { carPart(type, true, (fn) => { s = new Geo(1200); fn(s); return s; }); CARS.set(type, s); }
@@ -18,11 +18,9 @@ export function parkedCar(G, type, color, x, y, z, yaw) {
     G.v(x + px * c + pz * sn, y + s.p[a + 1], z - px * sn + pz * c, nx * c + nz * sn, s.n[a + 1], -nx * sn + nz * c, s.c[a] * (paint ? k[0] : 1), s.c[a + 1] * (paint ? k[1] : 1), s.c[a + 2] * (paint ? k[2] : 1), 0, 0, s.q[i * 4], 0, 3, 0);
   }
 }
-// רכב אזרחי חונה במסגרת; solid — חוסם
+// רכב של לקוח, חונה במסגרת: הדגם האמיתי, ואפשר לנהוג בו (city/street/yard_cars.js)
 export function guest(k, fr, u, v, heading, type, color, y) {
-  const [x, z] = fr.p(u, v), al = Math.abs(Math.cos(heading - fr.h)) > 0.5, hw = al ? 0.95 : 2.4, hl = al ? 2.4 : 0.95;
-  parkedCar(k.geo, type, color, x, y != null ? y : k.hy(fr, u, v) + 0.07, z, -heading);
-  k.solid(fr, 'guest' + k.statics.length, u - hw, v - hl, u + hw, v + hl, 1.5);
+  k.car(fr, u, v, heading, type, color, { y, drive: true });
 }
 
 // ---------- צמחייה ----------
@@ -120,7 +118,7 @@ export function wash(k, fr, u, v, L = 9) {
 }
 // מובילית: משאית הצי (עם הלוגו) מושכת נגרר דו־קומתי עם מכוניות. החזית אל ‎+u; u — קדמת המשאית
 export function transporter(k, fr, uf, v, heading) {
-  k.park('compound', fr, uf - 4, v, heading, 'truck');
+  k.park('compound', fr, uf - 4, v, heading, 'truck', undefined, false);
   const a = uf - 9.4, L = 12.6, b = a - L, m = (a + b) / 2, y = k.hy(fr, m, v) + 0.08;
   k.beam(fr, uf - 8, v, y + 0.75, a + 0.2, v, y + 0.75, 0.16, Y.dark);
   k.box(fr, m, v, y + 0.72, L, 2.35, 0.16, Y.dark); k.box(fr, m - 0.6, v, y + 2.62, L - 1.2, 2.35, 0.12, Y.dark);

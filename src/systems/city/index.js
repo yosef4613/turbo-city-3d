@@ -665,6 +665,8 @@ export default function create() {
     /** השלטים "בבעלות טורבו": אילו נכסים בבעלות (economy). מחזיר כמה שלטים רואים, או null כשאין עיר */
     ownerSigns: (ids, more, p) => (props && props.ownerSigns ? props.ownerSigns(ids, more, p) : null),
     parkedSlots: () => (props && props.parked ? props.parked.slots : []),
+    // (r9-realcars) הרכבים שבחצרות של מוסך טורבו (growth/world3d.js): הרשימה המלאה → ידית לכל רכב, או null כשהעיר עוד לא מוכנה (street/yard_cars.js)
+    yardCars: (id, list) => (props && props.parked && props.parked.yard && !fb ? props.parked.yard(id, list, ctx.api('vehicles')) : null),
     parkedHold: (s, on) => (props && props.parked && props.parked.hold ? props.parked.hold(s, on) : false),
     // (r8-life) ריהוט הרחוב כמו שהוצב: [{ kind, x, z, y, ang, id }], ו"האם הוא עוד עומד" (לא נשבר)
     streetFurniture: () => (props && props.furniture ? props.furniture.placed : []),
