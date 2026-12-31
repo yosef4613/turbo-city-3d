@@ -8,7 +8,7 @@ import { AIR } from '../../shared/air_plan.js';
 import './ui.css';
 import { createPointer } from './pointer.js';
 import { h, readTokens, clamp, fmtMoney } from './dom.js';
-import { buildMap, POI_STYLE, COLOR_PAL, COLOR_NIGHT } from './mapdata.js';
+import { buildMap, drawBase, POI_STYLE, COLOR_PAL, COLOR_NIGHT } from './mapdata.js';
 import { createTiles } from './map/tiles.js';
 import { dayLabel } from '../../shared/shabbat.js';
 import { createGps } from './gps.js';
@@ -892,6 +892,8 @@ export default function create() {
       return phone.open(app);
     },
     closePhone() { return phone ? phone.close() : false; },
+    /** בסיס המפה על קנבס אחר (מסך המחשב בבית: home/mine/office.js). cam: {x, z, s, rot, cx, cy, w, h} */
+    paintMap(g, cam, dpr = 1) { if (!U.map) return false; drawBase(g, U.map, cam, U.pal, { dpr, roadScale: 0.9, tiles: U.tiles }); return true; },
     openMap() { return fullmap ? openMap(false) : false; },
     news: () => U && U.news, // "חדשות טורבו" (news.js): rows(), best(), save(), load()
     closeMap() { return fullmap ? closeMap() : false; },

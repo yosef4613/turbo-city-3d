@@ -889,6 +889,8 @@ export default function create() {
     },
     // wash(vid) → bool: הלכלוך של הדרך יורד מהצבע (המכות נשארות), וחוזר לאט בנסיעה · dirt(vid) — 0 נקי, 1 רגיל, עד 1.35 (r9-depots)
     wash(id) { const v = list.get(id); if (!v || v.ph.boat) return false; v.mud = 0; v.washed = true; return true; },
+    // soil(vid, 0–1) — כמה לכלוך עכשיו (רחיצה בהדרגה: home/mine/yardcars.js)
+    soil(id, k) { const v = list.get(id); if (!v || v.ph.boat || !Number.isFinite(k)) return false; v.mud = Math.max(0, Math.min(1.35, k)); return true; },
     dirt: (id) => { const v = list.get(id); return v ? (v.mud < 0 ? 1 : v.mud) : null; },
     // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
     saveState(id) {

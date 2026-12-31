@@ -106,12 +106,12 @@ export default function create() {
       HOME_UNIFORMS.uWindowGlow.value = 0.08 + 0.92 * nf;
       const pk8 = house8 ? house8.peeking() : null, in8 = !!(house8 && (house8.isInside() || (pk8 && pk8.kind === 'int')));
       HOME_UNIFORMS.uInterior.value = in8 ? 0.95 + 0.45 * nf : 0;
-      if (in8) { insideFrame(nf, real || 1 / 60); lightYosef(call('render', 'scene'), nf); }
+      if (in8) { insideFrame(nf, real || 1 / 60); if (house8) house8.mine.days.dim(INSIDE().u); lightYosef(call('render', 'scene'), nf); }
       if (house8 && !N.inside()) house8.frame(real);
       N.frame(nf, real);
     },
     save() { return { inside: false, house8: house8 ? house8.save() : null }; },
-    load(s) { if (s && s.house8 && house8) house8.load(s.house8); else if (house8) house8.life.load(null); },
+    load(s) { if (s && s.house8 && house8) house8.load(s.house8); else if (house8) { house8.life.load(null); house8.mine.load(null); } },
     snapshot() {
       const st = N ? N.walker() : null, s = N ? N.stats() : null;
       return {
@@ -162,6 +162,8 @@ export default function create() {
       buyLevel: (kind) => (house8 ? house8.buy(kind) : false),
       holdDoor: (why) => { if (house8 && house8.holdDoor) house8.holdDoor(why); }, // הדלת סגורה בחצי השנייה הקרובה (קוראים בכל צעד)
       grant: (kind, level) => (house8 ? house8.grant(kind, level) : false), // בלי תשלום, רק כלפי מעלה (הסיפור)
+      myStuff: () => (house8 ? house8.mine.stuff() : []), // בטלפון, ב"הדברים שלי"
+      mine: () => (house8 ? house8.mine : null), frames: () => (house8 ? house8.frames() : null), frameNames: () => (house8 ? house8.frameNames() : []), cupPlaces: () => (house8 ? house8.cupPlaces() : null), // התמונות והגביעים (goals/walls.js, shelf.js)
       fishWall: () => (house8 ? house8.fishWall() : null), // קיר שיאי הדיג (fishing/life/trophy.js)
       peek: (kind, n) => (house8 ? house8.peek(kind, n) : false),
       endPeek: () => (house8 ? house8.endPeek() : false),

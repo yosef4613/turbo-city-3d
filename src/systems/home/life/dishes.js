@@ -26,6 +26,8 @@ export function puff(r, a, rgb = [1.25, 1.12, 1.08], seg = 12) {
   const m = new THREE.Mesh(g, INSIDE().glass); alive++; m.renderOrder = 3; m.castShadow = m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; m.name = 'home-life-puff';
   return m;
 }
+/** רשת שקופה מוכנה (סימון על הרצפה, מים): position + color rgba, בחומר הזכוכית של הפנים */
+export function over(g, name = 'home-over') { const m = new THREE.Mesh(g, INSIDE().glass); alive++; m.renderOrder = 4; m.castShadow = m.receiveShadow = false; m.userData.shadow = false; m.userData.tcShadowSet = true; m.name = name; return m; }
 let alive = 0; // כמה רשתות קיימות עכשיו (בדיקת דליפות: אחרי יציאה — 0)
 export const aliveNow = () => alive;
 export const drop = (o) => { if (!o) return; if (o.parent) o.parent.remove(o); o.traverse((q) => { if (q.geometry && !q.userData.gone) { q.userData.gone = true; q.geometry.dispose(); alive--; } }); };

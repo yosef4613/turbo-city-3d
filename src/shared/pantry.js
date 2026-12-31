@@ -76,6 +76,8 @@ export function createPantry({ now = () => 0, farm = null } = {}) {
     },
     /** מנה מוכנה למקרר / ממנו */
     store(id, good = 0) { if (!recipe(id)) return false; if (dishes.length >= 8) dishes.shift(); dishes.push({ id, good: good ? 1 : 0 }); emit(); return true; },
+    /** מצרך אחד יוצא (לתת לשכן): קודם מהבית, ואז מהחווה */
+    spend(k) { if (count(k) <= 0) return false; if (ing[k] > 0) { if (!--ing[k]) delete ing[k]; } else if (farm) farm.use(k); emit(); return true; },
     unstore(id) { const i = dishes.findIndex((d) => d.id === id); if (i < 0) return null; const d = dishes.splice(i, 1)[0]; emit(); return d; },
     takeReady(name) { if (!(ready[name] > 0)) return false; if (!--ready[name]) delete ready[name]; emit(); return true; },
     /** לקחו מוצר מוכן ולא אכלו */

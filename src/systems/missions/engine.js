@@ -2238,7 +2238,7 @@ export function createEngine(ctx, story, acts) {
     // יומן רב־החובל (journal_hint.js): המצב לטלפון, ורמז בקנייה לדף הבא
     journal: () => side.journal(),
     photosDone: () => side.photosDone(),
-    tally: () => side.tally(),
+    tally: () => side.tally(), racesWon: () => side.racesWon(),
     journalHint: () => side.journalHint(),
     journalMap: () => side.journalMap(),
     startJob(id) {

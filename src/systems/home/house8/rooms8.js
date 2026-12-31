@@ -38,7 +38,7 @@ export function spans(s, y0, y1, pad = 0) {
   const out = []; let c = s.lo;
   for (const h of s.holes.filter((q) => q.lo < y1 && q.hi > y0).sort((p, q) => p.a - q.a)) { if (h.a - pad > c + 0.02) out.push([c, h.a - pad]); c = Math.max(c, h.b + pad); }
   if (s.hi > c + 0.02) out.push([c, s.hi]);
-  return out.map(([a, b]) => [a, b]);
+  return out.map(([a, b]) => [a, Math.min(b, s.hi)]).filter(([a, b]) => b - a > 0.02); // פתח שמעבר לקצה הקיר (מדרגות) לא מאריך אותו לחדר השכן
 }
 // פני הקיר בין הגבהים y0..y1 (מהרצפה), עם החורים. off — הבלטה מהקיר
 export function cover(X, s, y0, y1, c, k, off = 0) {

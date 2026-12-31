@@ -12,6 +12,9 @@ import { sidesOf, spans, cover, trim, onWall } from './rooms8.js';
 import * as Pr from '../props.js';
 import { planKeep, clock as keepClock, bread as keepBread } from './keep8.js';
 import { WALL_T } from './layout.js';
+import { applyMine, planOf } from '../mine/layout.js'; // מה שהשחקן קנה והזיז
+import { drawPiece } from '../mine/pieces.js';
+import { piece } from '../../../shared/furnish.js';
 
 const TILE_ROOMS = new Set(['wet', 'kitchen', 'storage', 'entry']);
 const SB = { bottom: true }, SN = { nz: true }, FR = { nz: true, px: true, nx: true, bottom: true }, VT = { nz: true, top: true, bottom: true };
@@ -19,7 +22,8 @@ const TABLE = /^table/;
 const rect = (r) => r.t === 'balcony' || r.t === 'terrace';
 
 // site — בניין מ-layout, hb — גובה הרצפה (מקומי), t — רמת הפנים, own — כלי הבית שיוסף קנה (מזהים, keep8.js), fishWall — להשאיר קיר לשיאי הדיג
-export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = null) {
+// mine — מה שהשחקן עשה (home/mine): { wins: [{ t — דרגה, p — הדמות, on }] } לארונות הגביעים
+export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = null, mine = null) {
   const fh = site.fh, nf = site.nf;
   const toL = (x, y) => [site.x0 + x, site.z0 + y];
   const floors = [], actions = [], seats = [], open = [], meshes = []; // רשת לכל קומה — מציירים רק את הקומה שבה נמצאים (ומה שרואים מבעד למדרגות)
@@ -33,9 +37,11 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = n
   const Bk = createBake({ x0: site.x0 - 0.5, z0: site.z0 - 0.5, x1: site.x1 + 0.5, z1: site.z1 + 1.8, floors: bakeFloors(floorsY(hb, fh, nf)), cell: 0.15 });
   // פריטים שחוסמים מהלך מדרגות (בבית של 3 קומות) — לא נבנים
   const blocked = (it, f) => flights.some((q) => (q.f === f || q.f === f - 1) && it.x0 < q.x1 && it.x1 > q.x0 && it.y0 < q.y1 + 0.6 && it.y1 > q.y0 - 0.6) && it.k !== 'rug' && it.k !== 'mat';
-  const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f, deco)), KP = planKeep(gens, own, blocked);
+  const gens = Array.from({ length: nf }, (_, f) => gen(site, t, f, deco));
+  const lostMine = applyMine(gens, mine && mine.at, (mine && mine.own) || [], (f) => flights.filter((q) => q.f === f || q.f === f - 1)), KP = planKeep(gens, own, blocked);
+  const cups = [], frames = [], CAB = planCups(gens, blocked, (mine && mine.wins) || []); let shelfAt = null; // איפה כל גביע עומד, המסגרות שעל הקירות, והמדף שעל הקיר (בבית בלי ארון גביעים)
   // הבית החי (home/life): איפה חותכים, ואיפה הכיריים, המקרר, השולחנות והסלון — כדי לצייר עליהם את מה שקורה
-  const spots = [], prep = pickPrep(gens, blocked); if (prep) KP.on.set(prep, { ...(KP.on.get(prep) || {}), prep: true });
+  const plan = planOf(gens, blocked), spots = [], prep = pickPrep(gens, blocked); if (prep) KP.on.set(prep, { ...(KP.on.get(prep) || {}), prep: true });
   for (let f = 0; f < nf; f++) {
     const B = createInside(90000, true), g = gens[f], P = g.P;
     const y0 = hb + f * fh, yc = y0 + fh - 0.16, ih = yc - y0; // רצפה, תקרה
@@ -45,7 +51,7 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = n
     const roomFloors = [], segs = [], boxes = [], lamps = [];
     const cam = []; // מה שחוסם את המצלמה (cam8.js): {x, z, hw, hd, bot, top}
     const camBox = (x, z, hw, hd, bot, top) => cam.push({ x, z, hw, hd, bot: y0 + bot, top: y0 + top });
-    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0, camBox, spots, needPrep: !prep };
+    const X = { site, g, f, toL, y0, ih, B, KP, fishWall: fishWall && f === 0, camBox, spots, needPrep: !prep, frames, needShelf: !CAB.size && !shelfAt, wells: [up, hole].filter(Boolean), plan: plan[f] };
     const inR = (q, r) => q && q.x0 >= r.x0 - 0.01 && q.x1 <= r.x1 + 0.01 && q.y0 >= r.y0 - 0.01 && q.y1 <= r.y1 + 0.01;
     const holePoly = (q) => { const [a, b] = toL(q.x0, q.y0), [c, d] = toL(q.x1, q.y1); return [[a, b], [a, d], [c, d], [c, b]]; };
     const kidsRoom = (r) => r === g.kidsRoom;
@@ -111,11 +117,13 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = n
     for (const it of g.items) {
       if (it.k === 'stairs' || it.k === 'chand') continue;
       if (blocked(it, f)) { it.gone = true; continue; }
+      if (it.top) { const [x, z] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2), R = g.rooms[it.room], [ax, az] = toL(R.x0, R.y0), [bx, bz] = toL(R.x1, R.y1); B.at(x, yc, z, 0); const L = drawPiece(B, piece(it.p)); B.pop(); camBox(x, z, 0.42, 0.42, ih - it.h - 0.05, 99); if (L) Bk.lamp(x, z, { w: 0.9, d: 0.9, h: ih + L[1], I: 0.8, r: 6.2, f, room: [ax, az, bx, bz] }); continue; } // נברשת שקנית
       const r = g.rooms[it.room], [cx, cz] = toL((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2), hw = (it.x1 - it.x0) / 2, hd = (it.y1 - it.y0) / 2;
       // מדף שעומד על גבול פתוח (בלי קיר מאחוריו) — נמוך ופתוח משני הצדדים
       const back = { N: 'S', S: 'N', E: 'W', W: 'E' }[it.face], sd = r.sides && r.sides.find((q) => q.id === back), u = sd ? (back === 'N' || back === 'S' ? (it.x0 + it.x1) / 2 : (it.y0 + it.y1) / 2) : 0;
       const low = it.k === 'shelf' && sd && sd.holes.some((q) => q.open && u > q.a && u < q.b);
-      placeItem(B, it, P, y0 + 0.012, toL, t, { lamps, kids: kidsRoom(r), low, closet: r.t === 'closet', keep: KP.on.get(it) });
+      placeItem(B, it, P, y0 + 0.012, toL, t, { lamps, kids: kidsRoom(r), low, closet: r.t === 'closet', keep: KP.on.get(it), cups: CAB.get(it) || null });
+      if (CAB.has(it)) { const n = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[it.face], a = CAB.get(it), dp = (n[0] ? hw : hd) + 0.012; for (const q of a.at) cups.push({ i: q.i, c: a.n, f, x: cx + n[1] * q.x, y: y0 + 0.012 + q.y, z: cz - n[0] * q.x, nx: n[0], nz: n[1], front: dp, k: q.k }); }
       if (KP.on.has(it) && !KP.on.get(it).top) for (const kind of Object.keys(KP.on.get(it))) if (kind !== 'prep') KP.spots.push({ kind, k: it.k, f, x: cx, z: cz, y: y0 + (TABLE.test(it.k) ? 0.75 : it.h), face: it.face });
       if (LIFE.test(it.k)) { const sd2 = it.face === 'E' || it.face === 'W'; spots.push({ k: it.k, f, x: cx, z: cz, y: y0 + 0.012, h: it.h, w: sd2 ? hd * 2 : hw * 2, d: sd2 ? hw * 2 : hd * 2, ry: { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 }[it.face || 'S'], room: r.t, prep: it === prep, keep: { ...(KP.on.get(it) || {}) } }); }
       const flatK = it.k === 'rug' || it.k === 'mat' || it.k === 'panel' || it.k === 'swatch' || it.k === 'mirror', chair = it.k === 'chair' || it.k === 'dchair';
@@ -126,7 +134,10 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = n
       if (it.act && it.ap && it.k !== 'stairs') { const [px, pz] = toL(it.ap[0], it.ap[1]); actions.push({ f, k: it.k, act: it.act, x: px, z: pz, y: y0, cx, cz, face: it.face, chair: !!it.chair, label: label(it, f) }); }
     }
     for (const r of g.rooms) if (r.t === 'kitchen') kitchen(X, r, t, P, { boxes, Bk, lamps });
+    for (const r of g.rooms) if (!rect(r)) for (const q of freeSpans(X, r, 1.1, 2.1, true)) { const p = q.s.pt(q.a), e = q.s.pt(q.b); plan[f].walls = (plan[f].walls || []).concat({ room: r.i, a: { N: 'S', S: 'N', E: 'W', W: 'E' }[q.s.id], x0: p[0] - site.x0, y0: p[1] - site.z0, x1: e[0] - site.x0, y1: e[1] - site.z0 }); } // קירות פנויים לתמונה ולמראה
+    hungOnWalls(X, g, lostMine);
     if (X.fishWall) X.fishRoom = pickFishRoom(X);
+    if (X.needShelf) shelfAt = X.shelf = pickShelf(X) || pickShelf(X, 0.72) || pickShelf(X, 1, true);
     for (const r of KP.clock ? g.rooms.slice().sort((a, b) => clockAt(a) - clockAt(b)) : g.rooms) if (!rect(r)) decorate(X, r, t, P, kidsRoom(r), lamps);
     for (const L of lamps) Bk.lamp(L[0], L[2], { w: 0.18, d: 0.18, h: 1.3, I: L[3], r: L[4], f, shape: false });
     // השטח הפנוי באמצע הסלון (לעמידת אורחים)
@@ -142,8 +153,25 @@ export function buildInterior8(site, hb, t, own = [], fishWall = false, deco = n
   const [ix, iz] = toL(site.doorX, site.D - 0.75);
   const fl = flights.map((q) => { const [ax, az] = toL(q.x0, q.y0), [bx, bz] = toL(q.x1, q.y1); return { f: q.f, x0: ax, z0: az, x1: bx, z1: bz, up: q.up, y0: hb + q.f * fh, rise: fh }; });
   const fish = site.fishSpot || null; delete site.fishSpot;
-  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, keep: KP.spots, spots, t, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb, fish };
+  return { meshes, bake: bakeData(Bk), ceil: fh - 0.16, tris, floors, flights: fl, keep: KP.spots, spots, t, actions, seats, open, entry: { x: ix, z: iz, y: hb, yaw: 0 }, fh, nf, hb, fish, cups, frames: sortFrames(frames), shelf: shelfAt && { f: shelfAt.f, room: shelfAt.room, x: shelfAt.x, z: shelfAt.z, nx: shelfAt.nx, nz: shelfAt.nz, w: shelfAt.w, high: shelfAt.high }, plan, lost: lostMine, site: { x0: site.x0, z0: site.z0, W: site.W, D: site.D } };
 }
+// ארונות הגביעים: הרשימה של השחקן מתחלקת בין הארונות. צפוף — הגביעים קטנים; מעט — גדולים. אין מקום לכולם — קודם מה שהרווחת
+export function planCups(gens, gone, wins) {
+  const out = new Map(), L = []; gens.forEach((g, f) => { for (const it of g.items) if (it.k === 'trophy' && !gone(it, f) && !(it.act && it.ap)) it.k = 'vitrine'; /* אי אפשר לגשת אליו: ויטרינה של דגמים */ else if (it.k === 'trophy' && !gone(it, f)) L.push({ it, t: g.rooms[it.room].t, f }); });
+  if (!L.length) return out; L.sort((a, b) => (b.t === 'trophy') - (a.t === 'trophy') || a.f - b.f);
+  const R = 4, wide = (it) => (it.face === 'E' || it.face === 'W' ? it.y1 - it.y0 : it.x1 - it.x0), cap = (it) => R * Math.max(2, Math.floor((wide(it) - 0.12) / 0.17));
+  const room = L.reduce((a, q) => a + cap(q.it), 0), all = wins.map((_, i) => i).sort((a, b) => wins[b].on - wins[a].on || wins[b].t - wins[a].t).slice(0, room), per = L.map(() => []);
+  for (let i = 0, n = 0, dry = 0; i < all.length && dry < L.length; n = (n + 1) % L.length) { if (per[n].length < cap(L[n].it)) { per[n].push(all[i++]); dry = 0; } else dry++; } // מה שהרווחת מתחלק בין כל הארונות, ובכל ארון הוא בגובה העיניים
+  L.forEach(({ it }, n) => {
+    const mine = per[n], k = mine.length, ROW = [2, 1, 3, 0];
+    const w = wide(it), cols = Math.max(3, Math.ceil(k / R)), step = Math.min(0.34, (w - 0.24) / Math.max(1, cols - 1)), s = Math.max(1.05, Math.min(1.75, step / 0.15)), rowH = (it.h - 0.08) / R, mid = Array.from({ length: cols }, (_, c) => c).sort((a, b) => Math.abs(a - (cols - 1) / 2) - Math.abs(b - (cols - 1) / 2)); // מהאמצע החוצה
+    out.set(it, { n, s, wins, at: mine.map((i, j) => { const r = ROW[Math.floor(j / cols)], q = mid[j % cols]; return { i, k: s, x: -((cols - 1) * step) / 2 + (cols - 1 - q) * step, y: 0.08 + r * rowH }; }) });
+  });
+  return out;
+}
+const FR_ROOM = { living: 0, entry: 1, hall: 2, dining: 3, lounge: 4, office: 5, library: 6, trophy: 7, master: 8, game: 9, hobby: 10, gym: 11 };
+// סדר המסגרות: קודם איפה שרואים אותן הכי הרבה. התמונות של השחקן נתלות לפי הסדר הזה, וכך הן עוברות איתו בכל גודל בית
+const sortFrames = (L) => L.sort((a, b) => (a.u ? 1 : 0) - (b.u ? 1 : 0) || a.f - b.f || FR_ROOM[a.room] - FR_ROOM[b.room] || b.w - a.w || a.x - b.x || a.z - b.z);
 const LIFE = /^(stove|counter|sink|island|fridge|pantry|table\d+|coffee|sofa3?|arm|cabinet|rug|mat|night|fire|desk)$/;
 // המשטח שחותכים עליו: הארון הרחב הקרוב לכיריים
 function pickPrep(gens, gone) {
@@ -299,13 +327,23 @@ const at3 = (p, y) => [p[0], y, p[1]];
 // שעון הקיר של יוסף: קודם בסלון, ואם אין שם קיר פנוי — בחדר הבא
 const clockAt = (r) => { const i = ['living', 'dining', 'entry', 'hall', 'lounge', 'kitchen', 'master'].indexOf(r.t); return i < 0 ? 9 : i; };
 // קטעי קיר פנויים בגובה העיניים: בלי פתחים ובלי רהיטים גבוהים
-function freeSpans(X, r) {
+function freeSpans(X, r, lo = 1.15, hi = 2.05, bare = false) {
   const { g } = X;
-  const tall = (it) => it.h > 1.15 && it.k !== 'chand' && it.k !== 'rug' && !it.gone;
+  const tall = (it) => it.h > lo && it.k !== 'chand' && it.k !== 'rug' && !it.gone && !(bare && /^(lamp|plant|guitar)$/.test(it.k)); // מנורה או עציץ לפני תמונה — מותר
   const free = [];
-  for (const s of r.sides) for (const [a, b] of spans({ ...s, holes: [...s.holes.map((h) => ({ ...h, a: h.a - (h.o ? 0.34 : 0.12), b: h.b + (h.o ? 0.34 : 0.12) })), ...g.items.filter((it) => it.room === r.i && tall(it) && s.near(it, 0.6)).map((it) => ({ a: s.u0(it) - 0.06, b: s.u1(it) + 0.06, lo: 0, hi: 9 })), ...(g.stairs && s.near(g.stairs, 0.6) ? [{ a: s.id === 'N' || s.id === 'S' ? g.stairs.x0 : g.stairs.y0, b: s.id === 'N' || s.id === 'S' ? g.stairs.x1 : g.stairs.y1, lo: 0, hi: 9 }] : [])] }, 1.15, 2.05, 0.45)) free.push({ s, a, b });
+  for (const s of r.sides) for (const [a, b] of spans({ ...s, holes: [...(bare ? [] : (g.hung || []).filter((it) => it.room === r.i && it.side === s.id)).map((it) => ({ a: it.at - it.wide / 2 - 0.12, b: it.at + it.wide / 2 + 0.12, lo: 0, hi: 9 })), ...s.holes.map((h) => ({ ...h, a: h.a - (h.o ? 0.34 : 0.12), b: h.b + (h.o ? 0.34 : 0.12) })), ...g.items.filter((it) => it.room === r.i && tall(it) && s.near(it, 0.6)).map((it) => ({ a: s.u0(it) - 0.06, b: s.u1(it) + 0.06, lo: 0, hi: 9 })), ...(g.stairs && s.near(g.stairs, 0.6) ? [{ a: s.id === 'N' || s.id === 'S' ? g.stairs.x0 : g.stairs.y0, b: s.id === 'N' || s.id === 'S' ? g.stairs.x1 : g.stairs.y1, lo: 0, hi: 9 }] : [])] }, lo, hi, 0.45)) free.push({ s, a, b });
   free.sort((p, q) => q.b - q.a - (p.b - p.a));
   return free;
+}
+
+// מה שהשחקן תלה: מסגרות ומראות. חלון או ארון גבוה שעומדים שם עכשיו — הפריט חוזר למחסן
+function hungOnWalls(X, g, lost) {
+  for (const it of (g.hung || []).slice()) {
+    const p = piece(it.p), r = g.rooms[it.room], id = { S: 'N', N: 'S', W: 'E', E: 'W' }[it.face], s = r.sides && r.sides.find((q) => q.id === id), cx = (it.x0 + it.x1) / 2, cy = (it.y0 + it.y1) / 2, u = s ? (s.v ? cy : cx) : 0;
+    if (!s || !freeSpans(X, r, 1.1, 2.1, true).some((q) => q.s === s && u - p.w / 2 > q.a - 0.03 && u + p.w / 2 < q.b + 0.03)) { g.hung.splice(g.hung.indexOf(it), 1); lost.push(it.u); continue; }
+    it.side = id; it.at = u; it.wide = p.w;
+    onWall(X, s, u, it.y, () => { drawPiece(X.B, p); if (p.photo) { const a = X.B.origin(0, 0, 0.028), b = X.B.origin(0, 0, 1.028), m = Math.min(0.06, p.w * 0.06); X.frames.push({ f: X.f, room: r.t, u: it.u, x: a[0], y: a[1], z: a[2], nx: Math.round(b[0] - a[0]), nz: Math.round(b[2] - a[2]), w: p.w - m * 2, h: p.h - m * 2 }); } });
+  }
 }
 
 // קיר השיאים של הדיג (fishing/life/trophy.js): הקטע הפנוי הרחב ביותר בקומת הכניסה — עם העדפה לסלון ולכניסה
@@ -322,11 +360,31 @@ function pickFishRoom(X) {
   return best;
 }
 
+// מדף הגביעים (goals/shelf.js) בבית שאין בו ארון גביעים: קטע קיר פנוי מגובה המותן, עם מקום לעמוד מולו
+const SHELF_ROOMS = { living: 0.6, lounge: 0.5, hall: 0.4, entry: 0.35, office: 0.3, dining: 0.2, master: 0, library: 0.3 };
+function pickShelf(X, room = 1, high = false) { // high — בית צפוף: המדף גבוה, מעל רהיט נמוך
+  let best = null, bs = 0; const { g } = X;
+  for (const r of g.rooms) {
+    if (!(r.t in SHELF_ROOMS)) continue;
+    const top = freeSpans(X, r)[0];
+    for (const q of freeSpans(X, r, high ? 1.15 : 0.8, 2.14)) {
+      if (r.i === X.fishRoom && top && q.s === top.s) continue; // הקיר של הדגים
+      const s = q.s, v = s.id === 'E' || s.id === 'W', n = s.inward, step = 0.1; let from = null; // מול המדף: מטר פנוי מרהיטים
+      const clear = (u) => !g.items.some((it) => it.room === r.i && !it.gone && !(high && it.h < 1.15) && it.k !== 'rug' && it.k !== 'mat' && it.k !== 'chand' && it.k !== 'panel' && (v ? it.y0 < u + 0.08 && it.y1 > u - 0.08 : it.x0 < u + 0.08 && it.x1 > u - 0.08) && (() => { const a = v ? it.x0 : it.y0, b = v ? it.x1 : it.y1, c = (n[0] + n[1] > 0 ? a : b) - s.plane; return c * (n[0] + n[1]) < room && c * (n[0] + n[1]) > -0.2; })());
+      const end = (u) => { if (from != null) { const w = Math.min(1.6, u - from - 0.1); if (w >= 0.6) { const sc = w + SHELF_ROOMS[r.t]; if (sc > bs) { const m = from + (u - from) / 2, p = s.pt(m), fx = p[0] - X.site.x0 + n[0], fz = p[1] - X.site.z0 + n[1]; if (X.wells.some((q) => Math.max(q.x0 - fx, fx - q.x1, 0) + Math.max(q.y0 - fz, fz - q.y1, 0) < 1.5)) { from = null; return; } // לא ליד המדרגות: F שם הוא לעלות ולרדת
+        bs = sc; best = { f: X.f, r: r.i, room: r.t, x: p[0], z: p[1], nx: n[0], nz: n[1], w, s: s.id, u: m, high }; } } } from = null; };
+      for (let u = q.a + 0.05; u <= q.b - 0.05; u += step) { if (clear(u)) { if (from == null) from = u; } else end(u); } end(q.b - 0.05);
+    }
+  }
+  return best;
+}
+
 // ---------- מה שעל הקירות ובפינות: תמונות, שעון, ציורי ילדים, ווים, מנורות קיר ----------
 const ART = new Set(['living', 'master', 'dining', 'office', 'entry', 'lounge', 'hall', 'library', 'game', 'hobby', 'gym', 'trophy']);
 function decorate(X, r, t, P, kids, lamps) {
   const { B, g, y0, f, ih } = X, rich = t >= 6, fc = rich ? Pr.GOLD : hex(P.wood), fk = rich ? K.metal : K.wood;
-  const free = freeSpans(X, r);
+  let free = freeSpans(X, r);
+  if (X.shelf && X.shelf.r === r.i) { const S0 = X.shelf, out = []; for (const q of free) { if (q.s.id !== S0.s) { out.push(q); continue; } for (const [a, b] of [[q.a, Math.min(q.b, S0.u - S0.w / 2 - 0.1)], [Math.max(q.a, S0.u + S0.w / 2 + 0.1), q.b]]) if (b - a > 0.4) out.push({ s: q.s, a, b }); } free = out.sort((p, q) => q.b - q.a - (p.b - p.a)); }
   const take = (w, fn, y = 1.58) => { const q = free.find((e) => e.b - e.a >= w + 0.12); if (!q) return false; const u = (q.a + q.b) / 2; onWall(X, q.s, u, y, fn); const { s, a, b } = q; free.splice(free.indexOf(q), 1); for (const [c, d] of [[a, u - w / 2 - 0.12], [u + w / 2 + 0.12, b]]) if (d - c > 0.4) free.push({ s, a: c, b: d }); free.sort((p, o) => o.b - o.a - (p.b - p.a)); return true; };
   const seed = f * 31 + r.i * 5 + t;
   // קיר השיאים של הדיג: בחדר שנבחר (pickFishRoom) — בלי תמונות על הקטע הזה
@@ -345,7 +403,7 @@ function decorate(X, r, t, P, kids, lamps) {
   if (r.t === 'wet' ) { take(0.55, () => { B.rod([-0.26, 0, 0.06], [0.26, 0, 0.06], 0.01, rich ? Pr.GOLD : 0xd5d9dc, K.metal, 6, true); Pr.towel(B, 0.3, 0.5, -0.06, -0.49, 0.075, 0xf6f4ee, hex(P.acc)); }, 1.4); return; }
   if (ART.has(r.t)) { // תמונות נוף — יותר ככל שהבית גדל
     const n = r.t === 'living' || r.t === 'entry' || r.t === 'hall' ? 1 + (t >= 3) + (t >= 6) : 1 + (t >= 5);
-    for (let i = 0; i < n; i++) { const e = free[0]; if (!e || e.b - e.a < 0.6) break; const pw = Math.min(i ? 0.8 : 1.35, e.b - e.a - 0.16), ph = Math.min(0.92, pw * 0.68); take(pw, () => Pr.landscape(B, pw, ph, fc, seed + i * 3, fk)); }
+    for (let i = 0; i < n; i++) { const e = free[0]; if (!e || e.b - e.a < 0.6) break; const pw = Math.min(i ? 0.8 : 1.35, e.b - e.a - 0.16), ph = Math.min(0.92, pw * 0.68); take(pw, () => { Pr.landscape(B, pw, ph, fc, seed + i * 3, fk); const a = B.origin(0, 0, 0.026), b = B.origin(0, 0, 1.026), m = Math.min(0.06, pw * 0.06); X.frames.push({ f, room: r.t, x: a[0], y: a[1], z: a[2], nx: Math.round(b[0] - a[0]), nz: Math.round(b[2] - a[2]), w: pw - m * 2, h: ph - m * 2 }); }); }
     if (t >= 5) for (let i = 0; i < 2; i++) { const e = free.find((q) => q.b - q.a >= 0.45); if (!e) break; const o = []; take(0.2, () => { Pr.sconce(B, 0, 0.1, 0, rich ? Pr.GOLD : hex(P.metal)); o.push(B.origin(0, 0.3, 0.25)); }, 1.62); if (o[0]) lamps.push([...o[0], 0.24, 2]); }
   }
   // רמה 1–2 בלי חדר ילדים: פינת משחק קטנה וציורים
