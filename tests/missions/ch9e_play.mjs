@@ -91,6 +91,7 @@ async function play(id) {
   for (;;) {
     const s = await st(); n++;
     if (!s.a) { const done = await ev((id) => window.__TC3D.api('missions').isDone(id), id); ok(`${id} הושלמה`, done, `${steps.join(' → ')} · ${Math.round((Date.now() - t0) / 1000)} שנ' · טעויות ${bad.n}`); break; }
+    const mis = s.d && (s.d.bad || s.d.trips || (s.d.fails && Object.values(s.d.fails).reduce((a, b) => a + b, 0))) || 0; if (mis > bad.n) { bad.n = mis; console.log('      כישלון', mis, 'ב-' + s.a.step + ':' + s.a.phase); }
     const key = s.a.step + ':' + s.a.phase; if (key !== last) { console.log(`   ${key}  | ${s.a.obj || ''}`); if (has('resume') && last && !saved.has(key)) { saved.add(key); loads++; const r = await saveLoad(); ok('שמירה וטעינה ב-' + key, r.now && r.now.split(':')[0] === s.a.step, JSON.stringify(r)); last = r.now || ''; steps.push('↺'); continue; } last = key; stuck = 0; steps.push(key.split('.')[1]); }
     if (s.a.step !== prevStep) { prevStep = s.a.step; if (s.a.target && Math.hypot(s.a.target.x - s.p.x, s.a.target.z - s.p.z) > 60) { await ev((t) => { const T = window.__TC3D; if (T.api('player').vehicle()) T.api('player').exit(true); T.api('player').teleport(t.x + 14, t.z + 4, 0); T.stepOnly(20); T.render(); }, s.a.target); } }
     if (Date.now() - t0 > MAX) { ok(`${id} הושלמה`, false, 'נגמר הזמן ב-' + key + ' ' + JSON.stringify(s.d).slice(0, 500)); break; }

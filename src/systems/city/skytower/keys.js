@@ -71,8 +71,8 @@ export function createKeys({ ctx, show, G0 }) {
     if (S.o.onHit) S.o.onHit(i, how, S);
   }
   // המצלמה: רגע מאחורי יוסף, ואז עולה מעל הדקלים ורואה באלכסון את כל האגם — שורת המים, הקשתות, הטבעת והקהל
-  const mix = (a, b, k) => a + (b - a) * k, sm = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); }, VW = [[1.8, SKY.view[1] + 4.6, 2.9, 0, 40, 5, 54], [4.5, SKY.view[1] + 20, 9.5, 0, 30, 11.5, 54], [0, SKY.view[1] + 11, 17, 0, 30, 8.5, 58]];
-  function view(t, len) { const k = sm((t - 2.2) / 3.6), q = sm((t - 6) / (len - 10)), c = VW[0].map((v, i) => mix(v, mix(VW[1][i], VW[2][i], q), k)), a = toWorld(c[0], c[1]), l = toWorld(c[3], c[4]), y = G0(a[0], a[1]), e = show.power() / 900; return { x: a[0], y: y + c[2], z: a[1], lx: l[0], ly: y + c[5] + Math.min(1, e) * 5, lz: l[1], fov: c[6] }; }
+  const mix = (a, b, k) => a + (b - a) * k, sm = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); }, VW = [[1.8, SKY.view[1] + 4.6, 2.9, 0, 40, 5, 54], [4.5, SKY.view[1] + 20, 9, 0, 30, 10.5, 57], [0, SKY.view[1] + 11, 17, 0, 30, 8.5, 58]];
+  function view(t, len) { const k = sm((t - 2.2) / 3.6), q = sm((t - len * 0.36) / 8), c = VW[0].map((v, i) => mix(v, mix(VW[1][i], VW[2][i], q), k)), a = toWorld(c[0], c[1]), l = toWorld(c[3], c[4]), y = G0(a[0], a[1]), e = show.power() / 900; return { x: a[0], y: y + c[2], z: a[1], lx: l[0], ly: y + c[5] + Math.min(1, e) * 3, lz: l[1], fov: c[6] }; }
   function step() {
     const I = ctx.input, M = api('missions');
     if (S) {

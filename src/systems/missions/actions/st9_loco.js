@@ -58,7 +58,7 @@ function driveStage(k) {
     dockS = F.drive.dock('air', WAGON, tol); if (cp || mode === 'horn') aboard(); else st.phase = 'climb'; if (mode === 'horn') { rig.D.put('air', WAGON); docked(); }
     return true;
   }
-  function aboard() { if (E.pos().vid) k.P.exit(true); rig.mate('elyakim'); rig.ride(true); if (mode !== 'horn') { mode = 'drive'; st.phase = 'c' + cp; } T.hint([], null); if (!cp) T.say('go'); k.dirty(); }
+  function aboard() { if (E.pos().vid) k.P.exit(true); try { E.api('ui').closeBrief(); } catch { /* */ } rig.mate('elyakim'); rig.ride(true); if (mode !== 'horn') { mode = 'drive'; st.phase = 'c' + cp; } T.hint([], null); if (!cp) T.say('go'); k.dirty(); }
   const reach = (n) => { if (n <= cp) return; cp = n; st.phase = 'c' + cp; k.dirty(); };
   // חזרה לנקודה האחרונה: החשכה קצרה, ושורה
   function oops(why) { if (back) return; back = 1; bad++; rig.lock(true); T.blink(() => { rig.D.put(cp ? POINTS[cp] : 'port', 1); if (cp < 1) S1.set('red'); if (cp < 3) S2.set('red'); wait = hot = 0; rig.lock(false); back = 0; told = ''; k.note((why === 'ran' ? 'זה היה אדום. ' : 'מהר מדי ליד אנשים. ') + (ease() ? 'ממשיכים מאותו מקום, ועכשיו הקטר עוזר לבלום' : 'ממשיכים מאותו מקום')); k.dirty(); }, 420); }
@@ -74,7 +74,7 @@ function driveStage(k) {
   // הרגע: אליקים מושך בחבל
   function pull() {
     mode = 'pull'; st.phase = 'horn'; k.after(0.1, () => { rig.mate('elyakim', [-0.62, 2.2, -4.72], 0.5); });
-    rig.film(() => { const p = rig.W(-0.25, 3.72, -6.35), x = p.x, y = p.y, z = p.z, l = rig.W(-0.12, 3.2, -4.6); return { x, y, z, lx: l.x, ly: l.y, lz: l.z, fov: 60 }; });
+    rig.film(() => { const p = rig.W(-0.86, 3.5, -6.2), x = p.x, y = p.y, z = p.z, l = rig.W(-0.42, 3.22, -4.6); return { x, y, z, lx: l.x, ly: l.y, lz: l.z, fov: 56 }; });
     k.dialogue(T.lines('horn'), { cam: false, cine: false, lock: false, then: () => {
       if (k.N && k.N.gesture) k.N.gesture('elyakim', 'open', 2.4); k.after(0.5, () => { rig.horn(2.4); folk.cheer = 1; k.after(1.4, outside); });
     } });

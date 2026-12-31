@@ -50,17 +50,17 @@ const loco_run = {
     // טלטלה: שינוי מהירות חד מדי (רק במשא שביר)
     st.a = (st.a || 0) + ((S.v - st.v0) / Math.max(dt, 1e-3) - (st.a || 0)) * Math.min(1, dt * 5); st.v0 = S.v; st.warn = Math.max(0, st.warn - dt);
     if (s.v.jolt && Math.abs(st.a) > s.v.jolt && !st.warn && !S.assist) { st.warn = 2.5; st.hits++; E.play('glass'); E.notify('קנקן אחד פחות. לאט יותר על הבלם', { kind: 'warn' }); if (st.hits >= 5) return { fail: 'cargo' }; }
-    const folk = x > FOLK[0] - 70 && x < FOLK[1]; if (x > FOLK[0] && x < FOLK[1] && S.kmh > LIMIT + 5) { if ((st.hot += dt) > 1.7) { st.hot = -6; st.hits++; E.notify('מהר מדי ליד הבתים', { kind: 'warn' }); } } else st.hot = Math.min(0, st.hot + dt);
+    const folk = x > FOLK[0] - 70 && x < FOLK[1]; if (x > FOLK[0] && x < FOLK[1] && S.kmh > LIMIT + 5) { if ((st.hot += dt) > 1.7) { st.hot = -6; st.hits++; E.notify('מהר מדי לעיקול. המשא זז', { kind: 'warn' }); } } else st.hot = Math.min(0, st.hot + dt);
     const off = st.off - x; st.near = (st.near || 0) + (Math.abs(off) < 40 ? dt : 0); const tol = 1.2 + Math.min(1.8, Math.max(0, st.near - 30) * 0.05); if (tol - (st.tol || 1.2) > 0.2) { st.tol = tol; D.dock('air', i, tol); }
     const clock = s.v.time ? ` · ${Math.max(0, Math.ceil(st.t))} שנ׳` : s.v.jolt ? ` · נשברו ${st.hits}` : '';
-    rig.board(folk ? { limit: LIMIT, title: 'לאט ליד הבתים' + clock, sub: 'H — לצפור' } : off < 90 ? { limit: off < 40 ? 12 : 0, title: off < -tol ? 'עברנו. S — קצת אחורה' : `העגורן בעוד ${Math.max(0, off).toFixed(off < 14 ? 1 : 0)} מ׳${clock}`, sub: `קרון ${st.n + 1} מתוך ${s.v.stops.length}`, off, tol } : { limit: 50, title: 'המסילה פנויה' + clock, sub: S.kmh < 2 ? 'W — גז' : 'C — להחליף מבט' });
+    rig.board(folk ? { limit: LIMIT, title: 'עיקול. לאט' + clock, sub: 'H — לצפור' } : off < 90 ? { limit: off < 40 ? 12 : 0, title: off < -tol ? 'עברנו. S — קצת אחורה' : `העגורן בעוד ${Math.max(0, off).toFixed(off < 14 ? 1 : 0)} מ׳${clock}`, sub: `קרון ${st.n + 1} מתוך ${s.v.stops.length}`, off, tol } : { limit: 50, title: 'המסילה פנויה' + clock, sub: S.kmh < 2 ? 'W — גז' : 'C — להחליף מבט' });
     return null;
   },
   wantsInteract(M, s, st, E) { if (!st.rig) return false; if (st.phase !== 'go' || !E) return true; const p = E.pos(), L = st.rig.ladder(-1); return !p.vid && Math.hypot(p.x - L.x, p.z - L.z) < 5; },
   interact(M, s, st, E) {
     if (!st.rig) return false; if (st.phase !== 'go') return true;
     const p = E.pos(), L = st.rig.ladder(-1); if (p.vid || Math.hypot(p.x - L.x, p.z - L.z) > 5) return false;
-    st.rig.ride(true); st.phase = 'drive'; E.stepChanged(M); return true;
+    try { E.api('ui').closeBrief(); } catch { /* */ } st.rig.ride(true); st.phase = 'drive'; E.stepChanged(M); return true;
   },
   target(M, s, st) { if (st.phase !== 'go') return null; if (!st.rig) return { ...YARD, radius: 12, label: 'רכבת הנמל' }; const L = st.rig.ladder(-1); return { x: L.x, z: L.z, radius: 3, label: 'הקטר' }; },
   objective(M, s, st, E) {
