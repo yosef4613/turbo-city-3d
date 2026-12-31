@@ -560,6 +560,7 @@ export default function createPlayer() {
   function teleport(x, z, heading = 0, y = undefined) { // y — המפלס (רק במקום עם כמה מפלסים)
     stg.go = false;
     guided = null;
+    if (aloft) { aloft = null; ctx.emit('sky:cut', {}); } // r9-sky: מישהו העביר אותו (מפה, משימה) באמצע האוויר — המצנח, הסל או הספינה משתחררים
     if ((state === 'drive' || state === 'enter') && vid) {
       if (state === 'enter') { state = 'drive'; approach = null; setDoor(V(), vid, 0); }
       V().teleport(vid, { x, z, heading });

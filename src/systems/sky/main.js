@@ -5,12 +5,13 @@ import { fortW, FORT } from '../../shared/fortress.js';
 import { createHud } from './hud.js';
 import { createChute, MIN_JUMP } from './chute.js';
 import { createBalloons } from './balloon/index.js';
+import { createAirship } from './ship/index.js';
 import { buildPlaces } from './places.js';
 import { fx, fz, ils, cloth } from './kit.js';
 
 export function createMain({ ctx, store, call, holy }) {
   const P = () => ctx.api('player'), A = () => (ctx.api('vehicles') || {}).air, sfx = (id, volume = 0.6) => call('audio', 'play', id, { volume });
-  let cfg = null, hud = null, chute = null, places = null, menu = null, menuN = 0, balloons = null, course = null, plane = null, slow = 0, t = 0; const mods = [];
+  let cfg = null, hud = null, chute = null, places = null, menu = null, menuN = 0, balloons = null, airship = null, course = null, plane = null, slow = 0, t = 0; const mods = [];
   const toast = (x, icon = 'info', ms = 4200) => call('ui', 'toast', x, { icon, ms }), say = (k) => { const x = cfg.lines[k]; if (x) call('ui', 'subtitle', cfg.instructor, x, 1900 + x.length * 55); };
   const ask = (title, opts) => { const id = 'sky:' + ++menuN; menu = { id, opts }; call('ui', 'choice', id, title, opts.map((o, i) => ({ id: i, label: o.label })).concat([{ id: -1, label: 'לסגור' }])); };
   const pay = (n, why) => (n <= 0 ? true : call('economy', 'spend', n, 'sky:' + why) !== false);
@@ -67,9 +68,10 @@ export function createMain({ ctx, store, call, holy }) {
 
   return {
     async init() {
-      cfg = await ctx.data.json('sky/sky.json'); hud = createHud(ctx.el.hud); chute = createChute({ ctx, call, store, cfg, hud, sfx }); cloth(); balloons = createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, ask, pay, blocked, chute: () => chute, say: (who, x) => call('ui', 'subtitle', who, x, 1900 + x.length * 55) }); mods.push(balloons); setup(); await chute.prepare();
+      cfg = await ctx.data.json('sky/sky.json'); hud = createHud(ctx.el.hud); chute = createChute({ ctx, call, store, cfg, hud, sfx }); cloth(); balloons = createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, ask, pay, blocked, chute: () => chute, say: (who, x) => call('ui', 'subtitle', who, x, 1900 + x.length * 55) }); airship = createAirship({ ctx, call, store, holy, toast, ask, pay, blocked, chute: () => chute }); mods.push(balloons, airship); setup(); await chute.prepare();
       ctx.on('ui:choice', (e) => { if (!menu || !e || e.id !== menu.id) return; const q = menu; menu = null; const o = q.opts[e.choice]; if (o && o.run) o.run(); });
       ctx.on('sky:done', (e) => { if (e.course && course) { course = null; if (!store.chute) { store.chute = { model: 'anan', color: 'gold' }; say('c6'); toast('המצנח שלך! E קופץ ממסוק, ממטוס ומספינת האוויר, ו-F ממרפסת קפיצה', 'trophy', 7000); ctx.emit('sky:course', {}); } } });
+      ctx.on('sky:cut', () => abort('cut')); // קפצו למקום אחר (מפה, משימה) באמצע האוויר
       ctx.on('police:busted', () => { if (busy()) abort('police'); });
     },
     update(dt) {
@@ -77,7 +79,7 @@ export function createMain({ ctx, store, call, holy }) {
       if ((slow -= dt) <= 0) { slow = 0.5; const p = P().position(); if (p) { places.near(p); balloons.near(p); } }
     },
     frame(alpha, real) { chute.frame(alpha); places.frame(t); for (const m of mods) m.frame(alpha, real); },
-    busy, tryJump, abort, balloons: () => balloons, blocked, startCourse, chute: () => chute, jumps: () => jumps.map((j) => ({ ...j })), jumpFrom: (id) => { const j = jumps.find((q) => q.id === id); return j ? (jumpFrom(j), chute.on()) : false; }, schoolMenu,
+    busy, tryJump, abort, balloons: () => balloons, airship: () => airship, blocked, startCourse, chute: () => chute, jumps: () => jumps.map((j) => ({ ...j })), jumpFrom: (id) => { const j = jumps.find((q) => q.id === id); return j ? (jumpFrom(j), chute.on()) : false; }, schoolMenu,
     keys: () => { for (const m of mods) { const k = m.keys(); if (k) return k; } return chute ? chute.keys() : null; },
     state: () => { for (const m of mods) { const s = m.state(); if (s) return s; } return chute ? chute.state() : null; },
     loaded() { course = null; menu = null; chute.prepare(); },

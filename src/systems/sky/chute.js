@@ -177,7 +177,7 @@ export function createChute({ ctx, call, store, cfg, hud, sfx }) {
     },
     state: () => (S ? { ph: S.ph, x: S.x, y: S.y, z: S.z, yaw: S.yaw, vx: S.vx, vy: S.vy, vz: S.vz, agl: S.agl, open: S.open, t: S.t, from: S.from, kind: Fl.kind, course: S.course } : roof ? { ph: 'roof', x: roof.x, y: roof.y, z: roof.z, h: roof.h } : null),
     /** עוצרים הכול ומחזירים את יוסף לקרקע (טעינה, מעצר, קפיצה במפה) */
-    abort(why) { if (roof) { offRoof(why !== 'load'); return true; } if (!S) return false; const o = live.safe(); strip(); S = null; P().setAloft(null); P().setControlEnabled(true); if (why !== 'load') P().teleport(o.x, o.z, o.heading || 0); return true; },
+    abort(why) { if (roof) { offRoof(why !== 'load'); return true; } if (!S) return false; const o = live.safe(); strip(); S = null; P().setAloft(null); P().setControlEnabled(true); if (why !== 'load' && why !== 'cut') P().teleport(o.x, o.z, o.heading || 0); return true; },
     put(o) { if (S) { Object.assign(S, o); S.px = S.x; S.py = S.y; S.pz = S.z; floor(S.x, S.z, S.y + 1, Fl); S.agl = S.y - Fl.y; } },
     dispose() { if (wing) wing.dispose(); if (rig) rig.dispose(); wing = rig = null; void pool; },
   };

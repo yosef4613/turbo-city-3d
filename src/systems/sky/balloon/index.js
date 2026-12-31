@@ -118,7 +118,7 @@ export function createBalloons({ ctx, call, store, cfg, hud, sfx, holy, toast, a
     keys: () => (!S ? null : S.tour ? [['A D', 'להסתכל מסביב'], ['C', 'מצלמה'], ['F', 'לסיים ולחזור לשדה'], ...(S.agl > 32 && store.chute ? [['E', 'לקפוץ במצנח', true]] : [])] : [['רווח', 'להבעיר ולעלות', true], ['S', 'לרדת מהר'], ['A D', 'להסתכל מסביב'], S.agl < 0.4 ? ['E', 'לרדת מהסל', S.max > 6] : S.agl > 32 && store.chute ? ['E', 'לקפוץ במצנח'] : ['C', 'מצלמה'], ['F', 'לחזור לשדה']]),
     state: () => (S ? { ph: 'balloon', x: S.x, y: S.y, z: S.z, vx: S.vx, vy: S.vy, vz: S.vz, agl: S.agl, heat: S.heat, land: S.land, tour: S.tour && S.tour.i, cam: S.cam, yaw: S.yaw, over: S.over } : null),
     putAt(o) { if (S) { Object.assign(S, o); S.px = S.x; S.py = S.y; S.pz = S.z; A().floor(S.x, S.z, S.y + 2, Fl); S.agl = S.y - Fl.y; } },
-    abort(why) { if (!S) return false; const o = live.safe(); end(); P().setControlEnabled(true); if (why !== 'load') P().teleport(o.x, o.z, o.heading); return true; },
+    abort(why) { if (!S) return false; const o = live.safe(); end(); P().setControlEnabled(true); if (why !== 'load' && why !== 'cut') P().teleport(o.x, o.z, o.heading); return true; },
     dispose() { if (S) end(); if (low) { low.dispose(); high.dispose(); low.im.removeFromParent(); high.im.removeFromParent(); flame.removeFromParent(); mat.dispose(); } },
   };
 }
