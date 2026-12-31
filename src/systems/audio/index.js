@@ -685,6 +685,7 @@ export default function create() {
     /** מצב הקשר השמע: 'none' (עוד לא נוצר), 'suspended' / 'running' / 'closed', או 'unavailable' (אין WebAudio) */
     /** הקופסה השחורה (core/blackbox_audio.js): הקשר השמע עצמו, או null */
     context: () => (A ? A.ac : null),
+    sfxOut: () => (A ? A.bus.bus.sfx : null), // ערוץ האפקטים: מי שמסנתז צלילים משלו (חדרי הבריחה) עובר באותה עוצמה
     /** רדיו בחדר (אולפן קול טורבו — מכונה 63): true — התחנה נשמעת גם ברגל, כמו מרמקול; false ביציאה מהמבנה */
     roomRadio(on) {
       on = !!on; if (on === room) return;

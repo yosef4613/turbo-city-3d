@@ -26,6 +26,7 @@ export const APPS = [
   { id: 'business', name: 'נכסים', icon: 'shop', c: '#c24f86' },
   { id: 'stuff', name: 'הדברים שלי', icon: 'briefcase', c: '#c9862e' }, // apps/stuff.js: כל מה שקנית ויש לך
   { id: 'goals', name: 'הישגים', icon: 'medal', c: '#d6b12f', when: (U) => (U.api('goals', 'count') || {}).n > 0 }, // r8-goals (apps/goals.js): הישגים, מקצועות וכמה עשיתי
+  { id: 'escape', name: 'חדרי בריחה', icon: 'key', c: '#8a2f3f', when: (U) => !!U.escapeHall, go: (U) => U.escapeHall() }, // r9: מסך מלא (systems/escape/hall.js)
   { id: 'flights', name: 'טיסות', icon: 'plane', c: '#3f7fd8' },     // לוח הטיסות של השדה (apps/flights.js)
   { id: 'house', name: 'הבית', icon: 'home', c: '#3f9a6a' }, // r3-home8: בית השחקן — רמות, קנייה, הצצה (apps/house.js)
   { id: 'farm', name: 'החווה', icon: 'flower', c: '#5c9a3c', when: (U) => !!U.api('farm', 'info') }, // r7-farm: מההתחלה, כדי שאפשר יהיה למצוא את החווה (apps/farm.js)
@@ -137,7 +138,7 @@ export function createPhone(U) {
     render();
   }
   function home() { if (P.call && P.call.live) return; P.stack = []; P.app = 'home'; P.viewArgs = { app: 'home' }; render(); }
-  function openApp(id, args = {}) { if (P.viewArgs) P.viewArgs.focus = id; show({ app: id, ...args }); }
+  function openApp(id, args = {}) { const own = APPS.find((a) => a.id === id && a.go); if (own) { close(); own.go(U); return; } if (P.viewArgs) P.viewArgs.focus = id; show({ app: id, ...args }); }
   const refresh = () => { if (!P.open || P.call) return; clearTimeout(P.refreshT); P.refreshT = setTimeout(() => { if (P.open && !P.call) render(); }, 60); };
 
   // ===== רכיבים =====
