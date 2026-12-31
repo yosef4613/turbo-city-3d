@@ -2,7 +2,7 @@
 // brands/streets.js) בודק מולה, ו-tests/city/openings.mjs עובר על כל מה שעומד בעיר. פתח חדש — שורה אחת כאן, וזהו.
 // [מזהה, שם, x, z, חצי אורך לאורך u, חצי רוחב לאורך v, זווית של u] — u: כיוון הנסיעה
 import { BUSES, STATION, TRUCKS, stW } from './depots.js';
-import { CROSSING, GATE_N, GATE_S, RAMP, ROAD_N } from './importlot.js';
+import { CROSSING, GATE_N, GATE_S, GATE_W, RAMP, ROAD_N } from './importlot.js';
 
 const R = (id, name, x0, z0, x1, z1) => ({ id, name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, a: (x1 - x0) / 2, b: (z1 - z0) / 2, c: 1, s: 0 });
 // מי שנוסעים בו צפון–דרום
@@ -14,7 +14,8 @@ export const OPENINGS = [
   { id: 'station_gate', name: 'הרציפים של התחנה המרכזית', x: mid[0], z: mid[1], a: 4, b: g.half, c: STATION.U[0], s: STATION.U[1] },
   wash('truck_wash', 'שטיפת המשאיות', TRUCKS.wash), wash('bus_wash', 'שטיפת האוטובוסים', BUSES.wash),
   Z('import_road', 'מגרש היבוא — כביש הגישה', ROAD_N.x0, ROAD_N.z0, ROAD_N.x1, ROAD_N.z1), Z('import_n', 'מגרש היבוא — השער הצפוני', GATE_N.x - GATE_N.hw, GATE_N.z - 4, GATE_N.x + GATE_N.hw, GATE_N.z + 4),
-  Z('import_s', 'מגרש היבוא — השער הדרומי', GATE_S.x - GATE_S.hw, GATE_S.z - 4, GATE_S.x + GATE_S.hw, GATE_S.z + 6), R('import_ramp', 'הרמפה של אוניית הרכבים', RAMP.x0, RAMP.z - RAMP.hw, RAMP.x1 + 5, RAMP.z + RAMP.hw),
+  R('import_w', 'מגרש היבוא — השער מהרציף', GATE_W.x - 6, GATE_W.z - GATE_W.hw, GATE_W.x + 4, GATE_W.z + GATE_W.hw), R('import_ramp', 'הרמפה של אוניית הרכבים', RAMP.x0, RAMP.z - RAMP.hw, RAMP.x1 + 5, RAMP.z + RAMP.hw),
+  Z('import_s', 'מגרש היבוא — השער אל רכבת המשא', GATE_S.x - GATE_S.hw, GATE_S.z - 6, GATE_S.x + GATE_S.hw, GATE_S.z + 8),
   R('import_cross', 'מעבר רחוב הרציף', CROSSING.x0, CROSSING.z - 2.5, CROSSING.x1, CROSSING.z + 2.5),
 ];
 const loc = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * o.c + dz * o.s, dz * o.c - dx * o.s]; };

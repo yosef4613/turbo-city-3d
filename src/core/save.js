@@ -90,6 +90,7 @@ export function createSaveManager({ storage, systems, clock, bus }) {
     t(() => { const S = A('sky'); if (S.busy && S.busy()) S.abort('load'); });
     t(() => { if (A('npc').conversing()) A('npc').converse(null); });
     t(() => A('economy').endPreview());
+    t(() => A('ui').setGps(null)); // יעד שסומן במפה לפני הטעינה; היעד של המשימה שנטענה נקבע אחריה
   }
 
   function build(slot) {

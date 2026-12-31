@@ -7,7 +7,8 @@ import { drawEagleStamp } from './props.js';
 import { groundY, sceneGroup, clamp } from '../jobs/fx.js';
 import { glow, lerp } from './st7_kit.js';
 import { makeGood } from './st8_goods.js';
-import { STONES, GATE, HOUSES, FOUNDER, MILL, SPRING, FENCE, VILLAGE, PIER, WATER, BRIDGE } from '../../../shared/north8.js';
+import { STONES, GATE, HOUSES, FOUNDER, MILL, SPRING, FENCE, VILLAGE, PIER, WATER, BRIDGE, MAP8 } from '../../../shared/north8.js';
+import { nroad } from '../../../shared/north.js';
 
 const rgb = (g, c) => { g.fillStyle = c; }, SANS = 'Rubik,Assistant,Heebo,Arial,sans-serif';
 export const headTo = (a, b) => Math.atan2(b[0] - a.x, -(b[1] - a.z));
@@ -220,6 +221,17 @@ function square(E, w) {
   // עמודי הגשר שנפל: על שתי הגדות (רשת נפרדת, נעלמת כשהגשר הצף עומד)
   { const O = batch(); for (const z of [BRIDGE.z0 + 2.2, BRIDGE.z1 - 2.2]) { const yy = groundY(E, BRIDGE.x, z), s = z > WATER.z ? 1 : -1; for (const q of [-1, 1]) { O.box('#8f8775', 0.9, 2.6, 0.9, BRIDGE.x + q * 3.2, yy + 0.9, z); O.box('#6b4a2b', 0.3, 0.3, 3.4, BRIDGE.x + q * 1.8, yy + 0.35 - 0.5, z - s * 2.4, 0, s * 0.42); } for (let k = 0; k < 4; k++) O.box(k % 2 ? '#7c5733' : '#8a6540', 4.6 - k * 0.8, 0.1, 0.42, BRIDGE.x + (k - 1.5) * 0.35, yy + 0.38 - k * 0.2, z - s * (0.8 + k * 0.62), k * 0.09, s * 0.3, k * 0.05); } const m = O.mesh({ r: 0.9 }); w.oldBridge = m; w.G.add(m); w.own.push(...m.userData.own); }
 }
+// יתדות עם פנס קטן משני צדי הדרך, מקצה הכביש הסלול עד הדלת הכחולה: בשלג לא רואים את הדרך. רק אחרי שהיא במפה (m37 מחפש אותה לפי האבנים).
+// שני גופים ממוחזרים לכל הדרך, בלי אורות ובלי צל
+function stakesIn(w) {
+  const P = ['n8a', 'n8b', 'n8c', 'n8d'].flatMap((id, i) => { const q = nroad(id).pts; return i ? q.slice(1) : q; }), L = [], put = (x, z, h) => { const y = groundY(w.E, x, z); if (y > w.lake + 0.3) L.push([x, y, z, h]); };
+  let run = 12; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], l = Math.hypot(bx - ax, bz - az) || 1; run += l; if (run < 20) continue; run = 0; for (const side of [-1, 1]) { const x = bx - ((bz - az) / l) * side * 4.7, z = bz + ((bx - ax) / l) * side * 4.7;
+    if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 24 || Math.hypot(x - GATE.x, z - GATE.z) < 9 || STONES.some((s) => Math.hypot(x - s.x, z - s.z) < 4)) continue; put(x, z, Math.atan2(bx - ax, -(bz - az))); } }
+  const D = loc(FOUNDER, 0, FOUNDER.d / 2 + 3), dl = Math.hypot(D.x - VILLAGE.x, D.z - VILLAGE.z), ux = (D.x - VILLAGE.x) / dl, uz = (D.z - VILLAGE.z) / dl; for (let d = 12; d < dl - 2; d += 7) for (const s of [-1, 1]) put(VILLAGE.x + ux * d - uz * s * 1.9, VILLAGE.z + uz * d + ux * s * 1.9, Math.atan2(ux, -uz)); // מהרחבה אל הדלת
+  const B = batch(); B.box('#6b4a2b', 0.11, 1.7, 0.11, 0, 0.7, 0); B.box('#c8402e', 0.125, 0.2, 0.125, 0, 1.2, 0); B.box('#2c2f33', 0.24, 0.05, 0.24, 0, 1.58, 0); B.box('#2c2f33', 0.28, 0.06, 0.28, 0, 1.9, 0); const src = B.mesh({ r: 0.9 }), a = new THREE.InstancedMesh(src.geometry, src.material, L.length), g = new THREE.BoxGeometry(0.18, 0.28, 0.18), m = new THREE.MeshBasicMaterial({ color: DARK }), b = new THREE.InstancedMesh(g, m, L.length);
+  L.forEach((q, i) => { _o.position.set(q[0], q[1], q[2]); _o.rotation.set(0, Math.PI - q[3], 0); _o.scale.set(1, 1, 1); _o.updateMatrix(); a.setMatrixAt(i, _o.matrix); _o.position.y += 1.735; _o.updateMatrix(); b.setMatrixAt(i, _o.matrix); });
+  a.castShadow = b.castShadow = false; w.G.add(a, b); w.own.push(...src.userData.own, a, b, g, m); w.stakes = { n: L.length, m, at: L };
+}
 const DARK = new THREE.Color('#1b2430'), WARM = new THREE.Color('#ffc468'), DAYW = new THREE.Color('#e9d9b0'), _c = new THREE.Color(), _o = new THREE.Object3D();
 function panes(w) {
   const g = new THREE.PlaneGeometry(0.98, 1.02), cv = document.createElement('canvas'); cv.width = cv.height = 64; { const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); const l = x.createRadialGradient(32, 26, 6, 32, 32, 44); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, 'rgba(120,60,10,.35)'); x.fillStyle = l; x.fillRect(0, 0, 64, 64); x.fillStyle = '#3a2f22'; x.fillRect(30, 0, 4, 64); x.fillRect(0, 30, 64, 4); }
@@ -232,6 +244,7 @@ const tod = () => { try { return ctx.clock ? ctx.clock.tod : 12; } catch { retur
 function paint(w, dt) {
   const n = tod(), night = clamp(n < 12 ? (6.6 - n) / 1.2 : (n - 17.4) / 1.2, 0, 1); let ch = Math.abs((w.nightK ?? -1) - night) > 0.02; if (ch) w.nightK = night;
   for (let i = 0; i < 9; i++) { const want = w.litWant ? w.litWant[i] : 0, v = lerp(w.lit[i], want, Math.min(1, dt * 4)); if (Math.abs(v - w.lit[i]) > 0.004) { w.lit[i] = v; ch = true; } }
+  if (w.stakes && w.stakes.k !== w.nightK) { w.stakes.k = w.nightK; w.stakes.m.color.copy(DARK).lerp(WARM, 0.25 + 0.75 * (w.nightK || 0)); }
   if (!ch) return; w.panes.forEach((p, i) => { const l = w.lit[Math.min(8, p.i)] ?? 0; _c.copy(DARK).lerp(p.i === 9 ? DARK : night > 0.3 ? WARM : DAYW, p.i === 9 ? 0 : l * (0.35 + 0.65 * night)); w.paneMesh.setColorAt(i, _c); }); w.paneMesh.instanceColor.needsUpdate = true;
   w.bulbs.forEach((q, i) => { _c.copy(DARK).lerp(WARM, w.lit[Math.min(8, q.i)] * (0.3 + 0.7 * night)); w.bulbMesh.setColorAt(i, _c); }); w.bulbMesh.instanceColor.needsUpdate = true; w.halo.forEach((q, i) => { q.material.opacity = w.lit[i] * night * 0.3; q.visible = q.material.opacity > 0.01; });
 }
@@ -289,6 +302,7 @@ export function frame(dt) {
   if (!W.held || W.queue.length) { if (!sim(dt)) return; } if ((slow += dt) > 0.5) { slow = 0; if (!W.held) state(false); }
   for (const g of W.leaves) g.rotation.y = -GATE.h + g.userData.s * W.open * 1.75; W.shut.visible = W.wantOpen < 0.5; W.hatch.rotation.y = -W.hatchK * 2.2;
   const K = WORKS.wheel; W.log.visible = !W.logOut; if (!W.logAt) { W.log.position.set(K.x, W.y + 0.3, K.z - 1.15); W.log.rotation.set(0, 0.32, 0.12); } else { W.log.position.copy(W.logAt); W.log.rotation.set(0, W.logTurn || 0.32, 0.12); W.log.visible = true; }
+  if (!W.stakes && MAP8.open && !W.queue.length) stakesIn(W);
   paint(W, dt);
 }
 export function drop() {

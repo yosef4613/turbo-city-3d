@@ -1,6 +1,7 @@
 // "קול טורבו" מבפנים (מכונה 63) — על ערכת החדרים. התוכנית: radio_data.js, המצבים: radio_logic.js, הציורים: radio_art.js, הריהוט: radio_draw.js.
 // למשימות: rooms().onEnter('radio', (R) => { R.command('on_air', true); R.anchor('studio_guest') … }). הפקודות: on_air, host_hidden, phones_blink, speakers_hidden.
 // האירועים: rooms:action {building:'radio', action, id}.
+import { m } from './kit_mat.js';
 import * as D from './radio_data.js';
 import * as L from './radio_logic.js';
 import * as T from './radio_text.js';
@@ -224,9 +225,18 @@ function sync(R, dt) {
   for (let i = 0; i < 2; i++) { const o = P['spk_choir_' + (i + 1)]; if (o) o.scale.setScalar(i < gone ? 0.0001 : 1); }
 }
 
+/** המבואה: מיקרופון ענק על במה, גלי קול על הקיר, תקליט משובץ ברצפה, ספות ועמודי רמקולים (r9-inside) */
+function hallExtras(K) {
+  const PI = Math.PI, G = m('metal', '#d0a24a', { gloss: 0.8 }), D = m('flat', '#23282e', { gloss: 0.5 }), S = m('metal', '#c3cbd0', { gloss: 0.8 }), T = m('flat', '#2f6674', { gloss: 0.4 }), X = 8.9, Z = -6.4;
+  K.put([X, Z, 0], 0, 0, 0, (g) => { for (const [r, c] of [[1.75, '#23282e'], [1.6, '#39414a'], [1.45, '#23282e'], [1.3, '#39414a'], [1.15, '#23282e']]) g.cyl(0, 0.004 + (1.8 - r) * 0.012, 0, r, r, 0.004, m('flat', c, { gloss: 0.6 }), 40); });
+  K.put([X, Z, 0], 1.5, 1.5, 2.5, (g) => { g.cyl(0, 0, 0, 0.7, 0.66, 0.3, T, 32); g.cyl(0, 0.3, 0, 0.67, 0.67, 0.04, G, 32); g.cyl(0, 0.34, 0, 0.1, 0.08, 0.75, S, 16); for (const s of [-1, 1]) { g.rod([0, 1.05, 0], [s * 0.42, 1.2, 0], 0.045, S, 8); g.rod([s * 0.42, 1.2, 0], [s * 0.42, 1.75, 0], 0.045, S, 8); } g.cyl(0, 1.25, 0, 0.32, 0.36, 0.22, S, 24, { bottom: true }); g.cyl(0, 1.47, 0, 0.36, 0.36, 0.5, D, 24); for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * PI; g.rod([Math.cos(a) * 0.37, 1.45, Math.sin(a) * 0.37], [Math.cos(a) * 0.37, 1.98, Math.sin(a) * 0.37], 0.022, S, 6); } g.cyl(0, 1.68, 0, 0.385, 0.385, 0.06, G, 24, { bottom: true }); g.ball(0, 1.97, 0, 0.365, 0.33, 0.365, S, 22, 12); for (const q of [0, PI / 3, 2 * PI / 3]) { let p = null; for (let i = 0; i <= 12; i++) { const t = (i / 12) * PI, v = [Math.cos(t) * Math.cos(q) * 0.375, 1.97 + Math.sin(t) * 0.34, Math.cos(t) * Math.sin(q) * 0.375]; if (p) g.rod(p, v, 0.02, D, 5); p = v; } } });
+  K.put(K.wall('e', 7.4, 0.05), 0, 0, 0, (g) => { for (let i = 0; i < 22; i++) { const h = 0.25 + Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.37)) * 1.15; g.box(-1.5 + i * 0.143, 2.15 - h / 2, 0, 0.085, h, 0.05, i % 3 ? G : m('flat', '#f07a4a', { gloss: 0.4 }), { bottom: true, bev: 0.01 }); } });
+  for (const x of [3.6, 13.2]) K.put([x, -8.7, PI], 0.7, 0.55, 1.75, (g) => { g.box(0, 0, 0, 0.66, 1.7, 0.5, m('veneer', '#6b4326'), { bev: 0.03 }); for (const [y, r] of [[0.42, 0.24], [1.0, 0.24], [1.45, 0.12]]) { g.rod([0, y, -0.25], [0, y, -0.275], r, D, 24); g.rod([0, y, -0.275], [0, y, -0.29], r * 0.45, G, 18); } });
+}
 export default (place) => {
   const far = [];
   const furnish = furnisher(D.ITEMS, DRAW, D.ROOMS, { after: AFTER });
+  { const f = furnish.lobby; furnish.lobby = (K, R) => { f(K, R); hallExtras(K); }; } // r9-inside
   for (const id in furnish) { const f = furnish[id]; furnish[id] = (K, R) => { K.far = far; f(K, R); }; }
   return {
     style: 'office',

@@ -96,7 +96,7 @@ function makeClassifier(S, info, lod) {
     if (i < 15) {
       const bd = busDoorAt(d, ym, right);
       if (bd) return bd;
-      if (inSide(d)) return { to: 'glass', a: { t: tint } };
+      if (inSide(d)) return { to: 'glass', a: { t: info.ds.privacy && d > info.ds.privacy ? 2 : tint } }; // privacy — מהמרחק הזה ואחורה חלונות כהים (looks_a_own.js)
       if (inBlack(d)) return { to: 'shell', a: GLOSS };
       return { to: 'shell', a: livery === 'bus' ? fixed(C.white) : (tone || (ds.a && S.nu)) && (d < S.k0 - 0.01 || (!S.boxy && d > k3e)) ? paint : pillarCol }; // מחוץ לתא הרצועה בגובה 0 — ובקצה הזנב היא נפתחת למשולש
     }
@@ -358,7 +358,7 @@ function lookData(S, info, door) {
   const big = info.kind !== 'car' || info.h > 2.2;
   const seat = [-info.w * 0.22, big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1, d - L / 2];
   const lay = info.kind === 'truck' ? { gapsSide: info.ds.cab && dm.hood < 0.5 && !((info.ds.doors || 2) >= 4) ? cabGaps(info) : cabLines(info), gapsTop: [] } : doorLayout(S, info);
-  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: S.AX.map((d) => [d - L / 2, S.ra]), L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info) };
+  return { seat, gapsSide: lay.gapsSide, gapsTop: lay.gapsTop, arches: S.AX.map((d) => [d - L / 2, S.ra]), L, W: info.w, H: info.h, belt: dm.belt, gc: dm.gc, bands: liveryBands(S, info), mono: (info.ds.own && info.ds.own.mono) || 0 };
 }
 
 // רשת הפנסים + UV (הלוחיות לוקחות את התא שלהן מהאטלס)

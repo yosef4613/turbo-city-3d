@@ -27,10 +27,10 @@ try {
   }
   if (PART !== 'boats') {
     await cash(12000); const r = await ev(() => { const T = window.__TC3D; const q = T.api('air').openCatalog(); T.stepOnly(2); return q; }); let h = await hall();
-    ok('כלי טיס: אותו מסך, שישה כלים', r && h && h.all === 6 && h.place.includes('טורבו אוויר'), h && J([h.all, h.ids]));
-    h = await until((q) => q.ready >= 6 && q.big); if (SHOTS) await G.shot(SHOTS + '/air.jpg');
-    const p = await pics(); ok('צילום אמיתי לכל כלי, וכל תמונה אחרת', p.length === 6 && p.every((q) => q[0] > 25) && new Set(p.map((q) => q[1])).size === 6, J(p.map((q) => q[0])));
-    await G.key('Digit3', 2); h = await hall(); ok('3 — מטוסים', h.cat === 'plane' && h.n === 3, J([h.cat, h.n])); await G.key('KeyC', 2); await until((q) => q.big, 40); await G.step(3, 200); if (SHOTS) await G.shot(SHOTS + '/air_color.jpg');
+    ok('כלי טיס: אותו מסך, עשרה כלים', r && h && h.all === 10 && h.place.includes('טורבו אוויר'), h && J([h.all, h.ids]));
+    h = await until((q) => q.ready >= 10 && q.big, 60); if (SHOTS) await G.shot(SHOTS + '/air.jpg');
+    const p = await pics(); ok('צילום אמיתי לכל כלי, וכל תמונה אחרת', p.length === 10 && p.every((q) => q[0] > 25) && new Set(p.map((q) => q[1])).size === 10, J(p.map((q) => q[0])));
+    await G.key('Digit3', 2); h = await hall(); ok('3 — מטוסים', h.cat === 'plane' && h.n === 6, J([h.cat, h.n])); await G.key('KeyC', 2); await until((q) => q.big, 40); await G.step(3, 200); if (SHOTS) await G.shot(SHOTS + '/air_color.jpg');
     h = await hall(); const m0 = await money(); await G.key('KeyF', 3); await G.step(2, 400); await G.key('KeyF', 3); const o = await ev(() => window.__TC3D.api('air').owned()); ok('F קונה את "שחף" בצבע שנבחר', o.length === 1 && o[0].m === 'shachaf' && m0 - (await money()) === 11000 && !(await hall()), J([h.cur, o[0] && [o[0].color, o[0].accent]]));
     ok('הצבע שנקנה הוא הצבע שנבחר', o[0] && o[0].color.toUpperCase() === '#12293A', o[0] && o[0].color);
   }

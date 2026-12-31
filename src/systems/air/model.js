@@ -1,6 +1,8 @@
 // טורבו אוויר — הקניות, ההאנגר והרישיונות (טהור: בלי DOM ובלי three). הנתונים: data/air/air.json. הבדיקה: tests/air/logic_node.mjs
 import { AIR } from '../../shared/air_plan.js';
 export const BAYS = AIR.bays.length;
+/** r10-planes: כלי גדול מההאנגר (big ב-air.json) — חונה בעמדה הגדולה שבחוץ */
+export const bigStand = () => ({ x: AIR.big.x, y: AIR.G, z: AIR.big.z, h: AIR.big.h });
 const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
 
 export function createModel(cfg) {
@@ -19,12 +21,13 @@ export function createModel(cfg) {
       const m = craft(id); if (!m) return 'הדגם לא קיים';
       if (chapter != null && chapter < m.chapter) return `נפתח בפרק ${m.chapter} של הסיפור`;
       if (freeBay() < 0) return 'ההאנגר מלא. אפשר למכור כלי בלוח ההאנגר';
+      if (m.big && own.some((o) => craft(o.m).big)) return 'העמדה הגדולה תפוסה';
       if (money < m.price) return 'אין מספיק כסף';
       return null;
     },
     add(id, o = {}) {
       const m = craft(id), bay = freeBay(); if (!m || bay < 0) return null;
-      const r = { id: 'air' + seq++, m: id, color: hexOk(o.color) ? o.color : m.color, accent: hexOk(o.accent) ? o.accent : m.accent, logo: logoOk(o.logo) ? o.logo : 'turbo', bay, at: 'bay', dmg: 0 };
+      const r = { id: 'air' + seq++, m: id, color: hexOk(o.color) ? o.color : m.color, accent: hexOk(o.accent) ? o.accent : m.accent, logo: logoOk(o.logo) ? o.logo : 'turbo', bay, at: m.big ? bigStand() : 'bay', dmg: 0 };
       own.push(r); return r;
     },
     remove(id) { const i = own.findIndex((o) => o.id === id); return i < 0 ? null : own.splice(i, 1)[0]; },
@@ -56,7 +59,7 @@ export function createModel(cfg) {
         const m = o && craft(o.m); if (!m || own.length >= BAYS) continue;
         let bay = Number.isInteger(o.bay) && o.bay >= 0 && o.bay < BAYS && !used.has(o.bay) ? o.bay : -1; if (bay < 0) for (let i = 0; i < BAYS; i++) if (!used.has(i)) { bay = i; break; }
         used.add(bay);
-        const at = o.at === 'home' && m.home ? 'home' : o.at && typeof o.at === 'object' && [o.at.x, o.at.y, o.at.z, o.at.h].every(Number.isFinite) ? { x: o.at.x, y: o.at.y, z: o.at.z, h: o.at.h } : 'bay';
+        const at = o.at === 'home' && m.home ? 'home' : o.at && typeof o.at === 'object' && [o.at.x, o.at.y, o.at.z, o.at.h].every(Number.isFinite) ? { x: o.at.x, y: o.at.y, z: o.at.z, h: o.at.h } : m.big ? bigStand() : 'bay';
         own.push({ id: typeof o.id === 'string' ? o.id : 'air' + (own.length + 1), m: o.m, color: hexOk(o.color) ? o.color : m.color, accent: hexOk(o.accent) ? o.accent : m.accent, logo: logoOk(o.logo) ? o.logo : 'turbo', bay, at, dmg: Math.max(0, Math.min(1, +o.dmg || 0)), ...(o.fly ? { fly: true } : {}) });
       }
       const pick = (src, val) => { const r = {}; for (const k in cfg.licenses) if (src && src[k]) r[k] = val(src[k]); return r; };

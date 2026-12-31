@@ -21,7 +21,8 @@ await page.evaluate(() => {
   H.go = (id) => { const a = RM.actions().find((q) => q.id === id); if (!a) return null; RM.walkTo(a.x, a.z, 0, 0); H.s(3); return RM.near(); };
   H.act = (id) => { const n = H.go(id); H.tap('action'); H.s(2); return n; };
   H.close = () => { H.s(30); if (H.R()._sheet) H.tap('action'); H.s(4); return !H.R()._sheet; };
-  H.pick = (re) => { const b = [...document.querySelectorAll('.tcui .choice.on button, .tcui .choice.on *')].filter((e) => !e.children.length && new RegExp(re).test(e.textContent))[0]; if (!b) return false; (b.closest('button') || b).click(); H.s(3); return true; };
+  // במסך הבחירה הגדול לחיצה ראשונה מראה את הרכב ושנייה בוחרת (ui/shop: go); בתפריט רגיל לחיצה אחת בוחרת והתפריט נסגר
+  H.pick = (re) => { const one = () => { const b = [...document.querySelectorAll('.tcui .choice.on button, .tcui .choice.on *')].filter((e) => !e.children.length && new RegExp(re).test(e.textContent))[0]; if (!b) return false; (b.closest('button') || b).click(); return true; }, big = () => !!document.querySelector('.tcui .choice.on .sh-card'); if (!one()) return false; if (big()) one(); H.s(3); return true; };
   H.money = () => T.api('economy').money();
 });
 const ev = (f, a) => page.evaluate(f, a);

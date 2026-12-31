@@ -44,7 +44,8 @@ function make(S, info) {
   } else if (b === 'hatch' || (b === 'trunk' && (feat.has('hatchline') || info.ds.tailgate || (dm.H > 1.55 && L - S.k3 < 0.6)))) {
     q.kind = 'hatch'; q.d0 = S.boxy ? L - rTop - 0.1 : S.k2 - 0.03; q.yL = plate - 0.035; q.xb = W / 2 - 0.15;
     q.floor = q.yL - 0.015; q.dW = L - 0.8; q.side = dm.belt - 0.03; q.back = S.boxy;
-    slant(S, q, dm.belt + 0.02, q.d0);
+    if (info.ds.hatch) { q.yL = info.ds.hatch.y; q.xb = info.ds.hatch.x; q.floor = q.yL - 0.015; } // הדלת האחורית לפי הדגם
+    slant(S, q, dm.belt + 0.02, q.d0); if (info.ds.hatch && info.ds.hatch.m) q.slant = { y: info.ds.hatch.ym, m: info.ds.hatch.m };
     q.ax = { z: q.d0, p: pivotY(S, q.d0, q.slant ? 0.4 : q.xb) + 0.022, a: 80 * RAD, mode: 0 };
   } else {
     q.kind = 'lid'; q.d0 = Math.max(S.k3 + 0.035, L - 1.02); q.yL = plate - 0.035;

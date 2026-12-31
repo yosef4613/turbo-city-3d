@@ -739,6 +739,7 @@ export default function create() {
       const again = !!(e && e.retry); // "נסה שוב": ישר לפעולה — הכרטיס והכותרת כיסו את המפה הקטנה ואת הכביש באמצע מרדף (m13, m30). J פותח את הכרטיס
       if (help && !again && !(e && e.resumed)) help.missionStarted(e && e.id); // המשך אחרי טעינה: השחקן כבר באמצע, והכרטיס כיסה את החץ, המפה והכתוביות (m24). J פותח אותו
       menus.closeChoice('mission'); // "לנסות שוב?" של משימה קודמת — כבר לא רלוונטי (R5-03)
+      if (e && e.title) { const old = (t) => t.includes(`"${e.title}"`) && /לחץ G/.test(t); hud.dropNotif(old); st.notifHold = st.notifHold.filter((q) => !old(q.text || '')); }
       if (e && e.retry) hud.hideBanner(); // "המשימה נכשלה" נשאר באמצע הכביש אחרי שכבר התחילו שוב
       if (st.pendingChoice) { const id = st.pendingChoice[0]; st.pendingChoice = null; ctx.emit('ui:choice', { id, choice: null, index: -1, label: null, expired: true, reason: 'mission' }); }
       const ch = st.newChapter; st.newChapter = null; // המשימה הראשונה בפרק: שם הפרק על הכרזה. קודם שם המשימה כיסה אותו באותו רגע, ואף שחקן לא ראה שהתחיל פרק (r8-ch8)
@@ -911,6 +912,7 @@ export default function create() {
     objectiveHint(text, loud) { if (hud) hud.setObjHint(text, loud); return !!hud; },
     /** (r8-clear) החץ שעל הדבר הבא (pointer.js): {x, y, z, top?, label, loud} · null */
     isCine: () => st.hudMode === 'cine',
+    bannerOn: () => !!(hud && hud.bannerOn && hud.bannerOn()),
     sceneOn: () => !!root && root.dataset.hud === 'cine', sceneOff, // מצב סצנה על המסך, מכל מקור שהוא
     pointer(p) { if (pointer) pointer.set(p); return !!pointer; }, pointerState: () => (pointer ? pointer.state() : null),
     // "תפריט המקום" (places.js): מקום נוסף שנפתח ב-F — { id, name, x, z, r?, sub?, open(), close?(), when?() }

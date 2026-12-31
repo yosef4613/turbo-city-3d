@@ -262,7 +262,7 @@ const PAINT_DEF = { m: 0.4, r: 0.3, f: 0.2, cr: 0.03 };
 const PAINT_BY = {
   // מתכתי עמוק, לכה כמו מראה
   sport: { m: 0.6, r: 0.26, f: 0.26, cr: 0.015 }, wedge: { m: 0.55, r: 0.24, f: 0.24, cr: 0.015 }, comet: { m: 0.62, r: 0.24, f: 0.26, cr: 0.015 },
-  luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
+  wagon: { m: 0.5, r: 0.24, f: 0.1, cr: 0.008 }, luxury: { m: 0.68, r: 0.24, f: 0.22, cr: 0.012 }, ev: { m: 0.5, r: 0.28, f: 0.2, cr: 0.02 },
   // ישנים/שטח — מט יותר, כמעט בלי נצנוץ
   jeep: { m: 0.12, r: 0.45, f: 0.06, cr: 0.1 }, oldpickup: { m: 0.08, r: 0.5, f: 0.04, cr: 0.16 }, pickup_old: { m: 0.02, r: 0.72, f: 0, cr: 0.42 }, pickup: { m: 0.3, r: 0.36, f: 0.14, cr: 0.05 },
   // צי (מונית, שירות, משאיות): צבע אחיד בלי מתכת, עדיין מבריק
@@ -305,6 +305,7 @@ varying vec3 vOP;
 varying vec3 vON;
 varying float vAO;
 varying float vOcc;
+uniform float uMono;
 uniform float uWear;
 uniform vec4 uDentP[${MAX_DENTS}];
 uniform vec4 uDentD[${MAX_DENTS}];
@@ -585,6 +586,12 @@ const PAINT_ENV = /* glsl */`
 		#ifdef USE_CLEARCOAT
 			vec3 rc = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );
 			clearcoatRadiance = tcCity( rc, material.clearcoatRoughness, length( fwidth( rc ) ), envMapIntensity * kN, nf );
+			// uMono — צבע ניטרלי (שחור): ההחזרה אפורה ורכה ולא כחולה, והקרקע המוארת נותנת ברק לדופן התחתונה
+			if ( uMono > 0.0 ) {
+				vec3 lw = vec3( 0.2126, 0.7152, 0.0722 );
+				radiance = mix( radiance, vec3( dot( radiance, lw ) ), uMono );
+				clearcoatRadiance = mix( clearcoatRadiance, vec3( dot( clearcoatRadiance, lw ) ), uMono ) * ( 1.0 + 0.5 * uMono * smoothstep( 0.1, 0.4, rc.y ) ) + vec3( 0.5, 0.49, 0.47 ) * ( uMono * 0.16 * dot( iblIrradiance, lw ) * smoothstep( 0.02, - 0.35, rc.y ) );
+			}
 			// מכסה מנוע בזווית שטוחה: הלכה לא "מלבינה" את הצבע (מונית נשארת צהובה)
 			{ float gz = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); clearcoatRadiance *= 1.0 - 0.55 * gz * gz * gz * smoothstep( 0.3, 0.8, tcN0.y ); }
 		#endif
@@ -624,6 +631,7 @@ export function tuneLook(st, type, { paint, glass, lights }) {
   const lk = lookOf(type), w = st && wrapBands(st, lk), q = st && LAMP_LOOK[st.lamps];
   setBands(paint.userData.U, w || (lk && lk.bands));
   { const u = paint.userData.U.uRoof.value; if (st && st.roofC) { const c = new THREE.Color(st.roofC); u.set(c.r, c.g, c.b, ((lk && lk.H) || 1.4) * 0.87); } else u.w = 0; }
+  glass.userData.U.uMono.value = (lk && lk.mono) || 0; // השמשות של דגם ניטרלי
   glass.userData.U.uTint.value = st && st.tint ? [0, 0.42, 0.72, 0.93][st.tint] : 0;
   const U = lights.userData.U;
   U.uLC.value[LG.head].set(q ? q.lc : LIGHT_COLORS[LG.head]).multiplyScalar(3.2);
@@ -660,7 +668,7 @@ export function paintMaterial(color, env, type) {
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
     uLivB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uLivC: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, -1)) },
     uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
-    uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
+    uMono: { value: (lk && lk.mono) || 0 }, uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
   setBands(U, lk && lk.bands);
   m.userData.U = U;
@@ -696,13 +704,14 @@ export function paintMaterial(color, env, type) {
 // קדמיים ~30%, אחוריים ושמשה אחורית ~20% — "פרטיות"), 2 אטום (רמות בלי פנים). רואים את הפנים, אבל עמום.
 // דו־צדדית: מבעד לחלון הקרוב רואים גם את החלון הרחוק מבפנים (שתי שכבות כהות, כמו במציאות) — לא "פתח ריק" אל השמיים.
 const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n`;
-const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\nuniform float uTint;\n';
+const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\nuniform float uTint;\nuniform float uMono;\n';
 const GLASS_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	{
 		float nf = tcNight();
 		vec3 rg = transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix );
 		radiance = tcCity( rg, material.roughness, length( fwidth( rg ) ), envMapIntensity * ( 1.0 + 3.0 * nf ), nf );
+		radiance = mix( radiance, vec3( dot( radiance, vec3( 0.2126, 0.7152, 0.0722 ) ) ), uMono );
 	}
 	#endif
 `;
@@ -724,7 +733,7 @@ const GLASS_OUT = /* glsl */`
 		diffuseColor.a = a;
 	}
 `;
-export function glassMaterial(env) {
+export function glassMaterial(env, type) {
   const m = new THREE.MeshPhysicalMaterial({
     color: 0x0b1015, metalness: 0, roughness: 0.03, ior: 1.52, envMap: env || null, envMapIntensity: 1,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -732,7 +741,7 @@ export function glassMaterial(env) {
   // שני הצדדים במעבר אחד (בלי זה three מצייר חומר שקוף דו־צדדי פעמיים — קריאת ציור נוספת לכל רכב)
   m.forceSinglePass = true;
   m.userData.tcRole = 'glass';
-  const U = { ...newDoor(), uTint: { value: 0 } };
+  const U = { ...newDoor(), uTint: { value: 0 }, uMono: { value: (type && lookOf(type) && lookOf(type).mono) || 0 } };
   m.userData.U = U;
   m.onBeforeCompile = edited('glass', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;

@@ -60,7 +60,10 @@ export default {
     // רצפה: מסגרת שיש כהה, ושטיח גדול עם שוליים ומדליון
     const bd = T.edge; for (const [a, b, c, d] of [[-W / 2 + 0.45, 0.5, W / 2 - 0.45, 0.85], [-W / 2 + 0.45, D - 0.8, W / 2 - 0.45, D - 0.45], [-W / 2 + 0.45, 0.85, -W / 2 + 0.8, D - 0.8], [W / 2 - 0.8, 0.85, W / 2 - 0.45, D - 0.8]]) K.floor(a, b, c, d, bd, S.stone, 60, H, 0.008);
     K.floor(-2.35, 1.9, 2.35, 8.1, T.trim, S.carpet, 0, H, 0.012); K.floor(-2.2, 2.05, 2.2, 7.95, NAVY, S.carpet, 0, H, 0.016); K.floor(-1.86, 2.4, 1.86, 7.6, T.trim, S.carpet, 0, H, 0.02); K.floor(-1.78, 2.48, 1.78, 7.52, T.rug, S.carpet, 0, H, 0.024);
-    disc(K, 0, 0.028, 5.0, '+y', 1.45, T.trim, S.carpet, { seg: 24 }); disc(K, 0, 0.032, 5.0, '+y', 1.34, NAVY, S.carpet, { seg: 24 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a), r = i % 2 ? 0.8 : 1.2; geo.quad([0, 0.036, 5], [s * 0.34 - c * 0.17, 0.036, 5 + c * 0.34 + s * 0.17], [s * r, 0.036, 5 + c * r], [s * 0.34 + c * 0.17, 0.036, 5 + c * 0.34 - s * 0.17], [0, 1, 0], i % 2 ? '#e6cf96' : T.trim, S.carpet); }
+    disc(K, 0, 0.028, 5.0, '+y', 1.45, T.trim, S.carpet, { seg: 24 }); disc(K, 0, 0.032, 5.0, '+y', 1.34, NAVY, S.carpet, { seg: 24 }); { // עיטור עגול: טבעות ורוזטה של עיגולים (r9-inside)
+      const dot = (x, z, r, c, y) => disc(K, x, y, 5 + z, '+y', r, c, S.carpet, { seg: 20 }), ringOf = (n, R, r, c, y, o = 0) => { for (let i = 0; i < n; i++) { const a = (i + o) / n * Math.PI * 2; dot(Math.sin(a) * R, Math.cos(a) * R, r, c, y); } };
+      ringOf(16, 1.17, 0.085, T.trim, 0.035); dot(0, 0, 0.98, T.trim, 0.035); dot(0, 0, 0.93, T.rug, 0.038); ringOf(12, 0.68, 0.19, T.trim, 0.041); ringOf(12, 0.68, 0.13, NAVY, 0.044); dot(0, 0, 0.5, T.trim, 0.047); dot(0, 0, 0.45, NAVY, 0.05); ringOf(8, 0.29, 0.1, '#e6cf96', 0.053); dot(0, 0, 0.15, T.trim, 0.053);
+    }
     // כרכוב זהב, ותקרה עם שקעים
     for (const [a, b, c, d] of [[-W / 2, 0, -W / 2 + 0.16, D], [W / 2 - 0.16, 0, W / 2, D], [-W / 2, D - 0.16, W / 2, D]]) { geo.box(a, H - 0.42, b, c, H - 0.18, d, IVORY, S.plaster); geo.box(a, H - 0.48, b, c, H - 0.42, d, GOLD, S.metal); }
     for (const z of [3.2, 7.5]) geo.box(-W / 2, H - 0.16, z - 0.26, W / 2, H, z + 0.26, '#e4d4b5', S.plaster); for (const x of [-3.8, 3.8]) geo.box(x - 0.26, H - 0.155, 0, x + 0.26, H, D, '#e4d4b5', S.plaster);

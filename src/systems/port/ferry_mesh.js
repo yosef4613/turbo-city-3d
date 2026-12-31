@@ -57,8 +57,8 @@ export function buildCarFerry(sb, atlas, name) {
   sb.box(cx + 0.6, y2, 0, w + 1.4, 2.7, 7.2, SUP, { trim: 'bridge', no: 't', ao: 0.9 });
   sb.slab(cx + 0.7, y2 + 2.7, 0, w + 2.2, 8.2, '#ffffff', '#dfe3e2', 0.26);
   const yt = y2 + 2.96;
-  sb.box(cx, yt, 0, 0.34, 4.2, 0.34, '#f0f1ee', { tx: 0.09, tz: 0.09 }); sb.box(cx, yt + 2.5, 0, 2.4, 0.14, 0.2, '#e8ebe9'); sb.near(() => { sb.box(cx, yt + 2.9, 0, 0.2, 0.22, 1.9, '#d8dcdc'); sb.cyl(cx + 1, yt + 0.5, 1.6, 0.42, 0.8, 'y', '#f4f5f3', 8); });
-  sb.lamp(cx, yt + 4.4, 0, 0.6, LU.white);
+  sb.box(cx, yt, 0, 0.34, 4.2, 0.34, '#f0f1ee', { tx: 0.09, tz: 0.09 }); sb.cyl(cx, yt + 4.35, 0, 0.62, 0.7, 'y', '#f7f8f8', 8, 0.58, true); sb.cyl(cx, yt + 4.9, 0, 0.58, 0.4, 'y', '#ffffff', 8, 0.22); /* כיפת מכ"ם בראש התורן; שום קורה לא חוצה אותו */ sb.near(() => { sb.cyl(cx + 1, yt + 0.5, 1.6, 0.42, 0.8, 'y', '#f4f5f3', 8); });
+  sb.lamp(cx, yt + 5.3, 0, 0.6, LU.white);
   sb.lamp(cx + 0.6 + (w + 1.4) / 2 + 0.75, y2 + 2.45, 0, 0.3, LU.green); sb.lamp(x0 - 0.3, y2 + 2.45, 0, 0.3, LU.red);
   // ---------- השם על הדפנות ----------
   const nm = atlas.name(name, '#ffffff', HULL);

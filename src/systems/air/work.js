@@ -2,7 +2,7 @@
 // עם כננת) ותובלה (מכולה תלויה בין הנמל לשדה התעופה). הטיסה: work_fly.js · מה שתלוי: work_fx.js · הדגמים: vehicles.air.actor.
 // לכל מסוק: rest (על המשטח) → רשימת צעדים (go / hover / land) → חזרה. לכל היותר שלושה באוויר. לא בשבת. בלי שמירה: בטעינה כולם על המשטח.
 // api: hold(type, on) — השחקן מטיס עכשיו את הדגם הזה בעבודה, והשני לא מופיע · bases() · state() · send(id) — יציאה מיד (בדיקות)
-import { WORK_PADS } from '../../shared/air_plan.js';
+import { WORK_PADS, AIR } from '../../shared/air_plan.js';
 import { isShabbat } from '../../shared/shabbat.js';
 import { newHeli, fly, rest } from './work_fly.js';
 
@@ -43,7 +43,7 @@ export function createWork({ ctx, call, api }) {
       const p = id === 'medevac' ? null : PADS[id], H = newHeli(p ? p.x : 0, G + 0.16, p ? p.z : 0, Math.PI);
       list.push({ id, type: TYPE[id], H, pad: p ? { x: p.x, y: G + 0.16, z: p.z, h: Math.PI } : null, plan: [], i: 0, t: 0, next: { medevac: 45, cargo: 20, rescue: 90, fire: 3 }[id], n: 0, actor: null, hang: 0, span: 1, left: 0, hid: false, prev: { ...H } });
     }
-    import('./work_fx.js').then((m) => { fx = { m, box: m.container(), sl: m.slings(), rope: m.cable(0.035), man: m.man(), hose: m.cable(0.11, '#1d2124') }; const S = call('render', 'scene'); for (const k of ['box', 'sl', 'rope', 'man', 'hose']) S.add(fx[k]); pads = m.padsMesh(Object.values(PADS).map((p) => ({ ...p, y: G + 0.08 }))); pads.castShadow = false; S.add(pads); });
+    import('./work_fx.js').then((m) => { fx = { m, box: m.container(), sl: m.slings(), rope: m.cable(0.035), man: m.man(), hose: m.cable(0.11, '#1d2124') }; const S = call('render', 'scene'); for (const k of ['box', 'sl', 'rope', 'man', 'hose']) S.add(fx[k]); pads = m.padsMesh(Object.values(PADS).map((p) => ({ ...p, y: G + 0.08 })), { ...AIR.big, y: G + 0.045, nose: AIR.big.z + 12 }); pads.castShadow = false; S.add(pads); });
   }
   // המכולה: איפה היא נחה עכשיו (port / yard) או מי נושא אותה
   const load = { x: 0, y: 0, z: 0, h: 0, where: 'port', vx: 0, vz: 0, on: false };
@@ -123,7 +123,7 @@ export function createWork({ ctx, call, api }) {
   const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   function frame(alpha, real) {
     if (!built || !fx) return; const cam = call('render', 'camera'); if (!cam) return; const E = cam.matrixWorld.elements, cx = E[12], cy = E[13], cz = E[14], night = call('render', 'isNight') ? 1 : 0; ft += real; buildT -= real; eye.on = true; eye.x = cx; eye.z = cz; lite = light();
-    pads.visible = Math.hypot(cx - 2690, cz - 3450) < 560; let nd = 1e9, nw = null, dtr = Math.min(0.1, real), seenLoad = false, hose = false, man = false, rope = false;
+    pads.visible = Math.hypot(cx - 2600, cz - 3465) < 620; let nd = 1e9, nw = null, dtr = Math.min(0.1, real), seenLoad = false, hose = false, man = false, rope = false;
     for (const w of list) {
       if (!w.pad) continue; const H = w.H, q = w.prev, k = (w.span - 1 - w.left + alpha) / w.span; P.x = q.x + (H.x - q.x) * k; P.y = q.y + (H.y - q.y) * k; P.z = q.z + (H.z - q.z) * k; P.h = lerpA(q.h, H.h, k); P.pitch = H.pitch; P.roll = H.roll; P.spool = H.spool; P.v = H.v;
       const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), rests = !w.plan.length && !(w.warm > 0); if (!w.actor && d < (rests ? SEE_REST + 200 : seeOf(w))) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }

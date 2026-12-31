@@ -106,7 +106,7 @@ ok('התפריט והמחירים של קפה טורבו — כמו בקניון
 ok('התערוכה מתחלפת לפי היום ובמחזור של ארבעה', [1, 2, 3, 4, 5, 8, 9].map((d) => L.themeOf(d)).join() === '0,1,2,3,0,3,0' && L.themeOf(0) === 3 && L.themeOf(undefined) === 0 && L.themeOf(1, 2) === 2 && L.themeOf(1, 9) === 0);
 ok('מפרט לכל רכב: שמונה שורות בלי ערך ריק', all.every((c) => L.specRows(c.id, catalog).length === 8 && L.specRows(c.id, catalog).every(([k, v]) => k && v && !/undefined|NaN/.test(v))));
 ok('המחירים מקטלוג הכלכלה', L.specOf('comet', catalog).price === 17000 && L.specOf('firetruck', catalog).price === null);
-ok('השוואה: מול הרכב של השחקן, ובלי רכב — מול הטנדר הישן', L.compare('comet', 'sedan', catalog).b.id === 'sedan' && L.compare('comet', null, catalog).b.id === 'oldpickup' && L.compare('comet', 'motorboat_x', catalog).rows[0].win === 1 && L.compare('bicycle', 'sedan', catalog).rows.find((r) => r.key === 'kg').win === 1 && L.compare('sedan', 'sedan', catalog).rows.every((r) => r.win === 0));
+ok('השוואה: מול הרכב של השחקן, ובלי רכב — מול הטנדר הישן', L.compare('comet', 'sedan', catalog).b.id === 'sedan' && L.compare('comet', null, catalog).b.id === 'pickup_old' && L.compare('comet', 'motorboat_x', catalog).rows[0].win === 1 && L.compare('bicycle', 'sedan', catalog).rows.find((r) => r.key === 'kg').win === 1 && L.compare('sedan', 'sedan', catalog).rows.every((r) => r.win === 0));
 {
   let bad = 0, cnt = 0, rnd = 3; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
   const inside = (d, e) => Math.abs(e[0]) < d.wid / 2 + 0.15 && Math.abs(e[2]) < d.len / 2 + 0.15 && e[1] < d.hei + 0.15;

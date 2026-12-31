@@ -714,7 +714,9 @@ function makeCar(B, r, tw, sty, lv) {
   // מספר הקטעים: הצללית של הצמיג היא מה שרואים קודם (הנורמלים אנליטיים, כך שההצללה חלקה)
   const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 22;
   const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
+  const n0 = B.n;
   tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
+  if (st.dark) for (let i = n0; i < B.n; i++) { for (let k = 0; k < 3; k++) B._col[i * 3 + k] *= st.dark; if (B._mr[i * 2 + 1] > 0.85) B._mr[i * 2 + 1] = 0.85; } // dark — גומי כהה יותר (looks_a_own.js)
   if (st.add) st.add(B, { r, r1, rimR, h, xl, lv, quadF, P3, sh, RUB, lathe, hex }); // תוספת של הדגם לגלגל (looks_c)
   if (st.grip > 1 && lv < 2) gripRing(B, r, rimR, h, st.grip, lv === 0 ? 24 : 12);
   rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);

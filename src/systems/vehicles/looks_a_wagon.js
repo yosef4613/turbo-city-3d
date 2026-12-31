@@ -24,30 +24,6 @@ function lampCollar(h) {
   }
 }
 export const WAGON_A = {
-  // חרטום קצר ומשופע, פנסים ארוכים על הכנף, פה תחתון מחולק לשלושה, קו חלונות שעולה לאחור ופנס אחורי גבוה על הפינה
-  wagon: {
-    d: { L: 4.56, W: 1.82, H: 1.425, wb: 2.65, of: 0.91, hood: 1.3, ws: 0.72, roof: 2.14, rw: 0.29, nose: 0.76, belt: 0.95, tail: 0.96, gc: 0.14, wd: 0.65 },
-    doors: [[2.14, 2.92], [1.15, 2.134]],
-    ds: { tumble: 0.16, rim: 'a_wagon', feat: ['visor'] },
-    nu: {
-      top: [[0, 0.7], [0.1, 0.785], [0.4, 0.885], [0.8, 0.95], [1.3, 1.0, 1], [1.66, 1.225], [2.02, 1.385], [2.4, 1.425], [3.0, 1.418], [3.6, 1.392], [4.16, 1.345, 1], [4.45, 1.09, 1], [4.56, 1.06]],
-      sh: [[0, 0.68], [0.35, 0.785], [0.8, 0.86], [1.3, 0.925], [2.2, 0.965], [3.2, 1.02], [4.0, 1.075], [4.45, 1.02], [4.56, 0.98]],
-      fr: [[0.14, 0.09], [0.3, 0.015], [0.42, 0], [0.56, 0.03], [0.68, 0.08], [0.76, 0.17]],
-      rr: [[0.2, 0.09], [0.36, 0.01], [0.46, 0], [0.58, 0.03, 1], [0.95, 0.06], [1.02, 0.09]],
-      zf: 0.66, pf: 2.35, zr: 0.28, pr: 3, rE: 0.1, rake: 0.05, liftF: 0.05, liftR: 0.08, tuck: 0.075, waist: 0.034, rC: 0.09, bow: 0.15, bowR: 0.01, ridge: 0.2, dlo: 4.14, mid: 1, fit: 1, gap1: 0.075, gap2: 0.17, hip: 0.02, fend: 0.025,
-      side: { lo: [0.15, 0.26], hi: [0.66, 0.84], a: 0.042, haunch: 0.03 },
-    },
-    lamp: { hT: [[0, 0.5], [0.35, 0.86], [1, 1.5]], hB: [[0, 0.2], [0.3, 0], [0.7, 0.26], [1, 1.02]], hh: 0.15, hx0: 0.215, hx1: 0.474, hf: 0.92, tT: [[0, 0.8], [0.4, 0.92], [1, 1]], tB: [[0, 0.6], [0.42, 0.36], [0.55, 0], [1, 0.08]], th: 0.42, tx0: 0.26, tf: 1.15 },
-    face: {
-      g: { w: 0.2, y: [0.8, 0.86], pts: [[0, 0.93], [1, 1]], frame: 'none', fill: 'solid', logo: 0 },
-      low: { y: [0.16, 0.56], w: [0.18, 0.13], n: 3 }, duct: { c: [[0.205, 0.17], [0.45, 0.24], [0.155, 0.56], [0.4, 0.46]] }, plate: 0.5,
-    },
-    front: [{ at: [0, 0.93], r: 0.034, m: 'chrome', off: 0.012, one: 1, seg: 14 }, { at: [0.395, 0.32], r: 0.045, r0: 0.034, m: 'chrome', off: 0.02, seg: 10 }, { at: [0.395, 0.32], r: 0.034, m: 'drl', off: 0.022, seg: 10 }],
-    // קצה החלון האחורי מחודד: הפח עולה מתחתיו אל הזנב
-    side: [{ lo: [[3.62, 1.035], [4.175, 1.065]], hi: [[3.62, 1.05], [3.9, 1.11], [4.175, 1.235]], m: 'paint', n: [4, 1], off: 0.008 }],
-    back: { bw: 0.2 }, boot: { t: 0.72 },
-    draw: (h) => rail(h, 2.25, 4.0, { m: 'silver', up: 0.02, w: 0.016, h: 0.012, n: 4 }),
-  },
   // סטיישן ארוך ומוגבה — חרטום גבוה וזקוף, גג ארוך וישר, זנב משופע, חיפוי כהה עבה, מסילות עבות עם רגליים
   allroad: {
     d: { L: 4.87, W: 1.88, H: 1.66, wb: 2.75, of: 0.94, hood: 1.3, ws: 0.85, roof: 2.03, rw: 0.49, nose: 0.96, belt: 1.07, tail: 1.08, gc: 0.22, wd: 0.74 },
@@ -128,7 +104,6 @@ export const WAGON_A = {
 };
 // חישוקים: אותם שדות כמו ST ב-mesh_wheel.js, FIN — הגימורים שם. השם: a_<דגם>
 export const WAGON_RIMS = (FIN) => ({
-  a_wagon: { ar: 0.68, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'y', wH: 0.13, wL: 0.055, gap: 0.2, dep: 0.2, th: 0.036, st: 1, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.silver, cap: FIN.silver, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.3 },
   a_allroad: { ar: 0.68, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.09, wL: 0.12, gap: 0.24, dep: 0.16, th: 0.036, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.graphD, lipF: FIN.graphD, cap: FIN.black, ring: FIN.mach, disc: 0.8, lugs: 5, hub: 0.32, hubF: FIN.graph },
   a_jogger: { ar: 0.66, lip: 0.8, tyre: 'road', sp: { n: 6, kind: 'single', wH: 0.13, wL: 0.24, dep: 0.14, th: 0.036, st: 1, pw: 1.3 }, face: FIN.gun, side: FIN.graphD, lipF: FIN.gun, cap: FIN.black, ring: FIN.gun, disc: 0.8, lugs: 4, hub: 0.34 },
   a_taximpv: { ar: 0.68, lip: 0.8, tyre: 'road', sp: { n: 9, kind: 'single', wH: 0.085, wL: 0.12, dep: 0.1, th: 0.032, st: 1, pw: 1.6 }, face: FIN.silver, side: FIN.graphD, lipF: FIN.silver, cap: FIN.silver, ring: FIN.mach, disc: 0.76, lugs: 5, hub: 0.3 },

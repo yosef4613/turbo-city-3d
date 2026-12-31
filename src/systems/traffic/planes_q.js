@@ -35,9 +35,9 @@ const TYPES = {
   'AC-NB-01': { he: 'צר־גוף', mk: 'TN-321', fit: [1, 1], L: 44.51, WS: 35.8, fw: 4, wc: 6.4, tc: 1.5, sw: 9, nl: .1, tl: .2, zb: 1.65, H: 11.76, wz: 2.1, dih: 6, wt: [.95, .22], kink: .34,
     winglet: 2.4, fin: [36, .152, .4, .03, .286], eng: [.34], ed: 2.6, elen: .92, chev: true, hs: .36, gear: { main: [[3.8, 1]], tire: [.58, .38] }, doors: [.1, .3, .63, .89], win: [.14, .87, 34, [[.28, .32], [.61, .65]]], liv: 'aurelia',
     src: 'A321neo: אורך 44.51 מ׳, מוטה 35.8, גובה 11.76; מנועים גדולים חדשים, כנפון סכין גבוה, גוף ארוך' },
-  'AC-TP-01': { he: 'טורבו-פרופ אזורי', mk: 'TP-72', fit: [0.9854, 1], L: 27.17, WS: 27.05, fw: 2.8, wc: 2.6, tc: 1.7, sw: .5, nl: .12, tl: .26, zb: .95, H: 7.65, high: true, dih: 1.2, wt: [.5, .25], kink: 0,
-    winglet: 0, prop: [.27], ttail: true, hs: .3, gear: { main: [[2.05, 1]], tire: [.45, .3], sponson: true }, doors: [.123, .86], win: [.22, .8, 18, []], liv: 'skyline',
-    src: 'ATR 72-600: אורך 27.17 מ׳, מוטה 27.05 מ׳, גובה 7.65 מ׳; כנף עליונה, זנב T ומדחפים' },
+  'AC-TP-01': { he: 'טורבו־פרופ ארוך', mk: 'TP-84', fit: [1, 1], L: 32.8, WS: 28.4, fw: 2.75, wc: 2.95, tc: 1.55, sw: .75, nl: .1, tl: .25, zb: 1.15, H: 8.35, high: true, dih: 1.6, wt: [.55, .24], kink: 0,
+    winglet: 0, prop: [.31], pr: 2.05, pn: .74, ttail: true, fin: [36, .16, .62, .09, .3], hs: .3, gear: { main: [[4.4, 1]], tire: [.52, .32], nac: true }, doors: [.105, .87], win: [.16, .82, 26, [[.42, .47]]], liv: 'skyline',
+    src: 'Dash 8-400: אורך 32.8 מ׳, מוטה 28.4, גובה 8.35; גוף ארוך ודק, גלגלים ראשיים גבוהים שיורדים מבתי המנועים, שישה להבים' },
   'AC-RJ-01': { he: 'סילון אזורי', mk: 'TR-95', fit: [1, 1], L: 41.5, WS: 35.12, fw: 3.01, fh: 3.35, wc: 5.4, tc: 1.15, sw: 8.2, nl: .1, tl: .24, zb: 1.35, H: 10.91, wz: 1.75, dih: 6.5, wt: [.6, .16], kink: .3, rake: 2.3,
     winglet: 0, eng: [.32], ed: 2.15, elen: 1.05, hs: .36, fin: [38, .165, .42, .07, .28], gear: { main: [[2.97, 1]], tire: [.5, .3] }, doors: [.09, .88], win: [.155, .85, 30, [[.44, .48]]], liv: 'aurelia',
     src: 'E195-E2: אורך 41.5 מ׳, מוטה 35.12, גובה 10.91, גוף 3.01 × 3.35 (בועה כפולה); אף ארוך ומחודד, גוף דק, כנף ארוכה וצרה עם קצה משוך, מנועים גדולים' },
@@ -51,12 +51,19 @@ const TYPES = {
   'AC-HC-01': { he: 'מטען כבד', mk: 'TH-40F', fit: [0.9715, 1], L: 69.1, WS: 73.3, fw: 7.1, fh: 8.0, wc: 11.4, tc: 3.4, sw: 12.5, nl: .07, tl: .24, zb: 1.35, H: 21.08, high: true, wy: 8.55, wzb: .5, dih: -3.2, wt: [1.7, .4], kink: .3,
     winglet: 0, eng: [.31, .56], ed: 2.9, elen: .85, hang: 1.4, hs: .36, cargo: true, visor: true, gear: { main: [[3.35, 5]], tire: [.62, .42], sponson: [.95, 1.5, 2.3, 1.15, 1.06], ssw: 3 }, doors: [.14], liv: 'boxline',
     src: 'quarry AC-HC-01 / Antonov An-124-100: אורך 69.1 מ׳, מוטה 73.3, גובה 21.08; כנף עליונה עם שיפוע מטה, ארבעה מנועים, אף שנפתח למעלה, זנב רגיל' },
-  'AC-QJ-01': { he: 'אזורי, ארבעה מנועים', mk: 'TQ-410', fit: [0.9946, 1], L: 31.0, WS: 26.21, fw: 3.56, wc: 4.6, tc: 1.6, sw: 2.7, nl: .1, tl: .25, zb: 1.0, H: 8.59, high: true, dih: -3, wt: [.6, .2], kink: 0,
-    winglet: 0, eng: [.33, .57], ed: 1.42, elen: .74, hang: 1.5, ttail: true, hs: .42, gear: { main: [[2.2, 1]], tire: [.5, .3], sponson: true }, doors: [.17, .86], win: [.21, .82, 26, [[.46, .5]]], liv: 'aurelia',
-    src: 'quarry AC-QJ-01 / BAe 146-300: אורך 31.0 מ׳, מוטה 26.21, גובה 8.59, גוף 3.56; כנף עליונה, ארבעה מנועים קטנים, זנב T' },
-  'AC-TB-01': { he: 'מטען קטן, שתי קורות זנב', mk: 'TK-20F', fit: [0.952, 1], L: 16.8, WS: 22.02, fw: 2.35, fh: 2.5, box: 3.4, Lf: 10.9, uW: .52, wc: 2.35, tc: 1.75, sw: .12, nl: .1, tl: .3, zb: .85, H: 5.9, high: true, wy: 3.55, dih: 1.2, wt: [.34, .2], kink: 0,
-    winglet: 0, prop: [.25], pr: 1.4, pn: .48, boom: true, strut: true, cargo: true, hs: .2, gear: { main: [[1.62, 1]], tire: [.42, .25], sponson: [.5, .36, .55, .42] }, doors: [.17], win: null, liv: 'swiftpak',
-    src: 'quarry AC-TB-01 (אורך 16.8, מוטה 22.02) עם שתי קורות זנב כמו במטוסי מטען קטנים מהסוג הזה: גוף קופסתי קצר עם דלתות אחוריות, כנף עליונה עם תומכות, שני טורבו־פרופ' },
+  'AC-QJ-01': { he: 'צר־גוף קטן', mk: 'TS-220', fit: [1, 1], L: 38.7, WS: 35.08, fw: 3.5, fh: 3.7, wc: 5.7, tc: 1.35, sw: 7.6, nl: .1, tl: .27, zb: 1.4, H: 11.5, wz: 1.85, dih: 5.5, wt: [.72, .18], kink: .33,
+    winglet: 1.35, wbl: 1.5, wla: 34, eng: [.33], ed: 2.35, elen: 1.0, chev: true, hs: .36, fin: [37, .185, .36, .085, .272], gear: { main: [[3.35, 1]], tire: [.55, .34] }, doors: [.1, .88], win: [.155, .845, 34, [[.42, .46]]], liv: 'aurelia',
+    src: 'r10-planes (המזהה מהמשחק הישן, הדגם חדש) / A220-300: אורך 38.7 מ׳, מוטה 35.1, גובה 11.5, גוף 3.5; אף שיורד, ארבע שמשות גדולות, חלונות גדולים, קצות כנף מתעקלים החוצה, שני מנועים גדולים' },
+  'AC-TB-01': { he: 'טורבו־פרופ מטען', mk: 'TK-72F', fit: [1, 1], L: 27.17, WS: 27.05, fw: 2.86, wc: 2.6, tc: 1.65, sw: .5, nl: .12, tl: .28, zb: .95, H: 7.75, high: true, dih: 1.2, wt: [.5, .25], kink: 0,
+    winglet: 0, prop: [.29], pr: 1.96, pn: .64, ttail: true, fin: [30, .19, .6, .11, .285], cargo: true, bigDoor: [.225, 1.5], hs: .3, gear: { main: [[2.05, 1]], tire: [.45, .3], sponson: true }, doors: [.87], win: null, liv: 'swiftpak',
+    src: 'r10-planes (המזהה מהמשחק הישן, הדגם חדש) / ATR 72-600F: אורך 27.2 מ׳, מוטה 27.05, גובה 7.65; בלי חלונות נוסעים, דלת מטען ענקית מקדימה, כנף עליונה, זנב T' },
+  // r10-planes: רחבי־הגוף החדשים
+  'AC-XW-01': { he: 'רחב־גוף חדש', mk: 'TX-350', fit: [1, 1], L: 66.8, WS: 64.75, fw: 5.96, fh: 6.09, wc: 10.4, tc: 1.9, sw: 16.2, nl: .085, tl: .24, zb: 2.05, H: 17.05, wz: 2.75, dih: 6, wt: [1.4, .28], kink: .33,
+    winglet: 3.5, wbl: 1.75, wla: 10, wsw: 1.15, mask: true, eng: [.325], ed: 3.65, elen: 1.12, hs: .34, fin: [40, .17, .36, .05, .275], gear: { main: [[5.2, 2]], tire: [.7, .46] }, doors: [.1, .33, .63, .87], win: [.125, .88, 54, [[.31, .35], [.61, .65]]], liv: 'coral',
+    src: 'A350-900: אורך 66.8 מ׳, מוטה 64.75, גובה 17.05; מסכה שחורה סביב חלונות התא, קצות כנף מתעקלים למעלה ולאחור' },
+  'AC-XG-01': { he: 'רחב־גוף ענק, כנף מתקפלת', mk: 'TW-777', fit: [1, 1], L: 70.9, WS: 64.85, fw: 6.2, wc: 11.6, tc: 2.55, sw: 16.6, nl: .09, tl: .25, zb: 2.55, H: 19.6, wz: 3.35, dih: 6.5, wt: [1.5, .34], kink: .33,
+    winglet: 0, fold: 3.45, eng: [.315], ed: 4.55, elen: 1.02, chev: true, knife: true, hs: .345, fin: [41, .165, .35, .05, .283], gear: { main: [[5.6, 3]], tire: [.64, .44] }, doors: [.1, .29, .47, .66, .86], win: [.12, .885, 58, [[.27, .31], [.45, .49], [.64, .68]]], liv: 'mirage',
+    src: '777-8: אורך 70.9 מ׳, מוטה 71.8 (64.85 כשהקצוות מקופלים), גובה 19.5; שני המנועים הגדולים ביותר, זנב להב, וקצות כנף שעומדים זקוף על הקרקע ונפרשים לפני ההמראה' },
 };
 /** המטוסים לתפאורה */
 export const PLANE_PICK = [
@@ -99,7 +106,14 @@ const D1 = { R: 3.01, W: 3.01, x: [0, .2, .6, 1.2, 2, 2.9, 3.8, 4.8, 6, 7.6, 9.6
 const T1 = { R: 1.4, W: 1.4, x: [0, .12, .35, .8, 1.4, 1.95, 2.45, 3.1, 4, 5.2],
   top: [-.4, -.18, 0, .2, .4, .6, 1.02, 1.29, 1.38, 1.4], bot: [-.4, -.63, -.78, -.98, -1.15, -1.26, -1.33, -1.38, -1.395, -1.4],
   hw: [0, .28, .47, .72, .95, 1.1, 1.22, 1.33, 1.39, 1.4], cab: { zs: .56, zh: 1.1, b: [[.03, .68], [.74, 1.5]], t: [[.03, .56], [.62, 1.3]] } };
-const NOSE = { 'AC-LG-01': [J7, 1], 'AC-HC-01': [A4, 1], 'AC-QJ-01': [N2, .92], 'AC-TB-01': [B1, 1], 'AC-NB-01': [N2, 1], 'AC-RJ-01': [E1, 1], 'AC-TP-01': [T1, 1], 'AC-MW-01': [W3, 1], 'AC-CG-01': [D1, 1.03] };
+// X5 — רחב־גוף חדש: אף קצר ומעוגל, שש שמשות ברצף אחד ומסכה כהה ; S2 — צר־גוף קטן: אף שיורד, ארבע שמשות גבוהות
+const X5 = { R: 3.045, W: 2.98, x: [0, .18, .55, 1.1, 1.8, 2.6, 3.5, 4.5, 5.7, 7.2, 9.4],
+  top: [-.95, -.2, .3, .84, 1.4, 1.95, 2.42, 2.74, 2.94, 3.03, 3.045], bot: [-.95, -1.62, -2.0, -2.32, -2.57, -2.76, -2.89, -2.97, -3.02, -3.04, -3.045],
+  hw: [0, .84, 1.38, 1.84, 2.22, 2.5, 2.7, 2.84, 2.93, 2.97, 2.98], cab: { zs: 1.32, zh: 2.12, b: [[.04, 1.06], [1.13, 2.04], [2.11, 2.98]], t: [[.04, .86], [.93, 1.66], [1.73, 2.28]] } };
+const S2 = { R: 1.85, W: 1.75, x: [0, .12, .35, .8, 1.4, 2, 2.6, 3.3, 4.2, 5.6, 7.4],
+  top: [-.82, -.46, -.18, .14, .48, .86, 1.3, 1.62, 1.78, 1.84, 1.85], bot: [-.82, -1.1, -1.26, -1.44, -1.58, -1.68, -1.75, -1.8, -1.83, -1.848, -1.85],
+  hw: [0, .42, .7, 1.02, 1.28, 1.45, 1.57, 1.66, 1.72, 1.745, 1.75], cab: { zs: .74, zh: 1.44, b: [[.03, 1.0], [1.07, 1.98]], t: [[.03, .78], [.85, 1.58]] } };
+const NOSE = { 'AC-LG-01': [J7, 1], 'AC-HC-01': [A4, 1], 'AC-QJ-01': [S2, 1], 'AC-TB-01': [T1, 1.02], 'AC-XW-01': [X5, 1], 'AC-XG-01': [D1, 1.02], 'AC-NB-01': [N2, 1], 'AC-RJ-01': [E1, 1], 'AC-TP-01': [T1, 1], 'AC-MW-01': [W3, 1], 'AC-CG-01': [D1, 1.03] };
 
 // עקומה חלקה דרך טבלה (Hermite עם נגזרות לפי המרווחים האמיתיים — בלי "גלים"); הפרמטר √a: קצה החרטום יוצא עגול
 function curve(X, Y) {
@@ -288,7 +302,7 @@ export function buildPlane(id, opt) {
     if (t.win) for (const [q0, q1] of t.win[3]) if (n < 4) for (const s of [1, -1]) for (const k of q1 - q0 > .05 ? [-.55, .55] : [0]) door((q0 + q1) / 2 * L + k, s, sill + .5, sill + 1.42, .25);
     // דלתות המטען: בבטן מימין; במטוס המטען — הדלת הראשית הגדולה משמאל
     if (!t.high) for (const u of [.26, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
-    if (t.cargo && !t.visor) door(t.boom ? .36 * L : .25 * L, 1, t.boom ? t.zb + .3 : sill, t.boom ? F.zc + .72 * Rz : F.zc + .9 * Rz, t.boom ? .95 : 1.7);
+    if (t.bigDoor) door(t.bigDoor[0] * L, 1, t.zb + .32 * Rz, F.zc + .78 * Rz, t.bigDoor[1]); else if (t.cargo && !t.visor) door(t.boom ? .36 * L : .25 * L, 1, t.boom ? t.zb + .3 : sill, t.boom ? F.zc + .72 * Rz : F.zc + .9 * Rz, t.boom ? .95 : 1.7);
     if (t.hump) for (const s of [1, -1]) door(.275 * L, s, F.zc + Rz * .62, F.zc + Rz * 1.12, .42);
   }
   // ---- תא הטייס: מסגרת כהה ושמשות על המשטח עצמו; חתך אופקי בגובה z, לפי אורך הקשת מהאמצע ----
@@ -309,6 +323,7 @@ export function buildPlane(id, opt) {
       if (VIS && lod) { /* אותה צורה מרחוק */ }
       const bE = C.b[nP - 1][1] * kw + pad * 1.5, tE = C.t[nP - 1][1] * kw + pad * 1.5;
       pane([0, bE], [0, tE], zs - pad, zh + pad, lod ? .02 : .011, lod ? 5 : 12, black, null, sd);
+      if (t.mask) pane([0, bE + .42], [0, tE + .5], zs - pad * 2.6, zh + pad * 1.2, lod ? .012 : .007, lod ? 5 : 12, black, null, sd);   // מסכה כהה סביב השמשות
       for (let k = 0; k < nP; k++) pane(C.b[k].map((v) => v * kw), C.t[k].map((v) => v * kw), zs, zh, lod ? .045 : .024, lod ? 2 : k ? 4 : 6, gl, [0, 0, 3, 0], sd);
     }
   }
@@ -362,17 +377,17 @@ export function buildPlane(id, opt) {
     });
   }
   const gTop = hex(0xe4e8eb), gBot = hex(0xc6cdd3);
-  let tip = [0, 0, 0];
+  let tip = [0, 0, 0], FOLD = null;
   for (const sd of [1, -1]) {
-    const X = [], xk = yr + hs1 * t.kink, x0 = t.high ? .1 : R * .72, blend = t.winglet ? .42 * t.winglet : 0, xe = HS - blend;
+    const X = [], xk = yr + hs1 * t.kink, x0 = t.high ? .1 : R * .72, blend = t.winglet ? (t.wbl || .42) * t.winglet : 0, xe = HS - blend;
     X.push(x0, R * 1.02); if (t.kink) X.push(lerp(R, xk, .5), xk); else if (lod) X.push(lerp(R, HS, .45));
     if (!lod) X.push(lerp(Math.max(xk, R), xe, .33), lerp(Math.max(xk, R), xe, .68)); X.push(xe);
     const mk = (x) => ({ x: sd * x, y: wY(x), z: wLE(x), ch: wTE(x) - wLE(x), th: wT(x), ux: 0, uy: 1, s: (x - R) / (HS - R) });
     let sts = X.map(mk);
     if (t.winglet) {   // הכנפון: עקומה רציפה מהכנף ולמעלה, בצבע הזנב
       foil(sts, { top: gTop, bot: gBot, kind: 4 });
-      const h = t.winglet, e = mk(xe), lx = HS + h * Math.tan(14 * D2R), ly = wY(HS) + h, B = [[xe, e.y], [HS + .12 * h, wY(HS) - .02], [lx, ly]], n = lod ? 3 : 7;
-      const zT = wLE(HS) + .12 * t.tc + .74 * h, wl = [];
+      const h = t.winglet, e = mk(xe), lx = HS + h * Math.tan((t.wla || 14) * D2R), ly = wY(HS) + h, B = [[xe, e.y], [HS + .12 * h, wY(HS) - .02], [lx, ly]], n = lod ? 3 : 7;
+      const zT = wLE(HS) + .12 * t.tc + (t.wsw || .74) * h, wl = [];
       for (let i = 0; i <= n; i++) {
         const f = i / n, g = 1 - f, bx = g * g * B[0][0] + 2 * f * g * B[1][0] + f * f * B[2][0], by = g * g * B[0][1] + 2 * f * g * B[1][1] + f * f * B[2][1];
         const dx = g * (B[1][0] - B[0][0]) + f * (B[2][0] - B[1][0]), dy = g * (B[1][1] - B[0][1]) + f * (B[2][1] - B[1][1]), l = Math.hypot(dx, dy);
@@ -381,6 +396,12 @@ export function buildPlane(id, opt) {
       foil(wl, { top: [1, 1, 1], bot: [.92, .92, .92], map: () => map.sw(1) });
       if (t.wlow) foil([0, 1].map((f) => ({ x: sd * (HS + .1 + f * .55), y: wY(HS) - .05 - f * t.wlow, z: wLE(HS) - .1 + f * .75, ch: lerp(1.5, .6, f), th: lerp(.16, .06, f), ux: -sd * .82, uy: -.57, s: 1 })), { top: [1, 1, 1], bot: [.9, .9, .9], map: () => map.sw(1), kB: .5 });
       const w = wl[n]; tip = [Math.abs(w.x), w.y, w.z + w.ch];
+    } else if (t.fold) {   // r10-planes: קצה מתקפל — זקוף על הקרקע; אורך הנורמל 4, והשיידר פורש אותו (fleet.js: OPEN_NORMAL, הציר ב-info.fold)
+      foil(sts, { top: gTop, bot: gBot, kind: 4 });
+      const e = sts[sts.length - 1], nT = (lod ? [0, 1] : [0, .4, .8, 1]), n0 = nor.length;
+      foil(nT.map((f) => ({ x: e.x, y: e.y + f * t.fold, z: e.z + .42 * f * t.fold + (f > .9 ? .5 : 0), ch: lerp(e.ch, .62, Math.pow(f, 1.1)), th: lerp(e.th, .07, f), ux: -sd, uy: 0, s: .97 })), { top: gTop, bot: gBot, map: () => map.sw(1) });
+      for (let k = n0; k < nor.length; k++) nor[k] *= 4;
+      FOLD = { x: HS, y: e.y }; tip = [HS, e.y + .05, e.z + e.ch];
     } else {   // קצה כנף נטוי לאחור (raked) ומעוגל
       sts.pop(); const rk = t.rake || Math.min(t.tc * .75, 1.3), rl = t.rake ? 5.2 : 1.6 * t.tc;
       for (const f of lod ? [0, 1] : [0, .55, .85, 1]) { const x = lerp(HS - rl, HS, f), q = mk(x), k = f * f; q.z += rk * k; q.ch = Math.max(.3, q.ch - ((t.rake ? 1.05 : rk) + .25 * t.tc) * k); q.th *= 1 - .8 * k; q.y += .25 * k; sts.push(q); }
@@ -508,7 +529,7 @@ export function buildPlane(id, opt) {
   const tyres = [], legs = [], [tr, tw] = t.gear.tire, zg = cz - .06 * L + t.wc * .55;
   for (const [gx, nAx, dz = 0] of t.gear.main) for (const sd of [1, -1]) {
     for (let i = 0; i < nAx; i++) for (const dx of [-.42, .42]) tyres.push({ x: sd * gx + dx * tr * 1.25, y: tr, z: zg + dz - (nAx > 1 ? (i - (nAx - 1) / 2) * tr * 2.3 : 0), r: tr, w: tw });
-    legs.push({ x: sd * gx, z: zg + dz, y0: tr * .9, y1: t.high ? t.zb + .6 : Math.min(wY(gx) - .2, t.zb + 1.4), r: t.boom ? .09 : .17 });
+    legs.push({ x: sd * gx, z: zg + dz, y0: tr * .9, y1: t.gear.nac ? wY(gx) - .75 : t.high ? t.zb + .6 : Math.min(wY(gx) - .2, t.zb + 1.4), r: t.boom ? .09 : .17 });
   }
   { const nr = tr * .72; for (const x of [.32, -.32]) tyres.push({ x, y: nr, z: 0, r: nr, w: tw * .9 }); legs.push({ x: 0, z: 0, y0: nr, y1: t.zb + .2, r: .1 }); }
   const SP = Array.isArray(t.gear.sponson) ? t.gear.sponson : [.792, .66, 1, .62, .82];
@@ -554,7 +575,7 @@ export function buildPlane(id, opt) {
   return {
     position: A(Float32Array, pos), normal: A(Float32Array, nor), color: A(Float32Array, col), uv: A(Float32Array, uv), det: A(Float32Array, det), index: A(nv > 65535 ? Uint32Array : Uint16Array, idx),
     tris: idx.length / 3, tyres, legs, props, anchors,
-    info: { id, L, span: HS * 2, height: t.H, noseZ: -yN, tailZ: L - yN, wingY: wY, type: TYPES[id], visor: VIS },
+    info: { id, L, span: HS * 2, height: t.H, noseZ: -yN, tailZ: L - yN, wingY: wY, type: TYPES[id], visor: VIS, fold: FOLD },
   };
 }
 

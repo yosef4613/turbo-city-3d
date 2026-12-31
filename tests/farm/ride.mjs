@@ -3,8 +3,12 @@
 // --no-build [--part=1|2|3|4|5] [--shots=<תיקייה>]
 import path from 'node:path';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { start, ok, arg, shop, clickShop } from './lib.mjs';
-const part = Number(arg('part', 0)), dir = arg('shots', null); if (dir) fs.mkdirSync(dir, { recursive: true });
+const part = Number(arg('part', 0)), dir = arg('shots', null);
+if (!part) { let bad = 0; for (const [i, k] of [1, 5, 3, 2, 4].entries()) if (spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--part=' + k, ...(i ? ['--no-build'] : [])], { stdio: 'inherit' }).status) bad++; process.exit(bad ? 1 : 0); } // כל חלק בדף נקי: חלק שמסתיים ברכיבה לא מפיל את הבא
+ if (dir) fs.mkdirSync(dir, { recursive: true });
 const S = await start({ query: 'quality=low&tod=11', viewport: { width: 1280, height: 720 } }), { page, step, key } = S, E = (f, a) => page.evaluate(f, a);
 const prompt = () => E(() => { const e = document.querySelector('.actprompt'); return e && e.classList.contains('on') ? e.textContent : ''; });
 const shot = async (n, side = null) => { if (!dir) return; await E((s) => { const R = __F.A('render'), v = __F.A('vehicles').get(__F.vid); if (s && v) { const c = Math.cos(v.heading), q = Math.sin(v.heading); R.setCameraOverride({ x: v.x + c * s[0] + q * s[1], y: v.y + s[2], z: v.z + q * s[0] - c * s[1], lx: v.x + q * 0.2, ly: v.y + 1.35, lz: v.z - c * 0.2, fov: 50 }); } for (let i = 0; i < 4; i++) { __F.st(1); __TC3D.render(); } }, side); await page.screenshot({ path: path.join(dir, n + '.png') }); await E(() => __F.A('render').setCameraOverride(null)); };

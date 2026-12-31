@@ -5,13 +5,14 @@ import { m } from './kit_mat.js';
 import { sheet, sheetStep } from './civic_build.js';
 import { button } from './upstairs.js';
 import { frontPic } from './up_press.js';
+import * as A from './apt_parts_c.js';
 import { PI, C, txt, fill, hider, ease, clamp, lerp, drum, disc, setAt, fl, vn, game, gameSay, dropGame, coats, gameStep, once, did, lift, liftAct, wall3, pend, mug } from './up_parts.js';
 
 const LOOK = [
   { wall: '#ece7dc', wood: '#9a6a3e', ac: '#d98a2b', floor: ['wood', '#b98a5c'], dark: '#26323a', soft: '#3f6b52' },
   { wall: '#dfe6ea', wood: '#c9a87c', ac: '#2f8fb8', floor: ['carpet', '#7d8b97'], dark: '#1d2f3c', soft: '#c8602f' },
   { wall: '#f3ead9', wood: '#7a4a2a', ac: '#c8442f', floor: ['herring', '#a97c4e'], dark: '#3a2a20', soft: '#2f6f8a' },
-  { wall: '#e2e6dc', wood: '#b58a5a', ac: '#5f9a4c', floor: ['epoxy', '#b9bbb4'], dark: '#28331f', soft: '#8a5fa0' },
+  { wall: '#e2e6dc', wood: '#b58a5a', ac: '#5f9a4c', floor: ['wood', '#c2a27a'], dark: '#28331f', soft: '#8a5fa0' },
 ];
 const nameSign = (K, place, L, o = {}) => K.sign({ x: o.x ?? 0.2, z: o.z ?? -0.13, y: o.y ?? 1.75, w: o.w ?? 3.6, h: 0.75, yaw: o.yaw ?? 0, key: 'up-name-' + place.id, px: 512, draw: (g, w, h) => { fill(g, w, h, L.dark); g.fillStyle = L.ac; g.fillRect(0, h * 0.88, w, h * 0.12); txt(g, place.name, w / 2, h * 0.38, h * 0.36, '#ffffff', 'center', 800, w * 0.92); txt(g, 'קומה ' + place.floor.floor, w / 2, h * 0.7, h * 0.2, L.ac); } });
 
@@ -33,7 +34,11 @@ function arch(place, L) {
       // קיר תוכניות ומדף דגמים
       for (let i = 0; i < 4; i++) K.picture(K.wall('w', 1.6 + i * 1.75, 0.03), { w: 1.45, h: 1.0, y: 1.35, draw: plan(i + place.look), key: 'up-plan' + i + place.look, frame: '#f4f2ea' });
       K.put(K.wall('w', 4.2, 0.3), 6.8, 0.5, 1.0, (g) => { g.box(0, 0, 0, 6.8, 0.9, 0.5, vn(L.wood), { bev: 0.01 }); for (let i = 0; i < 8; i++) { g.box(-2.98 + i * 0.85, 0.06, -0.256, 0.8, 0.78, 0.012, vn(L.wood), { bev: 0.004 }); g.box(-2.98 + i * 0.85, 0.7, -0.27, 0.2, 0.02, 0.02, C.steel); } for (let i = 0; i < 6; i++) tower(g, -2.8 + i * 1.12, 0, 0.9, 0.24 + (i % 3) * 0.05, 3 + ((i * 5) % 4), fl([L.ac, L.soft, '#8fb8cc'][i % 3]), i % 2 ? 0.5 : 0); for (let i = 0; i < 5; i++) drum(g, 2.7, 0.96 + (i % 2) * 0.09, -0.1 + i * 0.05, 0.035, 0.7, 'x', fl('#f3efe2'), fl('#d8d2c0'), 8); });
-      K.plant([6.3, -10.2, 0], { s: 1.5 }); K.plant([-6.3, -0.8, 0], { s: 1.3 }); nameSign(K, place, L); K.rug(0, -5.6, 4.6, 3.4, { color: L.soft });
+      K.plant([6.3, -10.2, 0], { s: 1.5 }); K.plant([-6.3, -0.8, 0], { s: 1.3 }); A.slatWall(K, 's', 4.4, 9.6, { h: 2.95, m: vn(L.wood) }); nameSign(K, place, L, { z: -0.2 }); A.rug(K, 0, -5.6, 4.8, 3.6, { color: '#efe8d8', border: L.ac, bw: 0.18 });
+      // מגדלי דגם על כנים, פינת פגישות, ומנורות מעל השולחנות
+      for (const [x, z, n, w, c, tw] of [[5.9, -7.4, 15, 0.34, L.ac, 0.3], [6.1, -5.9, 10, 0.4, L.soft, 0], [5.5, -4.5, 12, 0.32, '#2f8fb8', 0.6]]) K.put([x, z, 0], 0.62, 0.62, 1.7, (g) => { g.box(0, 0, 0, 0.6, 0.62, 0.6, fl(L.dark, { gloss: 0.3 }), { bev: 0.015 }); g.box(0, 0.62, 0, 0.64, 0.03, 0.64, vn(L.wood), { bottom: true }); tower(g, 0, 0, 0.65, w, n, fl(c), tw); });
+      A.sofa(K, [-4.6, -2.2, 0], { w: 2.2, color: L.soft, pil: [L.ac, '#efe8d8'] }); for (const [x, a] of [[-5.5, 2.6], [-3.7, -2.6]]) A.lounge(K, [x, -4.7, a], { color: L.ac }); A.coffee(K, [-4.6, -3.5, 0], { round: true, w: 1.0, set: (g, h) => { A.pile(g, -0.18, h, 0.05, 3, 4); mug(g, 0.22, h, 0.1); mug(g, 0.1, h, -0.22); } }); A.rugRound(K, -4.6, -3.5, 1.75, [[1, L.dark], [0.93, '#e6dcc6']]);
+      for (const s of [-1, 1]) A.pendant(K, s * 1.15, TZ + 1.0, 2.62, 'dome', { m: fl(L.ac, { gloss: 0.5 }), s: 1.25 }); for (const x of [-4.6, 4.4]) A.pendant(K, x, -9.2, 2.05, 'dome', { m: fl(L.dark, { gloss: 0.5 }), s: 1.1 }); A.tree(K, [1.9, -10.3, 0], { s: 1.4, kind: 'ficus', pot: L.dark });
     },
     room2(K) {
       // קיר דוגמאות: אבן, עץ, זכוכית ובד

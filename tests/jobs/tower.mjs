@@ -63,7 +63,7 @@ try {
     if (mode === 'special') ok('special: ערפל, רכב על המסלול ומטוס בעדיפות', r.wxMid === 'fog' && r.cmds.some((c) => /truck/.test(c)) && r.cmds.some((c) => /around/.test(c)), r.cmds.join(' '));
     await page.evaluate(() => { for (let i = 0; i < 20; i++) window.__TC3D.step(60); });
   }
-  if (modes.length > 1) ok('r9-planes: במשמרות נוחתים גם הדגמים החדשים (שתי קומות, אזורי ארבעה מנועים)', seen.includes('AC-LG-01') && seen.includes('AC-QJ-01'), [...new Set(seen)].join(' '));
+  if (modes.length > 1) ok('r9-planes: במשמרות נוחתים גם הדגמים החדשים (הענק עם הכנף המתקפלת, צר־הגוף הקטן)', seen.includes('AC-XG-01') && seen.includes('AC-QJ-01'), [...new Set(seen)].join(' '));
   const k = await page.evaluate(async () => {
     const T = window.__TC3D, M = T.api('missions'), C = window.__career('tower'), I = T.input, out = {};
     const tap = (a) => { I.hold(a); T.step(1); I.release(a); T.step(1); };

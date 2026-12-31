@@ -20,6 +20,7 @@ import { Crew } from './crew.js';
 import * as art from './art.js';
 import * as yard from './yard.js';
 import { tower, office, fastBack, showroom } from './facades.js';
+import { doorway } from './doorway.js';
 import { carInfo } from '../../growth/interior/cars.js';
 import { fleetModel, own } from '../../growth/fleet.js';
 
@@ -203,7 +204,7 @@ export function createGrowthWorld(ctx) {
   function buildDoors(k, stage) {
     const fr = oldFrame(), y0 = Math.max(k.hy(fr, 0, 0), k.hy(fr, -22, 0)) + 0.05;
     [-15.8, -6.2].forEach((u, i) => {
-      k.box(fr, u, 0.1, y0 - 0.25, 5.2, 0.1, 4.7, '#20262c'); k.sign(fr, u, 0.17, y0 - 0.05, 4.8, 4.0, art.doorway(i), 0, [0.62, 0.25], 384);
+      k.box(fr, u, 0.1, y0 - 0.25, 5.2, 0.1, 4.7, '#20262c'); k.sign(fr, u, 0.17, y0 - 0.05, 4.8, 4.0, doorway(i), 0, [0.62, 0.25], 640);
       k.box(fr, u, 0.3, y0 + 3.95, 5.0, 0.42, 0.55, '#aeb4ba', [K.LOUVER, 0, 3, 0]);
       for (const e of [-1, 1]) k.box(fr, u + e * 2.52, 0.24, y0 - 0.25, 0.24, 0.36, 4.75, yard.Y.gold, yard.IN); k.box(fr, u, 0.26, y0 + 4.46, 5.28, 0.4, 0.16, yard.Y.gold, yard.IN);
       // שלב 1: מעל הפתח השני תלוי השלט הישן "טורבו" שיוני מנקה (missions/actions/ch1_m02.js) — שלט הכניסה לידו, על הקיר, ולא עליו
@@ -281,13 +282,13 @@ export function createGrowthWorld(ctx) {
     // התאים: תא 1 — מתקן הרמה עם רכב מורם (או הטנדר של סבא במוזיאון); תא 2 — רכב על הרצפה עם מכסה מנוע פתוח; תא 3 — ריק (גרירה)
     const u1 = U0 + bw * 0.5, u2 = U0 + bw * 1.5, vv = (V1 + VB) / 2;
     if (museum) {
-      { k.solid(fr, 'annex-van', u1 - 1, vv - 2.6, u1 + 1, vv + 2.6, 1.7, y0); k.car(fr, u1, vv, fr.h, 'oldpickup', '#2f6fb0', { y: y0, flat: true }); }
+      { k.solid(fr, 'annex-van', u1 - 1, vv - 2.6, u1 + 1, vv + 2.6, 1.7, y0); k.car(fr, u1, vv, fr.h, 'pickup_old', '#7190b7', { y: y0, flat: true }); }
       // חבל תצוגה סביב הטנדר
       for (const [du, dv] of [[-2.2, -3.2], [2.2, -3.2], [-2.2, 3.2], [2.2, 3.2]]) k.cyl(fr, u1 + du * 0.95, vv + dv * 0.95, y0, 0.05, 0.05, 0.95, 6, '#d9a55a');
       k.box(fr, u1, vv + 3.05, y0 + 0.8, 4.2, 0.05, 0.05, '#8a1c1c'); k.box(fr, u1, vv - 3.05, y0 + 0.8, 4.2, 0.05, 0.05, '#8a1c1c');
       addMechanics(k, fr, [[u2 - 1.6, vv + 0.4, 0.4, '#3f5a78']], y0);
     } else {
-      addLift(k, fr, u1, vv, y0, '#2f6fb0', 1.6, { slot: true, type: 'oldpickup' }); // הטנדר הישן של זאב, כמו בסוף משימה g2
+      addLift(k, fr, u1, vv, y0, '#7190b7', 1.6, { slot: true, type: 'pickup_old' }); // הטנדר הישן של זאב, כמו בסוף משימה g2. הגוון: הכחול שלו אחרי הדהייה (trim.js · 'worn'), שבחונים אין לה שיידר
       { k.solid(fr, 'annex-car', u2 - 1, vv - 2.4, u2 + 1, vv + 2.4, 1.6, y0); k.car(fr, u2, vv, fr.h, 'suv', '#2f7fd1', { y: y0, flat: true }); }
       addMechanics(k, fr, [[u1 + 1.5, vv - 0.6, -1.2, '#2d5f8a'], [u2, vv + 2.6, Math.PI, '#2d5f8a']], y0);
     }

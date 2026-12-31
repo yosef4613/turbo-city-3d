@@ -65,8 +65,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   };
   function freeStands(type) { return L.stands.filter((s) => !standBusy.has(s.id) && s.types.includes(type)); }
 
-  // מצב התחלתי: 10 מטוסים חונים (6 בשערים, 3 מרוחקים, המטען הכבד) — שמונה דגמים שונים
-  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-RJ-01'], ['G3', 'AC-LG-01'], ['G5', 'AC-NB-01'], ['G6', 'AC-MW-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-QJ-01'], ['K1', 'AC-HC-01']];
+  // מצב התחלתי: 10 מטוסים חונים (6 בשערים, 3 מרוחקים, המטען הכבד) — שמונה דגמים שונים, ואין שניים זהים זה ליד זה
+  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-QJ-01'], ['G3', 'AC-XW-01'], ['G5', 'AC-RJ-01'], ['G6', 'AC-XG-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-TP-01'], ['K1', 'AC-HC-01']];
   initial.forEach(([sid, type], i) => {
     const s = L.stands.find((q) => q.id === sid); if (!s) return;
     const p = newPlane(type, liveryFor(s, type, i));
@@ -79,10 +79,12 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function liveryFor(s, type, k) {
     const ls = fleet.liveries ? fleet.liveries() : [];
     const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
-    if (CARGO.has(type) || (s && s.cargo)) return pick(CARGO_AIRLINES[k % CARGO_AIRLINES.length]);
+    // לא שני מטוסים זהים בשדה: אם כבר יש כזה מאותו סוג ובאותם צבעים — החברה הבאה ברשימה
+    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id))) return id; } return pick(A[k % A.length]); };
+    if (CARGO.has(type) || (s && s.cargo)) return any(CARGO_AIRLINES);
     if (s && s.airline) return pick(s.airline);
     if (home && !planes.some((p) => String(p.livery).split(':')[0] === home)) return pick(home); // r5-econ: תמיד יש מטוס של טורבו בשדה
-    return pick(PASSENGER_AIRLINES[k % PASSENGER_AIRLINES.length]);
+    return any(PASSENGER_AIRLINES);
   }
   function cargoLivery() { const ls = fleet.liveries ? fleet.liveries() : []; const i = ls.findIndex((x) => /crateway|boxline|swiftpak|pelicarga/.test(String(x))); return i >= 0 ? i : 0; }
 
@@ -234,13 +236,13 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   // הנחיתה הבאה נבחרת מראש (סוג, עמדה, חברה) — כדי שתופיע בלוח הנחיתות לפני שהמטוס מופיע בגישה
   let planArr = null, planSerial = 0;
   function pickArr() {
-    const all = ['AC-NB-01', 'AC-LG-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-NB-01', 'AC-HC-01', 'AC-NB-01', 'AC-CG-01', 'AC-QJ-01', 'AC-TB-01'];
+    const all = ['AC-NB-01', 'AC-LG-01', 'AC-RJ-01', 'AC-TP-01', 'AC-MW-01', 'AC-NB-01', 'AC-HC-01', 'AC-NB-01', 'AC-CG-01', 'AC-QJ-01', 'AC-TB-01', 'AC-XW-01', 'AC-XG-01'];
     // גיוון: רוב הפעמים נוחת דגם שאין כרגע בשדה (אם יש לו עמדה)
     const away = all.filter((t) => !planes.some((p) => p.type === t && p.phase !== 'gone') && freeStands(t).some((q) => t === 'AC-NB-01' ? q.cls === 'C' : true)), types = rand() < 0.65 && away.length ? away : all;
     const start = Math.floor(rand() * types.length);
     for (let k = 0; k < types.length; k++) {
       const type = types[(start + k) % types.length];
-      if ((type === 'AC-LG-01' || type === 'AC-HC-01') && planes.some((q) => q.type === type)) continue;   // הענקים — אחד מכל סוג
+      if ((type === 'AC-LG-01' || type === 'AC-HC-01' || type === 'AC-XG-01') && planes.some((q) => q.type === type)) continue;   // הענקים — אחד מכל סוג
       const fs = freeStands(type);
       if (!fs.length) continue;
       const s = fs[Math.floor(rand() * fs.length)];
@@ -578,6 +580,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       p.px = p.x; p.py = p.y; p.pz = p.z;
       step(p, dt);
       if (p.info.visor) visor(p, dt);
+      // r10-planes: קצות הכנף המתקפלים — זקופים בעמדה ובהסעה, נפרשים ליד המסלול, ומתקפלים אחרי שמפנים אותו
+      else if (p.info.fold) { const out = ['approach', 'flare', 'rollout', 'hold', 'lineup', 'roll', 'rotate', 'climb'].includes(p.phase) || (p.phase === 'taxi_out' && p.nx < T.x0 + 260); p.open = p.open == null ? +out : out ? Math.min(1, p.open + dt / 12) : Math.max(0, p.open - dt / 12); }
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
     }
     gT += dt; gN++;

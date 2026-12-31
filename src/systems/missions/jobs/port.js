@@ -7,7 +7,7 @@
 // במשחק הקודם: ACT_JOB_LIST ‏(ACT-PORT-1..5) ב-040 — ספירה, מלגזה, קנס 30 ושלוש טעויות; ECON_PRO: ‏240 לדקה.
 // מפתיח ועד סוף: כל יציאה (סיום, כישלון, ביטול, טעינה) עוברת ב-exit, שמחזיר את המנוף לאוטומט ואת המכולות לפנקס.
 import { PORT, YARD } from '../../../shared/portstate.js';
-import { RAMP, LOT, GATE_N, DEALER_STOP, rowName } from '../../../shared/importlot.js';
+import { RAMP, LOT, GATE_N, GATE_W, DEALER_STOP, rowName } from '../../../shared/importlot.js';
 import { COLORS, GATE_IN, GATE_OUT } from '../../port/plan.js';
 import { addFx, removeFx, clamp, sceneGroup } from './fx.js';
 import { expectedPay } from './common.js';
@@ -445,14 +445,14 @@ const cars = {
     st.sub = 'swap'; st.w = 0; st.n++; st.inside = false; const vid = st.vid, last = st.n >= st.slots.length;
     fadeOut(E, () => { // הרכב נשאר במגרש כחלק מהשורה; ההסעה מחזירה אל הרמפה
       const P = E.api('player'); P.exit(true); E.api('vehicles').despawn(vid); M.npcs = M.npcs.filter((x) => x !== vid); delete M.vehicles.import_car; YARD.live.fill(q);
-      if (last) P.teleport(q.a, q.z, q.h > 0 ? -Math.PI / 2 : Math.PI / 2); else { P.teleport(RAMP.x1 + 3.4, RAMP.z + 2.6, 0); cars.next(M, st, E); st.sub = 'walk'; }
+      if (last) P.teleport(q.a, q.z, q.h); else { P.teleport(RAMP.x1 + 3.4, RAMP.z + 2.6, 0); cars.next(M, st, E); st.sub = 'walk'; }
     });
     E.stepChanged(M);
   },
-  target(M, s, st, E) { const q = st.slots[st.n]; if (st.sub === 'swap' || !q) return null; if (!st.inside) { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 3, label: 'הרכב החדש' } : null; } const p = E.pos(); return p.x < 1384 && p.z < 3040 ? { x: 1390, z: LOT.z1 + 6.4, radius: 6, label: 'הכניסה הדרומית של מגרש היבוא' } : { x: q.x, z: q.z, radius: 2.4, label: `שורה ${rowName(q)}` }; },
+  target(M, s, st, E) { const q = st.slots[st.n]; if (st.sub === 'swap' || !q) return null; if (!st.inside) { const v = E.vehicle(st.vid); return v ? { x: v.x, z: v.z, radius: 3, label: 'הרכב החדש' } : null; } const p = E.pos(); return p.x < 1384 && p.z < 3040 ? { x: GATE_W.x - 2, z: GATE_W.z, radius: 6, label: 'השער של מגרש היבוא' } : { x: q.x, z: q.z, radius: 2.4, label: `שורה ${rowName(q)}` }; },
   objective(M, s, st) {
     const q = st.slots[st.n], n = ` · ${Math.min(st.n + 1, st.slots.length)}/${st.slots.length}`; if (st.sub === 'swap' || !q) return st.n >= st.slots.length ? 'כל הרכבים בשורות' : 'ההסעה מחזירה אותך לאונייה'; if (!st.inside) return (st.sub === 'walk' ? 'עלה על הרכב החדש שליד הרמפה (E)' : 'חזור לרכב החדש (E)') + n;
-    return ({ stop: 'במקום — עצור', ok: 'במקום — רגע אחד', flip: 'הפוך: החזית צריכה לפנות אל המעבר, כמו החץ', turn: 'ישר את הרכב לכיוון החץ', side: 'קצת הצידה, לאמצע הסימון', back: 'קצת אחורה', fwd: 'עוד קצת קדימה' }[st.hint] || `הבא את הרכב אל שורה ${rowName(q)} וחנה על הסימון, בלי שריטה`) + n;
+    return ({ stop: 'במקום — עצור', ok: 'במקום — רגע אחד', flip: 'הפוך: החזית לכיוון החץ, אל עומק השורה', turn: 'ישר את הרכב לכיוון החץ', side: 'קצת הצידה, לאמצע הסימון', back: 'קצת אחורה', fwd: 'עוד קצת קדימה' }[st.hint] || `הבא את הרכב אל שורה ${rowName(q)} וחנה על הסימון, בלי שריטה`) + n;
   },
   keys: (M, s, st) => (st.inside ? [['W S', 'גז / בלם ורוורס'], ['A D', 'היגוי'], ['C', 'מצלמה']] : [['E', 'עלייה לרכב', true], ['Shift', 'ריצה']]),
   result: (M, s, st) => ({ dmg: st.bad * 12 }),

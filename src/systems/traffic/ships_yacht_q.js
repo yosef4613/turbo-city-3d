@@ -272,7 +272,7 @@ function draw(o) {
     sail(tack, V(-0.3, lee * 1.9, 2.55), V(xm + 0.3, 0, fb + 16.2), 1.1, lv.jib, null, n, m);
     if (fine) {
       const s1 = fb + 9.6; sb.beam(V(-H + 0.3, 0, top(-H) + 0.1), tip, 0.035, wire); sb.beam(V(6.8, 0, top(6.8)), V(xm + 0.1, 0, fb + 16.8), 0.05, wire);
-      for (const sd of [1, -1]) { sb.beam(V(xm - 0.3, sd * 1.95, top(xm)), V(xm, sd * 0.8, s1), 0.035, wire); sb.beam(V(xm, sd * 0.8, s1), tip, 0.035, wire); } sb.beam(V(xm - 0.1, -0.8, s1), V(xm - 0.1, 0.8, s1), 0.07, alu);
+      for (const sd of [1, -1]) { sb.beam(V(xm - 0.3, sd * 1.95, top(xm)), V(xm, sd * 0.8, s1), 0.035, wire); sb.beam(V(xm, sd * 0.8, s1), tip, 0.035, wire); } for (const sd of [1, -1]) sb.beam(V(xm, 0, s1 - 1.1), V(xm, sd * 0.8, s1), 0.07, alu);
       box(5.2, dY(5.2) + 0.02, 0, 0.6, 0.07, 0.6, DARK, { tx: 0.05, tz: 0.05 }); box(1.9, 1.88, 0, 0.55, 0.06, 0.55, DARK, { tx: 0.05, tz: 0.05 });
       sb.beam(V(6.4, 0, top(6.4) + 0.05), V(7.35, 0, top(H) + 0.05), 0.13, '#b9c1c6'); // חרטום העוגן
     }
