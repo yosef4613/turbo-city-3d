@@ -324,7 +324,7 @@ export function doorLayout(S, info, lod = 0) {
       // הקצה הקדמי עוקב אחרי עיגול החרטום (מרכז → פינה), 6 ס"מ מאחורי השפה
       const yh = dm.nose - 0.02, xc = hw(S.k0 * 0.5) * 0.9;
       let dc = hf; while (dc < S.k0 * 0.5 && S.taperY(dc, yh) * W2(S) < xc) dc += 0.01;
-      const d0 = S.recF(yh) + 0.075, d1 = Math.min(dc + 0.05, d0 + 0.3);
+      const d0 = ds2.hoodD || S.recF(yh) + 0.075, d1 = Math.min(dc + 0.05, d0 + 0.3);
       gapsTop.push([-xc * 0.6, z(d0), xc * 0.6, z(d0)]);
       for (const sx of [-1, 1]) {
         gapsTop.push([sx * xc * 0.6, z(d0), sx * xc, z(d1)]);
