@@ -1,6 +1,7 @@
 // "טורבו אוויר" — מרכז התעופה הפרטי (מכונה 75): אולם המכירה, ההאנגר של השחקן, הרחבה, המנחתים, והכניסה מצד העיר.
 // הפריסה: src/shared/air_plan.js. הכול בגאומטריית האריחים ובאטלס השלטים של העיר — אפס קריאות ציור נוספות.
 // הפנים של האולם: rooms/airhall.js. הכלים עצמם, הגורר, המבחן והטבעות: src/systems/air.
+import { turboEmblem } from '../../../shared/turbo_logo.js';
 import * as THREE from 'three';
 import { AIR } from '../../../shared/air_plan.js';
 import { addDry } from '../../../shared/dry.js';
@@ -57,15 +58,8 @@ function text(x, w, h, t, sub, bg, fg, fg2) {
   x.fillStyle = fg; x.fillText(t, w / 2, h * (sub ? 0.38 : 0.53));
   if (sub) { let s2 = h * 0.2; x.font = `700 ${s2}px ${FONT}`; const t2 = x.measureText(sub).width; if (t2 > w * 0.92) { s2 *= (w * 0.92) / t2; x.font = `700 ${s2}px ${FONT}`; } x.fillStyle = fg2; x.fillText(sub, w / 2, h * 0.8); }
 }
-/** הסמל: מדחף זהב בתוך עיגול כחול עם כנף */
-export function airLogo(x, cx, cy, r) {
-  x.save(); x.translate(cx, cy);
-  x.fillStyle = '#12293A'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
-  x.lineWidth = r * 0.09; x.strokeStyle = '#F5B700'; x.beginPath(); x.arc(0, 0, r * 0.9, 0, 7); x.stroke();
-  x.fillStyle = '#F5B700';
-  for (let i = 0; i < 3; i++) { x.save(); x.rotate((i * Math.PI * 2) / 3 + 0.35); x.beginPath(); x.moveTo(-r * 0.07, 0); x.quadraticCurveTo(-r * 0.24, -r * 0.42, -r * 0.02, -r * 0.74); x.quadraticCurveTo(r * 0.17, -r * 0.5, r * 0.09, 0); x.closePath(); x.fill(); x.restore(); }
-  x.fillStyle = '#62C8F4'; x.beginPath(); x.arc(0, 0, r * 0.17, 0, 7); x.fill(); x.restore();
-}
+/** הסמל של החברה — הסמל הקטן של טורבו */
+export const airLogo = turboEmblem;
 // מה רואים בחלונות הראווה: מסוק או מטוס בפרופיל על רצפה מבריקה
 function windowArt(x, w, h, kind, body, band) {
   const G = (a, b, y0, y1) => { const q = x.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; };

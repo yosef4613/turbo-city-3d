@@ -46,10 +46,11 @@ const extraSide = (side.races || []).reduce((a, r) => a + (r.reward || 0) * 0.8,
 // רצף המשימות והתגמולים
 const missions = [];
 for (const ch of chapters) {
-  const file = JSON.parse(fs.readFileSync(path.join(ROOT, ch.file), 'utf8'));
-  const list = Array.isArray(file) ? file : file.missions;
+  // פרק 9 מחולק לכמה קבצים (files); משימה שעוד לא נכתבה — מדלגים
+  const list = [ch.file, ...(ch.files || [])].filter((f) => fs.existsSync(path.join(ROOT, f))).flatMap((f) => { const j = JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')); return Array.isArray(j) ? j : j.missions; });
   for (const id of ch.missions) {
     const m = list.find((x) => x.id === id);
+    if (!m) { if (ch.num === 9) continue; throw new Error('משימה חסרה: ' + id); }
     let money = (m.reward && m.reward.money) || 0;
     for (const s of m.steps || []) for (const a of s.onDone || []) if (a.do === 'money') money += a.amount;
     const unlock = [...((m.reward && m.reward.unlock) || []), ...(m.done || []).filter((a) => a.do === 'unlock').map((a) => a.what)];

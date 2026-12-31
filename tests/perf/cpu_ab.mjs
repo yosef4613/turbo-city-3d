@@ -36,7 +36,8 @@ for (const [name, dir] of B) {
   console.log(`${name}: נטען ב-${load.toFixed(1)} שנ'`);
 }
 for (const p of P) await p.page.evaluate(() => window.__ab(6)); // חימום
-for (let r = 0; r < ROUNDS; r++) for (const p of r % 2 ? [...P].reverse() : P) {
+// הסדר מסתובב בכל סבב. (עד 3.5 הוא התהפך, והבנייה שבקצה רצה פעמיים ברצף ויצאה מהירה יותר)
+for (let r = 0; r < ROUNDS; r++) for (const p of P.map((_, i) => P[(i + r) % P.length])) {
   await p.page.bringToFront();
   if (PROF) { await p.cdp.send('Profiler.enable'); await p.cdp.send('Profiler.setSamplingInterval', { interval: 400 }); await p.cdp.send('Profiler.start'); }
   const q = await p.page.evaluate((s) => window.__ab(s), SEC);

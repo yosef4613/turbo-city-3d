@@ -367,7 +367,7 @@ export function createGrowthWorld(ctx) {
     for (let i = 0; i < 4; i++) k.line(fr, 3 + i * 4.6, 8, 3 + i * 4.6, 16.6, 0.15, '#f4f1ea');
     // עמוד השלט בקצה המגרש: מול הגרר של g3 (‎-14, 6) נשאר מסלול יציאה פנוי של 6 מ' עד הרחוב
     { const py = k.hy(fr, -16.9, 21); k.box(fr, -16.9, 21, py - 0.2, 1.1, 0.7, 8.6, yard.Y.navy); k.box(fr, -16.9, 21, py + 8.4, 1.5, 1.0, 0.25, C.gold, yard.IN); k.solid(fr, 'branch-pylon', -17.5, 20.6, -16.3, 21.4, 8, py);
-      const d = art.brand('טורבו', 'חילוץ · גרירה · 24/7'); k.box(fr, -16.9, 21, py + 5.2, 5.2, 0.94, 2.6, yard.Y.navy); k.sign(fr, -16.9, 21.49, py + 5.35, 5, 2.3, d, 0, [0.5, 0.42], 512); k.sign(fr, -16.9, 20.51, py + 5.35, 5, 2.3, d, Math.PI, [0.5, 0.42], 512); }
+      const d = art.brand('טורבו', 'חילוץ · גרירה · 24/6'); k.box(fr, -16.9, 21, py + 5.2, 5.2, 0.94, 2.6, yard.Y.navy); k.sign(fr, -16.9, 21.49, py + 5.35, 5, 2.3, d, 0, [0.5, 0.42], 512); k.sign(fr, -16.9, 20.51, py + 5.35, 5, 2.3, d, Math.PI, [0.5, 0.42], 512); }
     k.detail('branch', () => {
       yard.hedge(k, fr, -17.4, 2, -17.4, 23, 0.9, 0.7, 1); yard.hedge(k, fr, 17.5, 1, 17.5, 23, 0.9, 0.7);
       yard.flagpole(k, fr, -11.2, 23.4, 0, 8); yard.flagpole(k, fr, 3.9, 23.4, 1, 8); yard.mast(k, fr, -16.2, 3, 8, 1); yard.mast(k, fr, 16.6, 4, 8, 1);
@@ -640,7 +640,7 @@ export function createGrowthWorld(ctx) {
     for (const [a, b] of hq ? [[-46.6, 2.6], [-62.6, 2.4], [-37, 2]] : [[14.6, 25], [15.6, 25]]) yard.cone(k, fr, a, b);
   }
   function pylonSign(k, fr, u, v, y, w, h) {
-    const d = art.brand('טורבו', 'צוות טורבו · פתוח 24/7', { mark: false }); k.box(fr, u, v, y - 0.2, w + 0.4, 1.3, h + 0.4, yard.Y.navy);
+    const d = art.brand('טורבו', 'צוות טורבו · פתוח 24/6', { mark: false }); k.box(fr, u, v, y - 0.2, w + 0.4, 1.3, h + 0.4, yard.Y.navy);
     k.sign(fr, u, v + 0.67, y, w, h, d, 0, [0.5, 0.42], 512); k.sign(fr, u, v - 0.67, y, w, h, d, Math.PI, [0.5, 0.42], 512);
   }
   // כביש הגישה: מהשער אל סוף רחוב הגויאבה (growth.json: lots.A.drive — שורות [u שמאל, u ימין, v]), עם אבני שפה

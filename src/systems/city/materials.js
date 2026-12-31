@@ -3,6 +3,7 @@
 // המדים המשותפים (U) מתעדכנים פעם בפריים מ-index.js: לילה, אחוז חלונות דולקים, צבעי השמיים להשתקפות.
 import * as THREE from 'three';
 import { LAMPS_GLSL } from './lamps.js';
+import { GRID_U, GRID_GLSL } from '../../shared/grid.js'; // r9: רשת החשמל לפי רובע
 // (r4-gfx-streets) הקרקע וחזיתות החנויות (K.STORE, K.AWNING) — street/
 import { STREET_UNIFORMS, STREAK_GLSL, GROUND_FRAG, GROUND_LAMP, GROUND_OUT, STORE_FRAG, STORE_END } from './street/shader.js';
 import { groundTex } from './street/ground_tex.js';
@@ -55,6 +56,7 @@ export const U = {
   // (r4-gfx-streets) מרקמי הקרקע, הסחורה בחלונות הראווה, ופנסי הרכב של השחקן: uHead = (x, z, y, עוצמה), uHeadDir = (כיוון x, z)
   uGndTex: { value: null }, uGoodsTex: { value: null },
   uHead: { value: new THREE.Vector4(0, 0, 0, 0) }, uHeadDir: { value: new THREE.Vector4(0, -1, 0, 0) },
+  uGrid: GRID_U.uGrid, uGridOn: GRID_U.uGridOn,
   tcSea: SEASON_U.tcSea, tcSnow: SEASON_U.tcSnow, tcHold: SEASON_U.tcHold, tcRain: SEASON_U.tcRain, tcVegG: SEASON_U.tcVegG,
 };
 
@@ -63,6 +65,8 @@ ${SEASON_DECL} uniform vec3 tcVegG;
 ${SNOW_GLSL}
 uniform float uNight; uniform float uLit; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol;
 uniform float uFakeEnv; uniform float uTime; uniform float uWet; uniform float uIntDist; uniform vec4 uCheap; uniform float uAmb;
+${GRID_GLSL}float gPw = 1.0; // יש חשמל בנקודה הזאת
+#define uNightE (uNight * gPw)
 varying vec2 vFac; varying vec4 vPar; varying vec3 vWPos;
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -102,6 +106,7 @@ vWPos = cwp.xyz;
 
 // ---------- החזיתות ----------
 const FACADE_FRAG = /* glsl */`
+gPw = gridPw(vWPos.xz);
 float fKind = floor(vPar.x + 0.5);
 float seed = floor(vPar.y + 0.5); float flH = max(vPar.z, 0.5); float ex = vPar.w;
 // r4-gfx-buildings: השבר של aPar.y — גובה ראש הקיר (מתחת לגג/לכרכוב): צל המרזב וכרכוב לכל בניין בלי משולשים. 0 = לא ידוע
@@ -376,7 +381,7 @@ if (fKind == 1.0 || fKind == 4.0 || fKind == 16.0) {
   float onW = step(rnd, pL);
   litCol = rnd2 < 0.74 ? vec3(1.0, 0.66, 0.34) : rnd2 < 0.92 ? vec3(1.0, 0.84, 0.62) : vec3(0.72, 0.85, 1.0);
   // האור מהחדר נשפך על המרפסת ועל שולי החלון
-  emis += wallC * litCol * onW * uNight * nf * m0 * (1.0 - m) * (1.0 - roll) * (1.0 - clo) * (isBal > 0.5 ? 0.30 * exp(-1.6 * abs(wuv.x - 0.5 * (winR.x + winR.z))) : 0.10);
+  emis += wallC * litCol * onW * uNightE * nf * m0 * (1.0 - m) * (1.0 - roll) * (1.0 - clo) * (isBal > 0.5 ? 0.30 * exp(-1.6 * abs(wuv.x - 0.5 * (winR.x + winR.z))) : 0.10);
   }
 }
 else if (fKind == 2.0) {
@@ -570,8 +575,8 @@ else if (fKind == 3.0 || fKind == 11.0) {
     float gl2 = open * (1.0 - fr) * (1.0 - hd);
     vec3 b2 = mix(wl0, mix(mix(vec3(0.05, 0.053, 0.058), vec3(0.62, 0.62, 0.60), hd), vec3(0.012), gl2), open);
     base = mix(b2, base, far); glass *= far; lit *= far; lobG = gl2 * nf;
-    emis += (room * gl2 * mix(0.40, 0.62, uNight) * mix(vec3(1.02, 0.97, 0.89), vec3(1.12, 0.92, 0.66), uNight)
-           + (1.0 - gl2) * b2 * uNight * vec3(1.0, 0.80, 0.55) * 0.16 * step(y, tp + 0.3)) * nf;
+    emis += (room * gl2 * mix(0.40, 0.62, uNight) * mix(1.0, 0.06 + 0.94 * gPw, uNight) * mix(vec3(1.02, 0.97, 0.89), vec3(1.12, 0.92, 0.66), uNight)
+           + (1.0 - gl2) * b2 * uNightE * vec3(1.0, 0.80, 0.55) * 0.16 * step(y, tp + 0.3)) * nf;
     gF0 = mix(0.16, gF0, far); gTint = mix(vec3(0.95), gTint, far);
   }
   }
@@ -668,7 +673,7 @@ else if (fKind == 17.0) {
     base = mix(base, mix(wallC * 0.42, dIn * mix(1.0, 0.62, sunOn * step(R.w, q.y + sk.y * flH * D)), inB), m0);
     // פנס קיר מעל השער: כתם אור חם על הפח בלילה
     vec2 lp = vec2(mu - 4.5, f.y - R.w - 0.9);
-    emis += base * vec3(1.0, 0.80, 0.52) * uNight * 0.75 * exp(-(lp.x * lp.x * 0.16 + lp.y * lp.y * (lp.y > 0.0 ? 1.6 : 0.09)));
+    emis += base * vec3(1.0, 0.80, 0.52) * uNightE * 0.75 * exp(-(lp.x * lp.x * 0.16 + lp.y * lp.y * (lp.y > 0.0 ? 1.6 : 0.09)));
   } else if (mh < 0.86) {
     // חלונות אולם: מלבן רחב עם חלוקה, גבוה מהקרקע
     vec4 R = vec4(1.2, ex - 3.3, 7.8, ex - 1.6);
@@ -790,7 +795,7 @@ if (fKind == 18.0) {
     base *= 0.93 + 0.14 * vnoise(vec2(vWPos.x + vWPos.z, vWPos.y) * 0.23);
     rough = 0.88;
     // אור חוזר חם מהאבן שמסביב (הצל של אבן בהירה לא כחול) + תאורת ההצפה בלילה
-    emis += base * ((1.0 - uNight) * vec3(0.075, 0.052, 0.026) + uNight * nl * vec3(0.84, 0.62, 0.42));
+    emis += base * ((1.0 - uNight) * vec3(0.075, 0.052, 0.026) + uNightE * nl * vec3(0.84, 0.62, 0.42));
   } else if (ex < 2.5) {
     // ויטראז': שבכת עופרת, שמשות בגוונים; ביום — כהה עם השתקפות, בלילה — אור חם של הנברשות מבפנים
     vec2 t = vec2(f.x / 0.62, f.y / 0.78); vec2 ta = fwidth(t) + 1e-4;
@@ -803,11 +808,11 @@ if (fKind == 18.0) {
     base = mix(vec3(0.085, 0.10, 0.125), tint * 0.17, 0.55) * mix(1.0, 1.0 - 0.75 * lead, fade);
     sGlass = mix(0.78, 1.0 - lead, fade);
     rough = 0.2;
-    emis += tint * vec3(1.0, 0.72, 0.40) * nl * uNight * (0.75 + 0.55 * mix(0.5, pv, fade)) * mix(0.85, 1.0 - 0.85 * lead, fade);
+    emis += tint * vec3(1.0, 0.72, 0.40) * nl * uNightE * (0.75 + 0.55 * mix(0.5, pv, fade)) * mix(0.85, 1.0 - 0.85 * lead, fade);
   } else {
     // זהב: מתכתי, משקף את השמיים; בלילה — נצנוץ חם
     sGlass = 0.45; rough = 0.28; metal = 0.55;
-    emis += base * (0.10 * (1.0 - uNight) + uNight * nl * 0.55);
+    emis += base * (0.10 * (1.0 - uNight) + uNightE * nl * 0.55);
   }
 }
 // בסיס/יסודות מתחת לקומת הקרקע (בשיפוע): בלי חלונות
@@ -828,11 +833,11 @@ if (f.y < 0.0 && fKind > 0.5 && fKind < 18.0 && fKind != 6.0 && fKind != 9.0 && 
 }
 if (fKind == 9.0) {
   // פנס / נורה: זוהר בלילה
-  emis = base * uNight * 4.0;
+  emis = base * uNightE * 4.0;
   base = mix(base, vec3(dot(base, vec3(0.333))), 0.75) * 0.42;   // ביום כבוי: אפור, לא פס כחול
 }
 if (fKind == 12.0) {
-  emis = base * (0.5 + uNight * 2.5);
+  emis = base * (0.5 + uNight * 2.5) * mix(1.0, 0.03 + 0.97 * gPw, uNight);
   base *= 0.4;
 }
 // r4-fortress: צוק / אבן גזית / חלק — הדגם במטרים, בלי תלות במתג הרעש של low (זו כל היופי של האבן)
@@ -880,7 +885,7 @@ if (fKind > 29.5 && fKind < 32.5) {
     rough = 0.9;
   } else { rough = seed > 0.5 ? 0.34 : 0.8; metal = seed > 0.5 ? 0.25 : 0.0; }
   if (vPar.z > 8.0) { emis = base * ex; base *= 0.05; metal = 0.0; }
-  else emis = base * vec3(1.0, 0.70, 0.40) * ex * uNight;
+  else emis = base * vec3(1.0, 0.70, 0.40) * ex * uNightE;
 }
 if (fKind == 19.0) { emis = base * 0.9; base *= 0.04; }
 if (fKind == 0.0) base *= 0.975 + 0.03 * blot;
@@ -910,12 +915,12 @@ if (glass > 0.004) {
   rough = mix(rough, 0.08, glass);
   metal = mix(metal, 0.0, glass);
   // מרחוק (far) החלונות הדולקים מתמצעים לפיקסל אחד — מגבירים, כדי שהעיר בלילה תנצנץ גם מהגבעות
-  nightLit = lit * uNight * (1.0 + 0.35 * far);
+  nightLit = lit * uNightE * (1.0 + 0.35 * far);
   if (far > 0.99 || ((tower || fKind == 2.0) && camD > uIntDist * 1.15)) {
     // רחוק: ממוצע אחד, בלי חדר, וילון והגרלות; העוצמה עדיין שונה מחלון לחלון
     emis += vec3(0.60, 0.56, 0.50) * wShade * glass * 0.16 * roomK * (1.0 - uNight);
     // חדר חשוך: אותו אור עמום כמו במסלול המלא — בלי קצה עיגול בגבול הטווח
-    emis += vec3(0.60, 0.56, 0.50) * glass * (1.0 - step(0.02, lit)) * uNight * 0.03;
+    emis += vec3(0.60, 0.56, 0.50) * glass * (1.0 - step(0.02, lit)) * uNightE * 0.03;
     if (uNight > 0.004) emis += vec3(0.60, 0.56, 0.50) * litCol * nightLit * 0.85 * (0.45 + 0.95 * fract((tower ? h31(vec3(seed, floor(f.x * 0.5) + 19.0, flr)) : rnd) * 3.9));
   } else {
   // ---------- חדרים אמיתיים מאחורי החלונות (interior mapping זול) ----------
@@ -1011,21 +1016,21 @@ if (glass > 0.004) {
   vec3 roomDay = mix(roomL, cloth * 0.9, drape) * wShade;
   emis += roomLit * lampC * nightLit * 0.85;
   // חדר כבוי בלילה: כמעט חושך, ומדי פעם ריצוד כחלחל של מסך
-  float dark = glass * (1.0 - step(0.02, lit)) * uNight;
+  float dark = glass * (1.0 - step(0.02, lit)) * uNightE;
   float tv = step(0.95, fract(rId2 * 31.7)) * (0.55 + 0.45 * sin(uTime * 6.0 + rId * 40.0) * sin(uTime * 2.3 + rId2 * 9.0));
   emis += dark * (roomDay * 0.03 + vec3(0.25, 0.4, 0.8) * tv * 0.30 * (1.0 - drape * 0.5) * float(!tower && fKind != 2.0));
   // ביום — החדר נראה מעומעם דרך הזכוכית (אור יום מפוזר)
   emis += roomDay * glass * 0.16 * roomK * (1.0 - uNight);
   }
 } else if (lit > 0.004) {
-  nightLit = lit * uNight;
+  nightLit = lit * uNightE;
   emis += litCol * nightLit * 0.35;
 }
 // קירות בלילה: אור סביבה ליילי עדין (שמיים + זוהר העיר) — לא שחור
-emis += base * (1.0 - glass) * uNight * (fKind > 29.5 && vPar.z > 8.0 ? 0.0 : 1.0) * (vec3(0.030, 0.036, 0.055) + vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
+emis += base * (1.0 - glass) * uNight * (fKind > 29.5 && vPar.z > 8.0 ? 0.0 : 1.0) * (vec3(0.030, 0.036, 0.055) + gPw * vec3(0.035, 0.024, 0.012) * exp(-max(vWPos.y - 2.0, 0.0) * 0.04));
 ${STORE_END}
 // r4-island: תאורת הצפה — משטח חלק (PLAIN) עם aPar.w > 0 מואר בלילה בצבע שלו (מגדלי הגשר האדום, פנס המפרץ)
-if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNight;
+if (fKind == 0.0) emis += base * max(vPar.w, 0.0) * uNightE;
 ${SEASON_ROOF}diffuseColor.rgb = base;
 float cGlass = max(glass, sGlass); float cJit = jit; float cF0 = gF0; vec3 cTint = gTint * mix(1.0, wShade, 0.45); float cCam = camD;
 `;
@@ -1034,7 +1039,7 @@ float cGlass = max(glass, sGlass); float cJit = jit; float cF0 = gF0; vec3 cTint
 const FACADE_LAMP = /* glsl */`
 if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
   vec3 fNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-  vec3 fl = lampLight(vWPos, fNw) * uNight;
+  vec3 fl = lampLight(vWPos, fNw) * uNightE;
   totalEmissiveRadiance += fl * sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.26 * (1.0 - 0.8 * cGlass);
 }
 `;
@@ -1042,7 +1047,7 @@ if (uNight > 0.004 && vWPos.y < 40.0 && uCheap.w < 0.5) {
 export const leanFacade = (kinds) => facadeHook(leanFrag(FACADE_FRAG, kinds));
 function patchFacade(mat) {
   mat.onBeforeCompile = facadeHook(FACADE_FRAG);
-  mat.customProgramCacheKey = () => 'tc3d-facade-11';
+  mat.customProgramCacheKey = () => 'tc3d-facade-12';
   return mat;
 }
 function facadeHook(frag) {
@@ -1108,7 +1113,7 @@ function patchGround(mat, key) {
 
 // אותם שני חומרים בלי הטקסטורות — רק כדי להגיש את התוכניות שלהם בתחילת הטעינה (core/slow_shaders.js). אותו קוד ואותו מפתח
 export const facadeProbe = () => patchFacade(new THREE.MeshLambertMaterial({ vertexColors: true }));
-export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
+export const groundProbe = () => patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-6');
 export function makeMaterials(goodsLater = false) { // goodsLater — city ממלא את uGoodsTex בעצמו לפני הציור הראשון
   U.uGndTex.value = groundTex();
   if (!U.uGoodsTex.value && !goodsLater) U.uGoodsTex.value = buildGoodsTex();
@@ -1120,7 +1125,7 @@ export function makeMaterials(goodsLater = false) { // goodsLater — city ממ�
   // לאריח בחומר הזה (היו שלושה חומרים עם polygonOffset שונה). הסדר ביניהם — בגובה הגיאומטריה עצמה: הריצוף 2+ ס"מ מתחת
   // לכביש ולשטחים, הסימונים 1.2–1.6 ס"מ מעל המשטח (בעומק ההפוך/הלוגריתמי polygonOffset ממילא כמעט לא עוזר)
   // (r4-gfx-streets) Lambert ולא Standard (כמו הדשא): הקרקע ממלאת עד חצי מסך, מחוספסת ממילא, והברק בגשם מחושב בשיידר עצמו
-  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-5');
+  const ground = patchGround(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 'ground-6');
   ground.name = 'city-ground';
   // חפצים מאוחדים (מוטות, פנסים, רמזורים) — חומר הבניינים עם צבע למופע
   return { facade, ground };

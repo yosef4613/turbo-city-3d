@@ -1,0 +1,20 @@
+/* לוח השמיים (sky/hud.js) — הצבעים של src/ui/theme.css */
+.skyhud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 260ms; font-family: var(--tc-font); color: var(--tc-ink); direction: rtl; }
+.skyhud.on { opacity: 1; }
+.tcui[data-hud='cine'] .skyhud, .tcui[data-phone='on'] .skyhud { opacity: 0; }
+.skyhud .sk-box { position: absolute; right: 22px; bottom: 22px; width: 206px; padding: 12px 16px 13px; border-radius: 18px; background: rgba(8, 16, 24, 0.84); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 224, 138, 0.35); }
+.skyhud .sk-box.warn { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4), inset 0 0 0 2px var(--tc-red); }
+.skyhud .sk-alt { display: block; font: 800 46px/1 var(--tc-font-num); color: var(--tc-gold); direction: ltr; text-align: right; }
+.skyhud .sk-u { margin-top: 2px; font: 500 13px/1.2 var(--tc-font); opacity: 0.8; }
+.skyhud .sk-bar { height: 6px; margin-top: 9px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.skyhud .sk-bar i { display: block; height: 100%; background: var(--tc-gold); transform-origin: right; }
+.skyhud .sk-rows { margin-top: 8px; display: grid; gap: 3px; }
+.skyhud .sk-r { display: flex; justify-content: space-between; font: 500 14px/1.3 var(--tc-font); }
+.skyhud .sk-r b { font: 700 14px/1.3 var(--tc-font-num); }
+.skyhud .sk-wind { display: flex; align-items: center; gap: 9px; margin-top: 8px; font: 500 13px/1.2 var(--tc-font); }
+.skyhud .sk-wind i { position: relative; width: 22px; height: 22px; }
+.skyhud .sk-wind i::before { content: ''; position: absolute; left: 6px; top: 1px; border: 5px solid transparent; border-bottom: 10px solid var(--tc-blue); border-top: 0; }
+.skyhud .sk-wind i::after { content: ''; position: absolute; left: 9.5px; top: 10px; width: 3px; height: 11px; background: var(--tc-blue); }
+.skyhud .sk-tip { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 52%; padding: 11px 20px; border-radius: 14px; font: 600 19px/1.4 var(--tc-font); text-align: center; background: rgba(8, 16, 24, 0.86); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 224, 138, 0.4); opacity: 0; transition: opacity 220ms; }
+.skyhud .sk-tip.on { opacity: 1; }
+.skyhud .sk-tip b { display: inline-block; min-width: 24px; margin: 0 4px; padding: 1px 9px; border-radius: 7px; font: 700 16px/1.35 var(--tc-font); color: #10202c; background: var(--tc-gold); }

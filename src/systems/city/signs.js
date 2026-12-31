@@ -6,19 +6,20 @@
 // סיבוב y, זוהר) → ידית (להסתרה); finish() → הרשת; redraw(תא) — ציור מחדש (טעינת מותגים).
 import * as THREE from 'three';
 import { U } from './materials.js';
+import { GRID_U, GRID_GLSL } from '../../shared/grid.js';
 
 // חומר שלטים: map = emissiveMap = האטלס, הזוהר לקודקוד (aEm.x + aEm.y × לילה; הלילה — U.uNight של העיר).
 // alphaTest — שלט עם פינות שקופות (המוסך) בלי מעבר שקוף. משותף לכל רשתות השלטים של העיר (אותה תוכנית).
 export function signMaterial(map, opts = {}) {
   const m = new THREE.MeshStandardMaterial(Object.assign({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1, roughness: 0.55, metalness: 0.05, alphaTest: 0.5 }, opts));
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uSignNight = U.uNight;
-    sh.vertexShader = 'attribute vec2 aEm;\nvarying float vEm;\nuniform float uSignNight;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEm = aEm.x + aEm.y * uSignNight;');
+    sh.uniforms.uSignNight = U.uNight; sh.uniforms.uGrid = GRID_U.uGrid; sh.uniforms.uGridOn = GRID_U.uGridOn;
+    sh.vertexShader = 'attribute vec2 aEm;\nvarying float vEm;\nuniform float uSignNight;\n' + GRID_GLSL + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEm = aEm.x + aEm.y * uSignNight;\nif (uGridOn > 0.5) vEm *= mix(1.0, 0.03 + 0.97 * gridPw((modelMatrix * vec4(position, 1.0)).xz), uSignNight);');
     sh.fragmentShader = 'varying float vEm;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vEm;');
   };
-  m.customProgramCacheKey = () => 'tc3d-sign-em';
+  m.customProgramCacheKey = () => 'tc3d-sign-em-2';
   return m;
 }
 
@@ -211,6 +212,15 @@ export class SignBoard {
     r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
     this.tex.mipmapsAutoUpdate = true; // המיפמפים נבנים בכרטיס, אחרי התא
     try { r.copyTextureToTexture(src, this.tex, null, new THREE.Vector2(c.x, this.H - c.y - c.ph), 0, 0); } finally { this.tex.mipmapsAutoUpdate = auto; }
+  }
+  /** מלבן R בתוך תא (ביחידות הציור שלו) → פיקסלים בטקסטורה, מלמעלה */
+  texRect(i, R) { const c = this.cells[i], sx = c.pw / c.w, sy = c.ph / c.h; return { W, H: this.H, x: c.x + R[0] * sx, y: c.y + R[1] * sy, w: R[2] * sx, h: R[3] * sy }; }
+  /** פיקסלים מוכנים מה-Worker (brands/art.js) אל כל רמות ההקטנה של מלבן קטן — בלי קנבס ובלי בניית מיפמפים לכל הגיליון */
+  pasteLevels(levels, r) {
+    if (!this.live(r)) return false; const T = this.tex, auto = T.mipmapsAutoUpdate, gen = T.generateMipmaps, gl = r.getContext(), at = new THREE.Vector2();
+    r.state.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); T.mipmapsAutoUpdate = false; T.generateMipmaps = false;
+    try { for (const l of levels) r.copyTextureToTexture(new THREE.DataTexture(l.data, l.w, l.h), T, null, at.set(l.x, Math.max(1, this.H >> l.k) - l.y - l.h), 0, l.k); } finally { T.mipmapsAutoUpdate = auto; T.generateMipmaps = gen; }
+    return true;
   }
   // הקנבס של הגיליון לא נחוץ אחרי שהוא בכרטיס (עשרות מ"ב בזיכרון הרגיל): משתחרר אחרי ההעלאה הבאה. redraw ממשיך לעבוד, תא תא
   release(renderer = null) {

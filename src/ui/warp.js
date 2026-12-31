@@ -33,6 +33,7 @@ const PIN = [
   ['cruise_terminal', 'מסוף הנוסעים'], // r6-cruise
   ['garage_turbo', 'מוסך טורבו'],
   ['car_dealer', 'סוכנות הרכב'],
+  ['import_lot', 'מגרש היבוא — רכבים חדשים ליד הנמל'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],
   ['player_home', 'הבית שלי'],
   ['neighbor_home', 'בית השכן'],

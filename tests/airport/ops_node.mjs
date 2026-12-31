@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// r9-planes: תנועת השדה בלי דפדפן (שניות). node tests/airport/ops_node.mjs [--min 60] [--seeds 6] [--trace]
+// בודק: כל סוגי המטוסים נוחתים וממריאים, לא עומדים בלי סוף, אין שני מטוסים על המסלול, ומטוסים נוסעים לא נכנסים זה בזה ולא בחונים.
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), I = (p) => import(path.join(ROOT, 'src/systems/traffic/airport', p)), av = process.argv, opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : +av[i + 1]; };
+const { airportLayout, PLANE_INFO } = await I('layout.js'), { createOps } = await I('ops.js'), { createGroundSim } = await I('ground/sim.js'), { createNoseSim } = await I('bigload_sim.js');
+const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'world.json', 'utf8')); for (const f of w.parts) { const d = JSON.parse(fs.readFileSync(D + f, 'utf8')).data; for (const k in d) if (Array.isArray(d[k])) w[k] = (w[k] || []).concat(d[k]); }
+const L = airportLayout(w), mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
+const seen = {}, moves = [], hits = new Set(); let gaps = [], both = 0, stuck = 0, trucks = 0;
+for (let seed = 1; seed <= opt('seeds', 6); seed++) {
+  let n = 0; const F = { add: () => ++n, remove() {}, set() {}, liveries: () => ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'skyline:0', 'crateway:0', 'boxline:0', 'mirage:0', 'confetti:0', 'swiftpak:0', 'pelicarga:0'] };
+  const nose = createNoseSim(L), ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose }), ph = {}, since = {}; let last = 0, dt = 1 / 20;
+  for (let t = 0; t < opt('min', 40) * 60; t += dt) {
+    ops.update(dt); if (Math.round(t / dt) % 10) continue; const P = ops.atc.live(); let on = 0;
+    for (const p of P) {
+      if (ph[p.id] !== p.phase) { if (av.includes('--trace')) console.log(Math.round(t), p.id, p.type, p.phase); if ((p.phase === 'climb' && !p.around) || p.phase === 'rollout') { const k = p.phase === 'climb' ? 'dep' : 'arr'; (seen[p.type] = seen[p.type] || { arr: 0, dep: 0 })[k]++; gaps.push(t - last); last = t; moves.push(k); } ph[p.id] = p.phase; since[p.id] = t; }
+      if (['pushback', 'taxi_out', 'taxi_in', 'hold', 'lineup'].includes(p.phase) && t - since[p.id] > 420) stuck++;
+      if (['lineup', 'roll', 'rotate', 'rollout', 'flare'].includes(p.phase)) on++;
+      // קצות הכנף והזנב של מטוס נוסע מול גוף ומייצב של האחרים
+      if (['pushback', 'taxi_out', 'taxi_in'].includes(p.phase)) for (const q of P) if (q !== p && q.phase !== 'gone' && q.y < 5 && p.y < 5) {
+        const pt = (o, lx, lz) => { const c = Math.cos(o.heading), s = Math.sin(o.heading); return [o.nx + lx * c - lz * s, o.nz + lx * s + lz * c]; }, i = p.info, k = q.info, A = [[i.span / 2, i.mainZ + 6], [-i.span / 2, i.mainZ + 6], [0, i.noseZ], [0, i.noseZ + i.L]], B = []; for (let z = k.noseZ; z <= k.noseZ + k.L; z += 4) B.push([0, z]); B.push([k.span * 0.17, k.noseZ + k.L * 0.93], [-k.span * 0.17, k.noseZ + k.L * 0.93], [k.span / 2, k.mainZ + 6], [-k.span / 2, k.mainZ + 6]);
+        for (const a of A) for (const b of B) { const x = pt(p, ...a), y = pt(q, ...b); if (Math.hypot(x[0] - y[0], x[1] - y[1]) < 2.2) hits.add(`${p.type}(${p.phase}) ${q.type}(${q.phase}) ${Math.round(x[0])},${Math.round(x[1])}`); }
+      }
+    }
+    if (on > 1) both++;
+  }
+  trucks += nose.state().n;
+}
+ok('כל תשעת הסוגים נחתו והמריאו', Object.keys(PLANE_INFO).every((t) => seen[t] && seen[t].arr && seen[t].dep), JSON.stringify(seen));
+gaps.sort((a, b) => a - b); ok('בין תנועה לתנועה: חציון עד 4 דק׳, ומקסימום עד 7', gaps[gaps.length >> 1] <= 240 && gaps[gaps.length - 1] <= 420, `${Math.round(gaps[gaps.length >> 1])} / ${Math.round(gaps[gaps.length - 1])} שנ׳, ${moves.length} תנועות`);
+ok('אף מטוס לא תקוע', !stuck, String(stuck)); ok('אין שניים על המסלול', !both, String(both)); ok('מטוסים לא נכנסים זה בזה', !hits.size, [...hits].slice(0, 6).join(' | ')); ok('משאיות נכנסו למטען הכבד וחזרו', trucks > 0, String(trucks));
+process.exitCode = bad ? 1 : 0;

@@ -114,18 +114,43 @@ export function createShow({ ctx, WY }) {
     out.set(Math.max(0, h), reach, arc, h > 0.05 ? a : 0);
     return h;
   }
+  // ---------- נגינה חיה (r9, m50 "מים שעומדים"; keys.js): ארבעה מקשים, והמים עונים מיד ----------
+  // K[i] = { t: מתי נלחץ, p: כמה חזק (1 — בדיוק על הפעמה, פחות — "לא מדויק"), on: מוחזק, tilt } · 0 גל · 1 קשת · 2 עמודים · 3 שיא
+  let live = null;
+  const PK = [0, 1, 4, 5], FALL = [1.5, 1.25, 1.1, 1.9];
+  const env = (k, t) => { if (!k || t < k.t) return 0; const a = Math.min(1, (t - k.t) / 0.13), d = k.on && t - k.t < 2.4 ? 0.82 + 0.18 * Math.exp(-(t - k.t) * 3) : Math.exp(-Math.max(0, t - (k.off || k.t) - 0.12) / FALL[k.i] * 1.7); return a * d * k.p; };
+  function shapeLive(j, ji, t, out) {
+    const K = live.K, i = j.i, side = j.side || 1, sw = Math.sin(t * 1.3 + i * 5); let h = 0, reach = 0, arc = 0, a = 0.8;
+    const e0 = env(K[0], t), e1 = env(K[1], t), e2 = env(K[2], t), e3 = env(K[3], t);
+    if (j.g === 0) {
+      h = 1.4 + 0.5 * sw; const k = K[0]; // הגל רץ מהאמצע לשני הקצוות
+      if (e0 > 0.01) { const f = (t - k.t) * 0.9, d = Math.abs(i - 0.5) * 2; h += 23 * k.p * Math.exp(-((d - f) * (d - f)) / 0.05) + 7 * e0; reach += k.tilt * 7 * e0; }
+      h += 27 * e3 * (0.9 + 0.1 * Math.sin(t * 9 + i * 7)); if (e1 > 0.3) h += 2.5 * e1;
+    } else if (j.g === 1) {
+      h = 0.7 + 0.3 * sw; if (e1 > 0.01) { h += 13.5 * e1; reach = -12.8 * Math.min(1, e1 * 1.3) + K[1].tilt * side * 8; arc = 1; }
+      if (e3 > 0.05) { h += 21 * e3; arc *= 1 - e3; reach *= 1 - e3; }
+    } else { h = 0.5; h += 36 * e2 * (0.88 + 0.12 * Math.sin(i * 12)) + 45 * e3; reach = K[2] ? K[2].tilt * 6 * e2 : 0; }
+    h *= live.gain; a += 0.2 * Math.min(1, e3 + e2); out.set(Math.max(0, h), reach, arc, h > 0.05 ? Math.min(1, a) : 0); return h;
+  }
   const SEGS = [[4, 'פתיחה', 0], [14, 'גל', 0], [24, 'קשתות', 1], [32, 'מרדף', 2], [40, 'עמודים', 3], [50, 'נדנוד', 4], [58, 'בנייה', 1], [65, 'שיא', 5]];
 
   return {
     mesh,
     frame(night, t, cam, d) {
       if (!Number.isFinite(t)) return;
+      if (live) { // מנגנים עכשיו: בלי מופע אוטומטי
+        const u = t - live.t0; live.gain += Math.max(-0.02, Math.min(0.02, (live.end ? 0 : 1) - live.gain)); mesh.visible = d < 1300; let sum = 0;
+        for (let ji = 0; ji < n; ji++) sum += shapeLive(J[ji], ji, t, uJ.value[ji]);
+        const c = live.col, m = Math.min(1, 0.09); for (let q = 0; q < 3; q++) for (let z = 0; z < 3; z++) c[q][z] += (PAL[(PK[live.last] + q) % PAL.length][z] - c[q][z]) * m; uC.value.forEach((v, q) => v.set(...c[q]));
+        st.glow.x = Math.min(1, sum / (n * 11)) * live.gain; { const q = c[live.last === 1 ? 1 : 0], G = st.glow.col; G.r += (q[0] - G.r) * 0.08; G.g += (q[1] - G.g) * 0.08; G.b += (q[2] - G.b) * 0.08; } /* בקשתות — הצבע של הקשתות עצמן */ st.sum = sum;
+        if (st.music) { try { const a = A(); if (a && a.musicVolume) a.musicVolume(st.music, 0.95 * (1 - smooth(70, 330, d)) * live.gain); } catch (e) { /* */ } } void u; return;
+      }
       // השחקן הגיע לאגם (עד 110 מ' מנקודת התצפית / מהאגם) — המופע מתחיל בעוד ~6 שניות
       const tau = t - st.t0;
       const running = tau >= 0 && tau < SHOW_LEN;
       // בסערה אין מופע (m21, m22, m23): מרדכי מבקש להישאר בבית, וההודעה "עמדו בטיילת וצפו" סותרת אותו
       if (!running && storm()) { if (st.next - t < 20) st.next = t + 20; }
-      else if (!running && d < 110 && st.next - t > 14 && t - (st.t0 + SHOW_LEN) > 40) {
+      else if (!running && !(st.hush > t) && d < 110 && st.next - t > 14 && t - (st.t0 + SHOW_LEN) > 40) {
         st.next = t + 6;
         if (!st.toast) { st.toast = true; try { const ui = ctx.api('ui'); if (ui && ui.toast) ui.toast('מופע המזרקות של מגדל הרקיע מתחיל — עמדו בטיילת וצפו'); } catch (e) { /* */ } }
       }
@@ -147,6 +172,20 @@ export function createShow({ ctx, WY }) {
       st.glow.x = Math.min(1, sum / (n * 12)); st.glow.col.setRGB(p0[0], p0[1], p0[2]);
     },
     glow: () => st.glow,
+    /** נגינה חיה. spec — של makeSong (המוזיקה מתחילה עכשיו); null — מסיימים ברכות וחוזרים למופע הרגיל. מחזיר { t0 } */
+    live(spec, t = ctx.clock.t) {
+      if (st.tau >= 0) { end(); st.tau = -1; }
+      if (!spec) { if (live) { live = null; end(); st.t0 = -1e9; st.next = t + SHOW_EVERY; mesh.visible = false; st.glow.x = 0; } return null; }
+      live = { t0: t, K: [], last: 0, gain: 0, end: false, col: PAL.slice(0, 3).map((q) => q.slice()) }; st.music = null;
+      try { const a = A(); if (a && a.placeMusic) st.music = a.placeMusic('skytower-show', { spec, volume: 0 }); } catch (e) { st.music = null; }
+      return live;
+    },
+    /** מקש i (0–3) נלחץ בעוצמה p; tilt ‎-1..1 — "המים עונים אחרת" */
+    key(i, p = 1, tilt = 0, t = ctx.clock.t) { if (!live) return; live.K[i] = { i, t, p, tilt, on: true, off: 0 }; if (p > 0.6) live.last = i; },
+    keyUp(i, t = ctx.clock.t) { const k = live && live.K[i]; if (k && k.on) { k.on = false; k.off = Math.max(t, k.t + 0.35); } },
+    fade() { if (live) live.end = true; }, isLive: () => !!live, power: () => (live ? st.sum || 0 : 0),
+    /** מופע רגיל נקטע באמצע (המחשב של m50 מת) */
+    kill() { if (st.tau >= 0) end(); st.t0 = -1e9; st.tau = -1; st.next = (ctx.clock ? ctx.clock.t : 0) + SHOW_EVERY; mesh.visible = false; st.glow.x = 0; }, hush(sec) { st.next = Math.max(st.next, (ctx.clock ? ctx.clock.t : 0) + sec); st.hush = (ctx.clock ? ctx.clock.t : 0) + sec; },
     start(delay = 0) { const c = ctx.clock; const t = c && Number.isFinite(c.t) ? c.t : 0; if (t - st.t0 < SHOW_LEN) return false; st.next = t + Math.max(0, delay); return true; },
     state: () => ({ running: st.tau >= 0, tau: st.tau, seg: st.seg, next: st.next, shows: st.shows, beat: st.beat, music: !!st.music, visible: mesh.visible, jets: n,
       active: st.tau >= 0 ? uJ.value.filter((q) => q.x > 0.5).length : 0, maxH: st.tau >= 0 ? Math.max(...uJ.value.map((q) => q.x)) : 0 }),

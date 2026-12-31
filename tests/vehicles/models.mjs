@@ -16,7 +16,7 @@ let fail = 0, n = 0;
 const ok = (name, cond, info = '') => { n++; if (!cond) fail++; console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0);
 const LIM = [[4000, 17000], [0, 4500], [0, 1800]];
-const road = TYPES.filter((t) => mkInfo(t).kind !== 'boat');
+const road = TYPES.filter((t) => mkInfo(t).kind !== 'boat' && t !== 'horse'); // הסוס אינו רכב: בלי פנסים, ולא בתנועה
 const errs = [], over = [], lamps = [], nan = [], sig = new Map(), rows = [];
 for (const t of road) {
   const info = mkInfo(t);
@@ -35,7 +35,7 @@ for (const t of road) {
     if (k < lim[0] || k > lim[1]) over.push(`${t}/L${l}: ${Math.round(k)}`);
     if (l === 0) {
       const g = G.lights.attributes.aGrp, c = new Map();
-      for (let i = 0; i < g.count; i++) { const q = Math.round(g.getX(i)); c.set(q, (c.get(q) || 0) + 1); }
+      for (let i = 0; i < g.count; i++) { const q = Math.round(g.getX(i)) % 100; /* המאות — החלק שזז (דלת, מכסה תא המטען): פנס שיושב על הדלת האחורית */ c.set(q, (c.get(q) || 0) + 1); }
       const miss = [[0, 'ראשי'], [1, 'אחורי'], [3, 'איתות'], [8, 'לוחית קדמית'], [9, 'לוחית אחורית']].filter(([q]) => !c.get(q) && !(info.form && q === 8) && !(info.ds.bk === 'bicycle' && (q === 3 || q === 9))).map((x) => x[1]);
       if (info.cabOnly) void 0;
       if (miss.length) lamps.push(`${t}: ${miss.join(', ')}`);
@@ -61,7 +61,7 @@ ok('המשאיות הכבדות: ≤ 14.2 אלף משולשים ברמה 0', !he
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/traffic/config.json'), 'utf8'));
 const inMix = new Set();
 for (const m of Object.values(cfg.mix)) for (const [t] of m) inMix.add(resolveType(t));
-const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', 'tractor', 'conttruck', 'oldtaxi', 'semi', 'tanker', 'carrier', 'carrier_empty', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם; משאית המכולות והמשאיות הכבדות — systems/port; oldtaxi — מונית 1, יחידה בעיר (סיפור הצד barn)
+const OWN = new Set(['police', 'policesuv', 'firetruck', 'pumper', 'bus', 'tractor', 'conttruck', 'oldtaxi', 'semi', 'tanker', 'carrier', 'carrier_empty', 'watertank', 'pickup_old', ...(await import('../../src/systems/vehicles/specs.js')).FLEET]); // משטרה, כבאות ואוטובוסים — במערכות שלהם; משאית המכולות והמשאיות הכבדות — systems/port; watertank — מכלית המים של משימה 45, pickup_old — הטנדר של זאב; oldtaxi — מונית 1, יחידה בעיר (סיפור הצד barn)
 const notInMix = road.filter((t) => !inMix.has(t) && !OWN.has(t));
 ok('כל דגם בתמהיל התנועה של אזור אחד לפחות', !notInMix.length, notInMix.join(', ') || `${inMix.size} דגמים בתמהיל`);
 const bad = Object.entries(cfg.mix).flatMap(([k, m]) => m.filter(([t]) => !resolveType(t)).map(([t]) => `${k}:${t}`));

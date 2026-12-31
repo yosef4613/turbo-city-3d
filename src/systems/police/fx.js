@@ -46,159 +46,31 @@ function spotTexture(size = 256) {
   return tex;
 }
 
-// הצבע של המסוק: לבן עם פס כחול כהה ו"משטרה" בשני הצדדים (טקסטורה על גוף ה-Lathe: u סביב, v לאורך)
-function liveryTexture() {
-  const W = 1024, H = 512;
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  // v (y בקנבס) לאורך הגוף מהזנב (0) לחרטום (H); u (x) סביב הגוף: 0 = למטה, 0.25 = צד ימין, 0.5 = למעלה, 0.75 = שמאל
-  g.fillStyle = '#F1F1EE';
-  g.fillRect(0, 0, W, H);
-  // בטן כהה
-  g.fillStyle = '#16233F';
-  g.fillRect(0, 0, W * 0.12, H);
-  g.fillRect(W * 0.88, 0, W * 0.12, H);
-  // פס כחול רחב בשני הצדדים + קו זהב דק
-  for (const u of [0.25, 0.75]) {
-    g.fillStyle = '#1E4FA3';
-    g.fillRect(W * (u - 0.07), 0, W * 0.14, H);
-    g.fillStyle = '#FFE08A';
-    g.fillRect(W * (u + 0.075), 0, W * 0.01, H);
-    g.fillRect(W * (u - 0.085), 0, W * 0.01, H);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-// "משטרה" — מדבקה לצד המסוק (טקסט עברי בקנבס, RTL)
-function decalTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, 512, 128);
-  g.fillStyle = '#FFFFFF';
-  g.font = 'bold 88px Rubik, Assistant, Heebo, Arial, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.direction = 'rtl';
-  g.fillText('משטרה', 256, 68);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
+// המסוק: הדגם heli_police (r9-planes) — אותו דגם כמו זה שמטיסים. הגוף כולו רשת אחת (mergeCraft) בחומר הפרטים של הרכבים,
+// ועוד רוטור, רוטור זנב, דיסקת טשטוש ועדשת הזרקור: 5 קריאות ציור (הקודם: כ-25). הראשית של body באמצע הגוף, כמו קודם.
+// הקוד של הדגם נטען ב-import() (הקובץ של המשחק קרוב לגבול הגודל, ובייבוא רגיל נסגר מעגל בין קבצים); הגאומטריה נבנית ב-Worker בזמן
+// הטעינה, כשהמשטרה עולה — לא בפריים של תחילת מרדף.
 function buildHeli(envMap) {
-  const root = new THREE.Group();
-  root.name = 'police-heli';
-  const body = new THREE.Group(); // נוטה לפי התאוצה
-  root.add(body);
-  const paint = new THREE.MeshPhysicalMaterial({ map: liveryTexture(), roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMap });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.6, metalness: 0.4, envMap });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0f161d, roughness: 0.06, metalness: 0.9, clearcoat: 1, envMap });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.35, metalness: 0.9, envMap });
-  const white = new THREE.MeshPhysicalMaterial({ color: 0xf1f1ee, roughness: 0.32, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMap });
-
-  // גוף: פרופיל טיפה (Lathe סביב Y, מסובב לציר Z). חרטום = ‎-Z (קדימה)
-  const prof = [];
-  const L = 5.2;
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24; // 0 = זנב, 1 = חרטום
-    const r = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 0.62) * (t < 0.45 ? 0.55 + t * 1.3 : 1.13) * 0.86;
-    prof.push(new THREE.Vector2(Math.max(0.02, r), (t - 0.5) * L));
-  }
-  const lathe = new THREE.LatheGeometry(prof, 40, -Math.PI / 2, Math.PI * 2);
-  lathe.rotateX(-Math.PI / 2); // Y → ‎-Z
-  lathe.scale(0.92, 1.3, 1);
-  // UV משלנו: u לפי הזווית סביב ציר האורך (0 = בטן, 0.25 = ימין, 0.5 = גב, 0.75 = שמאל), v לאורך
-  {
-    const pos = lathe.attributes.position, uv = lathe.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      uv.setXY(i, (((Math.atan2(y, x) + Math.PI / 2) / (Math.PI * 2)) % 1 + 1) % 1, 0.5 - z / L);
-    }
-    uv.needsUpdate = true;
-  }
-  const fus = new THREE.Mesh(lathe, paint);
-  body.add(fus);
-  // חלון קדמי: קליפה כהה בחלק העליון־קדמי
-  const gprof = prof.slice(14).map((p) => new THREE.Vector2(p.x * 1.025, p.y));
-  const glassGeo = new THREE.LatheGeometry(gprof, 32, Math.PI * 0.15, Math.PI * 0.7);
-  glassGeo.rotateX(-Math.PI / 2);
-  glassGeo.scale(0.92, 1.3, 1);
-  const glassMesh = new THREE.Mesh(glassGeo, glass);
-  glassMesh.rotation.z = 0;
-  body.add(glassMesh);
-  // קורת זנב, מייצב אנכי ואופקי
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.32, 5.0, 14).rotateX(Math.PI / 2), white);
-  boom.position.set(0, 0.35, 4.7);
-  body.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.9), dark);
-  fin.position.set(0, 0.95, 7.05);
-  fin.rotation.x = -0.35;
-  body.add(fin);
-  const stab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.5), white);
-  stab.position.set(0, 0.4, 6.0);
-  // "משטרה" בשני הצדדים של התא
-  const dmat = new THREE.MeshBasicMaterial({ map: decalTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  const dgeo = new THREE.PlaneGeometry(1.7, 0.42);
-  for (const side of [-1, 1]) {
-    const d = new THREE.Mesh(dgeo, dmat);
-    d.position.set(side * 0.93, -0.12, 0.55);
-    d.rotation.y = side * Math.PI / 2;
-    body.add(d);
-  }
-  body.add(stab);
-  // מגלשיים
-  for (const s of [-1, 1]) {
-    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8).rotateX(Math.PI / 2), metal);
-    skid.position.set(s * 0.95, -1.38, -0.1);
-    body.add(skid);
-    for (const z of [-0.9, 0.8]) {
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 6), metal);
-      strut.position.set(s * 0.78, -1.05, z);
-      strut.rotation.z = s * 0.45;
-      body.add(strut);
-    }
-  }
-  // תורן, ראש רוטור ו-4 להבים + דיסקת טשטוש
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.5, 10), dark);
-  mast.position.set(0, 1.35, 0.1);
-  body.add(mast);
-  const rotor = new THREE.Group();
-  rotor.position.set(0, 1.62, 0.1);
-  const bladeGeo = new THREE.BoxGeometry(0.28, 0.035, 5.3).translate(0, 0, 2.65);
-  for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(bladeGeo, dark);
-    b.rotation.y = (i * Math.PI) / 2;
-    rotor.add(b);
-  }
-  rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 12), metal));
-  body.add(rotor);
+  const root = new THREE.Group(); root.name = 'police-heli';
+  const body = new THREE.Group(); root.add(body); // נוטה לפי התאוצה
+  const rotor = new THREE.Group(), tail = new THREE.Group(), nav = [0, 1, 2, 3].map(() => new THREE.Vector3()), lampLocal = new THREE.Vector3(); body.add(rotor, tail);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(5.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x20262c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); // r6-flow: מעבר אחד (שקוף דו־צדדי = שתי קריאות)
-  disc.position.copy(rotor.position);
-  body.add(disc);
-  const tail = new THREE.Group();
-  tail.position.set(0.2, 0.75, 7.15);
-  const tb = new THREE.BoxGeometry(0.03, 1.15, 0.12);
-  for (let i = 0; i < 2; i++) {
-    const b = new THREE.Mesh(tb, dark);
-    b.rotation.x = (i * Math.PI) / 2;
-    tail.add(b);
-  }
-  body.add(tail);
-  // בית הזרקור מתחת לחרטום
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.32, 12), dark);
-  lamp.position.set(0.55, -1.05, -1.6);
-  body.add(lamp);
-  const lampFace = new THREE.Mesh(new THREE.CircleGeometry(0.17, 14).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
-  lampFace.position.set(0.55, -1.22, -1.6);
-  body.add(lampFace);
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  return { root, body, rotor, tail, disc, lamp, lampFace, lampLocal: new THREE.Vector3(0.55, -1.25, -1.6) };
+  // עדשת הזרקור: דולקת תמיד, מוטה קדימה־מטה כמו הבית שלה בדגם
+  const lampFace = new THREE.Mesh(new THREE.CircleGeometry(0.17, 14).rotateX(Math.PI - 0.5), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
+  body.add(disc, lampFace);
+  let dead = false;
+  const ready = (async () => {
+    const [shop, { EXTRAS9 }, { mergeCraft }, { detailMaterial }] = await Promise.all([import('../vehicles/air/models_shop.js'), import('../vehicles/air/models_r9_helis.js'), import('../vehicles/air/parked.js'), import('../vehicles/materials.js')]);
+    await shop.prepareShop('heli_police'); if (dead) return;
+    const X = EXTRAS9.heli_police, off = 1.7 + X.up, at = (v, [x, y, z]) => v.set(x, y - off, z); // off — גובה אמצע הגוף מעל המגלשיים
+    at(rotor.position, X.rotors[0]); at(tail.position, X.rotors[1]); disc.position.copy(rotor.position); X.nav.forEach((p, i) => at(nav[i], p));
+    at(lampLocal, X.searchlight.at); lampFace.position.copy(lampLocal); lampFace.position.y -= 0.012; lampFace.position.z -= 0.022;
+    const craft = shop.buildShop({ id: 'heli_police', colors: ['#1c2430'] }), rot = [0, 1].map((i) => craft.group.getObjectByName('rotor' + i)), mat = detailMaterial(envMap);
+    const one = (src, to) => { const m = new THREE.Mesh(mergeCraft(src), mat); m.userData.shared = true; to.add(m); return m; }; // shared — החומר של כל הרכבים, לא משחררים אותו
+    rot.forEach((r, i) => { r.removeFromParent(); r.position.set(0, 0, 0); const g = new THREE.Group(); g.add(r); one(g, i ? tail : rotor); });
+    one(craft.group, body).position.y = -off; craft.dispose();
+  })().catch((e) => console.warn('[משטרה] דגם המסוק', e));
+  return { root, body, rotor, tail, disc, lampFace, nav, lampLocal, ready, dispose() { dead = true; } };
 }
 
 // קונוס הזרקור: חזק ליד הפנס, דועך לכיוון הקרקע, שוליים רכים לפי זווית המבט
@@ -315,7 +187,7 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   // r6-cpu: התוצאה ב-flR / flB (בלי מערך וסגור לכל ניידת בכל פריים)
   let flR = 0, flB = 0;
   // אורות הניווט של המסוק — קבועים (קודם: 4 וקטורים וצבע חדשים בכל פריים)
-  const NAV = [new THREE.Vector3(0, -1.28, 0.3), new THREE.Vector3(0, 1.15, 7.2), new THREE.Vector3(-0.85, 0.4, 6.0), new THREE.Vector3(0.85, 0.4, 6.0)];
+  const NAV = heli.nav; // כמו הפנסים של הדגם
   const GREEN = new THREE.Color(0x3dff7a);
   const near = { c: null, r: 0, b: 0, roofY: 0 };
   const dbl = (k, a) => {
@@ -470,9 +342,10 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
   }
 
   function dispose() {
+    heli.dispose();
     group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) {
+      if (o.material && !o.userData.shared) { // חומר הפרטים משותף לכל הרכבים
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of ms) { if (m.map) m.map.dispose(); m.dispose(); }
       }
@@ -481,5 +354,5 @@ export function createPoliceFx({ envMap = null, realLights = 2, overlay = true }
     spotTex.dispose();
   }
 
-  return { group, update, dispose, overlay };
+  return { group, update, dispose, overlay, heliReady: heli.ready };
 }

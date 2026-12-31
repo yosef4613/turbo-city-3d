@@ -8,6 +8,7 @@ import { createLabels } from './labels.js';
 import { createKit } from './kit.js';
 import { viewSort } from '../../../shared/view_sort.js';
 import { goodsTexture } from './goods.js';
+import './goods_more.js';
 import { plugTexture } from '../../../shared/plug_texture.js';
 import { createInsideUniforms, createInsideMaterial, createInsideGlass } from './material.js';
 

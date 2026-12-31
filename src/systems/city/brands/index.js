@@ -16,6 +16,7 @@ import { createWraps } from './wraps.js';
 import { FLAT, FLAT_ALL, flatCell } from './cells.js';
 import { decodeStats } from './decode.js';
 import { signMaterial, signGeometry } from '../signs.js';
+import { GRID } from '../../../shared/grid.js';
 
 export function withBrands(lm, { world, env, ctx }) {
   if (!lm) return lm;
@@ -86,7 +87,7 @@ export function withBrands(lm, { world, env, ctx }) {
       const c = cam || cam0;
       // המצלמה של render (המיקום שהעיר מקבלת הוא שלה)
       if (!render) { try { render = ctx.api('render'); } catch { render = null; } }
-      const n = Math.max(0, Math.min(1, night || 0));
+      const n = Math.max(0, Math.min(1, night || 0)) * (GRID.on() ? 0.04 + 0.96 * GRID.level(GRID.sectorAt(c.x, c.z)) : 1); // r9: הפסקת חשמל
       let ta = t0;
       for (const k of KEYS) {
         const p = parts[k]; if (!p) continue;

@@ -7,7 +7,8 @@ import { PALM, PALM_R, PALM_RAMP, palmPlan, palmXZ, palmDist } from '../../../sh
 import { deckLine, bridgeColliders, bridgeLights } from './bridge.js';
 import { buildFar } from './far.js';
 import { dockDecks, lotFrame, frameXZ } from './decks.js';
-import { villaLooks, gateOf } from './villaspec.js';
+import { villaLooks, gateOf, FOUNT } from './villaspec.js';
+import { OPEN_LOTS } from '../../../shared/homes.js'; // r9-homes
 import { createLight, lightColliders, lightFar, lightSign } from './light.js';
 import { resortColliders, hotelFar, marinaFar, resortSigns, hotelLeaves, HOTEL_DOOR } from './resort.js';
 import { rampDecks } from './ramp.js';
@@ -35,12 +36,13 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     rampSides(env);
     const looks = villaLooks();
     for (const v of pl.lots) {
-      const m = [-v.dir[1], v.dir[0]];
-      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
+      const m = [-v.dir[1], v.dir[0]], front = OPEN_LOTS.has(v.id) && v.tip ? -4.25 / (v.d / 2) : -1; // הארמון שקונים: עד הקיר האמיתי, והולכים מתחת לאכסדרה
+      const ring = [[-1, front], [1, front], [1, 1], [-1, 1]].map(([a, b]) => palmXZ(v.s + (m[0] * a * v.w) / 2 + (v.dir[0] * b * v.d) / 2, v.l + (m[1] * a * v.w) / 2 + (v.dir[1] * b * v.d) / 2));
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (const [x, z] of ring) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, z); d = Math.max(d, z); }
       env.addCollider({ minX: a, maxX: c, minZ: b, maxZ: d, h: 6.5, y0: PALM.Y, y1: PALM.Y + 6.5, id: 'palm:v' + v.id }, ring);
-      { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
+      if (v.tip && !looks[v.id].style) { const F = lotFrame(v, 1), r = FOUNT.r, q = Array.from({ length: 8 }, (_, i) => frameXZ(F, Math.cos((i * Math.PI) / 4) * r, FOUNT.v + Math.sin((i * Math.PI) / 4) * r)), xs = q.map((w) => w[0]), zs = q.map((w) => w[1]); env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 2, y0: PALM.Y - 0.3, y1: PALM.Y + 2, id: 'palm:f' + v.id, exact: true, whole: true }, q); }
+      if (!OPEN_LOTS.has(v.id)) { // שער הגינה הסגור (villas.js · yard): עוצר את מי שהולך אל הדלת
         const G = gateOf(looks[v.id], v.tip), F = lotFrame(v, looks[v.id].flip), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => frameXZ(F, G.u + i * (G.w + 0.3), G.v + j * 0.12)), xs = q.map((w) => w[0]), zs = q.map((w) => w[1]);
         env.addCollider({ minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), h: 1.15, y0: PALM.Y - 0.3, y1: PALM.Y + 1.15, id: 'palm:g' + v.id, exact: true, whole: true }, q);
       }
@@ -64,12 +66,15 @@ export function withIsland(lm, { world, env: cityEnv, ctx }) {
     if (A) { const dx = B.x - A.x, dz = B.z - A.z; let t = ((x - A.x) * dx + (z - A.z) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(x - A.x - dx * t, z - A.z - dz * t) - 30); }
     return Math.max(0, d);
   };
+  let still = null; ctx.on('inside:exited', () => { const s = still; still = null; if (s) s.then((q) => q.dispose(), () => {}); });
   const api = {
     info: () => ({ near: near ? near.stats() : null, lots: pl.lots.length, docks: pl.docks.length, deck: D ? Math.round(D.at(D.L / 2).y * 10) / 10 : null, bridge: D ? Math.round(D.L) : 0 }),
     dist: distTo, plan: pl, deck: D, onIsland: (x, z) => palmDist(x, z) > 0,
     ramp: PALM_RAMP,
     light: () => (light ? light.api : null), hotelDoor: HOTEL_DOOR, // light: { on, angle, x, y, z, climb(), descend(), up }
     ready: () => !!(near && near.ready()),
+    // צילום של וילה כשהאי לא טעון (still.js): { objs, before, after } ל-render.bake; null — האי כבר כאן
+    async still(lot) { if (near) return null; still ||= import('./still.js').then((m) => m.createStill(env.mats, pl)); const objs = (await still).get(lot); let was = false; return { objs, before: () => { was = far && far.visible; if (far) far.visible = true; }, after: () => { if (far) far.visible = was; } }; },
   };
   const f0 = lm.frame, s0 = lm.step;
   let tick = 0;

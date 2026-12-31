@@ -40,7 +40,7 @@ const GROW = [0, 1.1, 2.0], cache = new Map();
 /** הגדרת החדר ברמה: מידות וצבעים. המקור לא משתנה */
 export function levelDef(def, level) {
   level = Math.max(0, Math.min(2, level | 0)); if (!level) return def;
-  const k = def.id + ':' + level; if (cache.has(k)) return cache.get(k);
+  const k = def.id + ':' + level + (def.skin || ''); if (cache.has(k)) return cache.get(k);
   const g = def.grow === 0 ? 0 : GROW[level], L = { ...((LOOK[def.id] || {})[level] || {}), ...((def.upgradeDef || {})[level] || {}) };
   const d = { ...def, D: def.D + g, H: def.H + (def.H < 4 ? 0.15 * level : 0), trim: level > 1 ? BR : def.trim, ...L, level };
   cache.set(k, d); return d;

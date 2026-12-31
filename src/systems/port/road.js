@@ -6,6 +6,7 @@ import { makeRoute, at, nearS, truckRoute, southRoute, GATE_IN, GATE_OUT, LANE_O
 import { CONT_DECK } from './mesh.js';
 import { TR, HITCH, tow, createRigs, isSemi } from './trailer.js';
 import { createDrops, CAR_SLOTS } from './drop.js';
+import { DEALER_STOP } from '../../shared/importlot.js';
 
 const NEAR = 330, FAR = 390, V_ROAD = 12.5;
 const CURB = 2.6; // כמה ימינה מאמצע הנתיב עומדים בצד הדרך (במפרץ החניה)
@@ -16,7 +17,7 @@ export const CLS = {
   cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'lot', 'logi_e'] },
   box: { type: 'truck', turbo: 'truck_turbo', n: 2, home: 'logi', dests: ['super', 'garage'], drop: 'pallet' },
   tank: { type: 'tanker', n: 1, home: 'fuel', dests: ['gas_w', 'gas_air'], drop: 'hose' },
-  cars: { type: 'carrier_empty', n: 1, home: 'cars', dests: ['mega'], drop: 'car' },
+  cars: { type: 'carrier_empty', n: 2, home: 'cars', dests: ['dealer', 'mega'], drop: 'car' }, // סוכנות הרכב ומגה־מוטורס (r9-import)
 };
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות; bay — עומדים לאורך המחסן ומלגזת מכולות
     יוצאת מדלת רחבה; curb — עומדים בצד הדרך, במפרץ החניה (h — כיוון הנתיב) */
@@ -30,6 +31,7 @@ export const DESTS = [
   { id: 'super', name: 'סופר שיבולת שבקניון', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
   { id: 'garage', name: 'המוסך של טורבו', kind: 'curb', x: 1423, z: 2182, h: 1.479 },
   { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2421, z: 1732, h: -1.63 },
+  { id: 'dealer', name: 'סוכנות הרכב', kind: 'curb', tight: true, x: DEALER_STOP.x, z: DEALER_STOP.z, h: DEALER_STOP.h },
   { id: 'gas_w', name: 'תחנת הדלק מערב', kind: 'curb', x: 1181, z: 1305, h: 2.798 },
   { id: 'gas_air', name: 'תחנת הדלק של שדה התעופה', kind: 'curb', x: 2499, z: 3188, h: 0.985 },
 ];
@@ -92,9 +94,9 @@ export function createRoad(E, sim, opts) {
   // עמידה לצד הדרך: מהנתיב ימינה (curb — למפרץ החניה, bay — עד קיר המחסן), ובחזרה. cz — bay: מרכז המכולה בדיוק מול הדלת
   function sideLeg(D, dm) {
     const hit = laneAt(D.x, D.z, D.h); if (!hit) return null;
-    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : 12;
-    const s1 = Math.min(ln.L - 11 - tp, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - 5, b1 = s1 + tp + 5;
-    if (a0 < 5) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
+    const ln = hit.lane, bay = D.kind === 'bay', off = bay ? Math.abs(poseOn(hit).z - (D.face + FACE_Z)) : CURB, tp = bay ? 24 : D.tight ? 5.2 : 12, pad = D.tight ? 1 : 5; // tight — קטע קצר בין שני צמתים (סוכנות הרכב): נכנסים ויוצאים בסטייה קצרה
+    const s1 = Math.min(ln.L - (D.tight ? 1.4 : 11) - tp, hit.s + (bay ? dm.cz : 0)), a0 = s1 - tp - pad, b1 = s1 + tp + pad;
+    if (a0 < (D.tight ? 0.3 : 5)) { ctx.warn('נמל: אין מקום לעמוד ליד ' + D.name + ' ' + [Math.round(a0), Math.round(b1), Math.round(ln.L)]); return null; }
     const pts = [], q = { lane: ln, s: 0 };
     for (let s = a0; s <= b1 + 0.01; s += 1.5) { q.s = s; const p = poseOn(q); q.s = s + 0.5; const n = poseOn(q), h = Math.atan2(n.x - p.x, -(n.z - p.z)), o = off * smooth((s - a0) / tp) * (1 - smooth((s - s1 - 4) / tp)); pts.push([p.x + Math.cos(h) * o, p.z + Math.sin(h) * o]); }
     const R = makeRoute(pts, 0.4), mid = pts[Math.round((s1 - a0) / 1.5)], st = nearS(R, mid[0], mid[1]);
@@ -138,7 +140,7 @@ export function createRoad(E, sim, opts) {
     for (const l of all.values()) for (const d of l) { flat.push(d); if (d.leg.bay) bays.push(d); }
     for (const d of all.get('cont')) dests.push(d);
     // הפיזור ההתחלתי: [סוג, רגל, חלק מהדרך]. אחת בנמל, אחת בדרך לשם, והשאר בעיר — בערך משאית כל חצי דקה
-    const P0 = [['cont', 'port', 0], ['semi', 'back', 0.86], ['cont', 'go', 0.35], ['cars', 'port', 0.1], ['box', 'go', 0.55], ['cont', 'back', 0.6], ['semi', 'go', 0.8], ['tank', 'go', 0.2], ['semi', 'back', 0.3], ['box', 'back', 0.4], ['cont', 'back', 0.25]];
+    const P0 = [['cont', 'port', 0], ['semi', 'back', 0.86], ['cont', 'go', 0.35], ['cars', 'port', 0.1], ['box', 'go', 0.55], ['cont', 'back', 0.6], ['semi', 'go', 0.8], ['tank', 'go', 0.2], ['cars', 'go', 0.45], ['semi', 'back', 0.3], ['box', 'back', 0.4], ['cont', 'back', 0.25]];
     const nth = {};
     P0.forEach(([c, mode, f], i) => {
       const L0 = all.get(c); if (!L0) return;

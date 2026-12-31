@@ -26,6 +26,7 @@ for (const [c, t] of Object.entries(tally)) { const [v, style] = Object.entries(
 
 // דמות חדשה שעוד לא הוקלטה — הקול שכבר נקבע לה בתור
 for (const q of Q.queue) if (q.voice && !voice.has(q.char)) voice.set(q.char, { voice: q.voice, style: q.style || '' });
+for (const [k, v, style] of [['sky_nachshon', 'Sadachbia', 'an energetic parachute instructor in his thirties, bright, reassuring, a smile in every word'], ['sky_barak', 'Rasalgethi', 'a hot-air balloon pilot in his late forties, unhurried and poetic, soft and warm'], ['sky_captain', 'Charon', 'an old airship captain in his sixties, deep, calm and courteous, dry humour']]) if (!voice.has(k)) voice.set(k, { voice: v, style });
 if (!voice.has('uri')) voice.set('uri', { voice: 'Achird', style: 'a seasoned flight instructor in his fifties, calm and warm, precise and reassuring, a quiet smile in his voice' }); // אורי, טורבו אוויר
 
 const dirs = ['data/story', 'data/story/side', 'data/jobs', 'data/radio', 'data/air'];
@@ -74,6 +75,13 @@ for (const { f, pre, char } of JS) {
   const p = path.join(SRC, f);
   if (!fs.existsSync(p)) continue;
   for (const m of fs.readFileSync(p, 'utf8').matchAll(/\bL\('([\w.]+)',\s*'((?:[^'\\]|\\.)*)'(?:,\s*'(\w+)')?\)/g)) line({ id: pre + m[1], char: m[3] || char, text: m[2].replace(/\\(.)/g, '$1') }, f, 9, /kid/.test(m[1])); // ילד — כתובית בלבד, אין לנו קול של ילד
+}
+// r9-sky: נחשון המדריך, ברק הכדוראי ורב־החובל אביגדור
+if (fs.existsSync(path.join(SRC, 'data/sky/sky.json'))) {
+  const K = read(SRC, 'data/sky/sky.json'), f = 'data/sky/sky.json', g = 'src/systems/sky/ship/lines.js';
+  for (const [k, text] of Object.entries(K.lines)) line({ id: 'sky.n.' + k, char: 'sky_nachshon', text }, f, 9);
+  K.pilot.lines.tour.forEach((text, i) => line({ id: 'sky.b.' + i, char: 'sky_barak', text }, f, 9)); line({ id: 'sky.b.bye', char: 'sky_barak', text: K.pilot.lines.bye }, f, 9);
+  for (const m of fs.readFileSync(path.join(SRC, g), 'utf8').matchAll(/^ {2}(\w+): '([^']*)',$/gm)) line({ id: 'sky.cap.' + m[1], char: 'sky_captain', text: m[2] }, g, 9);
 }
 const todo = Q.queue.filter((q) => q.status === 'todo');
 console.log(`חדשות: ${add.length} (מהן הודעות טקסט בלי הקלטה: ${texts}) · ממתינות להקלטה: ${todo.length} · מוקלטות: ${Q.queue.filter((q) => q.status === 'done').length}`);

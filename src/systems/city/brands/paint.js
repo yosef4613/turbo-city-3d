@@ -4,6 +4,17 @@
 //   או { kind: 'ad', form: 'side' | 'truck' | 'rear', brand } — פרסומת לאוטובוס/משאית שמצוירת בקוד (ads.js)
 import { drawSide, drawTruck, drawRear } from './ads.js';
 
+/** kind 'cell' (art.js): הלוגו במלבן x,y,w,h (פיקסלים, גם שבר) של טקסטורה W×H → הפיקסלים שלו בכל רמת הקטנה, רק מה שבתוך המלבן כולו */
+export function renderCell(job, { drawFine, mk }) {
+  const levels = [], { part, W, H, x, y, w, h } = job;
+  for (let k = 0; k < job.levels; k++) {
+    const sx = Math.max(1, W >> k) / W, sy = Math.max(1, H >> k) / H, x0 = Math.ceil(x * sx - 1e-6), y0 = Math.ceil(y * sy - 1e-6), nw = Math.floor((x + w) * sx + 1e-6) - x0, nh = Math.floor((y + h) * sy + 1e-6) - y0;
+    if (nw < 1 || nh < 1) break;
+    const c = mk(nw, nh), g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.fillStyle = part.L[0][0]; g.fillRect(0, 0, nw, nh); drawFine(g, part, x * sx - x0, y * sy - y0, w * sx, h * sy, 'contain', (a, b) => mk(a, b, 'c'));
+    levels.push({ k, x: x0, y: y0, w: nw, h: nh, data: new Uint8Array(g.getImageData(0, 0, nw, nh).data.buffer) });
+  }
+  return { levels };
+}
 export function render(g, job, { texture, drawFine, mk }) {
   if (job.kind === 'exact') { drawFine(g, job.part, job.x, job.y, job.bw, job.bh, job.fit, mk); return; }
   const { w, h } = job, pad = job.pad || 0;
