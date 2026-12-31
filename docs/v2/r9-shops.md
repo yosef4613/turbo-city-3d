@@ -50,7 +50,7 @@
 
 ## בדיקות (במחשב הבדיקה, בלי כרטיס מסך; לא נבדק במחשב אמיתי)
 - **דלתות:** הדלת הראשית של 89 החנויות החדשות, בהליכה: כולן נכנסות ויוצאות (בחומוס הבוקר ספסל חסם את היציאה; תוקן ונבדק שוב). שאר הדלתות 64/65; אוניית הנופש הייתה בהפלגה.
-- **עברו:** missions (כל החלקים), save, smoke, map_list, map_owned, signs, economy, exploits, chain, companies, assets, old_shops, oldsave, buy, shop, apps, stuff, phone_place, delivery, courier, wardrobe, own, goals.
+- **עברו:** missions (כל החלקים; זמן לצעד 0.189 מ"ש מול תקרה של 0.3), save, smoke, map_list, map_owned, signs, economy, exploits, chain, companies, assets, old_shops, oldsave, buy, shop, apps, stuff, phone_place, delivery, courier, wardrobe, own, goals.
 - **נכשלו גם בגרסת הבסיס או לא קשורים:** door_strips (אותם 65 חפצים בדיוק לפני ואחרי), והספארי, שהוא מקום פתוח, בבדיקות biz ו-walkin.
 - **לא הושלמו:** side_links, side_spots, r8_story, tour ו-walls (נעצרו באמצע כדי לפנות את המכונה).
 - **מהירות ב-low, לפני ואחרי:** קריאות ציור 42, 43, 52 — בלי שינוי. משולשים עד ‎+1%. זמן צעד בלי שינוי. זמן פריים בין ‎+5% ל-‎+14%, כ-0.2–0.6 מ"ש, כשהפיזור בין ריצות זהות הוא עד 1.3 מ"ש. טעינה 32.8 ← 34.3 שנ'.
