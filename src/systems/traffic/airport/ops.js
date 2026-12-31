@@ -305,6 +305,11 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading);
     for (const q of planes) {
       if (q === p || q.phase === 'gone' || q.y - gY > 30) continue;
+      // r9-planes: במשמרת — מי שאושרה לו דחיפה עומד להיכנס לציר: עוצרים לפני המקום שבו יעמוד, ולא רק כשהוא כבר על הציר
+      if (atc && q.atc && p.atc && p.phase === 'taxi_in' && p.nz < RW.z - RW.w / 2 && p.nz > T.z - 8 && (q.phase === 'undock' || q.phase === 'pushback')) {
+        const ex = q.phase === 'pushback' ? q.path[q.path.length - 1].x : q.x + 44, gap = p.nx - ex - q.info.L * 0.5 - 22;
+        if (p.nx > ex && !(p.stand && p.stand.x > ex + q.info.L * 0.5 + p.info.span * 0.5)) v = Math.min(v, Math.sqrt(2 * TAXI_DEC * 0.7 * Math.max(0, gap)));
+      }
       if (q.phase === 'parked' || q.phase === 'docking' || q.phase === 'undock') continue;
       const dx = q.x - p.nx, dz = q.z - p.nz;
       const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
