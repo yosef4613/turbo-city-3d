@@ -26,3 +26,6 @@
 ![m51](r9-story-b/m51.jpg)
 ![m52 — בים](r9-story-b/m52-sea.jpg)
 ![m52 — בעיר](r9-story-b/m52-city.jpg)
+
+אחרי טעינה, ביום אחר — הנשר במקומו:
+![הנשר בכיכר](r9-story-b/eagle.jpg)
