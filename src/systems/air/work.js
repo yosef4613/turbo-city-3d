@@ -105,15 +105,16 @@ export function createWork({ ctx, call, api }) {
   function swing(w, dt) { if (!load.on) { load.vx = load.vz = 0; return; } const H = w.H, L = ROPE + 6.4, kx = (H.x - load.x) * 9.8 / L, kz = (H.z - load.z) * 9.8 / L; load.vx += (kx - (load.vx - H.vx) * 0.55) * dt; load.vz += (kz - (load.vz - H.vz) * 0.55) * dt; load.x += load.vx * dt; load.z += load.vz * dt; const dx = load.x - H.x, dz = load.z - H.z, d = Math.min(L * 0.6, Math.hypot(dx, dz)); load.y = Math.max(env.ground(load.x, load.z), H.y - Math.sqrt(L * L - d * d)); let dh = H.h - load.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); load.h += dh * Math.min(1, dt * 0.6); }
 
   // ---------- ציור ----------
+  const SEE_REST = 480; // מסוק שחונה על המשטח: רחוק מזה לא מצויר (באוויר — עד 1,500 מ')
   const P = {}; let snd = null, ft = 0;
   const lerpA = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
   function frame(alpha, real) {
     if (!built || !fx) return; const cam = call('render', 'camera'); if (!cam) return; const E = cam.matrixWorld.elements, cx = E[12], cy = E[13], cz = E[14], night = call('render', 'isNight') ? 1 : 0; ft += real; buildT -= real;
-    pads.visible = Math.hypot(cx - 2690, cz - 3450) < 700; let nd = 1e9, nw = null, dtr = Math.min(0.1, real), seenLoad = false, hose = false, man = false, rope = false;
+    pads.visible = Math.hypot(cx - 2690, cz - 3450) < 560; let nd = 1e9, nw = null, dtr = Math.min(0.1, real), seenLoad = false, hose = false, man = false, rope = false;
     for (const w of list) {
       if (!w.pad) continue; const H = w.H, q = w.prev, k = alpha; P.x = q.x + (H.x - q.x) * k; P.y = q.y + (H.y - q.y) * k; P.z = q.z + (H.z - q.z) * k; P.h = lerpA(q.h, H.h, k); P.pitch = H.pitch; P.roll = H.roll; P.spool = H.spool; P.v = H.v; P.low = H.y - env.ground(H.x, H.z) < 40;
-      const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz); if (!w.actor && d < 1500) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }
-      if (w.actor) { w.actor.set(P, dtr, { d, night, t: ft, show: !held.has(w.type), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
+      const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), rests = !w.plan.length && !(w.warm > 0); if (!w.actor && d < (rests ? SEE_REST + 200 : 1500)) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }
+      if (w.actor) { w.actor.set(P, dtr, { d, night, t: ft, show: !held.has(w.type) && (!rests || d < SEE_REST), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
       if (d < nd && H.spool > 0.2 && !held.has(w.type)) { nd = d; nw = w; }
       const vis = w.actor && w.actor.ready() && d < 700 && !held.has(w.type);
       if (w.id === 'cargo' && w.port) { seenLoad = Math.hypot(load.x - cx, load.z - cz) < 800; if (load.on && vis) { rope = true; hang(fx.rope, P.x, P.y + 0.6, P.z, load.x, load.y + 6.4, load.z); fx.sl.position.set(load.x, load.y + 6.4, load.z); fx.sl.rotation.y = -load.h; } }

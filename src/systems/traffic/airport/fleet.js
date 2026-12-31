@@ -439,6 +439,7 @@ ${DET_COLOR}`)
     Object.assign(I, ni);
   }
   const pushInst = (I, m4) => { if (I.n >= I.cap) growInst(I); m4.toArray(I.src, I.n++ * 16); };
+  const pushMany = (I, a) => { const n = a.length / 16; while (I.n + n > I.cap) growInst(I); I.src.set(a, I.n * 16); I.n += n; };
 
   // ---------- האורות ----------
   const MAXL = 512;
@@ -593,7 +594,12 @@ void main() {
       const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
         const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
-        k.gear.legs.forEach((leg, li) => {
+        // r9-planes: מטוס שלא זז — מטריצות הגלגלים מהפריים הקודם (רוב הצי חונה, ולכל מטוס עד 40 חלקי גלגל)
+        const G = it.wheels || (it.wheels = { gl: -1, gr: -1, spin: NaN, m: new Float32Array(16), t: null, s: null }), Me = it.M.elements;
+        let same = G.gl === gl && G.gr === gr && G.spin === it.spin; for (let i = 0; same && i < 16; i++) if (G.m[i] !== Math.fround(Me[i])) same = false;
+        if (same) { pushMany(tyres, G.t); pushMany(struts, G.s); }
+        const t0 = tyres.n, s0 = struts.n;
+        if (!same) k.gear.legs.forEach((leg, li) => {
           // ציר הקיפול: הראשיים — פנימה (סביב z), האף — קדימה (סביב x)
           if (leg.nose) ax.set(1, 0, 0), qa.setFromAxisAngle(ax, fold);
           else ax.set(0, 0, 1), qa.setFromAxisAngle(ax, leg.x < 0 ? fold : -fold);
@@ -607,6 +613,7 @@ void main() {
             } else pushInst(struts, tmpM.multiplyMatrices(tmpM2, part.local));
           }
         });
+        if (!same) { G.gl = gl; G.gr = gr; G.spin = it.spin; G.m.set(Me); G.t = tyres.src.slice(t0 * 16, tyres.n * 16); G.s = struts.src.slice(s0 * 16, struts.n * 16); }
       }
       // המדחפים: מסתובבים כשהמנועים פועלים (ה-beacon דולק)
       if (k.props.length && d < dLod) {
