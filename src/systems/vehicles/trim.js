@@ -601,7 +601,8 @@ export function carTrim(S, info, B, glows, sf) {
     // לוחית אחורית (מוארת), פגוש: פס שחור תחתון, מחזירי אור
     const rpy = LP.plateR;
     const cR = R(0, rpy + 0.055);
-    const flR = (x0, x1, y0, y1) => (u, v) => { const p = R(lerp(x0, x1, u), lerp(y0, y1, v)); return p ? [p[0], p[1], cR[2] + (p[2] - cR[2]) * 0.25] : null; };
+    const tiltR = S.nu && S.nu.bk ? (R(0, rpy + 0.11)[2] - R(0, rpy)[2]) / 0.11 : 0; // אחור הפוך / נטוי: הלוחית נוטה איתו (r9-cars-c)
+    const flR = (x0, x1, y0, y1) => (u, v) => { const p = R(lerp(x0, x1, u), lerp(y0, y1, v)), m = tiltR ? cR[2] + tiltR * (lerp(y0, y1, v) - rpy - 0.055) : cR[2]; return p ? [p[0], p[1], m + (p[2] - m) * 0.25] : null; };
     patch(B.detail, flR(-0.29, 0.29, rpy - 0.022, rpy + 0.135), 3, 1, 0.006, A.black, RW);
     patch(B.lights, flR(-0.26, 0.26, rpy, rpy + 0.11), 4, 1, 0.012, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateR }, RW, (u, v) => [u, v]);
     const by0 = ybR + 0.02, by1 = ybR + (big ? 0.18 : 0.12);
@@ -635,7 +636,7 @@ export function carTrim(S, info, B, glows, sf) {
       for (const fx of [-0.3, -0.15, 0.15, 0.3]) { const p = R(fx * W, (dy0 + dy1) / 2); B.detail.box(fx * W, (dy0 + dy1) / 2 - 0.01, p[2] - 0.1, 0.014, dy1 - dy0, 0.28, A.trim); }
     }
     // פליטה
-    if (!info.ev && !big && !(info.tune && info.tune.exhaust)) { // אגזוז של המוסך — mesh_tune.js
+    if (!info.ev && !big && !ds.noPipe && !(info.tune && info.tune.exhaust)) { // noPipe — הפליטה ב-PARTS (looks_c) // אגזוז של המוסך — mesh_tune.js
       const ey = Math.max(gc + 0.11, ybR + 0.075);
       const xs = feat.has('centerExhaust') ? [-0.09, -0.03, 0.03, 0.09] : feat.has('quad') ? [-W * 0.38, -W * 0.3, W * 0.3, W * 0.38] : SPORTY.has(info.id) || info.id === 'luxury' ? [-W * 0.34, W * 0.34] : [-W * 0.3];
       for (const x of xs) {
@@ -738,7 +739,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   liveries(S, info, B, sf, false);
   extraFeat(S, info, B, glows, sf, { F, R, SD, T, FW, RW, UP });
-  const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare }));
+  const PX = partsOf(info); if (PX) PX(partKit(0, { S, info, B, F, R, SD, T, LP, flare, glows }));
   luxFeat(S, info, B, sf, 0, { patch, fixed, paint, ellipsoid, A, sf: { T, SD } });
 
   // ================= הגג ופריטים מיוחדים =================
@@ -1014,12 +1015,13 @@ function archLips(S, info, B, sf) {
   const clad = new Set(info.ds.feat || []).has('cladding');
   const w = clad ? 0.07 : 0.026, out = clad ? 0.02 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
   const a = clad ? { c: lin('#1a1c1f'), mr: [0, 0.72] } : paint;
-  const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : 16;
+  const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : S.archN === 8 ? 15 : 16;
   for (const da of S.AX) for (const sx of [-1, 1]) {
     // u → נקודה וכיוון החוצה (d, y): ישר למטה — חצי עיגול — ישר למטה
     const legF = S.nu ? S.ybase(Math.max(0.02, da - ra)) + 0.03 : bot, legR = S.nu ? S.ybase(Math.min(S.L - 0.02, da + ra)) + 0.03 : bot; // הרגליים נגמרות בתחתית הפח, לא תלויות מתחתיו
     const at = (u, off) => {
       const q = u * len;
+      if (S.archN === 8) { const e = ra + off, k = 0.4142 * e, V = [[-e, null, legF], [-e, k], [-k, e], [k, e], [e, k], [e, null, legR]], s = Math.min(4.999, u * 5), i = Math.floor(s), [a0, b0] = [V[i], V[i + 1]].map((p) => [da + p[0], p[1] == null ? p[2] : S.r + p[1]]); return [lerp(a0[0], b0[0], s - i), lerp(a0[1], b0[1], s - i)]; } // טרפז
       if (S.nu && q < st) return [da - ra - off, lerp(legF, S.r, q / st)];
       if (S.nu && q > st + arc) return [da + ra + off, lerp(S.r, legR, (q - st - arc) / st)];
       if (q < st) return [da - ra - off, bot + q];
@@ -1123,7 +1125,7 @@ export function lodTrim(S, info, B, glows, level) {
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
   }
-  const PX = partsOf(info); if (PX) PX(partKit(level, { S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {} }));
+  const PX = partsOf(info); if (PX) PX(partKit(level, { S, info, B, F, R, SD: sf.S, T: sf.T, LP, flare: () => {}, glows: {} }));
   if (level === 2 && S.nu && info.ds.face) faceLod({ S, info, B, F, R, LP, patch, fixed, L_DRL, L_TAIL, L_HEAD, far: true });
   if (level === 1) {
     // גריל ופתח תחתון כהים, לוחיות

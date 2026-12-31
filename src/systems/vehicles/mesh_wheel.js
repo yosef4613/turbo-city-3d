@@ -421,6 +421,7 @@ function spokes(B, st, rimR, xl, xh, hubR, lv) {
 function cover(B, st, r, rimR, xl, h, seg, lv) {
   const kind = st.cover;
   const rIn = rimR - 0.013;
+  if (st.draw) { st.draw({ B, st, r, rimR, rIn, xl, h, seg, lv, lathe, fan, hex, bolt, spoke, hub, brake, quadF, triF, P3, sh, ao, MET, FIN, TAU }); return; } // r9-cars-c: חישוק שמצויר ב-looks_c
   if (kind === 'aero') {
     // כיסוי אוויר של חשמלית: דיסקה קמורה כהה ועליה 7 להבים כסופים רחבים בעובי אמיתי, ומכסה
     const xf = xl - 0.012, X = (rho) => xf + 0.014 * (1 - (rho / rIn) ** 2);

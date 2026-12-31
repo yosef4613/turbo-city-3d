@@ -65,7 +65,7 @@ export function makeShape(dm, ds, kind) {
   // רדיוס הקשת: הגלגל + מרווח (רכבי שטח — מרווח גדול יותר)
   const gap = big ? 0.055 : H > 1.6 ? 0.06 : 0.04;
   const ra = r + gap;
-  const archN = nv('archN', 2); // 2 — קשת עגולה, 3–5 — קשת מרובעת (רכב שטח)
+  const archN = nv('archN', 2); // 2 — קשת עגולה, 3–5 — קשת מרובעת (רכב שטח), 8 — קשת טרפז בקווים ישרים
   const tumble = ds.tumble != null ? ds.tumble : 0.17;
   // שיפוע הצד של תא הנוסעים (tumblehome): tan של הזווית מהאנך
   const tanA = Math.min(0.62, tumble * 2.1 + 0.02);
@@ -175,7 +175,7 @@ export function makeShape(dm, ds, kind) {
     if (isCar) for (const da of AX) {
       const q = Math.abs(d - da), w = ra * 1.6;
       if (q < w) {
-        const need = r + ra + 0.06, hip = nu ? (da === dA ? nu.fend : nu.hip) || 0 : 0; // כנף / ירך שעולה מעל הגלגל
+        const need = r + ra + (nu && nu.need != null ? nu.need : 0.06), hip = nu ? (da === dA ? nu.fend : nu.hip) || 0 : 0; // כנף / ירך שעולה מעל הגלגל
         if (hip) y += hip * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
         if (need > y) y += (need - y) * (0.5 + 0.5 * Math.cos((q / w) * Math.PI));
       }
@@ -233,7 +233,7 @@ export function makeShape(dm, ds, kind) {
     let y = ybase(d);
     for (const da of AX) {
       const q = Math.abs(d - da);
-      if (q < ra) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
+      if (q < ra - (archN === 8 ? 1e-3 : 0)) y = Math.max(y, r + (archN === 2 ? Math.sqrt(ra * ra - q * q) : archN === 8 ? Math.min(ra, 1.4142 * ra - q) : ra * Math.pow(1 - Math.pow(q / ra, archN), 1 / archN)));
     }
     return y;
   }
@@ -390,7 +390,7 @@ export function stations(S, lod, extra = []) {
     list.push(u * S.zfL, L - u * S.zrL);
   });
   const sharp = S.nu && (S.nu.top || S.nu.sh) ? [...(S.nu.top || []), ...(S.nu.sh || [])].filter((p) => p[2]).map((p) => p[0]) : [];
-  if (sharp.length || (S.nu && S.nu.stx)) { const e = [...new Set([...sharp, ...(lod === 2 ? [] : S.nu.stx || [])])].filter((d) => !extra.includes(d)); for (const d of e) nuEnds.add(d); extra = [...extra, ...e]; } // r9-cars-c: פינה חדה — תחנה משלה בכל הרמות
+  if (sharp.length || (S.nu && S.nu.stx)) { const e = [...new Set([...sharp, ...(lod === 2 || (lod && S.archN === 8) ? [] : S.nu.stx || [])])].filter((d) => !extra.includes(d)); for (const d of e) nuEnds.add(d); extra = [...extra, ...e]; } // r9-cars-c: פינה חדה — תחנה משלה בכל הרמות
   const ks = [S.k0, S.k1, S.k2, S.k3];
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
