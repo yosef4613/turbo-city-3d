@@ -57,10 +57,12 @@ export function fine(h) {
   };
   /** תפר: חריץ דק בגוון כהה של צבע הרכב */
   const seam = (P, o = {}) => line(tint(0.4), P, o.w || 0.006, { off: 0.0035, ...o });
-  /** קפל בפח: שתי פאות שנפגשות בקו חד. P — הקו; lo / hi — רוחב הפאה מתחת ומעל, o.out — הבליטה, o.k: [הצללה למטה, למעלה] */
+  /** קפל בפח: רכס אחד רציף עם נורמלים חלקים. P — הקו; lo / hi — רוחב הפאה מתחת ומעל, o.out — הבליטה, o.f0 / o.f1 — כמה מהר הוא נמוג בקצוות (גדול = מהר), o.k — גוון.
+   *  הרוחב קבוע ורק הבליטה נמוגה, לכן אין יתד שנחתכת בקו הדלת. */
   const fold = (P, lo, hi, o = {}) => {
-    if (skip(o)) return; const Q = P.map((p) => full(p, o.at)), a = run(Q), out = o.out || 0.014, dir = o.want || dirOf(Q), n = o.n || 9, c = (o.k || [0.84, 1]).map(tint);
-    for (const s of sides(o)) for (const [e, i] of [[-lo, 0], [hi, 1]]) patch(B.shell, (u, v) => { const p = a(u), f = Math.max(0.04, Math.min(1, u * (o.f0 || 5), (1 - u) * (o.f1 || 5))), q = snap([p[0], p[1] + e * (1 - v) * f, p[2]], s), w = dir(s), l = Math.hypot(...w); return [0, 1, 2].map((k) => q[k] + (w[k] / l) * out * v * f); }, seg(n), 1, 0.0015 + up, c[i], dir(s));
+    if (skip(o)) return; const Q = P.map((p) => full(p, o.at)), a = run(Q), out = o.out || 0.014, dir = o.want || dirOf(Q), n = o.n || 9, c = tint(o.k || 1), ez = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+    const Y = [-lo, 0, hi * 0.45, hi], D = [0, 1, 0.3, 0];
+    for (const s of sides(o)) patch(B.shell, (u, v) => { const p = a(u), i = Math.round(v * 3), f = ez(u * (o.f0 || 3)) * ez((1 - u) * (o.f1 || 3)); return push(snap([p[0], p[1] + Y[i], p[2]], s), dir(s), out * D[i] * f); }, seg(n), 3, 0.0015 + up, c, dir(s));
   };
   /** צינור מעוגל לאורך קו על הפח (שפה בולטת, מסגרת). r — רדיוס או [רוחב, עובי] לכל נקודה */
   const lip = (m, P, r, o = {}) => {
