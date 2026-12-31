@@ -74,7 +74,7 @@ function bank(place, L) {
     ],
     actions: [
       { id: 'atm', room: 'lobby', at: [-6.6, -3.7], r: 1.6, text: 'כספומט — לבדוק את היתרה', run: (R) => { R.sfx('click'); return `היתרה שלך: ₪${R.call('economy', 'money') || 0}`; } },
-      { id: 'desk', room: 'lobby', at: [0, -7.9], r: 1.8, text: 'לדבר עם הפקיד', run: (R) => { R.menu('בנק המפרץ', [{ label: 'לבדוק את היתרה', run: () => { R.say('teller', `יש לך ₪${R.call('economy', 'money') || 0}. ושיהיה בברכה.`); } }, { label: 'נכסים למכירה בעיר', run: () => { R.call('ui', 'openPhone', 'business'); } }]); } },
+      { id: 'desk', room: 'lobby', at: [0, -7.9], r: 1.8, text: 'לדבר עם הפקיד', run: (R) => { R.menu('בנק המפרץ', [{ label: 'לבדוק את היתרה', item: { name: 'לבדוק את היתרה', note: 'הפקיד אומר כמה כסף יש לך', verb: 'לבדוק', art: { kind: 'coins' } }, run: () => { R.say('teller', `יש לך ₪${R.call('economy', 'money') || 0}. ושיהיה בברכה.`); } }, { label: 'נכסים למכירה בעיר', item: { name: 'נכסים למכירה בעיר', note: 'עסקים, דירות ומשרדים — נפתח בטלפון', verb: 'להראות לי', art: { kind: 'deed' } }, run: () => { R.call('ui', 'openPhone', 'business'); } }]); } },
       { id: 'rest', room: 'lobby', at: [5.3, -2.6], r: 1.4, text: 'לשבת לחכות', run: (R) => { R.sit({ x: 4.2, z: -1.5, yaw: 0, sit: true }); } },
     ],
   };

@@ -427,6 +427,7 @@ export default function create() {
     moving: () => { mv.length = 0; for (const u of units.values()) if (u.glide && u.vid && u.glide.speed > 0.5) mv.push({ id: u.vid, x: u.glide.pose.x, z: u.glide.pose.z, h: u.glide.pose.heading, v: u.glide.speed, L: u.mdl.len, B: u.mdl.beam }); return mv; },
     calm: (x, z) => x > 775 && x < 936 && z > 1000 && z < 1240,
     dock: (id) => { const u = units.get(id); if (!u || !u.vid || call('player', 'vehicle') !== u.vid) return false; home(u); return true; }, // לקשור מיד במקום (משימות)
+    helmPlace: () => !!place && mode() === 'drive', // F בהגה תפוס: גרירה או תדלוק (הצלילה מפנה את המקום)
     placeNear: () => !!place && mode() === 'foot', // F עכשיו שייך לסירה שלידו או לדלפק (הדיג החופשי על המזח מפנה את המקום)
     preview, atPier, takeView: () => { const v = nextView; nextView = null; return v; },
     catalog: () => ({ types: TYPES, up: UP, hulls: HULLS, stripes: STRIPES, designs: DESIGNS, classes: CLASS_HE, names: { ...EXTRA_NAMES, ...Object.fromEntries([...STRIPES, ...HULLS]) } }),
