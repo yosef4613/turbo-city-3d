@@ -35,7 +35,7 @@ export async function start({ query = '', view = [960, 540], quality = 'low', ba
     ev: (fn, arg) => page.evaluate(fn, arg),
     step: (n = 1) => page.evaluate((k) => { const T = window.__TC3D; for (let i = 0; i < k; i += 10) T.stepOnly(Math.min(10, k - i)); }, n),
     async hold(codes, n = 60) { const c = [].concat(codes); for (const k of c) await page.keyboard.down(k); await g.step(n); for (const k of c) await page.keyboard.up(k); await g.step(1); },
-    async tap(code, n = 2) { await page.keyboard.press(code); await g.step(n); },
+    async tap(code, n = 2) { await page.keyboard.press(code); if (/^Digit/.test(code) && (await page.evaluate(() => window.__TC3D.state().ui.digitPicks))) { await g.step(1); await page.keyboard.press('KeyF'); } await g.step(n); }, // במסך עם מחירים מספר רק בוחר, ו-F קונה
     pos: () => page.evaluate(() => { const s = window.__TC3D.state(); return { player: s.player, veh: s.player && s.player.vehicle ? window.__TC3D.api('vehicles').get(s.player.vehicle) : null }; }),
     async shot(name) { const p = path.join(SHOTS, name + '.png'); await page.evaluate(() => window.__TC3D.render()); await page.screenshot({ path: p }); return p; },
     async end() { await browser.close(); await server.close(); },

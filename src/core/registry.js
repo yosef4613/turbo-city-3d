@@ -33,6 +33,7 @@ import growthPrimary from '../systems/growth/lazy.js';
 import growthFallback from '../systems/growth/fallback.js';
 import farmPrimary from '../systems/farm/lazy.js';
 import farmFallback from '../systems/farm/fallback.js';
+import safariPrimary, { fallback as safariFallback } from '../systems/safari/lazy.js';
 import pedsPrimary from '../systems/peds/index.js';
 import pedsFallback from '../systems/peds/fallback.js';
 import animalsPrimary, { fallback as animalsFallback } from '../systems/animals/index.js';
@@ -46,6 +47,7 @@ import fishingPrimary from '../systems/fishing/index.js';
 import fishingFallback from '../systems/fishing/fallback.js';
 import goalsPrimary from '../systems/goals/index.js';
 import goalsFallback from '../systems/goals/fallback.js';
+import sealifePrimary, { fallback as sealifeFallback } from '../systems/sealife/index.js';
 
 export const REGISTRY = [
   { id: 'core', name: 'ליבה', needs: [], primary: corePrimary, fallback: coreFallback },
@@ -57,6 +59,7 @@ export const REGISTRY = [
   { id: 'traffic', name: 'תנועה', needs: ['city', 'vehicles'], primary: trafficPrimary, fallback: trafficFallback },
   { id: 'economy', name: 'כסף ומוסך', needs: ['core'], primary: economyPrimary, fallback: economyFallback },
   { id: 'farm', name: 'חוות טורבו', needs: ['world', 'economy'], primary: farmPrimary, fallback: farmFallback }, // r5-farm — לפני ui: ה-F ליד שדה שייך לחווה
+  { id: 'safari', name: 'ספארי טורבו', needs: ['world', 'economy'], primary: safariPrimary, fallback: safariFallback }, // r8-safari — לפני ui, כמו החווה
   { id: 'missions', name: 'משימות וסיפור', needs: ['player', 'economy'], primary: missionsPrimary, fallback: missionsFallback },
   { id: 'police', name: 'משטרה', needs: ['player'], primary: policePrimary, fallback: policeFallback },
   { id: 'audio', name: 'קול ורדיו', needs: ['core'], primary: audioPrimary, fallback: audioFallback },
@@ -70,6 +73,7 @@ export const REGISTRY = [
   { id: 'boats', name: 'חנות הסירות והמעגן', needs: ['vehicles', 'player', 'economy'], primary: boatsPrimary, fallback: boatsFallback }, // r5-boats
   { id: 'life', name: 'החיים ברחוב', needs: ['city', 'player', 'peds', 'ui'], primary: lifePrimary, fallback: lifeFallback }, // r8-life
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
+  { id: 'sealife', name: 'הים החי', needs: ['render', 'world', 'player', 'fishing'], primary: sealifePrimary, fallback: sealifeFallback }, // r8-reef
   { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
   { id: 'goals', name: 'מטרות והישגים', needs: ['player', 'economy', 'missions', 'ui', 'home', 'fishing', 'animals'], primary: goalsPrimary, fallback: goalsFallback }, // r8-goals — אחרונה: קוראת מכולן
 ];

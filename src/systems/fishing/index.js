@@ -24,7 +24,7 @@ export default function create() {
   let sea = null;
   let market = null, rest = null; // הרווח: השוק שמתמלא והמקום שמתרוקן
   // בריכה — מקום אחד עם ארבעה מזחים; הטלה חופשית — לפי האזור
-  const restKey = (s) => (s.water === 'pond' ? 'pond' : s.free || s.id === 'free' ? `free:${Math.round((s.x || 0) / 60)}:${Math.round((s.z || 0) / 60)}` : s.id);
+  const restKey = (s) => (s.water === 'pond' ? s.place || 'pond' : s.free || s.id === 'free' ? `free:${Math.round((s.x || 0) / 60)}:${Math.round((s.z || 0) / 60)}` : s.id);
   let places = null, shore = null, shoreP = null, busy = null, near = null, tick = 0, farT = 0, away = false;
   let life = null; // מכונה 87: יומן, מכירה, משמרות, קיר שיאים, סיפורים (life/*)
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };

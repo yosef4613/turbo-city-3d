@@ -49,7 +49,8 @@ try {
     await key('KeyF'); s = await shop(); ok('F קונה, המסך נשאר פתוח על אותו מוצר', !!s && s.cur === 'תולעת ים' && (await money()) === m - s.items[wi].price && s.items[wi].count > 0, s && `₪${m - (await money())} · יש ${s.items[wi].count} · ${s.msg}`);
     ok('הודעה על הקנייה בתוך המסך', !!s && /תולעת ים/.test(s.msg), s && s.msg); m = await money();
     await page.locator('.tcui .sh-buy').click(); await step(); ok('כפתור הקנייה בעכבר', (await money()) === m - s.items[wi].price); await shot('3_bought');
-    m = await money(); await key('Digit1'); await step(20); ok('מקש 1: מוכרים את הדגים, והמסך נסגר כדי לראות', (await money()) > m && !(await shop()), `+₪${(await money()) - m}`); await step(400);
+    m = await money(); await key('Digit3'); s = await shop(); ok('מספר רק בוחר: הבחירה זזה, ולא שולם כלום', (await money()) === m && s.cur === s.items.find((q) => q.i === 2)?.name, s.cur);
+    await key('Digit1'); ok('מקש 1 בוחר את מכירת הדגים', (await money()) === m); await key('KeyF'); await step(20); ok('ו-F מוכר, והמסך נסגר כדי לראות', (await money()) > m && !(await shop()), `+₪${(await money()) - m}`); await step(400);
     await counter(); s = await shop(); await key('KeyM'); const mo = await ev(() => window.__TC3D.state().ui.open); ok('M לא פותח מפה מתחת למסך', !!(await shop()) && !mo); await key('KeyE'); ok('E יוצא', !(await shop()) && (await ev(() => window.__TC3D.api('city').inside().menu())) === null);
     const p0 = await ev(() => window.__TC3D.api('city').inside().pos()); await page.keyboard.down('KeyS'); await step(40); await page.keyboard.up('KeyS'); const p1 = await ev(() => window.__TC3D.api('city').inside().pos()); ok('אחרי היציאה הולכים כרגיל', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.3);
     await counter(); await key('Escape'); ok('גם Esc יוצא, בלי לעצור את המשחק', !(await shop()) && (await ev(() => window.__TC3D.state().ui.menu !== true && !window.__TC3D.state().ui.menuKind)));

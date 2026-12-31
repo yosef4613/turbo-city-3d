@@ -77,7 +77,7 @@ const registry = () => ev(() => {
       clocktower: () => !!C.clocktower().info(), fortress: () => !!C.fortress().spot('cistern'), cable_top: () => !!C.cablecar().stations().top, cable_bottom: () => !!C.cablecar().stations().bottom,
     }[id] || (() => id.startsWith('garage_') && T.api('growth').interior().places().some((p) => 'garage_' + p.id === id)))(),
   };
-  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id)) }));
+  return T.api('ui').places().map((p) => ({ ...p, known: !!(p.outdoor /* מקום פתוח: אגם, מצפה, ראלי (r8-north) */ || (p.src === 'rooms' ? R.has(p.ref) : p.src === 'shop' ? shops.has(p.ref) : has.special(p.id))) }));
 });
 
 // ===== פתיחה =====
@@ -90,7 +90,7 @@ const items = await registry();
 const byId = new Map(items.map((p) => [p.id, p]));
 const groups = new Set(items.map((p) => p.group));
 ok('לכל מקום ברשימה יש מזהה ברישום (יש פנים)', items.every((p) => p.known), `${items.filter((p) => p.known).length}/${items.length}` + (items.some((p) => !p.known) ? ' · חסרים: ' + items.filter((p) => !p.known).map((p) => p.id).join(',') : ''));
-ok('כל המבנים של city.rooms() ברשימה', await ev(() => { const l = window.__TC3D.api('ui').places(); return window.__TC3D.api('city').rooms().places().every((p) => l.some((q) => q.ref === p.id || q.id === p.id)); }));
+ok('כל המבנים של city.rooms() ברשימה', await ev(() => { const l = window.__TC3D.api('ui').places(); return window.__TC3D.api('city').rooms().places().filter((p) => !p.light /* לובי משותף — לא ברשימה, בכוונה */).every((p) => l.some((q) => q.ref === p.id || q.id === p.id)); }));
 ok('שורה אחת לכל חנות (מותג), ושאר הסניפים מקופלים', s.rows.length === groups.size, `${s.rows.length} שורות ל-${groups.size} מקומות (${items.length} דלתות)`);
 const dOrder = await ev(() => [...document.querySelectorAll('.tcui .places .pl-row .pl-d')].map((e) => { const t = e.textContent, v = parseFloat(t.replace(/,/g, '')); return /ק"מ/.test(t) ? v * 1000 : v; }));
 ok('ממוין לפי קרבה', dOrder.every((v, i) => !i || v >= dOrder[i - 1] - 100), dOrder.slice(0, 6).join(', '));

@@ -56,7 +56,7 @@ export function createSites(ctx) {
   }
 
   // ---------- מקומות קבועים ----------
-  const flocks = [], coast = [], beds = [], walks = [], piers = [];
+  const flocks = [], coast = [], beds = [], walks = [], piers = [], lawns = [];
   const plan = (() => { try { return planParks(world); } catch { return { parks: [] }; } })();
   function flock(id, x, z, r, n, kind = 'pigeon') { flocks.push({ id, kind, x, z, r, n, top: 0 }); }
   for (const a of world.areas || []) {
@@ -81,12 +81,16 @@ export function createSites(ctx) {
   for (const pk of plan.parks || []) {
     const a = 0.8, R = pk.plaza.r * (pk.plaza.fountain ? 0.68 : 0.45); flock('park:' + pk.id, pk.plaza.x + Math.cos(a) * R, pk.plaza.z + Math.sin(a) * R, 3.5, 7);
     for (const b of pk.beds || []) beds.push({ x: b.x, z: b.z, r: b.r });
+    // (r8-herd) מקומות פנויים על הדשא, רחוק משבילים, מהרחבה, מהאגם ומהערוגות: צבי יבשה, וזוג דוכיפות
+    { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0; for (const p of pk.poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+      const open = (x, z) => inPoly(x, z, pk.poly) && hyp(x - pk.plaza.x, z - pk.plaza.z) > pk.plaza.r + 5 && !(pk.beds || []).some((b) => hyp(b.x - x, b.z - z) < b.r + 2) && !(pk.paths || []).some((p) => { for (let i = 1; i < p.pts.length; i++) if (segD(x, z, p.pts[i - 1], p.pts[i]) < (p.w || 3) / 2 + 3) return true; return false; });
+      for (let i = 0; i < 60 && n < 3; i++) { const x = x0 + hash(i * 3 + x0) * (x1 - x0), z = z0 + hash(i * 5 + z0 + 9) * (z1 - z0); if (!open(x, z) || !open(x + 4, z) || !open(x, z + 4) || lawns.some((q) => hyp(q.x - x, q.z - z) < 25) || W().isWater(x, z)) continue; if (n++ === 1) flock('hoopoe:' + pk.id, x, z, 4, 2, 'hoopoe'); else lawns.push({ x, z }); } }
     let best = null; for (const p of pk.paths || []) if (p.pts && p.pts.length > (best ? best.pts.length : 6)) best = p;
     if (best) walks.push({ id: 'walk:' + pk.id, pts: best.pts, x: pk.plaza.x, z: pk.plaza.z });
   }
 
   // ---------- לפי המקום של השחקן ----------
-  const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1]; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t; return hyp(a[0] + dx * t - x, a[1] + dz * t - z); };
+  function segD(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1]; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t; return hyp(a[0] + dx * t - x, a[1] + dz * t - z); }
   function ringDist(x, z, r) { let d = 1e9; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const q = segD(x, z, r[j], r[i]); if (q < d) d = q; } return d; }
   /** ליד קיר של בניין, off מ' ממנו → { x, z, yaw } (הגב לקיר) או null */
   function byWall(px, pz, off, rnd) {
@@ -122,5 +126,5 @@ export function createSites(ctx) {
     for (let i = a - n; i <= a + n; i++) for (let j = b - n; j <= b + n; j++) { const l = lampGrid.get(i * 4096 + j); if (l) for (const q of l) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; best = q; } } }
     return best;
   }
-  return { flocks, coast, beds, walks, free, onRoad, inBuilding, inBox, ground, byWall, sidewalk, ledge, roofTop, lamp, readMarks, nearMark, nearDoor };
+  return { flocks, coast, beds, walks, lawns, free, onRoad, inBuilding, inBox, ground, byWall, sidewalk, ledge, roofTop, lamp, readMarks, nearMark, nearDoor };
 }

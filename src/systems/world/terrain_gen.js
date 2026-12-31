@@ -4,6 +4,7 @@
 // מתחת לכבישים (מסכת road) השטח שוקע מעט, כדי שהכביש של city לא "יינקב" בגבעות.
 import { seabedAt as heightAt } from '../../shared/terrain.js'; // בלי אי הדקל — יש לו רשת קרקע משלו (r4-island)
 
+import { northRoad } from '../../shared/north.js';
 import { tileSink, SITE } from '../../shared/homesite.js';
 
 const MAP = 4000;
@@ -28,6 +29,7 @@ export function buildTile({ x0, z0, size, segs, sink = 0, skirt = 3 }, road, NA)
       const nx = -(ring[r + 1] - ring[r - 1]) / (2 * d), nz = -(ring[r + R] - ring[r - R]) / (2 * d);
       const l = Math.hypot(nx, 1, nz);
       if (sink && road && x >= 0 && z >= 0 && x < MAP && z < MAP && road[Math.floor(z / cs) * NA + Math.floor(x / cs)]) y -= sink;
+      else if (sink && z < 0 && northRoad(x, z)) y -= sink; // הצפון (r8-north)
       if (site) y -= tileSink(x, z, d);
       pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
       nor[k * 3] = nx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = nz / l;

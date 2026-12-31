@@ -51,6 +51,8 @@ class Circles {
       this.item[e] = t; this.next[e] = this.head[k]; this.head[k] = e;
     }
   }
+  /** נגמר — המאגרים בגודל שבאמת בשימוש */
+  trim() { this.item = this.item.slice(0, this.ne); this.next = this.next.slice(0, this.ne); this.c = this.c.slice(0, this.n * 3); }
   // עיגול ברדיוס r ורווח gap סביב (x, z) נוגע במשהו?
   hit(x, z, r, gap) {
     const c = this.c;
@@ -432,7 +434,7 @@ export function buildFurniture({ world, net, env, set, kindOf, P, addB, item, po
 
   net.benches = benches; // (r3-pedestrians) הולכי הרגל יושבים עליהם (src/systems/peds) — {x, z, y, ang, id}; ‎−z המקומי = לאן פונים
   // "יש כאן ריהוט" — להולכי הרגל שמטיילים ברחבות (peds/sim.js plazaFree)
-  net.furnitureAt = (x, z, r = 0.45) => occ.hit(x, z, 0, r);
+  occ.trim(); net.furnitureAt = (x, z, r = 0.45) => occ.hit(x, z, 0, r);
   return { count, placed, racks, items: placed.length, ms: t0 ? Math.round(performance.now() - t0) : 0 };
 }
 const SPOTS = [

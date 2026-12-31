@@ -1,0 +1,513 @@
+{
+ "id": "park_dad",
+ "name": "איפה אבא?",
+ "giver": "ss_park_shimi",
+ "summary": "שימי מחפש את אבא שלו בפארק. מהגלגל הענק רואים הכול.",
+ "cast": {
+  "ss_park_shimi": {
+   "name": "שימי",
+   "short": "שימי",
+   "role": "ילד בפארק",
+   "color": "#38a5d8",
+   "voice": "Leda",
+   "style": "a bright seven year old boy, a little worried, honest and fast",
+   "gameVoice": {
+    "pitch": 265,
+    "range": 9,
+    "rate": 5.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "ילד",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.2,
+    "age": 7,
+    "build": {
+     "width": 0.95,
+     "belly": 0.1,
+     "shoulders": 0.9
+    },
+    "skin": "#e6c0a0",
+    "hair": {
+     "style": "short",
+     "color": "#6a4a2e"
+    },
+    "brows": {
+     "thick": 0.4,
+     "color": "#5a3f28"
+    },
+    "beard": null,
+    "glasses": null,
+    "face": {
+     "jaw": 0.9,
+     "nose": "small",
+     "cheeks": 0.8,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#38a5d8",
+     "trousers": "#28324a",
+     "shoes": "#1f2024",
+     "kippah": "#7a2323"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.9,
+     "energy": 0.9,
+     "gesture": "plain"
+    }
+   }
+  },
+  "ss_park_moti": {
+   "name": "מוטי",
+   "short": "מוטי",
+   "role": "מוכר הפופקורן",
+   "color": "#c23a2c",
+   "voice": "Umbriel",
+   "style": "a relaxed popcorn seller in his thirties, dry humour, easy pace",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 6,
+    "rate": 4.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "רגוע",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.78,
+    "age": 34,
+    "build": {
+     "width": 1.0,
+     "belly": 0.2,
+     "shoulders": 1.0
+    },
+    "skin": "#cf9f80",
+    "hair": {
+     "style": "short",
+     "color": "#2b211a"
+    },
+    "brows": {
+     "thick": 0.6,
+     "color": "#2b211a"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#2b211a",
+     "length": 0.4
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0.1
+    },
+    "outfit": {
+     "top": "shirt",
+     "shirt": "#d9342b",
+     "trousers": "#23272e",
+     "shoes": "#1a1a1c",
+     "kippah": "#101216"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.8,
+     "energy": 0.5,
+     "gesture": "plain"
+    }
+   }
+  },
+  "ss_park_yehuda": {
+   "name": "יהודה",
+   "short": "יהודה",
+   "role": "אבא של שימי",
+   "color": "#5f7f9f",
+   "voice": "Charon",
+   "style": "a worried young father who finally breathes out, gentle",
+   "gameVoice": {
+    "pitch": 112,
+    "range": 6,
+    "rate": 4.3,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "עדין",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.8,
+    "age": 36,
+    "build": {
+     "width": 0.98,
+     "belly": 0.2,
+     "shoulders": 1.0
+    },
+    "skin": "#e0b494",
+    "hair": {
+     "style": "short",
+     "color": "#4a3626"
+    },
+    "brows": {
+     "thick": 0.5,
+     "color": "#4a3626"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#4a3626",
+     "length": 0.7
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1.0,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0.2
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f1f0eb",
+     "main": "#2f6a45",
+     "trousers": "#24272e",
+     "trim": "#c9a25a",
+     "shoes": "#1a1a1c",
+     "kippah": "#16324a"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.8,
+     "energy": 0.6,
+     "gesture": "plain"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m03"
+  ],
+  "at": {
+   "x": 861.6,
+   "z": 1471,
+   "h": 1.57
+  },
+  "hours": [
+   9,
+   22
+  ],
+  "hook": {
+   "char": "ss_park_shimi",
+   "shout": {
+    "id": "ss_park_dad.00",
+    "char": "ss_park_shimi",
+    "text": "אדוני? אתה גבוה. אתה רואה את אבא שלי?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_park_dad.01",
+    "char": "yosef",
+    "text": "איך אבא שלך נראה?"
+   },
+   {
+    "id": "ss_park_dad.02",
+    "char": "ss_park_shimi",
+    "text": "כמו אבא. עם זקן."
+   },
+   {
+    "id": "ss_park_dad.03",
+    "char": "yosef",
+    "text": "יש פה ארבעים כאלה."
+   },
+   {
+    "id": "ss_park_dad.04",
+    "char": "ss_park_shimi",
+    "text": "יש לו אפודה ירוקה. והוא הלך לקנות פופקורן, ואז היה תור, ואז אני ראיתי סוס."
+   },
+   {
+    "id": "ss_park_dad.05",
+    "char": "yosef",
+    "text": "אז נתחיל מהפופקורן. חכה לי כאן, ליד הסוסים."
+   }
+  ]
+ },
+ "steps": [
+  {
+   "id": "s1",
+   "type": "drive_to",
+   "hint": "שאל את מוטי בדוכן הפופקורן",
+   "at": {
+    "x": 808.5,
+    "z": 1496.6
+   },
+   "onFoot": true,
+   "radius": 4
+  },
+  {
+   "id": "s2",
+   "type": "talk",
+   "hint": "דבר עם מוטי",
+   "lines": [
+    {
+     "id": "ss_park_dad.06",
+     "char": "ss_park_moti",
+     "text": "אפודה ירוקה? קנה שקית גדולה, הסתובב, וצעק שימי."
+    },
+    {
+     "id": "ss_park_dad.07",
+     "char": "yosef",
+     "text": "לאן הלך?"
+    },
+    {
+     "id": "ss_park_dad.08",
+     "char": "ss_park_moti",
+     "text": "לכל הכיוונים. תעלה על הגלגל. משם רואים גם מה שאנשים מחביאים."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "type": "park_ride",
+   "ride": "wheel",
+   "high": 48,
+   "objective": "עלה על הגלגל הענק וחפש מלמעלה",
+   "hint": "עלה על הגלגל הענק",
+   "riding": "חפש אפודה ירוקה מלמעלה",
+   "lines": [
+    {
+     "id": "ss_park_dad.09",
+     "char": "yosef",
+     "text": "הנה. אפודה ירוקה ליד המעקה המערבי, מול הים. הוא מחפש את שימי בתוך המים."
+    },
+    {
+     "id": "ss_park_dad.10",
+     "char": "yosef",
+     "text": "אני יורד אליו."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "drive_to",
+   "hint": "לך אל המעקה המערבי, מול הים",
+   "at": {
+    "x": 795.5,
+    "z": 1462
+   },
+   "onFoot": true,
+   "radius": 4
+  },
+  {
+   "id": "s5",
+   "type": "talk",
+   "hint": "דבר עם האבא של שימי",
+   "lines": [
+    {
+     "id": "ss_park_dad.11",
+     "char": "yosef",
+     "text": "שימי אצל הסוסים. הוא בסדר גמור."
+    },
+    {
+     "id": "ss_park_dad.12",
+     "char": "ss_park_yehuda",
+     "text": "ברוך השם. עמדתי בתור שתי דקות. שתי דקות!"
+    },
+    {
+     "id": "ss_park_dad.13",
+     "char": "yosef",
+     "text": "הוא ראה סוס."
+    },
+    {
+     "id": "ss_park_dad.14",
+     "char": "ss_park_yehuda",
+     "text": "הוא תמיד רואה סוס."
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "drive_to",
+   "hint": "חזור עם האבא אל הקרוסלה",
+   "at": {
+    "x": 861.6,
+    "z": 1471
+   },
+   "onFoot": true,
+   "radius": 5
+  },
+  {
+   "id": "s7",
+   "type": "choice",
+   "flag": "gift",
+   "q": "יהודה רוצה להודות לך. מה תגיד לו?",
+   "objective": "החלט",
+   "options": [
+    {
+     "id": "horse",
+     "label": "שישלם על סיבוב לשימי",
+     "lines": [
+      {
+       "id": "ss_park_dad.15",
+       "char": "yosef",
+       "text": "תיקח את שימי לסיבוב. הוא חיכה יפה."
+      },
+      {
+       "id": "ss_park_dad.16",
+       "char": "ss_park_shimi",
+       "text": "על הסוס הלבן! אבא, אתה על החום!"
+      },
+      {
+       "id": "ss_park_dad.17",
+       "char": "ss_park_yehuda",
+       "text": "אני? על סוס? ...טוב. סיבוב אחד."
+      }
+     ]
+    },
+    {
+     "id": "money",
+     "label": "לקחת את הכסף, תודה",
+     "lines": [
+      {
+       "id": "ss_park_dad.18",
+       "char": "ss_park_yehuda",
+       "text": "קח, בשמחה. לא הייתי מוצא אותו לבד."
+      },
+      {
+       "id": "ss_park_dad.19",
+       "char": "ss_park_shimi",
+       "text": "אבא, אתה הלכת לאיבוד, לא אני."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "reward": {
+  "money": 120
+ },
+ "rewards": [
+  {
+   "if": "gift=money",
+   "money": 200
+  }
+ ],
+ "world": [
+  {
+   "npc": "ss_park_moti",
+   "at": {
+    "x": 809.8,
+    "z": 1497.3,
+    "h": 0
+   },
+   "steps": [
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "npc": "ss_park_shimi",
+   "at": {
+    "x": 861.6,
+    "z": 1471,
+    "h": 1.57
+   },
+   "steps": [
+    "s1",
+    "s7"
+   ]
+  },
+  {
+   "npc": "ss_park_yehuda",
+   "at": {
+    "x": 795.5,
+    "z": 1462,
+    "h": 0.6
+   },
+   "steps": [
+    "s3",
+    "s6"
+   ]
+  },
+  {
+   "npc": "ss_park_yehuda",
+   "at": {
+    "x": 862.4,
+    "z": 1472.6,
+    "h": 1.2
+   },
+   "steps": [
+    "s7",
+    "s7"
+   ]
+  },
+  {
+   "npc": "ss_park_shimi",
+   "at": {
+    "x": 861.6,
+    "z": 1471,
+    "h": -1.57
+   },
+   "if": [
+    "done",
+    "gift=horse"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_dad.20",
+     "char": "ss_park_shimi",
+     "text": "אבא עלה על הסוס החום! הוא החזיק חזק!"
+    }
+   ]
+  },
+  {
+   "npc": "ss_park_yehuda",
+   "at": {
+    "x": 862.4,
+    "z": 1472.6,
+    "h": -1.57
+   },
+   "if": [
+    "done",
+    "gift=horse"
+   ],
+   "say": [
+    {
+     "id": "ss_park_dad.21",
+     "char": "ss_park_yehuda",
+     "text": "סיבוב אחד, אמרתי. זה השביעי."
+    }
+   ]
+  },
+  {
+   "npc": "ss_park_shimi",
+   "at": {
+    "x": 861.6,
+    "z": 1471,
+    "h": -1.57
+   },
+   "if": [
+    "done",
+    "gift=money"
+   ],
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_park_dad.22",
+     "char": "ss_park_shimi",
+     "text": "אבא קשר לי סרט צהוב לתיק. עכשיו הוא לא ילך לאיבוד."
+    }
+   ]
+  }
+ ]
+}

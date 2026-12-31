@@ -1,6 +1,7 @@
 // התמונות של מסך הקנייה: כל מוצר מצויר בקוד על קנבס של 160×120 יחידות (פי 2 פיקסלים). בלי קבצים, בלי אנשים חוץ מראש של גבר בתספורות.
 //   productArt(name, art?) → canvas · art: { kind, c, c2 } — כשהחנות יודעת את הסוג והצבע (בגדים, תיקים, כלי בית); אחרת לפי השם (NAMES)
 // סוג חדש: פונקציה ב-A. הכלים: S(נתיב SVG, צבע) גוף עם נפח · R מלבן · E אליפסה · L קו · T טקסט · G הצל על השולחן.
+import { beast } from '../../safari/silhouette.js';
 let g = null;
 const mix = (c, k) => { const n = parseInt(c.length === 4 ? c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 const grad = (c, x0, y0, x1, y1, k = 1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, mix(c, 0.3 * k)); q.addColorStop(0.45, c); q.addColorStop(1, mix(c, -0.34 * k)); return q; };
@@ -183,6 +184,9 @@ const HERD_ART = {
   egg() { G(80, 54); L('M42 66c0-54 76-54 76 0', '#8a5a2a', 6); rep(12, (i) => L(`M${40 + i * 7} 66l${(i % 3) * 5 - 5}-10`, '#d9b65a', 3)); for (const [x, y, c] of [[54, 60, '#f8efe2'], [74, 56, '#dba877'], [94, 60, '#f8efe2'], [108, 64, '#e6c39c'], [64, 46, '#f3e4cd'], [86, 45, '#f8efe2']]) E(x, y, 10.5, 13.5, c, 0.3); S('M32 66h96l-10 38H42z', '#c08a48', 32, 66, 128, 104); rep(3, (i) => L(`M${36 + i * 2} ${76 + i * 9}h${88 - i * 4}`, '#8a5a2a', 2.4)); R(30, 63, 100, 7, 3, '#a9773e'); },
 };
 Object.assign(A, {
+  // ספארי טורבו (r8-safari): הצללית של החיה מול שמש שוקעת, ענפים לג'ירפה
+  animal(o) { S('M20 16h120v92H20z', '#f0a03c', 20, 16, 20, 108); E(112, 44, 19, 19, '#ffe9b0'); R(20, 96, 120, 12, 0, '#6b4a22'); beast(g, o.k, 30, 24, 100, 74, '#2f2413'); },
+  leaves() { G(80, 50); for (const [x, r] of [[58, -0.35], [80, 0], [102, 0.35]]) at(x, 104, r, 1, () => { L('M0 0V-78', '#7a5a34', 4); rep(9, (i) => { leaf(0, -12 - i * 7.5, i % 2 ? -0.5 : 3.6, i % 3 ? '#5a7a34' : '#7f9a46'); }); }); },
   seeds(o) { const k = o.c, col = o.col || '#6aa53a'; G(80, 44); at(76, 62, -0.06, 1, () => { R(-32, -46, 64, 92, 4, '#f6ecd4', 0.4); R(-32, -46, 64, 20, 4, col, 0.7); L('M-30-48l5 3 5-3 5 3 5-3 5 3 5-3 5 3 5-3 5 3 5-3 5 3 4-3', '#d8ccae', 1.6); R(-26, -40, 52, 12, 3, '#fff8e8'); T('זרעים', 0, -34, 9, '#263e17'); crop(k, 0, 0, 1.15); T(o.t || '', 0, 35, (o.t || '').length > 8 ? 9 : 11.5, '#263e17'); }); rep(11, (i) => at(112 + ((i * 17) % 26), 90 + ((i * 11) % 14), i, 1, () => E(0, 0, 3, 2, SEED_C[k] || '#8a6a44'))); },
   farmgoods(o) { const k = o.c; if (HERD_ART[k]) { HERD_ART[k](); return; } if (['wheat', 'sunflower', 'potato', 'onion'].includes(k)) sack(k); else if (k === 'strawberry') basket(k); else crate(k); },
   farmsell() { crate('veg'); E(122, 90, 16, 16, '#f0c230'); T('₪', 122, 91, 16, '#6a4a08'); E(136, 74, 11, 11, '#f0c230'); T('₪', 136, 75, 11, '#6a4a08'); },
@@ -217,6 +221,7 @@ Object.assign(A, {
 
 // לפי השם: הראשון שמתאים. שם חדש בלי שורה כאן מקבל שקית קניות
 const NAMES = [
+  [/^עלים לג'ירפה/, 'leaves'], [/^מנוי לכל החיים/, 'book', { c: '#2f5a33' }], [/^לקנות את הספארי|^הספארי שלך/, 'animal', { k: 'elephant' }], // ספארי טורבו
   // החווה (r7-farm): זרעים, תוצרת וכלים. הצבע והסוג מגיעים מ-farm/shop.js; כאן — כדי שגם שם בלי art יקבל ציור
   ...[['wheat', 'חיטה', 'שקי חיטה'], ['corn', 'תירס', 'ארגזי תירס'], ['sunflower', 'חמניות', 'שקי גרעיני חמניות'], ['veg', 'ירקות', 'ארגזי ירקות'], ['tomato', 'עגבניות', 'ארגזי עגבניות'], ['cucumber', 'מלפפונים', 'ארגזי מלפפונים'], ['strawberry', 'תותים', 'סלסלות תותים'], ['pepper', 'פלפלים', 'ארגזי פלפלים'], ['melon', 'מלונים', 'ארגזי מלונים'], ['potato', 'תפוחי אדמה', 'שקי תפוחי אדמה'], ['onion', 'בצל', 'שקי בצל'], ['egg', '', 'ביצים טריות'], ['goatmilk', '', 'כדי חלב עיזים'], ['milk', '', 'כדי חלב'], ['wool', '', 'שקי צמר'], ['apple', null, 'ארגזי תפוחים']]
     .flatMap(([c, n, u]) => [...(n ? [[new RegExp(`^זרעי ${n}$`), 'seeds', { c, t: n }]] : []), [new RegExp(`^${u}$`), 'farmgoods', { c }]]),
@@ -281,6 +286,8 @@ export function productArt(name, art = null) {
   if (!c) { c = document.createElement('canvas'); c.width = 320; c.height = 240; g = c.getContext('2d'); g.scale(2, 2); try { A[kind](o); } catch (e) { console.warn('תמונת מוצר', kind, e); } g = null; cache.set(key, c); }
   const d = document.createElement('canvas'); d.width = 320; d.height = 240; d.getContext('2d').drawImage(c, 0, 0); return d;
 }
+/** הסוג והפרטים של המוצר, לצילום (studio.js): { kind, …} או null */
+export const artKind = (name, art) => { if (art && art.kind) return art; const m = NAMES.find((q) => q[0].test(name)); return m ? { kind: m[1], ...(m[2] || {}) } : null; };
 export const kindOf = (name) => { const m = NAMES.find((q) => q[0].test(name)); return m ? m[1] : null; };
 export const KINDS = Object.keys(A);
 // הכלים של הציור, ל-scenes.js (הקומות, המקומות והפעולות שבתפריטים). clip — מציירים בתוך מלבן מעוגל

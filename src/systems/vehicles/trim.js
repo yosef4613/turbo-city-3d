@@ -1012,8 +1012,7 @@ function liveries(S, info, B, sf, coarse) {
       const at = (u, v, e = 0) => SD(dc + (u - 0.5) * (s2 + e), y0 + v * (s2 * 0.82 + e) - e / 2, sx);
       patch(B.shell, (u, v) => at(u, v), coarse ? 1 : 3, coarse ? 1 : 3, coarse ? 0.006 : 0.003, fixed('#c8913f'), [sx, 0, 0]);
       if (!coarse) {
-        patch(B.shell, (u, v) => at(0.5 + (u - 0.5) * 0.14, v), 1, 3, 0.0045, fixed('#8a5a26'), [sx, 0, 0]);
-        patch(B.shell, (u, v) => at(u, 0.62 + (v - 0.5) * 0.14), 3, 1, 0.0047, fixed('#8a5a26'), [sx, 0, 0]);
+        patch(B.shell, (u, v) => at(0.5 + (u - 0.5) * 0.2, v), 1, 3, 0.0045 /* סרט הדבקה אחד לאורך — בלי סרט רוחב, שלא ייראה כמו צלב */, fixed('#8a5a26'), [sx, 0, 0]);
         patch(B.shell, (u, v) => at(u, v, 0.05), 3, 3, 0.0022, fixed('#f1f1ee'), [sx, 0, 0]);
       }
     }

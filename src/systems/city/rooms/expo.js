@@ -452,7 +452,7 @@ function closeMenu(R) { if (!R.menuQ) return; R.call('ui', 'closeChoice', R.menu
 function stageMenu(R, page = 0) {
   const T = D.THEMES[L.themeNow(R.ex)], N = 5, list = T.cars.slice(page * N, page * N + N);
   menu(R, D.UI.stagePick, [
-    ...list.map((c, i) => ({ label: (page * N + i === R.ex.stage.pick ? '✓ ' : '') + L.specOf(c.id).name, run: () => pickStage(R, page * N + i) })),
+    ...list.map((c, i) => ({ label: (page * N + i === R.ex.stage.pick ? '✓ ' : '') + L.specOf(c.id).name, item: { name: L.specOf(c.id).name, verb: 'להעלות לבמה', art: { car: { type: c.id, color: c.color || c.c || '#c8281e' } } }, run: () => pickStage(R, page * N + i) })),
     { label: page ? 'חזרה לעמוד הראשון' : 'עוד רכבים…', run: () => stageMenu(R, page ? 0 : 1) },
   ]);
 }

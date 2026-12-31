@@ -11,6 +11,7 @@ import { ROOT, readJson, loadWorld, makeEnv } from './world_node.mjs';
 import { resolvePlace, placeKey } from '../../src/systems/missions/places.js';
 import { buildCourse } from '../../src/systems/missions/routes.js';
 import { pointAlong, polyLength, sampleCheckpoints } from '../../src/systems/missions/roadnet.js';
+import { RAMPS, realStunt, rampAt } from '../../src/shared/ramps.js';
 import { pointInPoly } from '../../src/shared/terrain.js';
 
 const argv = process.argv.slice(2);
@@ -159,7 +160,14 @@ function rampFor(at, minDist, label) {
 const RAMP = { length: 12, width: 5.5, height: 2.4 };
 const stuntList = side.stunts.map((s) => ({ ...s, kind: 'side' }));
 stuntList.push({ id: 'story_m14', name: 'רמפת העפר באתר הבנייה', near: 'hills_road_top', at: { x: 3330, z: 668, approx: true, near: 'hills_road_top' }, minSpeed: 120, minDist: 60, kind: 'story', mission: 'm14' });
-const stunts = stuntList.map((s) => {
+const stunts = stuntList.map((s) => realRamp(place(s)));
+// המקום, המידות והמהירות של עשר הקפיצות בעיר — הרמפות עצמן, מחוץ לנתיבי התנועה (src/shared/ramps.js)
+function realRamp(s) {
+  const R = RAMPS[s.id]; if (!R) return s;
+  const { radio, ...t } = realStunt(s), [ax, az] = rampAt(R, -110, 0); void radio;
+  return { ...t, approach: { x: r1(ax), z: r1(az) } };
+}
+function place(s) {
   const b = rampFor(s.at, s.minDist || 40, s.name);
   const cls = world.roads.classes[b.cls] || { width: 11 };
   // הרמפה על הנתיב הימני (לא חוסמת את כל הכביש)
@@ -171,7 +179,7 @@ const stunts = stuntList.map((s) => {
     landing: { x: r1(b.land.x + Math.cos(b.heading) * side), z: r1(b.land.z + Math.sin(b.heading) * side), radius: 30 },
     approach: { x: r1(rx - Math.sin(b.heading) * 120), z: r1(rz + Math.cos(b.heading) * 120) },
   };
-});
+}
 
 // ---------- journal.json ----------
 const pages = [];
@@ -212,7 +220,7 @@ for (const s of stunts) if (env.isWater(s.ramp.x, s.ramp.z) || env.isWater(s.lan
 for (const p of pages) if (env.isWater(p.x, p.z) || inBuilding(p.x, p.z, 0)) { bad++; console.log('✗ דף במים/בבניין', p.id); }
 console.log(bad ? `✗ ${bad} בעיות` : '✓ הכול על כביש / ביבשה');
 for (const r of races) console.log(`  ${r.id}: ${r.checkpoints.length} נקודות, ${r.length} מ'`);
-for (const s of stunts) console.log(`  ${s.id}: ${s.ramp.road.cls} ${Math.round(Math.hypot(s.ramp.x - env.poi(s.near).x, s.ramp.z - env.poi(s.near).z))} מ' מ-${s.near}`);
+for (const s of stunts) console.log(`  ${s.id}: ${(s.ramp.road || {}).cls || s.type} ${Math.round(Math.hypot(s.ramp.x - env.poi(s.near).x, s.ramp.z - env.poi(s.near).z))} מ' מ-${s.near}`);
 
 // מפה לבדיקה בעין
 const mi = argv.indexOf('--map');

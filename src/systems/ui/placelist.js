@@ -97,13 +97,13 @@ export function createPlaceList(U, o) {
       out.push(row(g[0], { near: g.length > 1 }));
       if (g.length < 2) continue;
       const isOpen = open.has(key);
-      out.push(h('button', { class: 'pl-more tc-interactive', data: { group: key }, 'aria-expanded': String(isOpen), on: { click: (e) => { e.currentTarget.blur(); toggle(key); } } }, isOpen ? 'לסגור את הסניפים ▴' : `עוד ${g.length - 1} סניפים ▾`));
+      out.push(h('button', { class: 'pl-more tc-interactive', data: { group: key }, 'aria-expanded': String(isOpen), on: { click: (e) => { e.currentTarget.blur(); toggle(key); } } }, isOpen ? 'לסגור את הסניפים ▴' : (g.length === 2 ? 'עוד סניף אחד ▾' : `עוד ${g.length - 1} סניפים ▾`)));
       if (isOpen) for (const r of g.slice(1)) out.push(row(r, { sub: true }));
     }
     if (!out.length) out.push(h('div', { class: 'pl-empty' }, q ? `לא נמצא מקום בשם "${q}"` : cat === 'mine' ? 'עוד אין לך נכסים עם פנים' : 'אין כאן מקומות עדיין'));
     list.replaceChildren(...out);
     list.scrollTop = top;
-    count.textContent = groups.size + ' מקומות שנכנסים אליהם';
+    count.textContent = groups.size === 1 ? 'מקום אחד' : groups.size + ' מקומות';
     mark();
   }
 

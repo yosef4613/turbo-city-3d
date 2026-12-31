@@ -68,6 +68,8 @@ function torqueInto(tk) {
   else _K.tq = x < 0.12 ? 0.6 : x < 0.62 ? 0.6 + 0.4 * Math.sin(((x - 0.12) / 0.5) * Math.PI / 2) : x < 0.8 ? 1 : 1 - 0.2 * Math.pow((x - 0.8) / 0.2, 1.5);
 }
 
+// משטח רך, ומי נוסע עליו טוב: חישוקי שטח (ג'יפ, טנדר, טרקטורון…) ורכבי 4×4
+const LOOSE = { dirt: 1, grass: 1, sand: 1, rock: 1 }, OFFROAD = { suv: 1, offroader: 1, midsuv: 1, luxsuv: 1, policesuv: 1 };
 export function derive(info, upg = {}) {
   const m = info.mass;
   const boat = info.kind === 'boat';
@@ -112,7 +114,7 @@ export function derive(info, upg = {}) {
     m, P, vmax, Crr, CdA, eta, Tpeak, tc, tk: TK[ckind], redline, idle, ratios, N, r, wf, susp, comp0,
     kW: [((m * G * wf) / 2) / Math.max(0.01, comp0), ((m * G * (1 - wf)) / 2) / Math.max(0.01, comp0)],
     comY, comZ, I, invI: I.map((x) => 1 / x),
-    mu: info.mu * (1 + 0.055 * grp),
+    mu: info.mu * (1 + 0.055 * grp), offroad: !!OFFROAD[info.id] || (info.ds && info.ds.rim === 'offroad'),
     brake: m * G * 1.2 * (1 + 0.07 * brk),
     nitroP: info.form === 'tractor' ? 0 : P * (0.55 + 0.12 * nit), nitroCap: 1 + 0.33 * nit,
     // סבב 4 — תחושת הנהיגה (ראו tests/vehicles/handling.mjs):
@@ -372,7 +374,7 @@ export function stepFull(v, dt, E) {
   const g0 = E.ground.info(v.p.x, v.p.z, v.p.y - s.comY, v._gi || (v._gi = {}));
   v.gnd = g0;
   _K.nx = g0.nx; _K.ny = g0.ny; _K.nz = g0.nz;
-  _K.mu0 = s.mu * g0.mu;
+  _K.mu0 = s.mu * (s.offroad && g0.bridge == null && LOOSE[g0.surf] ? g0.mu * 1.2 : g0.mu); // רכב שטח: אחיזה כמעט מלאה על עפר, דשא וחול (r8-north)
   // מנוע: כוח ההנעה הכולל לגלגלים המונעים
   const fwdV = v.speed;
   gearbox(v, dt);

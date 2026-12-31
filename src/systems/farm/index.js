@@ -24,7 +24,7 @@ export default function create() {
   let ctx = null, R = null, cfg = null, draw = null, site = null, siteOn = false, statics = [];
   let fx = null, fxT = 0, fxHold = 0, shop = null, herd = null;
   let pend = 0; // זמן שעבר מאז רענון הצמחים האחרון
-  let tick = 0, dist = 1e9, lastAbs = null;
+  let tick = 0, away = 0, dist = 1e9, lastAbs = null;
   const cp = { x: 0, z: 0, dx: 0, dz: 0 };
   const P = { x: 0, y: 0, z: 0, heading: 0, u: 0, v: 0, foot: true, vid: null, kmh: 0, speed: 0 };
   let W = null;       // עבודה ביד: { id, kind, t, dur, k0, x, z } (id 'A6-APPLE' — קטיף תפוחים)
@@ -122,6 +122,7 @@ export default function create() {
 
   // ---------- מה יש כאן (ברגל) ----------
   function findTarget() {
+    if (herd && herd.bird.near()) return { bird: true };
     for (const m of MARKETS) if (Math.hypot(P.u - m.st[0], P.v - m.st[1]) < m.r) return { market: m };
     const p = plotAt(P.u, P.v, 2.4);
     if (p) return { plot: p };
@@ -131,6 +132,7 @@ export default function create() {
   }
   function describe(t) {
     if (t.steed) return { keys: ['F'], text: `לשלוח את ${t.steed.name} לאורווה`, sub: 'E — לעלות לרכיבה', act: () => herd.steeds.home(t.steed.rec, `${t.steed.name} בדרך הביתה, לאורווה`) };
+    if (t.bird) return herd.bird.describe();
     if (t.herd) return herd.describe(t.herd);
     if (t.market) return { keys: ['F'], text: t.market.name, sub: 'זרעים, חיות ועגלה, מכירת תוצרת' + (t.market.b === 'shop' ? (owned() ? ' · החנות שלך' : ' · החנות למכירה') : ''), act: () => shop.open(t.market.id) };
     if (t.apples) return R.applesRipe() ? { keys: ['F'], text: 'לקטוף תפוחים', sub: `${cfg.apple.yield} × ${cfg.apple.unit}`, act: () => startHand(ORCHARD.id) } : { keys: [], text: 'התפוחים עוד גדלים', sub: `עוד ${Math.ceil(R.S.apples.ripeAt - R.S.clock)} שנ׳` };
@@ -144,7 +146,7 @@ export default function create() {
   }
 
   // סוס שעומד מחוץ לחווה: F לידו שולח אותו הביתה
-  function steedPrompt() { const st = P.foot && !busyUi() && herd.steeds.near(); if (!st) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
+  function steedPrompt() { const st = P.foot && herd.steeds.near(); if (!st || busyUi()) return false; const d = describe({ steed: st }); prompt({ keys: d.keys, text: d.text, sub: d.sub, small: true }); if (ctx.input.pressed('action')) { ctx.input.consume('action'); prompt(null); d.act(); } return true; }
 
   // ---------- הטרקטור ----------
   function keepTractor() {
@@ -337,6 +339,9 @@ export default function create() {
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
     site: () => (site && !site.dead ? site : null),
     herd: () => herd,
+    // אלבום החיות של מצלמת הטלפון (r8-goals): מי שמצויר עכשיו, עם הרגליים בעולם וגודל במטרים · photoShape(kind) — עותק של הדגם לצללית
+    photoList(x, z, r = 120) { if (!herd || !herd.sim.group.visible) return []; const S = { cow: [1.5, 2.4], sheep: [0.9, 1.1], goat: [0.85, 1], horse: [1.9, 2.2], donkey: [1.5, 1.7], hen: [0.42, 0.4], rooster: [0.55, 0.5], duck: [0.4, 0.45] }; return herd.sim.list.filter((a) => !a.hide).map((a) => { const [wx, wz] = farmW(a.u, a.v); return { kind: a.k, x: wx, y: a.y, z: wz, h: S[a.k][0], w: S[a.k][1] }; }).filter((q) => Math.hypot(q.x - x, q.z - z) < r); },
+    photoShape: (kind) => { const g = herd && herd.sim.geo(kind), o = g && new THREE.BufferGeometry(); if (o) { o.setAttribute('position', g.attributes.position.clone()); o.setIndex(g.index.clone()); } return o; },
     riding: () => !!(herd && herd.cart.riding()), // נוסעים עכשיו בעגלה
     herdTodo: () => (herd ? herd.todo() : []), // לאפליקציה: מה מחכה לטיפול
     grow(sec = 600) { R.tick(sec); herd.tick(sec); return R.S.clock; },
@@ -369,9 +374,9 @@ export default function create() {
         const m = new THREE.Mesh(g, implMat); m.name = 'farm-implement-warm'; m.visible = false; m.receiveShadow = true; m.castShadow = true; m.userData.shadowMaxDist = 60; draw.group.add(m);
         for (const mt of [glassMat(), poolMat()]) { const gl = new THREE.Mesh(g, mt); gl.name = mt.name + '-warm'; gl.visible = false; gl.castShadow = false; gl.userData.shadow = false; gl.userData.tcShadowSet = true; draw.group.add(gl); }
       }
-      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh); call('render', 'add', herd.steeds.mesh);
+      herd = createHerd({ ctx, call, P, site: () => site, quality, fx, propMat: implMat, toast, sound, prompt, good: (id) => R.item(id) || { name: id, unit: id }, bag: (id, n) => R.addBag(id, n) }); call('render', 'add', herd.sim.group); draw.group.add(herd.cart.mesh); call('render', 'add', herd.steeds.mesh); call('render', 'add', herd.bird.mesh);
       call('render', 'add', draw.group); // מוסתר עד שמתקרבים — אבל כבר בסצנה, כדי שהשיידרים יתקמפלו במסך הטעינה
-      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); call('render', 'add', herd.steeds.mesh); if (siteOn) call('render', 'add', site.group); } });
+      ctx.on('core:system-fallback', (e) => { if (e && e.id === 'render') { call('render', 'add', draw.group); call('render', 'add', herd.sim.group); call('render', 'add', herd.steeds.mesh); call('render', 'add', herd.bird.mesh); if (siteOn) call('render', 'add', site.group); } });
       ctx.on('business:bought', () => applySite()); ctx.on('business:sold', () => applySite());
       ctx.on('player:enter-vehicle', () => { if (W) stopHand(); if (herd.busy()) herd.stop(); });
       ctx.on('player:exit-vehicle', () => { tool.down = false; });
@@ -417,6 +422,7 @@ export default function create() {
     frame(alpha, real) {
       if (!draw) return;
       const cam = call('render', 'camera'), dt = Math.min(0.1, real || 0.016); if (!cam) return;
+      if (dist > 900 && Math.hypot(cam.position.x - FARM.x, cam.position.z - FARM.z) > 1200) { if (++away > 6) return; } else away = 0; // רחוק: אחרי שהכול כבה — כלום
       pend += dt;
       if (dist < 700) draw.warm();
       frameTool(dt);

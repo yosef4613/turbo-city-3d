@@ -117,6 +117,7 @@ export default function create(K) {
   // ---------- הפעולות ----------
   const bought = (b) => (b.group === 'biz' ? 'קנית את ' + b.name + '!' : b.name + ' — בבעלותך!');
   function buy(b) {
+    if (!U.sureBuy('biz:' + b.id, b.price)) return;
     const r = U.api('economy', 'buy', b.id) || {};
     if (r.ok) { U.toast(bought(b) + ' הקופה תתמלא כל שעה במשחק', { kind: 'ok', icon: 'shop' }); K.refresh(); }
     else { U.toast(r.reason || 'אי אפשר לקנות עכשיו', { kind: 'warn', icon: 'lock' }); K.rerender(); }

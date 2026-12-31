@@ -33,7 +33,7 @@ await page.waitForFunction(() => document.body.dataset.state === 'ready' || docu
 
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const step = (n = 1) => ev((k) => { window.__TC3D.step(k); }, n);
-const key = async (code, n = 2) => { await page.keyboard.press(code); await step(n); };
+const key = async (code, n = 2) => { await page.keyboard.press(code); if (/^Digit/.test(code) && (await ev(() => window.__TC3D.state().ui.digitPicks))) { await step(1); await page.keyboard.press('KeyF'); } await step(n); }; // במסך עם מחירים מספר רק בוחר, ו-F קונה
 const shot = async (name) => { await step(0); await page.screenshot({ path: path.join(SHOTS, name + '.jpg'), type: 'jpeg', quality: 86 }); };
 const money = () => ev(() => window.__TC3D.api('economy').money());
 // מחכים לפריימים אמיתיים (אנימציות CSS, קבצים שנטענים)
