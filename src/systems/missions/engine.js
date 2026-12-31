@@ -374,14 +374,14 @@ export function createEngine(ctx, story, acts) {
     try { const n = ctx.status('npc') ? ctx.api('npc') : null; return n && typeof n.converse === 'function' ? n : null; } catch { return null; }
   }
   // הדמות נראית כאן עכשיו: עד 40 מ' מהשחקן (בנסיעה — 15), או יושבת איתו ברכב. אז היא לא מתקשרת אליו (comms.faceToFace)
-  function beside(ch) {
+  function beside(ch, max = 40) {
     const N = NO_NPC.has(ch) ? null : npcApi();
     try {
       const n = N && N.get(ch), p = readPos();
       if (!n || n.visible === false) return false;
       const r = N.riding && N.riding(ch);
       if (r && r.phase === 'in') return !!p.vid && r.vid === p.vid;
-      return Math.hypot(n.x - p.x, n.z - p.z) <= (Math.abs(p.kmh || 0) < 12 ? 40 : 15) && Math.abs((n.y || 0) - (p.y || 0)) < 4;
+      return Math.hypot(n.x - p.x, n.z - p.z) <= (Math.abs(p.kmh || 0) < 12 ? max : Math.min(max, 15)) && Math.abs((n.y || 0) - (p.y || 0)) < 4;
     } catch { return false; }
   }
   function npcSpeaker(lines) {

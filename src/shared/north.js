@@ -236,7 +236,7 @@ function probe(x, z) {
 /** הגובה בצפון. h — הגובה הטבעי בנקודה (של שאר העולם) */
 export function northHeight(x, z, h) {
   if (!G && !building) build();
-  h = shape(x, z, h);
+  h = shape(x, z, h); const h0 = h;
   // (רחבות לפני הדרכים: הדרך נשארת בגובה שלה)
   for (let i = 0; i < PADS.length; i++) {
     const p = PADS[i], dx = x - p.x, dz = z - p.z, m = p.r + p.b, d2 = dx * dx + dz * dz;
@@ -248,6 +248,8 @@ export function northHeight(x, z, h) {
   }
   probe(x, z);
   if (strip[1] > 0) h += (strip[0] - h) * strip[1] * sm(0, -26, z);
+  // האגם הצר של כפר הנשר: הרחבות והדרך לא מרימות את הקרקעית. קודם היבשה נכנסה 8 מ' לתוך קו המים, והסירה של m40 נראתה שטה על השלג
+  if (Math.abs(x - W8.x) < 140 && Math.abs(z - W8.z) < 40) { const e = edge8(x, z); if (e < 0) h = h0 + (h - h0) * sm(-3.2, -0.6, e); }
   return h;
 }
 /** הרצועה של הדרך מחוץ לתחום (z בין ‎-2 ל-80): מחוברת לשטח הקיים — בלי שינוי */
