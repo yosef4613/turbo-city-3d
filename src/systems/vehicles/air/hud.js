@@ -96,6 +96,14 @@ export function createAirHud({ api, setting }) {
     if (a.warn === 'stall') return [`המהירות נמוכה מדי — ${K('W')} ולהוריד את האף`, 1];
     if (a.warn === 'edge') return ['קצה המפה — חוזרים אל העיר', 1];
     if (a.warn === 'water') return ['מעל מים לא נוחתים — ממשיכים אל היבשה', 1];
+    if (a.amph && a.water) { // r9-planes: מטוס ים
+      if (a.ground) {
+        L.took = true; if (a.kmh < 9) { if ((L.sh = (L.sh || 0) - dt) <= 0) { L.sh = 0.5; L.dry = api.canExit(a.vid).ok; } if (L.dry) return [`צפים ליד החוף. ${K('E')} — יורדים אליו · ${K('S')} — מתרחקים`, 0]; }
+        if (a.kmh < a.vR * 2.2) return [`על המים: ${K('W')} — גז · ${K('A')}${K('D')} — הגה · מתקרבים לאט אל מזח כדי לרדת`, 0];
+        return [`גולשים. ${K('Shift')} — להמריא · ${K('S')} — להאט`, 0];
+      }
+      if (a.agl < 60 && a.thr < 0.4 && L.air > 9) return [`מתחתיך מים: ${K('רווח')} — יורדים ונוחתים עליהם, הגלגלים בפנים`, 0];
+    }
     if (a.warn === 'ceil') return ['זה הגובה המרבי', 1];
     if (!a.ground && a.agl > 5) { const t = turnTo(a); if (t) return t; }
     if (!first && L.air > 4) return null;
@@ -118,7 +126,7 @@ export function createAirHud({ api, setting }) {
   function pickTargets(a) {
     targets.length = 0;
     const kind = a.air === 'heli' ? 'heli' : 'runway';
-    for (const p of api.pads()) if (p.kind === kind) targets.push({ x: p.x, y: p.y + 6, z: p.z, name: p.name, d: Math.hypot(p.x - a.x, p.z - a.z), goal: false });
+    for (const p of api.pads()) if (p.kind === kind || (a.amph && p.kind === 'sea')) targets.push({ x: p.x, y: p.y + 6, z: p.z, name: p.name, d: Math.hypot(p.x - a.x, p.z - a.z), goal: false, sea: p.kind === 'sea' });
     targets.sort((p, q) => p.d - q.d); if (targets.length > 3) targets.length = 3;
     const m = api.goal && api.goal(); if (m) targets.push({ ...m, d: Math.hypot(m.x - a.x, m.z - a.z), goal: true });
   }
@@ -139,7 +147,7 @@ export function createAirHud({ api, setting }) {
           vis = true;
           P.el.style.left = ((q.x * 0.5 + 0.5) * 100).toFixed(2) + '%'; P.el.style.top = ((0.5 - q.y * 0.5) * 100).toFixed(2) + '%'; // אחוזים: הממשק מוקטן לפי גודל החלון
           const s = `${t.name} · ${t.d < 1000 ? Math.round(t.d / 10) * 10 + " מ'" : (t.d / 1000).toFixed(1) + ' ק"מ'}`;
-          if (P.txt !== s) { P.txt = s; P.t.textContent = s; P.i.textContent = t.goal ? '★' : a.air === 'heli' ? 'H' : '✈'; P.el.classList.toggle('goal', t.goal); }
+          if (P.txt !== s) { P.txt = s; P.t.textContent = s; P.i.textContent = t.goal ? '★' : t.sea ? '⚓' : a.air === 'heli' ? 'H' : '✈'; P.el.classList.toggle('goal', t.goal); }
         }
       }
       if (vis !== P.vis) { P.vis = vis; P.el.style.opacity = vis ? '1' : '0'; }

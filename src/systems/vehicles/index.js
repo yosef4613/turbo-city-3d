@@ -653,7 +653,7 @@ export default function create() {
     // getInto(vid, out) → out|null — אותם שדות כמו get · telemetryInto(vid, out) → out|null — אותם שדות כמו telemetry
     getInto(id, out) { const v = list.get(id); return v && out ? pubInto(v, out) : null; },
     // floating(vid) → באוויר או במים (צל המגע שואל בכל פריים על כל רכב קרוב — בלי למלא את כל הטלמטריה)
-    floating(id) { const v = list.get(id); return !!v && (!!v.air || !!v.inWater); },
+    floating(id) { const v = list.get(id); return !!v && (!!v.air || !!v.inWater || !!(v.A && v.A.water)); },
     telemetryInto(id, out) { const v = list.get(id); return v && out ? telInto(v, out) : null; },
     // כלי טיס באוויר לא ברשימה (r5-fly) — שהתנועה, הולכי הרגל והפנסים שמתחתיו לא יתייחסו אליו כמו לרכב בכביש. all = true — הכול (שמע)
     list: (all) => [...list.values()].filter((v) => all || !aloft(v)).map(pub),
@@ -1748,7 +1748,7 @@ export default function create() {
       if (!v) continue;
       const vis = v.vis;
       if (!vis) continue;
-      if (v.info.kind === 'air') { if (cam) air.frameOne(v, v.sleep ? 1 : alpha, dtR, cam, night); if (vis.grp.visible && (v.damage > 0.6 || v.destroyed)) emitFx(v, dtR); continue; }
+      if (v.info.kind === 'air') { if (cam) air.frameOne(v, v.sleep ? 1 : alpha, dtR, cam, night); if (vis.grp.visible && (v.damage > 0.6 || v.destroyed)) emitFx(v, dtR); if (v.info.amph && vis.grp.visible) seaSpray(v, dtR); continue; }
       applyFrame(v, v.sleep && !v.moor ? 1 : alpha);
       const d = vis.grp.position.distanceTo(_cam);
       vis.grp.visible = d < (lowQ ? LOW.drawMax : DRAW_MAX) || v.driver === 'player';
@@ -1926,6 +1926,16 @@ export default function create() {
     const W = v.wheels;
     if (W) for (let i = 0; i < W.length; i++) { const w = W[i]; if (w.skid > 0.22 && w.contact) return true; }
     return false;
+  }
+  // r9-planes: מטוס ים על המים — רסס משני צדי הגוף וקצף מאחור, באותם חלקיקים של הסירה; נגיעה במים (splashT) — התזה גדולה
+  function seaSpray(v, dt) {
+    const A = v.A, sp = Math.abs(v.speed); v.splashT = Math.max(0, (v.splashT || 0) - dt); if (!A.ground || !A.water || (sp < 2 && !v.splashT)) return;
+    const g = v.vis.grp; g.updateMatrixWorld(); const M = g.matrixWorld, k = Math.min(1, sp / 16), big = v.splashT > 0 ? 1 : 0, n = poissonish((sp * 3 + big * 110) * dt, g), wl = v.info.amph.wl;
+    for (let i = 0; i < n; i++) {
+      const s = Math.random() < 0.5 ? -1 : 1, back = Math.random() < 0.4; _p.set(back ? (Math.random() - 0.5) * 0.7 : s * 0.95, wl + 0.02, back ? 2 + Math.random() : 0.1 + Math.random() * 1.2).applyMatrix4(M); _w.set(s, 0, 0.35).transformDirection(M);
+      const o = back ? 0.5 : (1.4 + 2.6 * k + 2 * big) * (0.6 + 0.5 * Math.random());
+      fx.smoke.spawn({ x: _p.x, y: _p.y, z: _p.z, vx: v.vel.x * 0.45 + _w.x * o, vy: back ? 0.2 : (0.8 + 1 * k + 1.8 * big) * Math.random(), vz: v.vel.z * 0.45 + _w.z * o, life: 0, max: (back ? 1 : 0.45) + 0.4 * Math.random(), s0: 0.12, s1: (back ? 1.1 : 0.5) + 0.35 * k + 0.8 * big, a0: 0.34 + 0.16 * k, rot: Math.random() * 6, vr: 0.4, r: 0.95, g: 0.98, b: 1, seed: Math.random(), drag: 1.6, lift: back ? -0.15 : -3.2, flat: back });
+    }
   }
   function emitFx(v, dt) {
     const g = v.vis.grp;

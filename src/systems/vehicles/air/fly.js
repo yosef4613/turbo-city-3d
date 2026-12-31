@@ -4,6 +4,7 @@
 // מצב אמיתי: תנע ונטייה, הזדקרות, נחיתה קשה ונזק מלא.
 // v.p — הנקודה על הקרקע מתחת למרכז (כמו הראשית של המודל); v.vel — מהירות בעולם; v.A — מצב הטיסה.
 import * as THREE from 'three';
+import { skimStep } from './water.js'; // r9-planes: מטוס ים
 
 const G = 9.81, UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -17,7 +18,7 @@ export const BOUND = 650; // כמה אפשר לטוס מעבר לקצה המפה
 export function newState(info) {
   return {
     air: info.air, spool: 0.01, thr: 0.01, yaw: 0.01, pitch: 0.01, roll: 0.01, yawR: 0.01, vf: 0.01, vs: 0.01, agl: 0.01, floor: 0.01, airT: 0.01, blockT: 0.01, stuckT: 0.01, deadT: 0.01, wetT: 0.01,
-    ground: true, water: false, floorKind: 'ground', padId: null, from: null, warn: null, ahead: 1e9, load: 0.01, revOk: true, hurtT: 0.01, safe: { x: 0, y: 0, z: 0, yaw: 0, t: 0 }, lastDv: 0, hold: false,
+    ground: true, water: false, floorKind: 'ground', padId: null, from: null, warn: null, skim: 0.01, nose: 0.01, ahead: 1e9, load: 0.01, revOk: true, hurtT: 0.01, safe: { x: 0, y: 0, z: 0, yaw: 0, t: 0 }, lastDv: 0, hold: false,
   };
 }
 
@@ -31,7 +32,7 @@ export function createFlight(env) {
     v.A.padId = null; v.A.revOk = true; v.A.hurtT = 0;
     const A = v.A, h = Number(pose.heading) || 0;
     const y = Number.isFinite(pose.y) ? pose.y : null;
-    env.floor(pose.x, pose.z, y == null ? 1e4 : y + 1, F);
+    A.skim = A.nose = 0; env.floor(pose.x, pose.z, y == null ? 1e4 : y + 1, F, v);
     // pose.alt — מתחילים באוויר (בדיקות, משימות): מטרים מעל המשטח
     const alt = Number(pose.alt) || 0;
     v.p.set(pose.x, F.y + alt, pose.z);
@@ -153,18 +154,20 @@ export function createFlight(env) {
     let V = A.vf;
     const thrust = ready ? A.thr * acc : 0;
     if (A.ground) {
+      const wet = A.water && info.amph; // מטוס ים על המים (water.js)
       let brk = (f < 0 && A.thr < 0.03) || (on && u < 0) ? Q.brake : 0;
       if (on && u < 0) A.thr = Math.max(0, A.thr - dt);
       if (f >= 0) A.revOk = Math.abs(V) < 0.4; // רוורס רק בלחיצה חדשה על S, אחרי שעצרנו
       if (!on) brk = v.driver === 'player' && V > 1 ? 4 : 7;
       // S בעמידה — נדחפים אחורה (כשעומדים מול קיר)
-      if (on && f < 0 && A.revOk && V < 0.4 && A.thr < 0.03) V = step(V, -2.6, 3 * dt);
+      if (wet) V = skimStep(v, A, V, dt, { thrust, f, u, on });
+      else if (on && f < 0 && A.revOk && V < 0.4 && A.thr < 0.03) V = step(V, -2.6, 3 * dt);
       else { V += (thrust - acc * (V / vmax) * Math.abs(V / vmax) - 0.25 * Math.sign(V)) * dt; if (brk) V = step(V, 0, brk * dt); else if (thrust < 0.3) V = step(V, 0, 0.5 * dt); if (thrust < 0.05 && Math.abs(V) < 0.15) V = 0; }
       const rate = t * Math.min(0.95, 9 / Math.max(4, Math.abs(V))) * clamp(Math.abs(V) / 2.5, 0, 1) * Math.sign(V || 1);
       A.yawR = damp(A.yawR, rate, 5, dt);
       A.yaw = wrap(A.yaw + A.yawR * dt);
       A.roll = damp(A.roll, 0, 5, dt);
-      const nose = V > Q.vR * 0.8 && u > 0 ? 0.13 : 0;
+      const nose = V > Q.vR * 0.8 && u > 0 ? 0.13 : wet ? A.nose : 0;
       A.pitch = damp(A.pitch, nose, 3, dt);
       A.vs = 0;
       if (V > Q.vR && (u > 0 || (easy && V > Q.vR + 5 && A.thr > 0.5))) { A.vs = 1.4; A.ground = false; v.p.y += 0.05; env.takeoff(v); }
@@ -178,7 +181,7 @@ export function createFlight(env) {
         // נמוך ובלי מצערת — ממשיכים לרדת לבד אל הקרקע
         if (u === 0 && A.thr < 0.12 && A.agl < 40) up = -Math.min(3, 0.8 + A.agl * 0.3);
         const s = Math.sin(A.yaw), c = -Math.cos(A.yaw);
-        for (let k = 1; k <= 3; k++) { env.floor(v.p.x + s * V * k, v.p.z + c * V * k, v.p.y + 200, F2); const need = F2.y + 12 - v.p.y; if (need > 0 && F2.kind !== 'roof' && !(A.agl < 30 && (u < 0 || A.thr < 0.35) && F2.y - A.floor < 6)) up = Math.max(up, clamp(need / k * 1.2, 0, 14)); }
+        for (let k = 1; k <= 3; k++) { env.floor(v.p.x + s * V * k, v.p.z + c * V * k, v.p.y + 200, F2, v); const need = F2.y + 12 - v.p.y; if (need > 0 && F2.kind !== 'roof' && !(A.agl < 30 && (u < 0 || A.thr < 0.35) && F2.y - A.floor < 6)) up = Math.max(up, clamp(need / k * 1.2, 0, 14)); }
         // בניין לפנים: עולים, ואם אין פנייה מהשחקן — פונים לצד הפנוי
         A.ahead = lookWide(v, A.yaw, V * 5 + 10);
         if (A.ahead < Infinity) {
@@ -228,7 +231,8 @@ export function createFlight(env) {
   // ---------- התנועה וההתנגשויות ----------
   const RAY = [0, 0.85, -0.85];
   function move(v, A, dt, easy) {
-    let vx = v.vel.x, vz = v.vel.z;
+    let vx = v.vel.x, vz = v.vel.z; const amph = v.info.amph;
+    if (amph && A.ground && A.water && Math.abs(A.vf) > 0.05 && env.wall(v, Math.sign(A.vf))) { if (Math.abs(A.vf) > 6 && A.hurtT <= 0) { A.hurtT = 0.8; env.hit(v, Math.abs(A.vf) * (easy ? 0.32 : 1), v.p.x, v.p.z, 0, 0); } A.vf = 0; vx = vz = 0; } // מזח או קיר: נעצרים צמוד אליו
     const sp = Math.hypot(vx, vz), R = v.info.len * (v.info.air === 'heli' ? 0.35 : 0.5), x0 = v.p.x, z0 = v.p.z;
     let hit = null;
     if (sp > 0.05) {
@@ -270,12 +274,12 @@ export function createFlight(env) {
     v.p.x += vx * dt; v.p.z += vz * dt;
     v.vel.x = vx; v.vel.z = vz;
     // גובה
-    env.floor(v.p.x, v.p.z, v.p.y + 1.4, F);
+    env.floor(v.p.x, v.p.z, v.p.y + 1.4, F, v);
     let y = v.p.y + A.vs * dt;
     if (y > CEIL) { y = CEIL; A.vs = Math.min(0, A.vs); A.warn = 'ceil'; }
     // מעל מים — לא נוחתים (מצב קל: מרחפים 2 מ' מעל; מצב אמיתי: צוללים, והכלי חוזר למנחת)
     const wet = F.water;
-    if (wet && easy && !v.destroyed && !A.ground && y < F.y + 2) { y = Math.max(y, Math.min(v.p.y + 3 * dt, F.y + 2)); A.vs = Math.max(0, A.vs); A.warn = 'water'; }
+    if (wet && easy && !amph && !v.destroyed && !A.ground && y < F.y + 2) { y = Math.max(y, Math.min(v.p.y + 3 * dt, F.y + 2)); A.vs = Math.max(0, A.vs); A.warn = 'water'; }
     if (A.ground) {
       const drop = v.p.y - F.y;
       if (A.vs > 0.3) { A.ground = false; env.takeoff(v); } else if (drop > 0.7) { A.ground = false; } else { y = F.y; A.vs = 0; }
@@ -289,7 +293,8 @@ export function createFlight(env) {
     }
     v.p.y = y; v.vel.y = A.vs;
     A.floor = F.y; A.floorKind = F.kind; A.water = wet; A.agl = y - F.y;
-    A.wetT = wet && A.ground ? A.wetT + dt : 0;
+    if (amph && !(wet && A.ground)) A.skim = 0;
+    A.wetT = wet && A.ground && !amph ? A.wetT + dt : 0;
     // תקוע (מבקשים לזוז ולא זזים כי משהו חוסם): מתרוממים מעל המכשול
     const moved = Math.hypot(v.p.x - x0, v.p.z - z0);
     A.stuckT = !A.ground && A.blockT > 0.6 && moved < 0.6 * dt ? A.stuckT + dt : Math.max(0, A.stuckT - dt);
