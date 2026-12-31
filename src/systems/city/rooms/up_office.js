@@ -4,6 +4,7 @@
 import { m } from './kit_mat.js';
 import { sheet, sheetStep } from './civic_build.js';
 import { button } from './upstairs.js';
+import { frontPic } from './up_press.js';
 import { PI, C, txt, fill, hider, ease, clamp, lerp, drum, disc, setAt, fl, vn, game, gameSay, dropGame, coats, gameStep, once, did, lift, liftAct, wall3, pend, mug } from './up_parts.js';
 
 const LOOK = [
@@ -82,19 +83,26 @@ function news(place, L) {
   const front = (H, dayN, wide) => (g, w, h) => {
     fill(g, w, h, '#f1ebdc'); g.fillStyle = '#1c1a17'; txt(g, paper, w / 2, h * 0.075, h * 0.085, '#1c1a17', 'center', 900, w * 0.86); g.fillRect(w * 0.05, h * 0.125, w * 0.9, 2); txt(g, `יום ${dayN} · גיליון ${1200 + dayN} · מחיר: חיוך`, w / 2, h * 0.148, h * 0.022, '#4a463e', 'center', 500); g.fillRect(w * 0.05, h * 0.168, w * 0.9, 1);
     txt(g, H.h, w / 2, h * 0.225, h * 0.06, '#1c1a17', 'center', 900, w * 0.88); txt(g, H.s, w / 2, h * 0.28, h * 0.028, '#5a4a30', 'center', 600, w * 0.88);
-    const x = w * 0.07, y = h * 0.32, W = w * 0.86, Q = h * 0.32; g.save(); g.beginPath(); g.rect(x, y, W, Q); g.clip(); const sky = g.createLinearGradient(0, y, 0, y + Q); sky.addColorStop(0, '#8fa6b8'); sky.addColorStop(1, '#e8dcc4'); g.fillStyle = sky; g.fillRect(x, y, W, Q); for (let i = 0; i < 15; i++) { const bh = Q * (0.25 + ((i * 37) % 11) / 20); g.fillStyle = ['#59636b', '#454e56', '#6c757c'][i % 3]; g.fillRect(x + (W * i) / 15, y + Q - bh, W / 14, bh); }
-    if (H.p === 'car') { g.fillStyle = '#1c1a17'; g.fillRect(x, y + Q * 0.86, W, Q * 0.14); g.fillStyle = '#d8842c'; g.beginPath(); g.roundRect(x + W * 0.28, y + Q * 0.62, W * 0.44, Q * 0.2, 8); g.fill(); g.beginPath(); g.roundRect(x + W * 0.38, y + Q * 0.47, W * 0.23, Q * 0.2, 10); g.fill(); g.fillStyle = '#1c1a17'; for (const k of [0.36, 0.64]) { g.beginPath(); g.arc(x + W * k, y + Q * 0.82, Q * 0.08, 0, 7); g.fill(); } } else if (H.p === 'bird') { g.fillStyle = '#f7f4ea'; for (const [a, b, s] of [[0.3, 0.3, 1], [0.5, 0.45, 1.6], [0.72, 0.26, 0.9]]) { g.beginPath(); g.ellipse(x + W * a, y + Q * b, W * 0.03 * s, Q * 0.05 * s, 0, 0, 7); g.moveTo(x + W * a, y + Q * b); g.lineTo(x + W * (a - 0.06 * s), y + Q * (b - 0.14 * s)); g.lineTo(x + W * (a + 0.02 * s), y + Q * b); g.fill(); } } else { g.fillStyle = '#c8442f'; g.fillRect(x + W * 0.44, y + Q * 0.14, W * 0.12, Q * 0.86); g.fillStyle = '#ffe9a8'; for (let i = 0; i < 12; i++) g.fillRect(x + W * (0.455 + (i % 3) * 0.032), y + Q * (0.2 + Math.floor(i / 3) * 0.17), W * 0.02, Q * 0.09); } g.restore();
+    const x = w * 0.07, y = h * 0.32, W = w * 0.86, Q = h * 0.32; frontPic(g, H.p, x, y, W, Q);
     const cols = wide ? 4 : 3; g.fillStyle = '#6a655a'; for (let c = 0; c < cols; c++) for (let i = 0; i < 15; i++) g.fillRect(w * (0.07 + (c * 0.86) / cols), h * (0.67 + i * 0.019), (w * 0.8) / cols * (i % 5 === 4 ? 0.6 : 1), Math.max(1, h * 0.006));
   };
   const heads = (R) => {
     const money = R.call('economy', 'money') || 0, w = String(R.call('render', 'weather') || ''), rain = /rain|storm|גשם/.test(w), s = (R.call('economy', 'ownedVehicles') || []).length, d = (R.ctx.clock && R.ctx.clock.day) || 1;
     return [
-      { h: rain ? 'גשם! המטריות אזלו' : 'שמש! גם היום', s: rain ? 'מוכר המטריות: "חיכיתי לזה כל השנה"' : 'החזאי: "אמרתי לכם, לא הקשבתם"', p: 'bird' },
+      { h: rain ? 'גשם! המטריות אזלו' : 'שמש! גם היום', s: rain ? 'מוכר המטריות: "חיכיתי לזה כל השנה"' : 'החזאי: "אמרתי לכם, לא הקשבתם"', p: rain ? 'rain' : 'sun' },
       { h: s > 1 ? `לנהג הזה יש ${s} רכבים` : 'נהג אחד, הרבה כביש', s: `מקורות: בארנק שלו ${money > 5000 ? 'לא חסר' : 'יש מקום'}. יוסף: "אין תגובה"`, p: 'car' },
-      { h: ['מישהו עלה במעלית וחזר', 'הפקק ברחוב הזה: תעלומה', 'נמצאה נעל שמאלית בכיכר'][d % 3], s: 'כתבנו לענייני גובה מדווח מהחלון', p: 'tower' },
+      ...[0, 1].map((k) => DAILY[(d + k * 2) % DAILY.length]),
     ];
   };
-  const last = () => mem().front, FRONTS = [{ h: 'היונים דורשות גג', s: 'הצעת פשרה: חצי גג', p: 'bird' }, { h: 'נחנך הגשר. שוב', s: 'הפעם עם סרט ארוך יותר', p: 'tower' }, { h: 'מונית הגיעה בזמן', s: 'הנוסע: "לא הייתי מוכן"', p: 'car' }];
+  // כותרות היום: שתיים בכל יום, ולכל אחת התמונה שלה
+  const DAILY = [
+    { h: 'מישהו עלה במעלית וחזר', s: 'כתבנו לענייני גובה מדווח מהחלון', p: 'tower' },
+    { h: 'הכבאים כיבו טוסט שרוף', s: 'כולם בסדר. הטוסט פחות', p: 'fire' },
+    { h: 'אונייה עגנה ישר בנמל', s: 'הקברניט: "גם אני הופתעתי"', p: 'port' },
+    { h: 'מבצע: נעליים שמאליות', s: 'בעל החנות: "הימניות בדרך"', p: 'shop' },
+    { h: 'הפקק ברחוב הזה: תעלומה', s: 'הרכב הראשון חיכה לאחרון', p: 'car' },
+  ];
+  const last = () => mem().front, FRONTS = [{ h: 'היונים דורשות גג', s: 'הצעת פשרה: חצי גג', p: 'bird' }, { h: 'נחנך הגשר. שוב', s: 'הפעם עם סרט ארוך יותר', p: 'tower' }, { h: 'מונית הגיעה בזמן', s: 'הנוסע: "לא הייתי מוכן"', p: 'car' }, DAILY[1], DAILY[2], DAILY[3]];
   return {
     side: 'חדר הדפוס', sstyle: { floor: m('concrete', '#8c9195'), wall: m('brick', '#c9b8a4'), dado: null },
     main(K) {
@@ -102,7 +110,7 @@ function news(place, L) {
       // שולחן העורכים: עמודים פרושים
       K.table([3.7, -6.6, 0], { w: 2.6, d: 1.3, color: L.wood }); for (let i = 0; i < 3; i++) K.sign({ flat: true, x: 2.85 + i * 0.85, z: -6.6 + (i % 2) * 0.12, y: 0.765, w: 0.62, h: 0.86, yaw: (i - 1) * 0.12, key: 'up-fr' + i + paper, px: 256, draw: front(FRONTS[i], 3 + i) });
       // קיר השערים; האחרון — מה שיוסף הדפיס
-      K.put(K.wall('w', 5.5, 0.02), 0, 0, 0, (g) => g.box(0, 0.75, 0, 8.6, 2.1, 0.03, m('slats', L.wood), { bottom: true })); const cur = last(); for (let i = 0; i < 6; i++) { const mine = i === 0 && cur; K.sign({ x: -6.84, z: -1.75 - i * 1.42, y: 0.9, w: 1.2, h: 1.7, yaw: PI / 2, px: 300, key: 'up-w' + i + paper + (mine ? cur.h + cur.d : ''), draw: front(mine ? cur : FRONTS[i % 3], mine ? cur.d : 40 + i * 7) }); }
+      K.put(K.wall('w', 5.5, 0.02), 0, 0, 0, (g) => g.box(0, 0.75, 0, 8.6, 2.1, 0.03, m('slats', L.wood), { bottom: true })); const cur = last(); for (let i = 0; i < 6; i++) { const mine = i === 0 && cur; K.sign({ x: -6.84, z: -1.75 - i * 1.42, y: 0.9, w: 1.2, h: 1.7, yaw: PI / 2, px: 300, key: 'up-w' + i + paper + (mine ? cur.h + cur.d : ''), draw: front(mine ? cur : FRONTS[i], mine ? cur.d : 40 + i * 7) }); }
       for (let i = 0; i < 3; i++) K.clock({ x: -0.6 + i * 0.6, z: -0.12, yaw: 0 }, { y: 2.65 }); nameSign(K, place, L); K.plant([6.2, -10.1, 0], { s: 1.4 });
       K.put([5.6, -3.2, -PI / 2], 0.9, 0.5, 1.1, (g) => { for (let i = 0; i < 5; i++) g.box((i % 2) * 0.03, i * 0.2, 0, 0.62, 0.19, 0.42, fl(i % 2 ? '#e9e3d3' : '#f4efe2')); }); K.board(K.wall('e', 9.6, 0.02), { w: 2.0, h: 1.1 }); K.rug(-2.8, -6.9, 6.0, 5.4, { color: L.soft });
     },

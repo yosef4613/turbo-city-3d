@@ -100,7 +100,7 @@ function family(place, L) {
       cam: { x: BX + 0.55, y: 1.95, z: BZ + 0.85, fov: 46 }, look: { x: BX, y: 2.32, z: BZ }, text: 'לשחרר את השרופה', sub: 'סיבוב 1 מתוך 4 · E — לרדת',
       step(dt, G) { S.a += (S.to - S.a) * Math.min(1, dt * 7); const o = R.props[S.st ? 'neu' : 'old'], k = S.st ? 1 - S.a / 4 : S.a / 4; if (o) { o.rotation.y = S.a * 2.6 * (S.st ? -1 : 1); o.position.y = 2.3 - k * 0.12; } if (S.drop) { S.drop += dt; const d = R.props.old; d.position.y = 2.18 - S.drop * S.drop * 5; if (S.drop > 0.5) { h('old', true); S.drop = 0; S.st = 1; S.a = S.to = 0; S.n = 0; h('neu', false); R.sfx('pop', { volume: 0.4 }); say(); } } if (S.done) { S.done += dt; const f = S.done < 0.7 && Math.floor(S.done * 14) % 2; R.power(!f); h('lit', !!f); h('neu', !f); if (S.done > 0.8) { R.power(true); h('lit', false); h('neu', true); G.won = 1; return false; } } },
       f() { if (S.drop || S.done) return; S.n++; S.to = S.n; R.sfx('ratchet', { volume: 0.35 }); if (S.n >= 4) { if (S.st) { S.done = 0.001; R.sfx('ding'); } else { S.drop = 0.001; } } else say(); },
-      end(G) { if (!G.won) { R.power(false); h('old', false); h('neu', true); h('lit', true); const o = R.props.old; if (o) { o.position.y = 2.3; } return; } R.lamp = true; const p = once(R, 'bulb' + place.bid, 20); R.sfx('cheer', { volume: 0.5 }); R.say('host', `ויהי אור! הילדים קצת מאוכזבים, אני לא.${p ? ' ₪20, ותישאר לקינוח.' : ''}`, 5); },
+      end(G) { if (!G.won) { R.power(false); h('old', false); h('neu', true); h('lit', true); const o = R.props.old; if (o) { o.position.y = 2.3; } return; } R.lamp = true; const p = once(R, 'bulb' + place.bid, 20); R.sfx('cheer', { volume: 0.5 }); R.say('host', `יש אור! הילדים קצת מאוכזבים, אני לא.${p ? ' ₪20, ותישאר לקינוח.' : ''}`, 5); },
     });
   }
 }
