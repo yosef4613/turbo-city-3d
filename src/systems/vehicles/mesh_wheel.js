@@ -137,6 +137,7 @@ const TY = {
   sport: { te: 0.82, gx: 0.34, gw: 0.08, sq: true, text: 2 },
   classic: { te: 0.72, gx: 0.34, gw: 0.06, text: 0, white: true },
   at: { te: 0.8, gx: 0.3, gw: 0.08, sq: true, lugs: 18, text: 2 },
+  atq: { te: 0.8, gx: 0.3, gw: 0.08, sq: true, lugs: 18, text: 0 }, // שטח, בלי כיתוב על הדופן
   truck: { te: 0.84, gx: 0.38, gw: 0.07, sq: true, text: 1 },
 };
 

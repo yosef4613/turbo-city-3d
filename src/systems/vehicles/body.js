@@ -321,8 +321,9 @@ export function makeShape(dm, ds, kind) {
     const x0 = hwS - ledge, y0 = yS + 0.004 * g;
     const xE = x0 - bh * tanA;
     pts[11] = [x0, y0];
+    const t1 = nu && nu.strip && bh > 1e-4 ? Math.min(1, nu.strip / bh) : 0; // strip — רצועת פח (מ') בין קו הקפל לשפת החלון, לכל האורך
     for (let k = 1; k <= 4; k++) {
-      const t = k / 4;
+      const t = t1 ? (k === 1 ? t1 : t1 + ((1 - t1) * (k - 1)) / 3) : k / 4;
       pts[11 + k] = [lerp(x0, xE, t) + 0.01 * Math.sin(Math.PI * t) * g, lerp(y0, yE, t)];
     }
     // הפינה: בזייה ריבועית מכיוון הרצועה אל המשטח העליון (אופקי)

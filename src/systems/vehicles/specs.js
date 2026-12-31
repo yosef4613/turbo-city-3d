@@ -717,6 +717,7 @@ export function mkInfo(type) {
     info.zF = d.of - d.L / 2; // הסרן הקדמי (z מקומי; החרטום ב-‎-L/2)
     info.zR = d.of + d.wb - d.L / 2;
     info.track = d.W - info.tw - 0.05;
+    if (t.ds && t.ds.out) info.track += t.ds.out; // out — הגלגלים בולטים אל מתחת לקשתות מורחבות
     if (t.pTrack) info.track = t.pTrack; // דו־גלגלי / טרקטורון: מסלול פיזיקלי רחב (יציבות); הגלגלים בתמונה — לפי הצורה
   }
   cache.set(id, info);
