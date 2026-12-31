@@ -32,7 +32,7 @@ for (const t of TYPES) {
   const on = c.frame({ grp, detail: d, lightM: new THREE.MeshBasicMaterial() }, { steer: 0.1, speed: 24, vmax: 57, rpm: 3000, redline: 6600 });
   const w = grp.children.find((o) => o.name === 'cockpit-wheel');
   // משאית: הקבינה מוזזת (mesh_car.js)
-  const off = i.kind === 'truck' ? (i.d.hood + i.d.ws + i.d.roof + 0.1 - i.d.L) / 2 : 0;
+  const off = i.kind === 'truck' ? (i.d.hood + i.d.ws + i.d.roof + 0.1 - i.d.L) / 2 + (i.d.pad || 0) : 0;
   const C = new THREE.Vector3(r.wheel[0], r.wheel[1], r.wheel[2] + off);
   if (!on || !w || C.clone().applyMatrix4(w.matrix).distanceTo(C) > 0.004) B.center.push(t);
   c.off();

@@ -231,7 +231,7 @@ export function glassZones(S, info, lod = 0) {
     if (L - 0.3 > p0 + 0.2) Z.side.push([p0, L - 0.3]);
   } else if (info.cabOnly) {
     const end = L - 0.16;
-    if (ds.glass) ds.glass.forEach(([a, b], i) => { Z.side.push([a, b]); if (i && a - ds.glass[i - 1][1] < 0.3) bands.push([ds.glass[i - 1][1], a]); }); // looks_b.js: חלונות הקבינה לפי הדגם
+    if (ds.glass) ds.glass.forEach(([a, b], i) => { Z.side.push([a, b]); if (i) (a - ds.glass[i - 1][1] < 0.3 ? bands : (Z.wall = Z.wall || [])).push([ds.glass[i - 1][1], a]); }); // looks_b.js: חלונות הקבינה לפי הדגם
     else if ((ds.doors || 2) >= 4) { const m = (start + end) / 2; Z.side.push([start, m - 0.04], [m + 0.04, end]); bands.push([m - 0.04, m + 0.04]); }
     else if (dm.cabWin) { Z.side.push([start, dm.cabWin]); if (end - dm.cabWin < 0.3) bands.push([dm.cabWin, end]); }
     else { const c1 = doorPlan(S, info).front.c1; if (end - c1 > 0.2) { Z.side.push([start, c1 - 0.03], [c1 + 0.05, end]); bands.push([c1 - 0.03, c1 + 0.05]); } else Z.side.push([start, end]); } // קבינה ארוכה: עמוד מאחורי הדלת
@@ -269,7 +269,7 @@ export function glassZones(S, info, lod = 0) {
     for (const [s0, s1] of Z.side) { if (a > s0 + 0.15 && b < s1 - 0.15) { out.push([s0, a], [b, s1]); bands.push([a, b]); } else out.push([s0, s1]); }
     Z.side = out;
   }
-  Z.bands = bands;
+  Z.bands = Z.wall ? [...bands, ...Z.wall] : bands; // wall — קיר בצבע הרכב בין החלונות: מבפנים עמוד, מבחוץ לא שחור
   Z.blackBand = null;
   Z.any = Z.side.length > 0;
   // העמודים השחורים (B, C, המשולש ליד המראה): רשימת טווחים — הסיווג בודק אותם אחרי החלונות
@@ -623,7 +623,7 @@ export function carTrim(S, info, B, glows, sf) {
     }
     for (const sx of [-1, 1]) rear(sx * W * 0.36, sx * W * 0.43, by1 + 0.02, by1 + 0.045, 0.007, A.refl, 1, 1);
     // טנדר: פגוש מדרגה מתחת לדלת האחורית, וידית באמצע הדלת
-    if (S.flatR && !feat.has('chromeBumpers')) {
+    if (S.flatR && !feat.has('chromeBumpers') && !ds.cut) {
       const pr = R(0, gc + 0.36);
       B.detail.rbox(0, gc + 0.33, pr[2] + 0.06, W * 0.94, 0.17, 0.17, 0.035, A.metalD, 2);
       B.detail.box(0, gc + 0.42, pr[2] + 0.13, W * 0.5, 0.012, 0.05, A.black);
@@ -666,7 +666,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   // ================= הצד =================
   const fd = frontDoor(S, info);
-  if ((ds.cab || ds.mir === 0) && info.cabOnly) { /* מראות גדולות — trim_trucks.js */ } else if (kind !== 'bus') {
+  if (ds.mir === 0 || (ds.cab && info.cabOnly)) { /* מראות גדולות — trim_trucks.js */ } else if (kind !== 'bus') {
     // מראות: בסיס שחור ליד העמוד הקדמי, זרוע, כיפה בצבע הרכב, זכוכית אחורה, איתות
     const md = mirrorD(S, info), onDoor = doorPlan(S, info);
     for (const sx of [-1, 1]) {
@@ -1112,7 +1112,7 @@ export function lodTrim(S, info, B, glows, level) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
       else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
-    if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
+    if (level === 1 && !info.cabOnly && info.kind !== 'bus' && info.ds.mir !== 0) {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
       B.shell.box(p[0] + sx * 0.1, p[1] + 0.05, p[2] + 0.05, 0.18, 0.1, 0.08, paint);
     }
