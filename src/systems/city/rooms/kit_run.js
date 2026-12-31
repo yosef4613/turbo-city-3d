@@ -387,7 +387,9 @@ export async function openBuilding({ ctx, world, W, pl, origin, to, mem, progres
   const order = defs.map((d) => ({ d, k: rank(d) })).sort((a, b) => a.k - b.k); const first = order.filter((q) => q.k < 100).slice(0, quality === 'low' ? 6 : 9), rest = order.filter((q) => !first.includes(q));
   progress(0.65); for (const q of first) { try { await people.make(q.d); } catch (e) { ctx.warn('חדרים — דמות: ' + (e && e.message)); } await pause(); } mark('people'); progress(0.85);
   const cam = call('render', 'camera'), savedNear = cam ? cam.near : null;
-  const view = createInteriorView(ctx, { toWorld: live ? (x, y, z, out) => out.set(O.x + x * O.c - z * O.s, O.y + y, O.z + x * O.s + z * O.c) : (x, y, z, out) => out.set(origin.x + x, origin.y + y, origin.z + z), heading: live ? (yaw) => yaw + O.h : undefined, occ: live ? 0.24 : undefined, block: (x, z, y) => walker.camBlocked(x, z, y), ceiling: (x, z) => { const r = walker.roomAt(x, z); return st.onStair ? 99 : plan.storeys[st.si].y + (r ? r.h : 2.9); }, floor: () => st.y - 0.4, layer: ROOMS_LAYER });
+  // B.camRoom (קרונות צרים ומעברים ביניהם): המצלמה נשארת בחדר של יוסף ולא נסוגה דרך פתח הדלת, אחרת רואים את דופנות המעבר משני הצדדים
+  const awayRoom = (x, z) => { const me = walker.roomAt(st.x, st.z), e = 0.14; if (!me) return false; for (const d of [-e, e]) { const q = walker.roomAt(x + d, z); if (!q || q.id !== me.id) return true; } return false; };
+  const view = createInteriorView(ctx, { toWorld: live ? (x, y, z, out) => out.set(O.x + x * O.c - z * O.s, O.y + y, O.z + x * O.s + z * O.c) : (x, y, z, out) => out.set(origin.x + x, origin.y + y, origin.z + z), heading: live ? (yaw) => yaw + O.h : undefined, occ: live ? 0.24 : undefined, block: (x, z, y) => walker.camBlocked(x, z, y) || (B.camRoom && awayRoom(x, z)), ceiling: (x, z) => { const r = walker.roomAt(x, z); return st.onStair ? 99 : plan.storeys[st.si].y + (r ? r.h : 2.9); }, floor: () => st.y - 0.4, layer: ROOMS_LAYER });
   const readyAt = now();
   try { if (B.start) await B.start(R); } catch (e) { ctx.warn('חדרים — התחלה: ' + (e && e.message)); }
   doors(0, true); people.update(1 / 60, st, vis0); visibility(true);

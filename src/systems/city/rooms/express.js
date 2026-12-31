@@ -40,7 +40,7 @@ for (const v of VEST) { plan.rooms.push({ id: v.id, name: 'המעבר', r: [v.x,
 export default (place) => {
   const world = place.world; let X = null;
   return {
-    id: 'express', storeys: [plan], furnish, calm: false, ambience: null, people: [],
+    id: 'express', storeys: [plan], furnish, calm: false, camRoom: true, ambience: null, people: [],
     actions: (R) => {
       const L = [], G = { st: (c) => (X && X.S.cs[c]) || {}, done: (p) => !!(X && X.S.solved[p]) };
       for (const c of CARS) for (const [k, u, z] of SPOTS[c.n]) L.push({ id: c.id + '.' + k, room: c.id, at: [c.x + u, z], r: /^screw/.test(k) ? 0.62 : 1.15, text: () => { const t = (BY[k] && BY[k][c.id]) || LABEL[k]; return typeof t === 'function' ? t(G) : t; }, sub: () => (SOLVES[k] && G.done(SOLVES[k]) ? 'נפתר' : ''), when: () => X && X.ready && !X.game.busy && !X.panel.on && X.shown(c.n, k), run: () => X.touch(c.n, k) });
