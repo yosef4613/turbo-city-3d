@@ -329,7 +329,7 @@ export function makeShape(dm, ds, kind) {
       const t = k / 3, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
       pts[15 + k] = [a * P0[0] + b * C[0] + c * P2[0], a * P0[1] + b * C[1] + c * P2[1]];
     }
-    if (nu && nu.winTop) { // ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
+    if (nu && nu.winTop && !(nu.lip && d < k0)) { // (lip: 1 — מכסה המנוע חלק עד השפה, בלי המדרגה של הקיר) ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
       const xt = Math.max(0, xE - (yEr - yE) * tanA), yt2 = yEr + rC * 0.72;
       pts[16] = [xt, yEr]; pts[17] = [Math.max(0, xt - rC * 0.32), yEr + rC * 0.5]; P2[0] = Math.max(0, xt - rC); P2[1] = yt2; pts[18] = [P2[0], yt2];
     }
@@ -395,7 +395,7 @@ export function makeShape(dm, ds, kind) {
 // תחנות הלופט: צפוף בעיגול החרטום/הזנב, בקשתות ובקווי תא הנוסעים
 export function stations(S, lod, extra = []) {
   const L = S.L, list = [], nuEnds = new Set();
-  const n = (S.nu && S.nu.less ? -S.nu.less[lod] : 0) + (lod === 2 ? (S.nu ? 2 : S.few ? 5 : 10) : lod === 1 ? (S.corners.length ? -1 : 0) + Math.round(S.nu ? 3 + L * 0.8 : 12 + L * 1.4 - (S.few ? 4 : 0)) : Math.round((S.nu ? (S.nu.cab ? 1 : 11) : S.few ? 10 : 14) + L * (S.nu ? 0.9 : 2.4))); // less — [פחות תחנות אחידות בכל רמה] (r9-cars-c)
+  const n = (S.nu && S.nu.less ? -S.nu.less[lod] : 0) + (lod === 2 ? (S.nu ? S.nu.n2 || 2 : S.few ? 5 : 10) : lod === 1 ? (S.corners.length ? -1 : 0) + Math.round(S.nu ? S.nu.n1 || 3 + L * 0.8 : 12 + L * 1.4 - (S.few ? 4 : 0)) : Math.round((S.nu ? (S.nu.cab ? 1 : 11) : S.few ? 10 : 14) + L * (S.nu ? 0.9 : 2.4))); // less — [פחות תחנות אחידות בכל רמה] (r9-cars-c)
   // L0: תחנה אחידה שצמודה לקו דלת או חלון — מיותרת (כל תחנה היא ~95 משולשים)
   for (let i = 0; i <= n; i++) { const d = (i / n) * L; if (lod || !i || i === n || !extra.some((e) => Math.abs(e - d) < 0.13)) list.push(d); }
   const fr = lod === 2 ? [0.14, 0.45] : lod === 1 ? [0.05, 0.2, 0.5] : S.nu && S.nu.cab ? [0.02, 0.1, 0.3, 0.62] : S.nu ? [0.006, 0.024, 0.07, 0.14, 0.26, 0.46, 0.7] : [0.01, 0.045, 0.12, 0.26, 0.5];
@@ -412,7 +412,7 @@ export function stations(S, lod, extra = []) {
   for (const k of ks) if (k > 0.02 && k < L - 0.02) { list.push(k); if (!lod) for (const d of [k - 0.035, k + 0.035]) if (!extra.some((e) => Math.abs(e - d) < 0.03)) list.push(d); }
   const au = lod === 2 ? [-1, 0, 1] : lod === 1 ? [-1, -0.6, 0, 0.6, 1] : [-1.012, -0.985, -0.9, -0.76, -0.56, -0.3, 0, 0.3, 0.56, 0.76, 0.9, 0.985, 1.012];
   for (const da of S.AX) for (const u of au) list.push(da + u * S.ra);
-  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e) => lod < 2 || S.nu.st2)]; // תחנות לקו גג / חלונות חופשי
+  if (S.nu && S.nu.st) extra = [...extra, ...S.nu.st.filter((e, k) => !lod || S.nu.st2 || (lod < 2 && k < (S.nu.st1 != null ? S.nu.st1 : 99)))]; // תחנות לקו גג / חלונות חופשי
   for (const e of extra) list.push(e);
   if (lod < 2) for (const e of S.corners || []) list.push(e);
   const out = [];

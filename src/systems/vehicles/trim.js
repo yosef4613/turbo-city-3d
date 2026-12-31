@@ -303,7 +303,7 @@ export function doorLayout(S, info, lod = 0) {
     st.push(f.c0, f.c1); if (q) st.push(q.c0, q.c1);
     // הדלת הקדמית: קצה קדמי, קצה אחורי ותחתית; האחורית — עוקפת את הקשת
     gapsSide.push([z(f.c0), f.y0, z(f.c0), yTop], [z(f.c1), f.y0, z(f.c1), yTop]);
-    if (S.nu && S.nu.winTop && !q && L - f.c1 > 2.2) { const a = f.c1 + 0.06, b = f.c1 + 1.02, t = S.nu.winTop + 0.06; gapsSide.push([z(a), f.y0, z(a), t], [z(b), Math.max(f.y0, S.yb(b) + 0.03), z(b), t], [z(a), t, z(b), t]); } // דלת הזזה
+    if (S.nu && S.nu.winTop && !info.ds.xb && !q && L - f.c1 > 2.2) { const a = f.c1 + 0.06, b = f.c1 + 1.02, t = S.nu.winTop + 0.06; gapsSide.push([z(a), f.y0, z(a), t], [z(b), Math.max(f.y0, S.yb(b) + 0.03), z(b), t], [z(a), t, z(b), t]); } // דלת הזזה
     if (q && q.c0 - f.c1 > 0.05) gapsSide.push([z(q.c0), q.y0, z(q.c0), yTop], [z(q.c0), q.y0, z(q.arc ? q.arc.out[0][0] : q.c1), q.y0], [z(f.c0), f.y0, z(f.c1), f.y0]);
     else gapsSide.push([z(f.c0), f.y0, z(q ? (q.arc ? q.arc.out[0][0] : q.c1) : f.c1), f.y0]);
     if (q) {
@@ -660,7 +660,7 @@ export function carTrim(S, info, B, glows, sf) {
         B.detail.box(0.18, gy0 + 0.03, p[2] + 0.02, 0.4, 0.012, 0.012, A.black, 0, 0, 0.35);
       }
     }
-    if (feat.has('vanBox')) {
+    if (feat.has('vanBox') && !ds.ownBack) { // ownBack — הדלתות ב-looks_b_2.js
       // דלתות אחוריות: קו אמצעי וחלונות קטנים
       const gy0 = belt + 0.15, gy1 = dm.H - 0.35;
       rear(-0.006, 0.006, gc + 0.35, dm.H - 0.12, 0.004, A.black, 1, 4);
@@ -921,11 +921,11 @@ function extraFeat(S, info, B, glows, sf, h) {
     patch(B.shell, (u, v) => [(u - 0.5) * w8, y + 0.015 * v - 0.02 * v * v, z(d - 0.12 + 0.3 * v)], 8, 2, 0, fixed('#0b0c0e'), UP);
     for (const sx of [-1, 1]) B.shell.box(sx * w8 / 2, y - 0.01, z(d + 0.06), 0.02, 0.05, 0.3, fixed('#0b0c0e'));
   }
-  if (S.nu && info.livery === 'ambulance' && info.kind === 'car') for (const sx of [-1, 1]) { // חלון אטום קטן מאחור
+  if (S.nu && !info.ds.xb && info.livery === 'ambulance' && info.kind === 'car') for (const sx of [-1, 1]) { // חלון אטום קטן מאחור
     const f = (e) => (u, v) => SD(L * 0.9 + (u - 0.5) * (0.56 + e), dm.belt + 0.3 - e / 2 + v * (0.42 + e), sx);
     patch(B.detail, f(0.06), 3, 2, 0.004, A.gloss, [sx, 0, 0]); patch(B.glass, f(0), 3, 2, 0.008, { t: 2 }, [sx, 0, 0]);
   }
-  if (S.nu && S.nu.winTop && !info.cabOnly && info.livery !== 'svc' && (info.livery !== 'turbo' || feat.has('vanBox'))) for (const sx of [-1, 1]) { // ואן: פס מגן לאורך הצד, ומסילה לדלת ההזזה
+  if (S.nu && S.nu.winTop && !info.ds.xb && !info.cabOnly && info.livery !== 'svc' && (info.livery !== 'turbo' || feat.has('vanBox'))) for (const sx of [-1, 1]) { // ואן: פס מגן לאורך הצד, ומסילה לדלת ההזזה
     const P = doorPlan(S, info), c1 = P ? P.front.c1 : 2, a1 = S.dB - S.ra - 0.08;
     patch(B.detail, (u, v) => SD(lerp(P ? P.front.c1 + 0.03 : 2, a1, u), dm.gc + 0.3 + v * 0.07, sx), 5, 1, 0.009, A.trim, [sx, 0, 0]);
     if (P) { const from = nowAt(B); patch(B.detail, (u, v) => SD(lerp(P.front.c0 + 0.03, c1 - 0.03, u), dm.gc + 0.3 + v * 0.07, sx), 3, 1, 0.009, A.trim, [sx, 0, 0]); markDoor(B, from, sx < 0 ? 1 : 2); }
@@ -1174,6 +1174,7 @@ export function lodTrim(S, info, B, glows, level) {
 // שלטי טורבו על התיבה של המשאית (צדדים ואחור) / על דלתות הגרר — באטלס הלוחיות
 export function truckSigns(info, B, level) {
   const lv = info.livery;
+  if (info.ds.noSigns) return; // השלטים ב-looks_b_2.js
   if (lv === 'fire' || (lv === 'ambulance' && info.kind === 'truck')) {
     const { z0, z1, W, fb, top } = truckPlan(info), zm = (z0 + z1) / 2, B2 = B.shell;
     const sign = (name, zc, y0, w, h) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * (W / 2 + 0.012), y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };

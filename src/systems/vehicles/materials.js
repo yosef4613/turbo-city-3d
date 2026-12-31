@@ -397,7 +397,7 @@ const PAINT_BASE = /* glsl */`
 				float aa = clamp( tcPx / hh, 0.02, 1.0 );
 				vec2 t = clamp( ( abs( fract( q * 0.5 ) - 0.5 ) - 0.25 ) * 4.0 / aa, - 1.0, 1.0 );
 				float ck = 0.5 - 0.5 * t.x * ( c.w < 1.5 ? t.y : 1.0 );
-				bc = mix( bc, vec3( 0.008, 0.009, 0.01 ), ck );
+				bc = mix( bc, c.w > 1.1 && c.w < 1.5 ? vec3( 0.72, 0.79, 0.02 ) : vec3( 0.008, 0.009, 0.01 ), ck ); // 1.25 — משבצות עם צהוב זוהר (אמבולנס)
 			}
 			diffuseColor.rgb = mix( diffuseColor.rgb, bc, k );
 		}
