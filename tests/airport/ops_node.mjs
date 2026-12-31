@@ -27,7 +27,7 @@ for (let seed = 1; seed <= opt('seeds', 6); seed++) {
   }
   trucks += nose.state().n;
 }
-ok('כל תשעת הסוגים נחתו והמריאו', Object.keys(PLANE_INFO).every((t) => seen[t] && seen[t].arr && seen[t].dep), JSON.stringify(seen));
+ok('כל הסוגים נחתו והמריאו', Object.keys(PLANE_INFO).every((t) => seen[t] && seen[t].arr && seen[t].dep), JSON.stringify(seen));
 gaps.sort((a, b) => a - b); ok('בין תנועה לתנועה: חציון עד 4 דק׳, ומקסימום עד 7', gaps[gaps.length >> 1] <= 240 && gaps[gaps.length - 1] <= 420, `${Math.round(gaps[gaps.length >> 1])} / ${Math.round(gaps[gaps.length - 1])} שנ׳, ${moves.length} תנועות`);
 ok('אף מטוס לא תקוע', !stuck, String(stuck)); ok('אין שניים על המסלול', !both, String(both)); ok('מטוסים לא נכנסים זה בזה', !hits.size, [...hits].slice(0, 6).join(' | ')); ok('משאיות נכנסו למטען הכבד וחזרו', trucks > 0, String(trucks));
 process.exitCode = bad ? 1 : 0;

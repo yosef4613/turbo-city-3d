@@ -35,5 +35,5 @@ for (const mode of ['landing', 'taxi', 'special']) {
   ok(`${mode}: כל המשמרות נגמרות`, !open.length, open.slice(0, 3).join(' ‖ ') || `${N} משמרות, ${Math.min(...secs)}–${Math.max(...secs)} שנ׳`);
   ok(`${mode}: בלי "כמעט אירוע" לבקר טוב`, !near.length, near.slice(0, 3).join(' ‖ ')); ok(`${mode}: אף מטוס לא קרוב מדי לאחר`, !close.length, close.slice(0, 4).join(' ‖ '));
 }
-ok('נוחתים גם הדגמים החדשים', !!seen['AC-LG-01'] && !!seen['AC-QJ-01'], Object.keys(seen).join(' '));
+ok('נוחתים גם הדגמים החדשים', !!seen['AC-XG-01'] && !!seen['AC-QJ-01'], Object.keys(seen).join(' '));
 process.exitCode = bad ? 1 : 0;

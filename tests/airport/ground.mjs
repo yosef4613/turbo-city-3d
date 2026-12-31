@@ -29,7 +29,7 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
   for (const p of w.parts || []) merge(w, JSON.parse(fs.readFileSync(D + p, 'utf8')).data);
   const L = airportLayout(w);
   const mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['K1', 'AC-CG-01'], ['G3', 'AC-LG-01'], ['R2', 'AC-QJ-01'], ['R3', 'AC-TB-01'], ['K1', 'AC-HC-01']];
+  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['K1', 'AC-CG-01'], ['G3', 'AC-LG-01'], ['G2', 'AC-QJ-01'], ['R3', 'AC-TB-01'], ['G6', 'AC-XW-01'], ['G3', 'AC-XG-01'], ['K1', 'AC-HC-01']];
   for (const [sid, type] of CASES) {
     const s = L.stands.find((q) => q.id === sid);
     const evs = [];
