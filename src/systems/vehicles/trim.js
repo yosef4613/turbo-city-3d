@@ -177,7 +177,7 @@ export function doorPlan(S, info) {
   const fd = frontDoor(S, info);
   if (!fd) return (S._doors = null);
   const dm = info.d, feat = new Set(info.ds.feat || []), lip = feat.has('cladding') ? 0.07 : 0.026, arch = S.dA + S.ra + lip + 0.014;
-  const y0 = dm.gc + Math.min(0.2, (dm.belt - dm.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
+  const y0 = S.gc + Math.min(0.2, (dm.belt - S.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
   const c0 = info.doors ? Math.max(fd[0], arch) : Math.max(S.k0 + 0.03, arch);
   let c1 = fd[1];
   if (c1 - c0 > 1.35) c1 = Math.min(c1, Math.max(hip + 0.34, c0 + 1)); // ואן: דלת רגילה, ומאחוריה פח — לא דלת של 1.8 מ'
@@ -718,7 +718,7 @@ export function carTrim(S, info, B, glows, sf) {
   }
   // ציפוי פנימי של הקשתות: לוח כהה (בלי לראות דרך הרכב)
   for (const da of S.AX) {
-    if (info.cabOnly && da > S.L) continue;
+    if ((info.cabOnly && da > S.L) || (S.nu && S.nu.y0)) continue; // y0 — גוף מעל הגלגלים: השלדה גלויה (looks_c_6)
     for (const sx of [-1, 1]) {
       const x = sx * (W / 2 - info.tw - 0.07);
       let top = Math.min(S.r * 2 + 0.06, S.ytop(da) - 0.08);
@@ -727,7 +727,7 @@ export function carTrim(S, info, B, glows, sf) {
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
-  if (kind === 'car' && !info.cabOnly) archLips(S, info, B, sf);
+  if (kind === 'car' && !info.cabOnly && !(S.nu && S.nu.y0)) archLips(S, info, B, sf);
   // מגבים על בסיס השמשה
   if (S.k1 - S.k0 > 0.15) {
     const d = S.k0 + 0.03;

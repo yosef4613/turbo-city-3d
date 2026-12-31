@@ -662,7 +662,7 @@ export function calipers(B, info, style, lv = 0) { // lv — רמת הבלמים
   const xw = info.w / 2 - h; // מרכז הגלגל (לפני fl; הקורא יכול לתת info.xw)
   const a = lv ? M(['#c4161c', '#f2b705', '#ff5a12'][lv - 1], 0.1, 0.3) : sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
   const r1 = rimR - (lv > 1 ? 0.014 : 0.022), r0 = rimR * (lv > 1 ? 0.4 : 0.46), x1 = xh - 0.024, x0 = xh - 0.075;
-  for (const [z, dir] of [[info.zF, 1], [info.zR, 1]]) for (const s of [-1, 1]) {
+  for (const [z, dir] of info.tandem ? [[info.zF, 1], [info.zR - info.tandem / 2, 1], [info.zR + info.tandem / 2, 1]] : [[info.zF, 1], [info.zR, 1]]) for (const s of [-1, 1]) {
     const cx = s * (info.xw || xw), aa = dir * 0.62, al = lv > 1 ? 0.62 : 0.5;
     const p = (x, rho, t) => { const q = P3(x, rho, aa + t); return [cx + s * q[0], r + q[1], z + q[2]]; };
     const c = [cx, r + 0.8 * rimR * Math.cos(aa), z + 0.8 * rimR * Math.sin(aa)];
@@ -707,6 +707,7 @@ function makeCar(B, r, tw, sty, lv) {
   const seg0 = T.lugs ? 18 : big || st.cover === 'van' ? 20 : 24, segT = T.lugs ? 18 : 22;
   const seg = lv === 0 ? seg0 : lv === 1 ? 12 : 10;
   tyre(B, r, rimR, h, xl, T, lv === 0 ? segT : seg, lv);
+  if (st.add) st.add(B, { r, rimR, h, xl, lv, quadF, P3, sh, RUB, lathe, hex }); // תוספת של הדגם לגלגל (looks_c)
   if (st.grip > 1 && lv < 2) gripRing(B, r, rimR, h, st.grip, lv === 0 ? 24 : 12);
   rimLathe(B, rimR, xl, h, st.lipF, seg, lv, st.lock ? 0.024 : 0.012);
   if (st.cover) { if (lv === 0) backPlate(B, rimR, r - rimR, h); cover(B, st, r, rimR, xl, h, lv === 0 ? seg0 : 12, lv); return; }
