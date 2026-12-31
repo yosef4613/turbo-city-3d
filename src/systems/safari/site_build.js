@@ -17,7 +17,7 @@ export function* buildGround(k) {
   // מסלול הנסיעה: רצועה לאורך הנתיב, שוליים לא ישרים וחריצי גלגלים
   const n = LOOP.length, N = LOOP.map((p, i) => { const a = LOOP[(i + n - 1) % n], b = LOOP[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
   const pt = (i, f) => { i %= n; const e = Math.abs(f[0]) > 0.6 ? (nz(i * 1.3, f[0] * 9 + 20) - 0.5) * 1.6 : 0, o = f[0] * ROAD_W + Math.sign(f[0]) * e, u = LOOP[i][0] + N[i][0] * o, v = LOOP[i][1] + N[i][1] * o, t = 0.88 + 0.26 * nz(i * 1.7, f[0] * 5 + 30); return [[u, k.HL(u, v) + f[2], v], [f[1][0] * t, f[1][1] * t, f[1][2] * t]]; };
-  for (let i = 0; i < n; i++) { if (i % 24 === 23) yield; for (let j = 0; j + 1 < FR.length; j++) { const a = pt(i, FR[j]), b = pt(i + 1, FR[j]), c = pt(i + 1, FR[j + 1]), d = pt(i, FR[j + 1]); V(a); V(c); V(b); V(a); V(d); V(c); } }
+  for (let i = 0; i < n; i++) { if (i % 12 === 11) yield; for (let j = 0; j + 1 < FR.length; j++) { const a = pt(i, FR[j]), b = pt(i + 1, FR[j]), c = pt(i + 1, FR[j + 1]), d = pt(i, FR[j + 1]); V(a); V(c); V(b); V(a); V(d); V(c); } }
   yield;
   // רצועה ישרה: דרך הכניסה, החניון והשבילים
   const field = (u0, v0, u1, v1, st, A, B, lift, edge = 0.5) => {
@@ -25,7 +25,7 @@ export function* buildGround(k) {
     const at = (i, j) => { let u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv; const e = i === 0 || i === nu || j === 0 || j === nv; if (e && edge) { const w = edge * nz(u * 0.3 + 7, v * 0.3); if (i === 0) u += w; if (i === nu) u -= w; if (j === 0) v += w; if (j === nv) v -= w; } let c = mixCol(A, B, Math.min(1, nz(u * 0.22, v * 0.22) * 0.8 + nz(u * 0.7 + 9, v * 0.7) * 0.4)); if (e && edge) c = mixCol(c, grass, 0.4); return [[u, k.HL(u, v) + (e && edge ? lift * 0.5 : lift), v], c]; };
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); V(a); V(d); V(c); V(a); V(c); V(b); }
   };
-  field(-3.7, -1.5, 3.7, 10, 1.9, dirt, rut, 0.055, 0.3); field(-7.2, 9, 7.2, 92, 2.4, dirt, grav2, 0.062, 0.4); yield;
+  field(-3.7, -1.5, 3.7, 10, 1.9, dirt, rut, 0.055, 0.3); yield; field(-7.2, 9, 7.2, 92, 2.4, dirt, grav2, 0.062, 0.4); yield;
   field(PARK.u0, PARK.v0, PARK.u1 + 4, PARK.v1, 3, grav, grav2, 0.052, 0.8); yield;
   field(YARD.u0, YARD.v0, YARD.u1, YARD.v1, 2.6, pave, pave2, 0.058, 0.5); yield;
   // מדשאות מעוגלות בכפר
@@ -109,7 +109,7 @@ export function* buildRocks(k) {
   k.use('walls');
   { // הר היעלים
     const g = k.g, S = 34, RN = 15, c0 = col('#a88f6c'), c1 = col('#c9b28a'), c2 = col('#7d6a4e'), at = (i, j) => { const a = ((j % S) / S) * TAU, r = HILL.r * 1.22 * (1 - i / RN), u = HILL.u + Math.cos(a) * r, v = HILL.v + Math.sin(a) * r, h = hillH(u, v); return [u, k.HL(u, v) + h - (h ? 0 : 0.3), v]; };
-    for (let i = 0; i < RN; i++) { for (let j = 0; j < S; j++) { const a = at(i, j), b = at(i, j + 1), d = at(i + 1, j), e = at(i + 1, j + 1), st = Math.abs(d[1] - a[1]) > 0.7, t = 0.82 + 0.3 * hash1(i * 31 + j * 7), q = mixCol(st ? c2 : c1, c0, hash1(i * 5 + j * 3) * 0.7), cc = [q[0] * t, q[1] * t, q[2] * t]; g.triAuto(a, d, e, cc, P0); if (i < RN - 1) g.triAuto(a, e, b, cc, P0); } if (i % 5 === 4) yield; }
+    for (let i = 0; i < RN; i++) { if (i % 4 === 3) yield; for (let j = 0; j < S; j++) { const a = at(i, j), b = at(i, j + 1), d = at(i + 1, j), e = at(i + 1, j + 1), st = Math.abs(d[1] - a[1]) > 0.7, t = 0.82 + 0.3 * hash1(i * 31 + j * 7), q = mixCol(st ? c2 : c1, c0, hash1(i * 5 + j * 3) * 0.7), cc = [q[0] * t, q[1] * t, q[2] * t]; g.triAuto(a, d, e, cc, P0); if (i < RN - 1) g.triAuto(a, e, b, cc, P0); } if (i % 5 === 4) yield; }
     for (let i = 0; i < 9; i++) { const a = i * 0.7, r = HILL.r * (0.95 + 0.3 * hash1(i * 3)); rock(k, HILL.u + Math.cos(a) * r, HILL.v + Math.sin(a) * r, 1 + hash1(i) * 1.3, 0.9 + hash1(i * 5), i + 60); }
   } yield;
   for (const [u, v, r, h, s] of ROCKS) rock(k, u, v, r, h, s); yield;
@@ -152,9 +152,9 @@ export function* buildScatter(k, cards) {
   }
 }
 /** כתמי עשב יבש לצד המסלול ובשטח, וקנים ליד המים */
-export function tufts(k) {
+export function* tufts(k) {
   const dry = [], reed = [], add = (L, u, v, w, h, i) => { const y = k.HL(u, v) + moundH(u, v); for (const a of [hash1(i) * 3, hash1(i) * 3 + 1.4]) L.push({ c: [u, y + h - 0.04, v], e1: { x: Math.cos(a) * w, y: 0, z: Math.sin(a) * w }, e2: { x: 0, y: h, z: 0 }, n: [Math.sin(a) * 0.25, 1, Math.cos(a) * 0.25] }); };
-  const n = LOOP.length; for (let i = 0; i < 700; i++) { const q = Math.floor(hash1(i * 3) * n), s = hash1(i * 5) > 0.5 ? 1 : -1, o = ROAD_W * 0.5 + 1.9 + hash1(i * 7) ** 2 * 26, a = LOOP[(q + n - 1) % n], b = LOOP[(q + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[q][0] - ((b[1] - a[1]) / l) * o * s, v = LOOP[q][1] + ((b[0] - a[0]) / l) * o * s;
+  const n = LOOP.length; for (let i = 0; i < 700; i++) { if (i % 60 === 59) yield; const q = Math.floor(hash1(i * 3) * n), s = hash1(i * 5) > 0.5 ? 1 : -1, o = ROAD_W * 0.5 + 1.9 + hash1(i * 7) ** 2 * 26, a = LOOP[(q + n - 1) % n], b = LOOP[(q + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = LOOP[q][0] - ((b[1] - a[1]) / l) * o * s, v = LOOP[q][1] + ((b[0] - a[0]) / l) * o * s;
     if (loopAt(u, v).d < 5.2 || u > BOUNDS.u1 - 1 || u < BOUNDS.u0 + 1 || v < 78 || (Math.abs(u) < 9 && v < 97) || hillH(u, v) > 0 || WATERS.some((P) => ((u - P.u) / (P.a * 1.3)) ** 2 + ((v - P.v) / (P.b * 1.3)) ** 2 < 1) || (u > DECK.pad.u0 - 2 && v < 110)) continue; const z = 0.7 + 0.7 * hash1(i * 11); add(dry, u, v, 0.62 * z, 0.4 * z, i); }
   for (const [cu, cv, r] of MOUNDS) for (let i = 0; i < 16; i++) { const a = i * 0.393 + hash1(i + cu) * 0.5, q = r * (0.78 + 0.22 * hash1(i * 3 + cv)), u = cu + Math.cos(a) * q, v = cv + Math.sin(a) * q; if (loopAt(u, v).d > 5.4) add(dry, u, v, 0.7, 0.34 + 0.3 * hash1(i * 7), i + 2000); } // עשב בשולי הגבעות
   for (const P of WATERS) for (let i = 0; i < 26; i++) { const a = i * 0.9 + hash1(i) * 0.4; if (hash1(i * 7) < 0.35) continue; add(reed, P.u + Math.cos(a) * P.a * 1.08, P.v + Math.sin(a) * P.b * 1.08, 0.7, 0.62 + 0.25 * hash1(i * 3), i + 900); }
@@ -184,7 +184,7 @@ export function* buildGate(k, S) {
     // דגלים גבוהים
     for (let i = 0; i < 4; i++) { const x = s * (13.6 + i * 2.7), v = G.v + 1.5, h = k.HL(x, v), c = ['#d8481f', '#f2b51d', '#2f7a4a', '#c8321e'][i]; k.cyl(x, v, h - 0.2, 0.08, 0.055, 7.4, 6, '#efe6d0', P0, { smooth: true }); for (const e of [-1, 1]) { k.face([[x, h + 3.5, v], [x + 1.15, h + 3.75, v + 0.2], [x + 1.2, h + 6.75, v + 0.16], [x, h + 7, v]], [0, 0, e], c); k.face([[x + 0.12, h + 4.2, v + e * 0.05 + 0.02], [x + 1.1, h + 4.4, v + e * 0.05 + 0.2], [x + 1.1, h + 4.75, v + e * 0.05 + 0.2], [x + 0.12, h + 4.6, v + e * 0.05 + 0.02]], [0, 0, e], '#fff3d2'); } } yield; }
   for (const h of [-0.35, 3.75]) k.beam([-a, top + h, G.v], [a, top + h, G.v], h < 0 ? 0.56 : 0.46, BARK);
-  k.box(0, G.v, top, 16.2, 0.3, 3.62, '#4a3116', P0, { bottom: true }); const c = S.cell(1024, 224, S.art.gate, 1024); for (const s of ['n', 's']) S.put(c, 0, G.v + (s === 'n' ? -0.17 : 0.17), top + 0.08, 15.8, 3.46, s, [0.14, 0.9]);
+  k.box(0, G.v, top, 16.2, 0.3, 3.62, '#4a3116', P0, { bottom: true }); const c = S.cell(1024, 224, S.art.gate, 1024); for (const f of S.art.gateParts) S.board.paint(c, f); for (const s of ['n', 's']) S.put(c, 0, G.v + (s === 'n' ? -0.17 : 0.17), top + 0.08, 15.8, 3.46, s, [0.14, 0.9]);
   for (const x of [-7, 7]) for (const s of [-1, 1]) k.beam([x, top - 0.3, G.v + s * 0.3], [x, top + 3.8, G.v + s * 0.3], 0.2, BARK);
   for (const e of [-5.6, -1.9, 1.9, 5.6]) for (const s of [-1, 1]) { k.beam([e, top + 3.8, G.v], [e, top + 4.05, G.v + s * 1.2], 0.06, C.dark); k.box(e, G.v + s * 1.25, top + 3.9, 0.55, 0.22, 0.14, '#fff0c4', LAMP, { bottom: true }); }
   yield;
@@ -201,7 +201,7 @@ export function* buildBooth(k, S) {
   k.solid('booth', u - w / 2 - 0.45, v - d / 2 - 1.7, u + w / 2 + 0.45, v + d / 2 + 1.7, 3.4); yield;
   S.put(S.cell(512, 150, S.art.board('קופה', 'כרטיס לסיבוב ברכב'), 512), u, v - (d - 1.6) / 2 - 0.42, Y + 2.62, 2.7, 0.8, 'n', [0.14, 0.9]);
   // מפת הפארק ושלט הכיוון
-  { const p = [9.6, 72.4], h = k.HL(...p); k.box(p[0] - 1.3, p[1], h - 0.2, 0.14, 0.14, 2.9, BARK); k.box(p[0] + 1.3, p[1], h - 0.2, 0.14, 0.14, 2.9, BARK); k.box(p[0], p[1], h + 0.8, 2.9, 0.08, 2.1, '#5a3f20', P0, { bottom: true }); S.put(S.cell(512, 372, S.art.map(LOOP, HERDS, NAMES, BOUNDS), 512), p[0], p[1] - 0.06, h + 0.85, 2.76, 2.0, 'n', [0.12, 0.9]); }
+  { const p = [9.6, 72.4], h = k.HL(...p); k.box(p[0] - 1.3, p[1], h - 0.2, 0.14, 0.14, 2.9, BARK); k.box(p[0] + 1.3, p[1], h - 0.2, 0.14, 0.14, 2.9, BARK); k.box(p[0], p[1], h + 0.8, 2.9, 0.08, 2.1, '#5a3f20', P0, { bottom: true }); const mc = S.cell(512, 372, S.art.map(LOOP, HERDS, NAMES, BOUNDS), 512); for (const f of S.art.mapParts(LOOP, HERDS, NAMES, BOUNDS)) S.board.paint(mc, f); S.put(mc, p[0], p[1] - 0.06, h + 0.85, 2.76, 2.0, 'n', [0.12, 0.9]); }
   { const p = [0, 105.6], h = k.HL(...p); for (const e of [-1.3, 1.3]) k.box(e, p[1], h - 0.2, 0.14, 0.14, 2.6, BARK); S.put(S.cell(512, 150, S.art.arrow('לסיבוב', true), 512), p[0], p[1] - 0.09, h + 1.5, 3.2, 0.94, 'n', [0.12, 0.9]); k.box(0, p[1], h + 1.46, 3.3, 0.1, 1.02, '#5a3f20', P0, { bottom: true }); k.solid('arrow', -1.5, p[1] - 0.1, 1.5, p[1] + 0.1, 2.4); }
   yield;
 }
@@ -214,7 +214,7 @@ const lamp = (k, u, v) => { const y = k.HL(u, v); k.cyl(u, v, y - 0.3, 0.1, 0.07
 export function* buildYard(k, S, cards) {
   k.use('detail');
   for (const v of PARK.rows) for (let i = 0; i <= 14; i++) { const u = PARK.u0 + 4 + i * 4; if (i < 14) { const y = k.HL(u + 2, v); k.beam([u + 1, y + 0.12, v < 40 ? 27 : 57.6], [u + 3, y + 0.12, v < 40 ? 27 : 57.6], 0.2, LOG); } k.box(u, v < 40 ? 29.6 : 55, k.HL(u, v) + 0.03, 0.12, 5, 0.04, '#efe6cc'); } yield;
-  fence(k, 'yd1', [YARD.u0 - 0.6, 20], [YARD.u0 - 0.6, 50], 'log'); fence(k, 'yd2', [YARD.u0 + 0.4, 70.5], [YARD.u0 + 5, 70.5], 'log'); fence(k, 'pk', [PARK.u0, PARK.v0 - 1], [PARK.u1, PARK.v0 - 1], 'log'); fence(k, 'pk2', [PARK.u0, PARK.v1 + 1], [PARK.u1, PARK.v1 + 1], 'log');
+  yield; fence(k, 'yd1', [YARD.u0 - 0.6, 20], [YARD.u0 - 0.6, 50], 'log'); fence(k, 'yd2', [YARD.u0 + 0.4, 70.5], [YARD.u0 + 5, 70.5], 'log'); fence(k, 'pk', [PARK.u0, PARK.v0 - 1], [PARK.u1, PARK.v0 - 1], 'log'); fence(k, 'pk2', [PARK.u0, PARK.v1 + 1], [PARK.u1, PARK.v1 + 1], 'log');
   for (const [u, v, a] of [[46, 35, 0.2], [53, 32, -0.3], [50, 41, 0.1]]) table(k, u, v, a); yield;
   for (const [u, v, a] of [[38, 66, 0], [60, 68, 0], [90, 52, 1.57], [26, 44, 0]]) { bench(k, u, v, a); k.solid(`bn${u}`, u - 0.6, v - 0.6, u + 0.6, v + 0.6, 0.5); }
   for (const [u, v] of [[12, 24], [12, 48], [38, 44], [62, 44], [90, 44], [78, 66], [44, 68], [-14, 24], [-40, 42], [-66, 42]]) lamp(k, u, v); yield;
