@@ -40,7 +40,7 @@ try {
     await key('KeyP');
     if ((await S()).open) noClose.push(name);
     if (s0.place) {
-      menus++; if (name.startsWith('עסק: ')) street.push(name);
+      menus++; if (String(s0.place).startsWith('biz:') && s0.place !== 'biz:safari') street.push(`${name} (${s0.place})`); // המוסך של טורבו מגיע 40 מ׳, גם אל חנות שכנה; הספארי — מקום פתוח, קונים בשער
       await key('KeyF');
       const s2 = await S();
       const isPhone = s2.open === 'phone';
@@ -58,7 +58,7 @@ try {
   }
   ok(`P ליד ${list.length} מקומות — תמיד הטלפון, במסך הבית`, list.length > 3 && !wrong.length, wrong.slice(0, 4).join(' | '));
   ok('P שוב — סוגר את הטלפון; E — סוגר את תפריט המקום', !noClose.length, noClose.slice(0, 4).join(' | '));
-  ok('תפריט F ברחוב רק במקום בלי פנים (מ-2.3: לכל 49 הנכסים יש פנים, ונשאר המוסך)', menus >= 1 && !street.length, menus + (street.length ? ' · ' + street.slice(0, 4).join(' | ') : ''));
+  ok('תפריט F ברחוב רק במקום בלי פנים (מ-2.3: לכל הנכסים יש פנים, ונשאר המוסך)', menus >= 1 && !street.length, menus + (street.length ? ' · ' + street.slice(0, 4).join(' | ') : ''));
   // חנות התוצרת של החווה: יש לה פנים. ליד הדלפק F פותח את מסך הקנייה הגדול, ושם גם קונים את החנות (farm/shop.js)
   const farm = await page.evaluate(() => {
     const T = window.__TC3D, F = T.api('farm'), M = F.markets && F.markets().find((m) => m.id === 'A6-MARKET'); if (!M) return null;

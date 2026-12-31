@@ -27,8 +27,16 @@ function mortar(cx, cy, s, C) {
 const GREEN = { dark: '#0b5a32', mid: '#1c7d47', light: '#5fb37e', leaf: '#6f8f1e', leaf2: '#8fac33', leaf3: '#dfe8a6' };
 const blob = (cx, cy, rx, ry) => circle(cx, cy, rx, ry, 16);
 // ---------- מה מחליפים, ביחידות של הלוגו ----------
+/** הסרט של "הגפן": במקום "בית מרקחת" פעם שנייה — ענף גפן לאורכו */
+function vineRibbon() {
+  const yAt = (x) => 487 - ((x - 401) / 160) ** 2 * 12, top = [], bot = [], L = [[], [], []], stem = [], back = [];
+  for (let x = 232; x <= 570; x += 26) { top.push([x, yAt(x) - 33]); bot.unshift([x, yAt(x) + 28]); }
+  const wave = (x) => yAt(x) - 3 + sin((x - 401) / 21) * 5; for (let x = 262; x <= 540; x += 10) { stem.push([x, wave(x) - 1.6]); back.unshift([x, wave(x) + 1.6]); }
+  for (let i = 0; i < 11; i++) { const x = 274 + i * 25.4, up = i % 2 ? 1 : -1, a = up * -1.05, y = wave(x), l = 24, w = 9.5, dir = x < 401 ? -1 : 1, P = (u, v) => { const ca = cos(a), sa = sin(a); return [x + dir * (u * ca - v * sa), y + u * sa + v * ca]; }; L[i % 2].push([P(0, 0), P(0, 0), P(l * 0.35, -w), P(l * 0.72, -w * 0.7), P(l, 0), P(l, 0), P(l * 0.72, w * 0.7), P(l * 0.35, w)]); L[2].push([P(2, -0.7), P(l * 0.85, 0), P(l * 0.85, 0), P(2, 0.7)]); }
+  return [['#0b5a30', [top.concat(bot)]], ['#dfe8a6', [stem.concat(back)]], ['#8fac33', L[0]], ['#b4c95a', L[1]], ['#eef3c8', L[2]]];
+}
 const TCB = {
-  'vine/logo': () => [['#f6f1e8', [blob(382, 116, 172, 106)]], ['#f1ebe1', [blob(262, 176, 62, 50)]], ['#f6f1e8', [blob(382, 116, 168, 104)]], ...mortar(384, 124, 96, GREEN)],
+  'vine/logo': () => [['#f6f1e8', [blob(382, 116, 172, 106)]], ['#f1ebe1', [blob(262, 176, 62, 50)]], ['#f6f1e8', [blob(382, 116, 168, 104)]], ...mortar(384, 124, 96, GREEN), ...vineRibbon()],
   'vine/poster': () => [['#d9d8cb', [blob(200, 156, 34, 30)]], ['#e6e4d9', [blob(286, 150, 34, 32)]], ['#e6e4d9', [blob(246, 100, 82, 84)]], ...mortar(246, 104, 68, GREEN)],
   'vine/rear': () => [['#ebe6e0', [blob(206, 104, 64, 68)]], ...mortar(206, 104, 56, GREEN)],
   'vine/side': () => [['#e9e6da', [blob(558, 92, 84, 84)]], ...mortar(560, 90, 68, GREEN)],
@@ -36,7 +44,7 @@ const TCB = {
   'hospital/logo': () => { const x = 384, y = 188; return [['#0a4742', [blob(x, y, 184, 184)]], ['#083f3b', [blob(216, 268, 52, 74)]], ['#083f3b', [blob(552, 268, 40, 60)]], ['#b08f5e', [circle(x, y, 180), circle(x, y, 160)]], ['#ecdcbb', [circle(x, y, 176), circle(x, y, 166)]], ['#0e5a52', [circle(x, y, 156)]],
     ['#8d7046', [sharp(tri(x, y + 5, 146, 1)), sharp(tri(x, y + 5, 102, 1))]], ['#8d7046', [sharp(tri(x, y + 5, 146, -1)), sharp(tri(x, y + 5, 102, -1))]], ['#ecdcbb', [sharp(tri(x, y, 144, 1)), sharp(tri(x, y, 106, 1))]], ['#ecdcbb', [sharp(tri(x, y, 144, -1)), sharp(tri(x, y, 106, -1))]],
     ['#0a4742', [heart(x, y + 3, 52)]], ['#f4e8cd', [heart(x, y, 46)]], ['#3f9c86', [heart(x, y - 1, 36)]], ['#8fd0b8', [heart(x - 10, y - 10, 15)]]]; },
-  'ems/logo': () => [['#1f98a0', [blob(376, 352, 21, 17)]]],
+  'ems/logo': () => [['#1f98a0', [blob(376, 352, 21, 17)]], ['#f8efdc', [blob(383, 239, 24, 14)]], ['#138a94', [sharp(star6(383, 239, 13.5, 0.58))]]],
   'police/logo': () => [['#0a1c78', [blob(376, 212, 47, 46)]], ['#8a5f1c', [sharp(star6(376, 215, 32, 0.58))]], ['#f0c65a', [sharp(star6(376, 212, 30, 0.58))]]],
   'ferry/logo': () => [['#123f6b', [blob(380, 48, 34, 34)]], ['#8f4a26', [sharp(star6(380, 50, 25, 0.58))]], ['#f3cfa0', [sharp(star6(380, 48, 24, 0.58))]]],
 };
