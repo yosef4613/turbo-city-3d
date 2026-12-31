@@ -2,7 +2,7 @@
 // יוסף יהודה: דמות בקוד (character.js) עם אנימציה פרוצדורלית (body.js מעל animator.js), תנועה ברגל (foot.js),
 // כניסה/יציאה מרכב עם פתיחת דלת (seat.js; הדלת — vehicles.setDoor אם קיים), ומצלמות (camera.js).
 // מצבים פנימיים: foot · enter (גישה לדלת → פתיחה → ישיבה) · drive · exit. ‏mode() החוזי: 'drive' מרגע enter, 'foot' מרגע exit.
-// הכול בסימולציה (update) דטרמיניסטי; frame — רק ציור ומצלמה. מקשים: WASD, Shift ריצה, רווח קפיצה (ברכב — בלם יד),
+// הכול בסימולציה (update) דטרמיניסטי; frame — רק ציור ומצלמה. מקשים: WASD, Shift ריצה, רווח קפיצה (ברכב — בלם; S — בלם יד ורוורס),
 // E או Enter — כניסה/יציאה (F — תפריט המקום / פעולה במשימה, לא כאן), C מצלמה, Q מבט לאחור, עכבר — סיבוב (נעילת סמן בלחיצה על המשחק).
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle, angleLerp, headingOf } from '../../core/util.js';
@@ -232,7 +232,7 @@ export default function createPlayer() {
   // בלם מוחזק בעמידה = הילוך אחורי (vehicles/physics) — והרכב היה זוחל אחורה מהדמות.
   const PARK_MOVING = Object.freeze({ throttle: 0, brake: 1, steer: 0, handbrake: 1, boost: 0 });
   const PARK_STILL = Object.freeze({ throttle: 0, brake: 0, steer: 0, handbrake: 1, boost: 0 });
-  const keyCtl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, keys: 1 };
+  const keyCtl = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, keys: 1, foot: 0 };
   function park(v) {
     return v && Math.abs(v.speed) > 0.9 ? PARK_MOVING : PARK_STILL;
   }
@@ -1215,9 +1215,13 @@ export default function createPlayer() {
           // r6-cpu: אותו אובייקט בכל צעד (vehicles מעתיק את השדות)
           const k = keyCtl;
           k.throttle = inp.down('up') ? 1 : 0;
-          k.brake = inp.down('down') ? 1 : 0;
           k.steer = steer;
-          k.handbrake = inp.down('handbrake') ? 1 : 0;
+          // רווח — בלם הרגל: עוצר ישר, ואף פעם לא רוורס (foot). S — בלם יד בנסיעה (עם הגה: החלקה לסיבוב), ולאט או בעמידה — בלם ואז רוורס.
+          // סוס, סירה, אופניים וכלי טיס — כמו קודם: S מאט או אחורה, ורווח — קפיצה, ירידה
+          const S = inp.down('down'), SP = inp.down('handbrake'), land = !(isAir(v) || isBoat(v) || v.type === 'horse' || v.type === 'bicycle');
+          k.foot = SP && land ? 1 : 0;
+          k.handbrake = land ? (S && !SP && v.speed > 4 ? 1 : 0) : SP ? 1 : 0;
+          k.brake = S && !(land && (SP || k.handbrake)) ? 1 : 0;
           k.boost = inp.down('boost') ? 1 : 0;
           k.keys = 1; // הגה ממקשים — מודל ההגה של המקלדת ב-vehicles (חד באיטי, יציב במהיר)
           V().setControls(vid, k);
