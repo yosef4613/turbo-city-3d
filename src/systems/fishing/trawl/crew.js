@@ -25,7 +25,7 @@ const STEP = { x: NETPIER.x - NETPIER.hw + 0.5, z: TRAWL_BERTH.z + 0.5 };
 
 export function createCrew(ctx, B, book, voiced) {
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
-  const P = () => ctx.api('player'), N = () => ctx.api('npc'), lines = new Map(((book && book.lines) || []).map((l) => [l.id, l])), named = { tr_tzadok: 'צדוק', tr_tanchum: 'תנחום', tr_yinon: 'ינון', tr_elkana: 'אלקנה' };
+  const P = () => ctx.api('player'), N = () => ctx.api('npc'), lines = new Map(((book && book.lines) || []).map((l) => [l.id, l])), named = { tr_tzadok: 'צדוק', tr_tanchum: 'תנחום', tr_yinon: 'ינון', tr_matanya: 'מתניה' };
   const S = { on: false, x: 0, z: 0, h: 0, y: DECK, speed: 0, run: 0, hop: null, fixed: null, helm: false, cam: 'walk', yaw: 0, shot: null, view: { yaw: 0, pitch: 0, idle: 9 }, last: null, off: 0, first: false, dist: 4.4, pose: null }, C = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, fov: 60 };
   const live = { x: 0, y: 0, z: 0, heading: 0, speed: 0, safe: () => ({ x: STEP.x, z: STEP.z, heading: -Math.PI / 2 }) };
   // נקודה בספינה → עולם, לפי הצעד הנוכחי. כולל הנטייה (קטנה)

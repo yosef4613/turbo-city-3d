@@ -58,7 +58,7 @@ try {
       M._doneForTest(after);
       G.step(60);
       return M._sides();
-    }, { id, after: s.start.after || [] });
+    }, { id, after: [...(s.start.after || []), ...[].concat(s.start.if || []).filter((q) => typeof q === 'string' && q.startsWith('@done:')).map((q) => q.slice(6))] });
     ok(T('הסיפור פתוח'), st0.open.includes(id), JSON.stringify(st0.open));
     const hook = await page.evaluate(async (id) => {
       const G = window.__TC3D, M = G.api('missions'), P = G.api('player');

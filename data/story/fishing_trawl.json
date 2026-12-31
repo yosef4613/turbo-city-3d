@@ -239,17 +239,17 @@
   },
   {
    "id": "ftrawl.sell_big",
-   "char": "tr_elkana",
+   "char": "tr_matanya",
    "text": "תפנו מקום! \"אורות הים\" חזרה, והפעם הקרח לא יספיק."
   },
   {
    "id": "ftrawl.sell_ok",
-   "char": "tr_elkana",
+   "char": "tr_matanya",
    "text": "טרי, מבריק, ועוד מסתכל עליי. לוקח הכול."
   },
   {
    "id": "ftrawl.sell_small",
-   "char": "tr_elkana",
+   "char": "tr_matanya",
    "text": "מעט, אבל טרי כמו הבוקר. קח, מגיע לך."
   }
  ]
