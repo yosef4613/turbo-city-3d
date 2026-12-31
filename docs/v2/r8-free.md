@@ -188,7 +188,9 @@ m29 שוחק שוב מההתחלה (השיחה של מרדכי) עד סוף הה
 - בספארי נחשון מפגר אחרי מי שנוסע מהר: מדבר על הגמלים כשכבר בשער האריות.
 
 ### בדיקות
-TESTS33
+על הבנייה הסופית (עם r8-rooms ‏80f7a086): smoke 25 · missions 146 · economy 53 · sea/boats 50 · sea/dive 19 · air 60 · save 57 · safari/play 29 · city/aquarium 9 · ui/screens 13 · ui/buy 32 · police/fair 29 · check_build.
+על בנייה קודמת: city/funpark 55 · city/north 21 · goals/camera 118 · ui/help 29.
+**נכשלת:** police/police, "בריחה מ-5 כוכבים" (29 מתוך 30, פעמיים). עברה על הבנייה שלפני מיזוג r8-fast ‏debd7d08, ולכן נמסרה ל-141.
 
 ## נשאר
 - הדרך חזרה ליעקב אחרי הספירה (כ-250 מ') נבדקה רק בבדיקה האוטומטית.
