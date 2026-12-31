@@ -13,7 +13,7 @@ import { drawBrand, hasPart, brandBitmap, drawBrandBitmap, FONT } from '../brand
 import { CARGO_AIRLINES } from './layout.js';
 import { isOurs, airLogoBox } from '../../../shared/turbo_air.js';
 import { createPatcher } from './tex_patch.js';
-import { setFast } from './logo_decode.js';
+import { setFast, setBusy, drivingFast } from './logo_decode.js';
 
 const HQ = {
   aurelia: () => import('../../../../quarry/brands/data/hq_aurelia.js'),
@@ -345,7 +345,7 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   mesh.castShadow = false; mesh.userData.tcShadowSet = true; // שלטים — בלי הטלת צל (סבב 4: קריאה במעבר הצל)
 
   // ---------- טעינת הלוגואים ----------
-  const born = performance.now(); let since = 0;
+  const born = performance.now(); let since = 0; if (ctx && ctx.api) setBusy(drivingFast(ctx));
   // 5 שנ׳ אחרי שהמשחק התחיל (לא אחרי הבנייה: במחשב חלש הן עוברות עוד במסך הטעינה)
   const playing = () => { const E = ctx && ctx.engine, t = performance.now(); if (!E || E.ready === undefined) return t - born > 5000; if (!E.ready) return false; if (!since) since = t; return t - since > 5000; };
   let loading = false, loaded = false, pending = false, lastTod = tod, airportLogo = false, fn = 0, loadP = null;

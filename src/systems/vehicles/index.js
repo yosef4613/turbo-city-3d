@@ -54,6 +54,10 @@ const _rc = new THREE.Color();
 const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
+// קצב נמוך (r8-bikes, אותו עיקרון כמו בנמל): רכב תנועה רגיל שמעל SLOW.R מ' מהשחקן, או מחוץ לתמונה ומעל SLOW.RB — מחושב 10 פעמים בשנייה
+// בפיזיקה הפשוטה. הצעד הגס (SLOW.N צעדים) מחושב מראש, ובצעדים הבאים הרכב זז בקו ישר מהמקום הקודם אל החדש, אז אין קפיצה. מי רגיל —
+// התנועה אומרת (api.easy, לשנייה וחצי). ניידות, רכבי משימה, גרר ומי שנפגע עכשיו — אף פעם לא
+const SLOW = { N: 6, R: 90, RB: 45, hyst: 8 };
 const LOD_FAR = 70;
 const DRAW_MAX = 900;
 // איכות נמוכה (סבב 3, מהירות שלב 2 — HD 620: החוט הראשי הוא הצוואר): פחות רכבים בפיזיקה המלאה, רכבים פשוטים
@@ -547,11 +551,11 @@ export default function create() {
       towing: null, towedBy: null, towK: 1, towZ0: 0, towX0: 0, towBack: 0, towRoll: 0, towRX: 0, towRZ: 0, towRH: 0, towFlip: false, towP0: null, towQ0: null, doors: null, damageMul: null, lastJump: null,
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
-      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
+      _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _fine: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
       hoist: 0, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
-    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.cap = 0;
+    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.easyT = -1; v._ux = 0; v._uz = 0; v.cap = 0;
     return v;
   }
 
@@ -674,6 +678,9 @@ export default function create() {
       }
       return best;
     },
+    /** רכב תנועה רגיל: מותר לחשב אותו בקצב נמוך כשהוא רחוק (SLOW). תקף לשנייה וחצי; on=false — מיד לא; 'simple' — רק פיזיקה פשוטה, בכל צעד (ניידת: צעד גס מכניס אותה לקירות בפנייה) */
+    easy(id, on = true) { const v = list.get(id); if (v) { v.easyT = on ? simT + 1.5 : -1; v._fine = on === 'simple'; } },
+    slowStats() { let n = 0, full = 0; for (const v of list.values()) { if (v._slow) n++; if (v.tier === 'full' && !v.sleep) full++; } return { slow: n, full }; },
     setControls(id, c) {
       const v = list.get(id);
       if (!v || !c) return;
@@ -1166,6 +1173,7 @@ export default function create() {
     }
     const cand = _cand;
     cand.length = 0;
+    let cx = 0, cz = 0, cl = 0; { const R = ctx.api('render'), c = R && R.camera ? R.camera() : null; if (c && c.matrixWorld) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; } } // המבט, במישור הרחוב
     for (let vi = 0; vi < VL.length; vi++) {
       const v = VL[vi];
       if (!v) continue;
@@ -1192,8 +1200,16 @@ export default function create() {
     for (let i = 0; i < cand.length; i++) {
       const v = cand[i];
       // r4: רכב שנפגע עכשיו (knockT) נשאר בפיזיקה מלאה עד שנרגע — בפשוטה (קינמטית) הדחיפה הצידה נמחקת, והרכב החונה כמעט לא זז
-      const full = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR));
-      if (full) n++;
+      // קצב נמוך? מחוץ לתמונה — יותר מ-~70 מעלות מכיוון המבט
+      let slow = v.easyT > simT && v.driver === 'ai' && !(v.knockT > simT) && !v.towing && !v.rig && !v.siren && !v.ph.boat && v.info.kind !== 'air';
+      if (slow) {
+        const h = v._slow ? SLOW.hyst : 0, dx = v.p.x - fx0, dz = v.p.z - fz0, out = cl > 0 && dx * cx + dz * cz < 0.34 * Math.sqrt(v._d2), r = (out ? SLOW.RB : SLOW.R) - h;
+        slow = v._d2 > r * r;
+      }
+      v._slow = slow;
+      // רכב בקצב נמוך עדיין תופס את המקום שלו במכסה: אחרת ניידת במרדף רחוק הייתה עוברת לפיזיקה מלאה במקומו, ונוסעת אחרת
+      const slot = !v.sleep && (v.knockT > simT || (n < fullN && v._d2 < fullR * fullR)), full = slot && !slow;
+      if (slot) n++;
       setTier(v, full || v.sleep ? 'full' : 'simple');
     }
   }
@@ -1354,6 +1370,17 @@ export default function create() {
   // גל־העל של הסערה לסירות: מה ש-render מצייר (waveAt לפי clock.t), ועוד גל של משימה (setWave — "גל ענק" של m23)
   let waveR = null, waveT = 0, waveX = null;
   const swellFn = (x, z) => (waveR ? Number(waveR.waveAt(x, z, waveT)) || 0 : 0) + (waveX ? Number(waveX(x, z, waveT)) || 0 : 0);
+  const readSlow = (v, b) => { b[0] = v.p.x; b[1] = v.p.y; b[2] = v.p.z; b[3] = v.q._x; b[4] = v.q._y; b[5] = v.q._z; b[6] = v.q._w; b[7] = v.heading; };
+  function showSlow(v, n) { // n מתוך SLOW.N: בין המקום הקודם לחדש. באחרון — בדיוק המחושב
+    const a = v._s0, b = v._s1, k = n / SLOW.N;
+    if (n >= SLOW.N) { v.p.set(b[0], b[1], b[2]); v.q.set(b[3], b[4], b[5], b[6]); v.heading = b[7]; } else {
+      v.p.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+      const s = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -k : k, x = a[3] * (1 - k) + b[3] * s, y = a[4] * (1 - k) + b[4] * s, z = a[5] * (1 - k) + b[5] * s, w = a[6] * (1 - k) + b[6] * s, l = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+      v.q.set(x * l, y * l, z * l, w * l);
+      let d = b[7] - a[7]; if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; v.heading = a[7] + d * k;
+    }
+    v._ux = v.p.x; v._uz = v.p.z;
+  }
   let lowQ = false, stepNo = 0, testMode = false, frameNo = 0;
   // קצה העולם (r8-north, shared/world_edge.js): לפני חגורת היער מאטים את מה שנוסע החוצה, ומסובבים את הרכב בעדינות חזרה. בלי הקצאות
   const _edge = { d: 0, nx: 0, nz: 0 }, _eq = new THREE.Quaternion(), _eu = new THREE.Vector3(0, 1, 0), _ef = new THREE.Vector3(); let edgeT = -99;
@@ -1391,13 +1418,18 @@ export default function create() {
       if (v.towRoll > 0 && v.towing) { v.sleep = false; rollTow(v, dt); }
       if (v.sleep || v.kin || v.tier === 'towed') continue;
       if (v.info.kind === 'air') { air.stepOne(v, dt); if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.p.z - v.p.z === 0)) { v.p.copy(v.prevP); v.vel.set(0, 0, 0); } continue; }
-      if (catchUp && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
+      if (v._sk > 0) { // באמצע צעד גס: ממשיכים אל המקום שחושב. הוזז מבחוץ, נפגע או הוחלף נהג — ממשיכים מהמקום שבו הוא נראה
+        if (v.p.x === v._ux && v.p.z === v._uz && v.tier === 'simple' && v.driver === 'ai') { showSlow(v, ++v._sk); if (v._sk >= SLOW.N) v._sk = 0; v._coast = true; continue; }
+        v._sk = 0;
+      }
+      if (catchUp && v.tier === 'simple' && !v._slow && v._d2 > halfR2 && !v.towing && v._skipDt < 0.2) {
         v._skipDt += dt;
         v._coast = true;
         continue;
       }
-      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות
-      if (lowQ && v.tier === 'simple' && v._d2 > halfR2 && !v.towing && ((stepNo + numOf(v)) & 1)) {
+      // איכות נמוכה: רכב פשוט רחוק — כל צעד שני (לפי הזוגיות של המספר שלו) רק ממשיך לפי המהירות. לא ניידת: בצעד המדולג אין בלימה
+      // ואין היגוי, כלומר חצי מהכוח של שניהם — ניידת במרדף נכנסה בכל פנייה חדה לפינת הבניין, ולא הגיעה אף פעם
+      if (lowQ && v.tier === 'simple' && !v._slow && v._d2 > halfR2 && !v.towing && !v.info.siren && ((stepNo + numOf(v)) & 1)) {
         v.p.x += v.vel.x * dt; v.p.z += v.vel.z * dt;
         v._coast = true;
         continue;
@@ -1405,12 +1437,14 @@ export default function create() {
       ground.setCurrent(null);
       if (v.rig) v.rig.step(v, dt, E); // r5-careers: רכב עם נהיגה משלו (setRig)
       else if (v.tier === 'full') stepFull(v, dt, E);
-      else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
+      else if (v._slow && !v._fine && (stepNo + numOf(v)) % SLOW.N === 0) { // הצעדים מפוזרים: כל רכב בתורו
+        readSlow(v, v._s0 || (v._s0 = new Float64Array(8))); stepSimple(v, dt * SLOW.N + v._skipDt, E); v._sk = v._rest ? 0 : 1;
+      } else { const sdt = dt + v._skipDt; stepSimple(v, sdt, E); }
       v._skipDt = 0;
       if (v.driver === 'player' && !v.ph.boat && edgeAt(v.p.x, v.p.z, _edge) && _edge.d < EDGE.soft) holdEdge(v, dt); // קצה העולם (r8-north)
       if (!(v.p.x - v.p.x === 0 && v.p.y - v.p.y === 0 && v.q._w - v.q._w === 0)) { // לא סופי (Number.isFinite מקצה)
         // הגנה: מצב לא תקין → חוזרים לנקודה האחרונה
-        v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0);
+        v.p.copy(v.prevP); v.q.copy(v.prevQ); v.vel.set(0, 0, 0); v.w.set(0, 0, 0); v._sk = 0;
       }
     }
     for (let vi = 0; vi < VL.length; vi++) { const v = VL[vi]; if (!v || !v.towing) continue; const c = list.get(v.towing); if (c) stepTow(v, c); }
@@ -1422,6 +1456,7 @@ export default function create() {
       collideStatic(v, statics, E, staticExtra(v));
       if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else hitTrains(v); }
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
+      else if (v._sk === 1) { readSlow(v, v._s1 || (v._s1 = new Float64Array(8))); showSlow(v, 1); }
     }
     // 3) רכב מול רכב (רשת מרחבית, תאים של 14 מ')
     // r6-cpu: רשת שטוחה במערכים קבועים (ראש/זנב/stamp לכל תא, "הבא" לכל רכב) — במקום Map של רשימות (9 חיפושים במפה
@@ -1448,6 +1483,7 @@ export default function create() {
       const v = VL[vi];
       if (!v) continue;
       if (v.sleep || v.kin || v.tier === 'towed' || v.info.kind === 'air') continue;
+      if (v._sk > 1) continue; // באמצע צעד גס: בודק בצעד המחושב שלו (מי שקרוב ומחושב בכל צעד — בודק מולו בכל צעד)
       const ci = gI(v.p.x), cj = gI(v.p.z);
       const seen = v._seen;
       const i0 = ci > 0 ? ci - 1 : 0, i1 = ci < G_N - 1 ? ci + 1 : G_N - 1, j0 = cj > 0 ? cj - 1 : 0, j1 = cj < G_N - 1 ? cj + 1 : G_N - 1;

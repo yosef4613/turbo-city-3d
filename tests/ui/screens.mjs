@@ -17,7 +17,7 @@ try {
     const pump = () => G.ev(() => { const T = window.__TC3D; T.stepOnly(1); for (let i = 0; i < 3; i++) T.render(); return T.state().ui.shop; });
     for (let i = 0; i < 40 && !(s = await pump()); i++) await G.wait(30); if (!s) { ok(w, false, 'לא נפתח מסך'); continue; }
     for (let i = 0; i < 160; i++) { s = await pump(); if (!s) break; const vis = await G.ev(() => [...document.querySelectorAll('.sh-card canvas.pic')].filter((c) => c.dataset.seen === '1' && !c.classList.contains('ready')).length); if (!vis && s.hero && s.hero.on && i > 6) break; await G.wait(40); }
-    await G.wait(400); for (let i = 0; i < 4; i++) await pump(); await G.wait(250); const m = await G.scan('.tcui .choice.on'), shot = s.items.filter((q) => q.shot).length, flat = s.items.filter((q) => q.flat).map((q) => q.name);
+    await G.wait(400); for (let i = 0; i < 4; i++) await pump(); await G.wait(250); const m = await G.scan('.tcui .choice.on'), shot = s.items.filter((q) => q.shot).length, flat = s.items.filter((q) => q.flat && q.shot !== 'flat' /* סניף, רשת ומקום במפה: ציור בכוונה */).map((q) => q.name);
     if (SHOTS) await G.page.screenshot({ path: `${SHOTS}/${k}_${id || ''}_${a.id}.jpg`, type: 'jpeg', quality: 80 });
     ok(`${w} · ${s.layout} · ${s.items.length} אפשרויות, ${shot} צילומים`, !flat.length && !m.cut.length && !m.small.length && s.hero.on, [flat.length && 'ציור שטוח: ' + flat.join(', '), !s.hero.on && 'אין תמונה גדולה', m.cut.length && 'חתוך: ' + m.cut.slice(0, 4).join(' ; '), m.small.length && 'קטן: ' + m.small.slice(0, 3).join(' ; ')].filter(Boolean).join(' | '));
     await G.key('KeyE', 4); if (await G.choice()) { ok(w + ': E יוצא', false); await G.ev(() => window.__TC3D.api('ui').closeChoice()); } await G.step(10);

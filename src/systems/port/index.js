@@ -3,7 +3,7 @@
 // רחוק מהשחקן — חישוב בלבד, בצעדים של 4, בלי ציור. המסמך: docs/v2/r5-port.md
 import { PORT } from '../../shared/portstate.js';
 import { heightAt } from '../../shared/terrain.js';
-import { createPortSim } from './sim.js';
+import { createPortSim, TRAILER_MID, TRAILER_Y } from './sim.js';
 import { createRoad } from './road.js';
 import { createView } from './view.js';
 import { createShift } from './shift.js';
@@ -87,6 +87,40 @@ export function createPort(E, group, freight) {
     while (stsN < P.length && P[stsN]) { P[stsN].st = sim.addSts({ k: stsN, z: P[stsN].z, y0: P[stsN].y0 }); stsN++; }
   }
   let acc = 0, near = true, skip = 0, ferT = 0, ferN = 0;
+
+  // ---------- צעד גס עם החלקה (r8-light) ----------
+  // כשאף גורר ומנוף לא עד SMOOTH_R מ' מהשחקן: צעד אחד של 6 צעדים (10 בשנייה) מחושב מראש, ובצעדים שאחריו כל מה שזז מוזז בקו ישר מהמקום
+  // הקודם אל החדש. בסוף כל 6 המקום המוצג הוא בדיוק המחושב, ורק שם עוברים בין שני הקצבים — לכן אין קפיצה. אותה עבודה באותו זמן.
+  const SMOOTH_R = 60, SMOOTH_N = 6, MOVE = [], FIELDS = 5; // MOVE: { o, p0, p1 } לכל גורר ומנוף
+  let sub = 0, subN = 0; // sub — כמה צעדים עברו מתוך subN; 0 — מחשבים עכשיו
+  const isTr = (o) => o.R !== undefined && o.th !== undefined;
+  const read = (o, b) => { b[0] = o.x; b[1] = o.z; if (isTr(o)) { b[2] = o.h; b[3] = o.th; b[4] = o.gy; } else { b[2] = o.y; b[3] = o.a === undefined ? 0 : o.a; b[4] = o.b === undefined ? 0 : o.b; } };
+  const _w = new Float64Array(FIELDS);
+  function write(o, b) {
+    o.x = b[0]; o.z = b[1]; const u = o.cargo;
+    if (isTr(o)) {
+      o.h = b[2]; o.th = b[3]; o.gy = b[4];
+      if (u) { const s = Math.sin(o.th), c = Math.cos(o.th); u.x = o.x - s * TRAILER_MID; u.z = o.z + c * TRAILER_MID; u.y = o.gy + TRAILER_Y; u.h = o.th; }
+    } else {
+      o.y = b[2]; if (o.a !== undefined) { o.a = b[3]; o.b = b[4]; }
+      if (u) { u.x = o.x; u.z = o.z; u.y = o.y - BOX_H; }
+    }
+  }
+  function collect() { MOVE.length = 0; for (const t of sim.S.tractors) MOVE.push(t); for (const c of sim.S.cranes) MOVE.push(c); if (air) MOVE.push(air); for (let i = 0; i < MOVE.length; i++) { const o = MOVE[i], q = o.sm || (o.sm = { p0: new Float64Array(FIELDS), p1: new Float64Array(FIELDS) }); read(o, q.p0); } }
+  function show(k) { // k — 0..1 בין המקום הקודם לחדש
+    for (let i = 0; i < MOVE.length; i++) {
+      const o = MOVE[i], a = o.sm.p0, b = o.sm.p1;
+      for (let j = 0; j < FIELDS; j++) { let d = b[j] - a[j]; if (j > 1 && j < 4 && isTr(o)) d = Math.atan2(Math.sin(d), Math.cos(d)); _w[j] = k === 1 ? b[j] : a[j] + d * k; }
+      write(o, _w);
+    }
+  }
+  function calm() {
+    if (shift.drawing() || PORT.ferry) return false;
+    const R = SMOOTH_R + 14, near2 = (o) => (o.x - focus.x) ** 2 + (o.z - focus.z) ** 2 < R * R; // 14 — הנגרר, ומה שנוסע בעשירית שנייה
+    for (const t of sim.S.tractors) if (near2(t)) return false;
+    for (const c of sim.S.cranes) if (c.manual || near2(c)) return false;
+    return true;
+  }
   const pp = {};
   function update(dt, f) {
     focus = f;
@@ -106,7 +140,13 @@ export function createPort(E, group, freight) {
     if (!near) { if (++skip < 32) return; skip = 0; acc = dt * 8; }
     // 700–850 מ': אותו קצב עבודה, אבל צעד אחד מכל ארבעה. מרחוק לא רואים, וזה חוסך זמן וזבל זיכרון
     else if (d > 700 && !shift.drawing() && ++skip % 4) return;
-    const h = acc; acc = 0;
+    if (sub) { // בין שני צעדים גסים: רק החלקה
+      acc = 0; show(++sub >= subN ? 1 : sub / subN); if (sub >= subN) sub = 0;
+      return;
+    }
+    let h = acc; acc = 0;
+    const coarse = near && d <= 700 && calm();
+    if (coarse) { h = dt * SMOOTH_N; collect(); }
     if (PORT.fleet) sim.shipLoads(PORT.fleet);
     sim.setShip(PORT.ship || null);
     sim.step(h);
@@ -115,6 +155,7 @@ export function createPort(E, group, freight) {
     let mv = 0; for (const c of sim.sts) mv += c.job ? 1 : 0;
     PORT.craneMoves += mv;
     PORT.picked = sim.S.stats.sts;
+    if (coarse) { for (let i = 0; i < MOVE.length; i++) read(MOVE[i], MOVE[i].sm.p1); sub = 1; subN = SMOOTH_N; show(1 / SMOOTH_N); }
   }
   const CAM = { t: 0 };
   function frame(cam, alpha, real, night) { CAM.t += 1; life.frame(cam, real || 1 / 60, night); view.frame(cam, alpha, real || 1 / 60); if (CAM.t % 30 === 1) view.night(night); }
