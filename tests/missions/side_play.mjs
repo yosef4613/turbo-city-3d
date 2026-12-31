@@ -62,12 +62,13 @@ try {
     ok(T('הסיפור פתוח'), st0.open.includes(id), JSON.stringify(st0.open));
     const hook = await page.evaluate(async (id) => {
       const G = window.__TC3D, M = G.api('missions'), P = G.api('player');
-      const o = M.available().find((x) => x.id === id) || null, q = M._sideSpot(id);
-      if (!q) return { o };
+      // במפה מסומנים שני הסיפורים הקרובים לשחקן (sidestories/index.js · OPEN_MAX), אז שואלים אחרי שמתקרבים ולא מהבית
+      const find = () => M.available().find((x) => x.id === id) || null, far = !!find(), q = M._sideSpot(id);
+      if (!q) return { o: find() };
       P.teleport(q.x + Math.sin(q.h) * 11, q.z - Math.cos(q.h) * 11, q.h + Math.PI);
       const R = G.api('city').rooms && G.api('city').rooms();
       for (let i = 0; i < 40; i++) { G.step(6); await new Promise((r) => setTimeout(r, 15)); }
-      return { o, q, st: M._sides().hook };
+      return { o: find(), far, q, st: M._sides().hook };
     }, id);
     ok(T('מסומן במפה, ומישהו מחכה שם'), !!hook.o && (!s.start.hook || (hook.st && hook.st.id === id)), JSON.stringify(hook));
     if (s.start.hook && s.start.hook.shout) ok(T('קורא ליוסף'), hook.st && hook.st.shouted);
