@@ -42,7 +42,7 @@ for (const t of arg('m', '').split(',')) {
       if (az === 'drive') { // נוסע באמת: 10 מ' מהמצלמה עד הפגוש האחורי, בגובה מצלמת הרדיפה
         const id = V.spawn(t, { x: S.x - f[0] * 22, z: S.z - f[1] * 22, heading: S.h }, { driver: 'ai', color: c }); await put(id);
         let v = null;
-        const aim = () => { v = V.get ? V.get(id) : V.list().find((q) => q.id === id); const q = v.pos || v, b = g.len / 2 + 10; const cx = q.x - f[0] * b - r[0] * 3.2, cz = q.z - f[1] * b - r[1] * 3.2;
+        const aim = () => { v = V.get ? V.get(id) : V.list().find((q) => q.id === id); const q = v.pos || v, b = g.len / 2 + (g.len < 3 ? 5.5 : 10) /* דו־גלגלי: קרוב יותר */; const cx = q.x - f[0] * b - r[0] * 3.2, cz = q.z - f[1] * b - r[1] * 3.2;
           R.setCameraOverride({ x: cx, y: y(cx, cz) + 2.3 + g.h * 0.25, z: cz, lx: q.x, ly: y(q.x, q.z) + g.h * 0.45, lz: q.z, fov: 36 }); };
         for (let k = 0; k < 26; k++) { V.setControls(id, { throttle: 0.55, brake: 0, steer: 0, handbrake: 0 }); T.step(4); aim(); if (k % 3 === 0) await wait(); }
         aim(); T.render(); return;

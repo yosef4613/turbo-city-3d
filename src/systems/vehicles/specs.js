@@ -427,7 +427,7 @@ const W2 = {
   policebike: {
     q: 'W17-PM', name: 'אופנוע משטרה', cat: 'moto', kind: 'car', form: 'bike', seats: 1, mass: 260, power: 70, vmax: 50, drive: 'rwd', mu: 1.15, gears: 6, colors: [P.pearl], livery: 'police', siren: true,
     d: { L: 2.3, W: 0.95, H: 1.62, wb: 1.5, of: 0.36, wd: 0.64, gc: 0.15, nose: 1.1, belt: 0.85, tail: 0.9, hood: 0.55, ws: 0.25, roof: 0.9, rw: 0, trunk: 0.35 }, tyre: 0.17, pTrack: 1.15,
-    ds: { rim: 'sport', bk: 'tourer', feat: ['beacon'] },
+    ds: { rim: 'sport', bk: 'tourer', fair: 'keel', feat: ['beacon'] },
   },
   // אופניים (W17-BK, 600 ₪ בישן, בלי רישיון; מהירות מרבית לשחקן 22 קמ"ש — capKmh; צבע ‎#1f9aa6)
   bicycle: {
