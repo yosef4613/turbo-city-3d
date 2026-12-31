@@ -122,8 +122,9 @@ export function collect(U) {
   }
 
   // נכסים שלך שנכנסים אליהם דרך מבנה (walkin ב-economy/assets.js): המבנה מסומן במפה
-  const own = (A('economy', 'businesses') || []).filter((b) => b.owned && b.walkin);
+  const biz = (A('economy', 'businesses') || []).filter((b) => b.owned), own = biz.filter((b) => b.walkin);
   for (const [id, w] of [['terminal', 'terminal'], ['farm', 'farm']]) { const m = out.find((q) => q.id === id), b = own.find((q) => q.walkin === w); if (m && b) m.sign = b.name + ' — שלך'; }
+  { const m = out.find((q) => q.id === 'safari'); if (m && biz.some((b) => b.id === 'safari')) m.sign = 'שלך'; } // מקום פתוח, בלי מבנה
 
   const rooms = A('city', 'rooms');
   if (rooms) {
