@@ -123,6 +123,8 @@ function car(b, type, near, wheels = false) {
 // הגרסה הקרובה: הרשתות של הדגם האמיתי, מועתקות לרשת התפאורה (צבע הגוף — מהמופע; פסי הצבע של צי טורבו — כאן, כי אצל vehicles
 // הם בשיידר; הכיתובים והלוגו מגיעים מהאטלס שלהם ולכן מוחלפים בלוח כהה / צהוב)
 // (r6-luxury) רכבי היוקרה והספורט — מרמת הביניים (גריל, להב, כנף, תריסי מנוע, חישוקים מלאים): מסתכלים עליהם מקרוב, והם הופכים לרכב אמיתי
+// (r9-depots) הכבדים שבחניונים: בלי רמה 'hi' (הרבה קודקודים, ומ-5.5 מ' הם ממילא רכב אמיתי)
+export const HEAVY = new Set(['semi', 'tanker', 'truck', 'conttruck', 'lighttruck', 'carrier', 'tow', 'bus', 'turbo_citybus', 'longvan']); // בלי משאית ואוטובוס טורבו: בחצרות המוסך (yard_cars.js) רואים אותם מקרוב
 export const HI = new Set(Object.keys(CAR_SIZE).filter((t) => t !== 'ev'));
 // פס האורות שעל הגג (ניידת, אמבולנס, גרר, כבאית): בדגם הנוסע הוא רק ברמה הקרובה ביותר (vehicles/trim.js, beacon) — אותו מקום ואותן מידות
 export function beacon(b, info, S) {
