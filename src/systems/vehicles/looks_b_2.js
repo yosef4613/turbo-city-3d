@@ -31,7 +31,8 @@ const g3m = (c, m = 0, r = 0.5) => ({ c: lin(c), mr: [m, r] }), g3f = (c) => ({ 
 const G3P = { c: [1, 1, 1], m: 1 }, G3D = { c: [1, 1, 1], m: 1, ao: 0.55 }, g3FW = [0, 0, -1], g3UP = [0, 1, 0];
 const G3M = {
   gloss: g3m('#0b0c0e', 0.05, 0.12), satin: g3m('#17191c', 0.1, 0.36), plast: g3m('#1d1f22', 0, 0.7), void: g3m('#050607', 0, 0.85), chrome: g3m('#dfe4e8', 1, 0.1), mirror: g3m('#a9b8c4', 0.55, 0.06),
-  step: g3m('#8d9499', 0.75, 0.42), steel: g3m('#8b9298', 0.75, 0.42), steelD: g3m('#50565c', 0.65, 0.5), hydro: g3m('#d5dade', 0.95, 0.16), navy: g3m('#24303d', 0.2, 0.5), mesh: g3m('#3a3f45', 0.6, 0.45),
+  step: g3m('#8d9499', 0.75, 0.42), steel: g3m('#8b9298', 0.75, 0.42), steelD: g3m('#50565c', 0.65, 0.5), hydro: g3m('#d5dade', 0.95, 0.16), navy: g3m('#24303d', 0.2, 0.5), mesh: g3m('#3a3f45', 0.6, 0.45), deck: g3m('#7f868c', 0.35, 0.66), deckL: g3m('#a9afb5', 0.35, 0.62), deckD: g3m('#5b6167', 0.35, 0.68), // רצפות: מתכת עמומה, בלי בוהק בשמש
+ 
 };
 const G3L = {
   drl: { c: [1, 1, 1], mr: [0, 0.3], g: LG.head }, head: { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, tail: { c: lin('#b3141c'), mr: [0.02, 0.26], g: LG.tail }, rev: { c: lin('#ecebea'), mr: [0.2, 0.15], g: LG.rev },
@@ -42,7 +43,12 @@ const g3ind = (sx) => ({ c: lin('#e08a1a'), mr: [0.1, 0.2], g: sx < 0 ? LG.indL 
 const g3F = (h) => h.fr || (h.fr = edgeOf(h.sf.F, -h.S.L / 2));
 const g3q = (h, B, sx, c, off, a, nu = 4, nv = 1, uv = null) => patch(B, (u, v) => g3F(h)(sx * g3l(g3l(c[0][0], c[1][0], u), g3l(c[2][0], c[3][0], u), v), g3l(g3l(c[0][1], c[1][1], u), g3l(c[2][1], c[3][1], u), v)), nu, nv, off, a, g3FW, uv);
 // פס על כל רוחב החזית, עוטף את הפינות
-const g3band = (h, y0, y1, xk, off, a, nu = 16) => patch(h.level ? h.B.shell : h.B.detail, (u, v) => g3F(h)((u - 0.5) * 2 * h.W * xk, g3l(y0, y1, v)), h.level ? 4 / h.level : nu, h.level ? 1 : 2, h.level ? 0.007 : off, a, g3FW);
+const g3band = (h, y0, y1, xk, off, a, nu = 16) => patch(h.level ? h.B.shell : h.B.detail, (u, v) => g3F(h)((u - 0.5) * 2 * h.W * xk, g3l(y0, y1, v)), h.level ? 4 / h.level : nu, h.level ? 1 : 2, h.level ? 0.012 : off, a, g3FW);
+// מרחוק הפח גס: הפס הכהה בתחתית הפגוש הוא מעטפת משלו, מעט לפני הפח
+function g3lip(h, y0, y1, c) {
+  const w = h.W / 2, P = [[-1.004, 0.3], [-0.9, 0.08], [-0.7, -0.02], [0.7, -0.02], [0.9, 0.08], [1.004, 0.3]].map(([x, d]) => [x * w, h.z(d)]);
+  for (let i = 0; i < 5; i++) { const [a, za] = P[i], [b, zb] = P[i + 1]; h.B.shell.quad([b, y0, zb], [a, y0, za], [a, y1, za], [b, y1, zb], g3f(c)); }
+}
 // מראות של משאית: זרועות, ראש מלבני, זכוכית, ומראה רחבת זווית מתחתיו. נעות עם הדלת
 function g3mirror(h, o) {
   const { S, B, sf, level, dm, z } = h, D = B.detail, d = S.k0 + 0.13, y0 = dm.belt + (o.y || 0.12), mh = o.h || 0.36, mw = o.w || 0.19, w2 = o.low || 0;
@@ -132,8 +138,8 @@ function g3deck(h, o) {
   truckChassis(p, info, B, { guards: false, tanks: o.tanks });
   P.cbox(0, fy - 0.015, zc, W * 0.99, 0.15, len, 0.03, o.beam, { bot: o.beam === G3P ? G3D : o.beam });
   D.box(0, fy + 0.065, zc, W * 0.92, 0.012, len - 0.06, o.deck);
-  if (o.planks) for (let k = 0; k < 13; k++) { const x = (k / 12 - 0.5) * W * 0.85; g3flat(D, x - 0.055, x + 0.055, za + 0.05, zb - 0.05, fy + 0.077, k % 2 ? TK.slatD : TK.slat); } // אלומיניום לאורך
-  else for (let k = 0, n = Math.floor((len - 0.3) / o.pitch); k <= n; k++) { const zz = za + 0.15 + k * o.pitch; g3flat(D, -W * 0.44, W * 0.44, zz - 0.03, zz + 0.03, fy + 0.077, o.strip || G3M.steelD); }
+  if (o.planks) for (let k = 0; k < 13; k++) { const x = (k / 12 - 0.5) * W * 0.85; g3flat(D, x - 0.055, x + 0.055, za + 0.05, zb - 0.05, fy + 0.077, k % 2 ? G3M.deckD : G3M.deckL); } // אלומיניום לאורך
+  else for (let k = 0, n = Math.floor((len - 0.3) / o.pitch); k <= n; k++) { const zz = za + 0.15 + k * o.pitch; g3flat(D, -W * 0.44, W * 0.44, zz - 0.03, zz + 0.03, fy + 0.077, o.strip || G3M.deckD); }
   for (const sx of SIDES) {
     const x = sx * W * 0.478;
     if (o.rail === 'tube') { g3tube(D, [[x, fy + 0.14, za + 0.05], [x, fy + 0.14, zb - 0.05]], 0.026, o.railA, 6); for (let k = 0; k <= 6; k++) D.box(x, fy + 0.095, g3l(za + 0.08, zb - 0.08, k / 6), 0.035, 0.07, 0.05, G3M.steelD); }
@@ -158,8 +164,8 @@ function g3grid(D, W, y0, y1, zz, nx, ny, a) {
 // הקבינה החשמלית: פס שחור לכל הרוחב ובתוכו פנס דק, ופסי אור יום בצורת סוגריים
 function g3elecCab(h) {
   const { B, W, level, info } = h, LP = info.ds.lamp, yb = LP.ht - LP.hh, t = 0.022, L = B.lights, o = level ? 0.03 : 0.012, x1 = W * 0.466, x0 = LP.hx0 - 0.02;
-  g3band(h, yb - 0.075, LP.ht + 0.065, 0.474, 0.0035, level ? g3f('#0b0c0e') : G3M.gloss);
-  if (level < 2) g3band(h, h.S.gc + 0.075, info.ds.bands[0][1], 0.474, 0.003, level ? g3f('#1a1c1f') : G3M.plast, 14); // תחתית הפגוש כהה, המשך של הצד
+  if (level < 2) g3band(h, yb - 0.075, LP.ht + 0.065, 0.474, 0.0035, level ? g3f('#0b0c0e') : G3M.gloss);
+  if (level) g3lip(h, h.S.gc + 0.05, info.ds.bands[0][1], '#1a1c1f'); else g3band(h, h.S.gc + 0.075, info.ds.bands[0][1], 0.474, 0.003, G3M.plast, 14); // תחתית הפגוש כהה, המשך של הצד
   for (const sx of SIDES) {
     g3q(h, L, sx, [[x0, LP.ht + 0.022], [x1, LP.ht + 0.022], [x0, LP.ht + 0.022 + t], [x1, LP.ht + 0.022 + t]], o, G3L.drl, level ? 1 : 4);
     if (level < 2) g3q(h, L, sx, [[x0 + 0.2, yb - 0.05], [x1, yb - 0.05], [x0 + 0.2, yb - 0.05 + t], [x1, yb - 0.05 + t]], o, G3L.drl, level ? 1 : 4);
@@ -168,7 +174,7 @@ function g3elecCab(h) {
 // חזית "חיוך": שתי קומות של פסי אור אלכסוניים, ופתחי אוויר זקופים בפינות
 function g3smile(h, one = 0) { // one — הגרסה הפשוטה: פגוש שחור ומסכה שטוחה
   const { B, W, level, info, S } = h, LP = info.ds.lamp, yt = LP.ht, yb = yt - LP.hh, x0 = LP.hx0, x1 = W * 0.465, L = B.lights, o = level ? 0.03 : 0.0125, t = 0.022;
-  if (one && level < 2) g3band(h, S.gc + 0.075, yb - 0.075, 0.474, 0.003, level ? g3f('#1b1d20') : G3M.plast, 14);
+  if (one) { if (level) g3lip(h, S.gc + 0.05, S.gc + 0.32, '#1b1d20'); else g3band(h, S.gc + 0.075, yb - 0.075, 0.474, 0.003, G3M.plast, 14); }
   for (const sx of SIDES) {
     if (!one) g3q(h, L, sx, [[x0 - 0.02, yt - 0.1], [x1, yt + 0.045], [x0 - 0.02, yt - 0.1 + t], [x1, yt + 0.045 + t]], o, G3L.drl, level ? 1 : 5);
     if (one && !level) { const p = g3F(h)(sx * W * 0.37, S.gc + 0.2); L.cyl(p[0], p[1], p[2] - 0.02, 0.05, 0.05, 0.02, 'z', G3L.head, 12); B.detail.cyl(p[0], p[1], p[2] - 0.012, 0.066, 0.066, 0.02, 'z', G3M.gloss, 12); }
@@ -196,7 +202,7 @@ const X3 = {
       const ba = z0 + 0.2, bb = p.zr - p.r - 0.3; g3guard(h, p, ba, bb, G3M.satin);
       for (const sx of SIDES) for (const y of [0.24, 0.42]) D.cbox(sx * (W / 2 - 0.03), dm.gc + y, (ba + bb) / 2, 0.028, 0.08, bb - ba + 0.1, 0.01, TK.alu);
       D.cbox(0, fy - 0.07, zm, W * 0.99, 0.13, len, 0.02, TK.aluD, { bot: TK.frame });
-      for (let k = 0; k < 9; k++) D.box(((k + 0.5) / 9 - 0.5) * W * 0.95, fy, zm, (W * 0.95) / 9 - 0.012, 0.026, len - 0.08, k % 2 ? TK.slat : TK.deck);
+      for (let k = 0; k < 9; k++) D.box(((k + 0.5) / 9 - 0.5) * W * 0.95, fy, zm, (W * 0.95) / 9 - 0.012, 0.026, len - 0.08, k % 2 ? G3M.deckL : G3M.deck);
       for (const sx of SIDES) { // כל דופן — שני לוחות נפתחים, עם צירים למטה וסגרים למעלה
         const x = sx * (W / 2 - 0.012), mid = zm;
         for (const [a, b] of [[z0 + 0.07, mid - 0.045], [mid + 0.045, z1 - 0.07]]) {
@@ -270,10 +276,10 @@ const X3 = {
     cab(h) {
       const { S, B, W, z, level } = h; g3smile(h); g3mirror(h, { h: 0.36, w: 0.2, arm: 0.17, y: 0.04, low: 0.17 }); g3sill(h, { lip: 0.06 });
       g3beam(h, S.H + 0.075, z(0.95), W * 0.78, { h: 0.1, d: 0.26, n: 8 }); if (!level) for (const sx of SIDES) B.detail.box(sx * W * 0.3, S.H + 0.015, z(0.95), 0.06, 0.07, 0.12, G3M.satin);
-      g3door(h, h.dm.sign || [0.9, 1.04, 0.86]);
+      g3door(h, [0.88, 1.03, 0.82]);
     },
     back(h) {
-      g3deck(h, { beam: g3f('#1b1e22'), deck: TK.deck, deckC: '#9aa1a7', planks: true, rail: 'flat', railA: TK.alu, marks: 9, tanks: false, winch: TK.redR });
+      g3deck(h, { beam: g3f('#1b1e22'), deck: G3M.deck, deckC: '#9aa1a7', planks: true, rail: 'flat', railA: TK.alu, marks: 9, tanks: false, winch: TK.redR });
       const { B, W, level, p, fy, zh, za, zb, dm } = h, D = B.detail, P = B.shell, { z0, z1, zr, r } = p;
       for (const sx of SIDES) sideQuad(P, sx * (level ? W / 2 + 0.01 : W * 0.495 + 0.0035), za + 0.05, zb - 0.05, fy + 0.012, fy + 0.05, G3P); // פס צהוב לאורך המשטח
       if (level) { P.box(0, fy + 0.33, zh, W * 0.94, 0.5, 0.07, G3P); if (level === 1) { P.box(0, fy + 0.9, zh, W * 0.94, 0.07, 0.07, g3f('#15171a')); for (const sx of SIDES) P.box(sx * W * 0.44, fy + 0.7, zh, 0.07, 0.4, 0.07, g3f('#15171a')); } } else {
@@ -307,12 +313,12 @@ const X3 = {
         const y = S.gc + 0.18, zf = z(0) - 0.045;
         D.cbox(0, y, zf + 0.125, W + 0.014, 0.33, 0.25, 0.05, G3M.plast); D.box(0, y + 0.02, zf - 0.002, W * 0.44, 0.1, 0.012, G3M.void);
         for (const sx of SIDES) { D.cyl(sx * W * 0.35, y, zf - 0.006, 0.062, 0.062, 0.03, 'z', G3M.chrome, 12); L.cyl(sx * W * 0.35, y, zf - 0.02, 0.05, 0.05, 0.02, 'z', G3L.head, 12); }
-      } else g3band(h, S.gc + 0.07, S.gc + 0.33, 0.47, 0, g3f('#1d1f22'));
+      } else B.shell.box(0, S.gc + 0.18, z(0) + 0.08, W + 0.02, 0.33, 0.25, g3f('#1d1f22'));
       g3mirror(h, { h: 0.38, w: 0.18, arm: 0.2, y: 0.06, low: 0.15, chrome: true }); g3sill(h, { a: 0.27, lip: 0.04 });
       g3beam(h, S.H + 0.13, z(0.72), W * 0.82, { h: 0.075, d: 0.16, dome: true, n: 4 }); if (!level) for (const sx of SIDES) D.box(sx * W * 0.32, S.H + 0.05, z(0.72), 0.05, 0.13, 0.08, G3M.satin);
     },
     back(h) {
-      g3deck(h, { beam: G3P, deck: G3M.steel, deckC: '#6f767c', pitch: 0.24, rail: 'tube', railA: G3M.steel, marks: 5, winch: G3M.navy });
+      g3deck(h, { beam: G3P, deck: G3M.deck, deckC: '#6f767c', pitch: 0.24, rail: 'tube', railA: G3M.steel, marks: 5, winch: G3M.navy });
       const { B, W, level, p, fy, zh, dm } = h, D = B.detail, P = B.shell, { z1, zr, r } = p, y1 = fy + 1.05;
       if (level) { P.box(0, y1, zh, W * 0.86, 0.07, 0.07, g3f('#15171a')); for (const sx of SIDES) P.box(sx * W * 0.43, fy + 0.55, zh, 0.07, 1.0, 0.07, g3f('#15171a')); if (level === 1) P.box(0, fy + 0.5, zh, W * 0.84, 0.06, 0.05, g3f('#15171a')); } else {
         // קשת צינורות אחת עם פינות עגולות, ורשת צפופה בתוכה
@@ -330,9 +336,9 @@ const X3 = {
   },
   // ---- turbo_tow: קבינה צרה, שער אורות גבוה, ארגזי כלים עומדים משני צדי הכננת ----
   g3ttow: {
-    cab(h) { g3smile(h, 1); g3mirror(h, { h: 0.34, w: 0.18, arm: 0.15, y: 0.06, paint: true }); g3sill(h, { a: 0.29 }); g3door(h, h.dm.sign || [0.78, 1.04, 0.78]); },
+    cab(h) { g3smile(h, 1); g3mirror(h, { h: 0.34, w: 0.18, arm: 0.15, y: 0.06, paint: true }); g3sill(h, { a: 0.29 }); g3door(h, [0.78, 1.03, 0.7]); },
     back(h) {
-      g3deck(h, { beam: G3P, deck: G3M.steelD, deckC: '#4d5358', pitch: 0.3, strip: TK.aluD, rail: 'tube', railA: TK.frame, marks: 5, tanks: false, winch: TK.yellow, bar: TK.frame });
+      g3deck(h, { beam: G3P, deck: G3M.deckD, deckC: '#4d5358', pitch: 0.3, strip: G3M.deck, rail: 'tube', railA: TK.frame, marks: 5, tanks: false, winch: TK.yellow, bar: TK.frame });
       const { B, W, level, p, fy, zh, dm } = h, D = B.detail, P = B.shell, { z0, z1, zr, r } = p, H = dm.H, x = W * 0.44;
       for (const sx of SIDES) { // ארגזים עומדים, ועמודי השער
         if (level) { P.box(sx * (W / 2 - 0.27), fy + 0.42, zh + 0.12, 0.5, 0.72, 0.42, G3P); P.box(sx * x, (fy + H) / 2, zh, 0.08, H - fy - 0.12, 0.08, g3f('#15171a')); continue; }

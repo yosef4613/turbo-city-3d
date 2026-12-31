@@ -364,7 +364,7 @@ export function stations(S, lod, extra = []) {
   if (S.nu && lod) { // הגוף החדש מרחוק: הקצוות מהנקודות שקובעות את הצללית — קצה הפגוש, תחתיתו, שפת המכסה ואמצע העיגול
     const a = S.recF(S.nose), b = S.recR(S.topR), E = [0.012, ...(lod === 1 ? [0.2 * S.zfL] : []), 0.05, a + 0.015, 0.55 * S.zfL], G = [0.012, 0.055, b + 0.012, Math.max(b + 0.1, 0.5 * S.zrL)];
     if (S.boxy) G.push(S.recR(S.Hr - 0.02) + 0.01);
-    if (S.nu.cab > 1) { E.splice(0, E.length, 0.03, a + 0.015, 0.55 * S.zfL); G.splice(0, G.length, 0.03); } // cab: 2 — קבינה קלה מרחוק: הגב שטוח ומוסתר
+    if (S.nu.cab > 1) G.splice(0, G.length, 0.03); // cab: 2 — קבינה קלה מרחוק: הגב שטוח ומוסתר
     for (const d of E) { nuEnds.add(d); list.push(d); } for (const d of G) { nuEnds.add(L - d); list.push(L - d); }
   } else fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);
