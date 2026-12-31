@@ -665,7 +665,7 @@ export function carTrim(S, info, B, glows, sf) {
 
   // ================= הצד =================
   const fd = frontDoor(S, info);
-  if (ds.cab && info.cabOnly) { /* מראות גדולות — trim_trucks.js */ } else if (kind !== 'bus') {
+  if ((ds.cab || (ds.own && ds.own.mirror)) && info.cabOnly) { /* מראות גדולות — trim_trucks.js / looks_b_2.js */ } else if (kind !== 'bus') {
     // מראות: בסיס שחור ליד העמוד הקדמי, זרוע, כיפה בצבע הרכב, זכוכית אחורה, איתות
     const md = mirrorD(S, info), onDoor = doorPlan(S, info);
     for (const sx of [-1, 1]) {
@@ -801,7 +801,7 @@ export function carTrim(S, info, B, glows, sf) {
     for (const w of [1, -1]) patch(B.lights, (u, v) => [w * (u - 0.5) * 0.36, y + 0.055 + v * 0.11, d - L / 2 + w * 0.0815], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [0, 0, w], (u, v) => decalUV('sign', u, v));
     glows.push({ p: [0, y + 0.11, d - L / 2], n: [0, 1, 0], size: 0.45, g: LG.aux, col: '#ffd040', omni: true });
   }
-  if (feat.has('beacon') || feat.has('beaconAmber')) {
+  if ((feat.has('beacon') || feat.has('beaconAmber')) && !(ds.own && ds.own.beacon)) {
     const amber = feat.has('beaconAmber');
     const d = kind === 'car' && (info.base || info.id) !== 'ambulance' ? S.k1 + 0.22 : Math.max(S.k1 + 0.15, 0.4);
     const y = S.ytop(d) + 0.012;
@@ -1144,7 +1144,7 @@ export function truckSigns(info, B, level) {
     sign('ambulance', lerp(z0, z1, 0.36), fb + 0.8, 1.2, 0.3);
     return;
   }
-  if (lv !== 'turbo') return;
+  if (lv !== 'turbo' || (info.ds.own && info.ds.own.sign)) return; // own — מה ש-looks_b_2.js בונה בעצמו
   const dm = info.d, L = dm.L, feat = new Set(info.ds.feat || []), at = { c: [1, 1, 1], mr: [0, 0.4], g: 10 };
   const z0 = dm.hood + dm.ws + dm.roof + 0.1 - L / 2 + 0.08, z1 = L / 2 - 0.02;
   const side = (name, zc, y0, w, h, x) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * x, y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, at, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };

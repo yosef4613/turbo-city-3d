@@ -313,13 +313,14 @@ export function makeShape(dm, ds, kind) {
       for (let k = 0; k < NS; k++) pts[k][1] = Math.max(lo, Math.min(hi, pts[k][1]));
     }
     for (let k = 0; k < NS; k++) pts[k][0] *= taperY(d, pts[k][1]);
+    if (nu && nu.cab > 1) for (let k = 19; k < NS; k++) pts[k][0] = Math.min(pts[k][0], pts[k - 1][0]); // בלי קפל באמצע החזית הזקופה
     return { pts, g, bh, hw: hw * taperY(d, yS), yt: ycen, yb: yB, yShoulder: yS, yE };
   }
 
   // טבלה צפופה של חתכים (כל ~1.5 ס"מ) — לשאילתות מהירות של הפרטים (sideX, topY, חזית/אחור)
   // r9-cars: הזזה לאורך (z) של נקודה בשורה i: השמשות קמורות במבט מלמעלה (0 בשפה — החלונות והדלתות לא זזים), והעמוד האחורי נוטה
   const bow = nv('bow', 0), bowR = nv('bowR', 0), lean = nv('lean', 0), leanD = L - nv('leanAt', 0.45);
-  const bowAt = (d) => -bow * (d < k0 ? smooth(k0 - 0.5, k0, d) : 1 - smooth(k1, k1 + 0.45, d)) * (1 - smooth(k0, k1, d) * 0.25) + (boxy ? 0 : bowR * (d < k2 ? smooth(k2 - 0.4, k2, d) : 1 - smooth(k3, Math.min(L - 0.05, k3 + 0.35), d)));
+  const bowAt = (d) => -bow * (d < k0 ? smooth(k0 - nv('bowL', 0.5), k0, d) : 1 - smooth(k1, k1 + 0.45, d)) * (1 - smooth(k0, k1, d) * 0.25) + (boxy ? 0 : bowR * (d < k2 ? smooth(k2 - 0.4, k2, d) : 1 - smooth(k3, Math.min(L - 0.05, k3 + 0.35), d)));
   const shift = !nu ? null : (i, d, x, x18) => {
     let z = 0;
     if (i > 18 && x18 > 0.05) z = bowAt(d) * (1 - Math.pow(Math.min(1, x / x18), 2));
@@ -363,6 +364,7 @@ export function stations(S, lod, extra = []) {
   if (S.nu && lod) { // הגוף החדש מרחוק: הקצוות מהנקודות שקובעות את הצללית — קצה הפגוש, תחתיתו, שפת המכסה ואמצע העיגול
     const a = S.recF(S.nose), b = S.recR(S.topR), E = [0.012, ...(lod === 1 ? [0.2 * S.zfL] : []), 0.05, a + 0.015, 0.55 * S.zfL], G = [0.012, 0.055, b + 0.012, Math.max(b + 0.1, 0.5 * S.zrL)];
     if (S.boxy) G.push(S.recR(S.Hr - 0.02) + 0.01);
+    if (S.nu.cab > 1) { E.splice(0, E.length, 0.03, a + 0.015, 0.55 * S.zfL); G.splice(0, G.length, 0.03); } // cab: 2 — קבינה קלה מרחוק: הגב שטוח ומוסתר
     for (const d of E) { nuEnds.add(d); list.push(d); } for (const d of G) { nuEnds.add(L - d); list.push(L - d); }
   } else fr.forEach((u, k) => {
     list.push(u * S.zfL, L - u * S.zrL);

@@ -29,42 +29,46 @@ const G2 = {
 // ==================================================================================================================
 // ---- קבוצה 3: משאיות קלות — lighttruck, turbo_light, turbo_flatbed, tow, turbo_tow ----
 // ==================================================================================================================
-const g3Side = { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.012, haunch: 0 };
-// הקבינה החשמלית: זקופה, פינות רכות, חזית עם פס שחור לכל הרוחב; קו החלון יורד לפנים
+const g3cab = (x) => ({ cab: 2, hp: 1.3, rE: 0.05, rake: 0.02, liftF: 0.04, waist: 0, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.012, haunch: 0 }, kick: 0, arcF: 0.03, arcFt: 0.3, bow: 0.15, bowL: 0.26, ...x });
+// lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed / turbo_tow — הדור החדש
+// של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — הדור הקודם: פנסים מרובעים זקופים ופס כרום. own — מה שנבנה ב-looks_b_2.js
 const G3 = {
   lighttruck: {
     top: { tyre: 0.27 },
-    d: { L: 6.95, W: 2.28, H: 2.55, cabH: 2.43, cabWin: 1.27, wb: 3.92, of: 1.13, hood: 0.15, ws: 0.33, roof: 1.22, rw: 0.02, nose: 1.38, belt: 1.62, tail: 1.3, gc: 0.25, wd: 0.85, seat: 1.02 },
-    ds: { rim: 'g3six', dual: true, hl: 'rect', xb: 'g3elec', door: { c0: 0.24, c1: 1.34, y0: 0.99 }, rearDoors: { kind: 'gate', x: 1.1, y0: 1.23, y1: 1.68 }, bands: [[0, 0.5, '#1a1c1f', 0, -99, -1.65]] },
-    nu: { zf: 0.4, pf: 2.7, rE: 0.05, rake: 0.02, liftF: 0.05, tuck: 0.05, tumble: 0, side: g3Side, bl: [[0.15, 1.45], [0.5, 1.5], [0.86, 1.6], [1.3, 1.62], [1.8, 1.62]], st: [0.5, 0.86], winTop: 2.14, rC: 0.1, arcF: 0.03, arcFt: 0.3, bow: 0.1, hp: 1.4 },
-    face: { g: { w: 0.3, y: [0.5, 0.74], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.13, 0.3], w: [0.3, 0.27], n: 2 }, plate: 0.33 },
-    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.12, hh: 0.27, hx0: 0.69 },
+    d: { L: 6.95, W: 2.28, H: 2.55, cabH: 2.43, cabWin: 1.27, wb: 3.92, of: 1.13, hood: 0.28, ws: 0.22, roof: 1.2, rw: 0.02, nose: 1.4, belt: 1.62, tail: 1.3, gc: 0.25, wd: 0.85, seat: 1.02 },
+    ds: { cab: null, rim: 'g3six', dual: true, hl: 'rect', tumble: 0.05, xb: 'g3elec', own: { mirror: 1 }, door: { c0: 0.32, c1: 1.34, y0: 0.99 }, rearDoors: { kind: 'gate', x: 1.06, y0: 1.23, y1: 1.65 }, bands: [[0, 0.5, '#1a1c1f', 0]] },
+    nu: g3cab({ zf: 0.38, pf: 3, tuck: 0.05, bl: [[0.28, 1.46], [0.5, 1.48], [0.84, 1.6], [1.27, 1.62], [1.8, 1.62]], st: [0.5, 0.84], winTop: 2.12, rC: 0.1 }),
+    face: { g: { w: 0.29, y: [0.55, 0.72], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0.5 }, low: { y: [0.12, 0.3], w: [0.31, 0.28], n: 2 }, plate: 0.34 },
+    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.07, hh: 0.13, hx0: 0.7 },
   },
   turbo_light: {
     like: 'lighttruck',
     d: { L: 7.2, H: 2.9, box: 2.9, wb: 4.1 },
-    ds: { rim: 'g3ring', xb: 'g3box', feat: null, bands: [[0, 0.55, '#15171b', 0, -99, -1.7], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.08, y0: 1.0, y1: 2.8 } },
+    ds: { rim: 'g3ring', xb: 'g3box', own: { mirror: 1, sign: 1 }, bands: [[0, 0.55, '#15171b', 0], [1.27, 1.33, '#15171b', 0, -99, -1.7]], rearDoors: { kind: 'barn', x: 1.09, y0: 1.07, y1: 2.81 } },
   },
   turbo_flatbed: {
     top: { tyre: 0.28 },
-    d: { L: 8.9, W: 2.4, H: 2.88, cabH: 2.5, cabWin: 1.36, wb: 5.0, of: 1.2, hood: 0.14, ws: 0.4, roof: 1.3, rw: 0.02, nose: 1.42, belt: 1.68, tail: 1.24, gc: 0.28, wd: 0.88, seat: 1.1 },
-    ds: { rim: 'g3bus', dual: true, hl: 'rect', xb: 'g3long', door: { c0: 0.24, c1: 1.43, y0: 1.02 } },
-    nu: { zf: 0.44, pf: 2.5, rE: 0.05, rake: 0.05, liftF: 0.05, tuck: 0.055, side: g3Side, bl: [[0.14, 1.5], [0.45, 1.5], [0.7, 1.62], [1.4, 1.68], [1.95, 1.68]], st: [0.45, 0.7], winTop: 2.22, rC: 0.1, arcF: 0.05, arcFt: 0.35, bow: 0.12, hp: 1.4 },
-    face: { g: { w: 0.31, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0.6 }, low: { y: [0.12, 0.3], w: [0.3, 0.33], n: 2 }, plate: 0.32 },
-    lamp: { hT: [[0, 0.62], [0.5, 0.86], [1, 1.12]], hB: [[0, 0.1], [0.4, 0], [1, 0.34]], ht: 1.08, hh: 0.34, hx0: 0.72 },
+    d: { L: 8.9, W: 2.4, H: 2.88, cabH: 2.5, cabWin: 1.36, wb: 5.0, of: 1.2, hood: 0.28, ws: 0.3, roof: 1.26, rw: 0.02, nose: 1.42, belt: 1.68, tail: 1.24, gc: 0.28, wd: 0.88, seat: 1.1 },
+    ds: { cab: null, rim: 'g3bus', dual: true, hl: 'rect', tumble: 0.06, xb: 'g3long', own: { mirror: 1, sign: 1, beacon: 1 }, door: { c0: 0.32, c1: 1.43, y0: 1.02 }, bands: [[0, 0.6, '#15171b', 0, -99, -2.5]] },
+    nu: g3cab({ zf: 0.42, pf: 2.7, rake: 0.05, tuck: 0.055, bl: [[0.28, 1.5], [0.42, 1.51], [0.7, 1.64], [1.4, 1.68], [1.95, 1.68]], st: [0.42, 0.7], winTop: 2.2, rC: 0.1, arcF: 0.05, arcFt: 0.35, bow: 0.15 }),
+    face: { g: { w: 0.3, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0.6 }, low: { y: [0.1, 0.24], w: [0.3, 0.33], n: 2 }, plate: 0.28 },
+    lamp: { hT: [[0, 0.62], [0.5, 0.86], [1, 1.12]], hB: [[0, 0.1], [0.4, 0], [1, 0.34]], ht: 1.08, hh: 0.32, hx0: 0.76 },
   },
   tow: {
     top: { tyre: 0.27 },
-    d: { L: 6.8, W: 2.2, H: 2.72, cabH: 2.4, cabWin: 1.22, wb: 3.85, of: 1.12, hood: 0.12, ws: 0.3, roof: 1.18, rw: 0.02, nose: 1.4, belt: 1.62, tail: 1.06, gc: 0.25, wd: 0.88, seat: 0.98 },
-    ds: { rim: 'g3steel', dual: true, hl: 'rect', xb: 'g3tow', door: { c0: 0.2, c1: 1.29, y0: 1.0 } },
-    nu: { zf: 0.2, pf: 3.6, rE: 0.04, rake: 0.02, liftF: 0.04, tuck: 0.03, side: g3Side, bl: [[0.12, 1.6], [1.8, 1.62]], winTop: 2.14, rC: 0.07, arcF: 0.02, bow: 0.05, hp: 1.4 },
-    face: { g: { w: 0.29, y: [0.6, 0.7], pts: [[0, 1], [1, 1]], frame: 'chrome', fill: 'bars', bar: 'silver', n: 1, logo: 0 }, low: { y: [0.14, 0.32], w: [0.26, 0.26], n: 2 }, plate: 0.38 },
-    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.1, hh: 0.33, hx0: 0.78 },
+    d: { L: 6.8, W: 2.2, H: 2.72, cabH: 2.4, cabWin: 1.22, wb: 3.85, of: 1.12, hood: 0.18, ws: 0.24, roof: 1.18, rw: 0.02, nose: 1.5, belt: 1.64, tail: 1.06, gc: 0.25, wd: 0.88, seat: 0.98 },
+    ds: { cab: null, rim: 'g3steel', dual: true, hl: 'rect', tumble: 0.03, xb: 'g3tow', own: { mirror: 1, sign: 1, beacon: 1 }, door: { c0: 0.22, c1: 1.29, y0: 1.0 }, bands: [] },
+    nu: g3cab({ zf: 0.18, pf: 4, tuck: 0.03, bl: [[0.18, 1.62], [1.8, 1.64]], winTop: 2.14, rC: 0.07, arcF: 0.02, bow: 0.06, bowL: 0.12 }),
+    face: { g: { w: 0.31, y: [0.57, 0.655], pts: [[0, 1], [1, 1]], frame: 'chrome', fill: 'bars', bar: 'silver', n: 1, logo: 0 }, plate: 0.35 },
+    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.1, hh: 0.3, hx0: 0.72 },
   },
   turbo_tow: {
     like: 'turbo_flatbed',
-    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.38, cabWin: 1.2, wb: 3.95, of: 1.12, roof: 1.12, ws: 0.36, gc: 0.25, wd: 0.86, seat: 0.98, nose: 1.36, belt: 1.6 },
-    ds: { rim: 'g3van', xb: 'g3ttow', door: { c0: 0.22, c1: 1.27, y0: 0.99 } },
+    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.38, cabWin: 1.2, wb: 3.95, of: 1.12, roof: 1.1, ws: 0.26, gc: 0.25, wd: 0.86, seat: 0.98, nose: 1.36, belt: 1.6 },
+    ds: { rim: 'g3van', xb: 'g3ttow', door: { c0: 0.32, c1: 1.27, y0: 0.99 }, bands: [[0, 0.55, '#15171b', 0, -99, -1.7]] },
+    nu: g3cab({ zf: 0.36, pf: 3, rake: 0.05, tuck: 0.05, bl: [[0.28, 1.46], [0.42, 1.47], [0.66, 1.57], [1.25, 1.6], [1.8, 1.6]], st: [0.42, 0.66], winTop: 2.09, rC: 0.09, arcF: 0.04, bow: 0.14 }),
+    face: { g: { w: 0.33, y: [0.5, 0.7], pts: [[0, 0.9], [0.5, 1], [1, 0.97]], frame: 'none', fill: 'mesh', logo: 0.55 }, plate: 0.3 },
+    lamp: { hT: [[0, 0.88], [1, 1.1]], hB: [[0, 0.05], [0.5, 0], [1, 0.2]], ht: 1.04, hh: 0.27, hx0: 0.74 },
   },
 };
 
