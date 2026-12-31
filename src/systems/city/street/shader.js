@@ -181,10 +181,11 @@ ${SEASON_GROUND}diffuseColor.rgb = base;
 export const GROUND_LAMP = /* glsl */`
 vec3 wetGlow = vec3(0.0);
 if (uNight > 0.004) {
+  gPw = gridPw(vWPos.xz);
   vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-  vec3 lamp = lampLight(vWPos, lNw) * uNight * (fKind == 22.0 && ex > 2.5 ? 0.4 : 1.0); // גב המדרכה: אבן בהירה ביום, ובלילה לא זוהרת
+  vec3 lamp = lampLight(vWPos, lNw) * uNightE * (fKind == 22.0 && ex > 2.5 ? 0.4 : 1.0); // גב המדרכה: אבן בהירה ביום, ובלילה לא זוהרת
   // (r8-beauty) כיכרות (אבן PLAZA): אור עיר חם ורך על הריצוף, וזוהר סביב מזרקת כיכר העיר — חישוב בלבד, בלי פנס נוסף
-  if (gLay == 9.0) { vec2 pf = vWPos.xz - vec2(1961.0, 1721.0); lamp += vec3(1.0, 0.66, 0.36) * uNight * (0.06 + 0.08 * g1.a + 0.62 / (1.0 + dot(pf, pf) / 150.0)); }
+  if (gLay == 9.0) { vec2 pf = vWPos.xz - vec2(1961.0, 1721.0); lamp += vec3(1.0, 0.66, 0.36) * uNightE * (0.06 + 0.08 * g1.a + 0.62 / (1.0 + dot(pf, pf) / 150.0)); }
   // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
   vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.21;
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.5 * uWet) + 0.012 * uWet);
@@ -200,7 +201,7 @@ if (uNight > 0.004) {
       totalEmissiveRadiance += vec3(1.0, 0.93, 0.80) * lAlb * I * uHead.w * uNight * 1.5;
     }
   }
-  if (uWet > 0.02) wetGlow = lampStreak(vWPos) * uNight * uWet;
+  if (uWet > 0.02) wetGlow = lampStreak(vWPos) * uNightE * uWet;
 }
 `;
 export const STREAK_GLSL = /* glsl */`
@@ -335,11 +336,11 @@ if (fKind == 14.0) {
     }
     // אור החנות: חם או ניטרלי לכל חנות, חזק יותר ליד החלון למעלה
     vec3 lc = ty == 4.0 || ty == 5.0 || ty == 12.0 ? vec3(0.93, 1.0, 1.06) : mix(vec3(1.10, 0.90, 0.66), vec3(1.04, 0.97, 0.86), sh2);
-    sEmis = room * lc * gS * mix(0.44, 0.70, uNight);
+    sEmis = room * lc * gS * mix(0.44, 0.70, uNight) * mix(1.0, 0.05 + 0.95 * gPw, uNight);
     base = mix(base, vec3(0.012), gS);
   }
   // בלילה: אור החנות נשפך על המסגרת ופס השלט
-  sEmis += (1.0 - gS) * base * uNight * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.07;
+  sEmis += (1.0 - gS) * base * uNightE * (1.0 - shut) * vec3(1.0, 0.82, 0.58) * 0.07;
   if (f.y < 0.0) { gS = 0.0; sEmis = vec3(0.0); base = brand * 0.6; }
   rough = 0.72; lit = 0.0; glass = 0.0;
 }
@@ -349,7 +350,7 @@ if (fKind == 15.0) {
   vec3 cream = vec3(0.80, 0.75, 0.64);
   base = ex > 0.5 ? mix(base, cream, 0.25) * 0.42 : mix(base, cream, mix(s, 0.5, far));
   base *= 0.90 + 0.12 * sin(f.x * 12.566) * (1.0 - far);
-  sEmis = base * uNight * vec3(1.0, 0.80, 0.55) * (ex > 0.5 ? 0.55 : 0.10);
+  sEmis = base * uNightE * vec3(1.0, 0.80, 0.55) * (ex > 0.5 ? 0.55 : 0.10);
   rough = 0.95;
 }
 `;

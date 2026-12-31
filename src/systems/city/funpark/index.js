@@ -19,6 +19,7 @@ import { belongings } from '../../../shared/belongings.js';
 import { createRegion, inScene } from '../../../core/far_region.js';
 import { warmSteps } from '../../../core/interior_loader.js';
 import { isShabbat } from '../../../shared/shabbat.js';
+import { GRID } from '../../../shared/grid.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const OPEN = [9, 24]; // שעות
@@ -198,7 +199,7 @@ export function withFunpark(lm, { world, env, ctx }) {
   lm.frame = function (night, t, cam, ...rest) {
     if (S.slow && wheel) wheel.show = curve(TH, S.acc / KEY); // הגלגל זז חלק בכל פריים, יחד עם התאים
     if (f0) f0.call(lm, night, t, cam, ...rest);
-    const c0 = A.clock ? performance.now() : 0; frame(night, t, cam); if (c0 && A.clock) { A.clock.frame += performance.now() - c0; A.clock.frames++; }
+    const c0 = A.clock ? performance.now() : 0; frame(GRID.on() ? night * GRID.level(GRID.sectorAt(PARK.gate.x, PARK.gate.z)) : night, t, cam); if (c0 && A.clock) { A.clock.frame += performance.now() - c0; A.clock.frames++; }
   };
   const ahead = () => { const who = { x: 0, z: 0, on: false, slow: true }; if (open() === true) for (const R of rides) if (S.dist < R.near) R.step(KEY, false, who); };
   const draws = (night, d) => { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d, S.slow); if (d < 200) games.draw(); fx.draw(); S.capNear = !!(wheel && wheel.near); M.trim(!(wheel && wheel.near)); };

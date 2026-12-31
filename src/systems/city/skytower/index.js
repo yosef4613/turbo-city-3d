@@ -13,6 +13,7 @@ import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { Geo, col, mixCol } from '../geo.js';
 import { K, U } from '../materials.js';
+import { GRID_U } from '../../../shared/grid.js';
 import { normRing, wall, flatPoly, offsetRing } from '../buildings.js';
 import { FONT, brandFor } from '../brands.js';
 import { typeOfBrand } from '../street/types.js';
@@ -353,7 +354,7 @@ export function withSkytower(lm, { world, env, ctx }) {
     // סדר הנקודות: מלמעלה הן עם כיוון השעון או נגדו — ממילא DoubleSide
     geo.computeBoundingSphere();
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol, uLit: U.uLit,
+      uniforms: { uNight: U.uNight, uTime: U.uTime, uSkyTop: U.uSkyTop, uSkyHor: U.uSkyHor, uSun: U.uSun, uSunCol: U.uSunCol, uLit: U.uLit, uGrid: GRID_U.uGrid, uGridOn: GRID_U.uGridOn,
         uTower: { value: new THREE.Vector4(tx, G0, tz, SKY.Hb) }, uShow: { value: new THREE.Vector4(0, 0, 0, 0) }, uShowCol: { value: new THREE.Color(0x66ccff) } },
       vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, side: THREE.DoubleSide,
     });
@@ -568,7 +569,7 @@ void main(){
 const WATER_FRAG = /* glsl */`
 #include <common>
 #include <logdepthbuf_pars_fragment>
-uniform float uNight; uniform float uTime; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uLit;
+uniform float uNight; uniform float uTime; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uLit; uniform float uGrid[6]; uniform float uGridOn;
 uniform vec4 uTower; uniform vec4 uShow; uniform vec3 uShowCol;
 varying vec3 vW;
 float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -600,7 +601,7 @@ void main(){
   vec3 towerDay = vec3(0.42, 0.50, 0.58) * (0.75 + 0.25 * sin(y * 0.08));
   float win = step(0.62, hh(floor(vec2(atan(q.y, q.x) * 9.0, y / 3.9)))) * uLit * 1.6;
   float band = 1.0 - smoothstep(0.0, 0.7, abs(mod(y, 11.55) - 11.0));
-  vec3 towerNight = vec3(0.02, 0.025, 0.035) + vec3(1.0, 0.82, 0.55) * win * 0.55 + vec3(0.7, 0.85, 1.0) * band * 1.1;
+  vec3 towerNight = vec3(0.02, 0.025, 0.035) + (vec3(1.0, 0.82, 0.55) * win * 0.55 + vec3(0.7, 0.85, 1.0) * band * 1.1) * (uGridOn > 0.5 ? uGrid[0] : 1.0);
   refl = mix(refl, mix(towerDay, towerNight, uNight), hit * 0.92);
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
   vec3 deep = mix(vec3(0.015, 0.075, 0.105), vec3(0.006, 0.012, 0.02), uNight);
