@@ -20,7 +20,7 @@ export function createWork({ ctx, call, api }) {
   const list = [], held = new Set(); let t = 0, built = false, fx = null, pads = null, buildT = 0;
   const water = (x, z) => !!call('world', 'isWater', x, z), level = () => call('world', 'waterLevel') || 0;
   const env = {
-    ground(x, z) { const h = call('world', 'heightAt', x, z), w = level(); return water(x, z) ? Math.max(w, Number.isFinite(h) ? h : 0) : Number.isFinite(h) ? h : G; },
+    ground(x, z) { const h = call('world', 'heightAt', x, z), w = level(); if (h >= w) return h; return water(x, z) ? Math.max(w, Number.isFinite(h) ? h : 0) : Number.isFinite(h) ? h : G; },
     ray(o, d, far) { const h = call('city', 'raycast', o, d, far); return h && Math.abs(h.normal.y) < 0.8 ? h.distance : Infinity; },
   };
   env.top = (x, z) => roof(x, z);
@@ -96,9 +96,9 @@ export function createWork({ ctx, call, api }) {
   let bt = -9, bv = false; function bound(p) { if (t - bt < 1) return bv; bt = t; const j = call('air', 'jobInfo'), q = j && [j.from, j.to].some((o) => o && Math.hypot(o.x - p.x, o.z - p.z) < 15); return (bv = !!q); }
   // כמה צעדים בבת אחת: מסוק שחונה ולא מצויר — 10; באמצע קטע שיוט, רחוק מהמצלמה — 4. קרוב, ובכל פעולה אחרת — כל צעד
   function every(w) {
-    if (!eye.on || !w.pad || (w.id === 'cargo' && load.on)) return 1; const H = w.H, d = Math.hypot(H.x - eye.x, H.z - eye.z);
+    if (!eye.on || !w.pad) return 1; const H = w.H, d = Math.hypot(H.x - eye.x, H.z - eye.z);
     if (!w.plan.length) return !(w.warm > 0) && H.spool === 0 && d > SEE_REST + 220 ? 10 : 1;
-    const s = w.plan[w.i]; return s && s.k === 'go' && d > 250 && Math.hypot(s.x - H.x, s.z - H.z) > 150 ? 4 : 1;
+    const s = w.plan[w.i]; return s && d > 250 && s.k !== 'drop' && !s.suck && !s.hoist ? 4 : 1;
   }
   function update(dt0) {
     let dt = dt0; t += dt; if (!built) { if (A() && call('world', 'heightAt', 2000, 2000) != null) setup(); return; }
@@ -124,7 +124,7 @@ export function createWork({ ctx, call, api }) {
     for (const w of list) {
       if (!w.pad) continue; const H = w.H, q = w.prev, k = (w.span - 1 - w.left + alpha) / w.span; P.x = q.x + (H.x - q.x) * k; P.y = q.y + (H.y - q.y) * k; P.z = q.z + (H.z - q.z) * k; P.h = lerpA(q.h, H.h, k); P.pitch = H.pitch; P.roll = H.roll; P.spool = H.spool; P.v = H.v;
       const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), rests = !w.plan.length && !(w.warm > 0); if (!w.actor && d < (rests ? SEE_REST + 200 : 1500)) { const a = A(); w.actor = a && a.actor(w.type, LOOK[w.id]); }
-      const far = rests && d > SEE_REST + 200; if (w.actor && !(far && w.hid)) { w.hid = far; P.low = d < 1600 && H.y - env.ground(H.x, H.z) < 40; w.actor.set(P, dtr, { d, night, t: ft, show: !held.has(w.type) && (!rests || d < SEE_REST), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
+      const far = (rests && d > SEE_REST + 200) || (d > 300 && (cx - P.x) * E[8] + (cy - P.y) * E[9] + (cz - P.z) * E[10] < -40); /* רחוק מאוד, או מאחורי המצלמה */ if (w.actor && !(far && w.hid)) { w.hid = far; P.low = d < 1600 && H.y - env.ground(H.x, H.z) < 40; w.actor.set(P, dtr, { d, night, t: ft, show: !far && !held.has(w.type) && (!rests || d < SEE_REST), may: buildT <= 0 }); if (w.actor.ready() && !w.made) { w.made = true; buildT = 0.6; } }
       if (d < nd && H.spool > 0.2 && !held.has(w.type)) { nd = d; nw = w; }
       const vis = w.actor && w.actor.ready() && d < 700 && !held.has(w.type);
       if (w.id === 'cargo' && w.port) { seenLoad = Math.hypot(load.x - cx, load.z - cz) < 800; if (load.on && vis) { rope = true; hang(fx.rope, P.x, P.y + 0.6, P.z, load.x, load.y + 6.4, load.z); fx.sl.position.set(load.x, load.y + 6.4, load.z); fx.sl.rotation.y = -load.h; } }
