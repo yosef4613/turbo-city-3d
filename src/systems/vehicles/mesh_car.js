@@ -67,7 +67,7 @@ function makeClassifier(S, info, lod) {
     if (open && i >= 11 && (i < 18 ? d > S.k0 + 0.03 : d > S.k1 + 0.02) && (S.boxy || d < S.k3 - 0.02)) return { skip: true };
     // תחתית ותוך הקשתות
     // (הדופן התחתונה של הפגושים — החזית והאחור עצמם — בצבע הרכב, לא תחתית שחורה)
-    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (S.nu && S.nu.bk && d > L - S.nu.bk[0][1]))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
+    if (i < 2 && !info.cabOnly && kind === 'car' && (d < 0.075 || (S.nu && S.nu.bk && (d > L - S.nu.bk[0][1] || (d > S.AX[S.AX.length - 1] + S.ra && ym > S.gc + 0.14))))) return { to: 'shell', a: feat.has('cladding') ? fixed(C.clad) : paint };
     if (i < 2) return { to: lowL ? 'shell' : 'detail', a: under };
     // סף / חיפוי פלסטיק שחור (רכבי שטח)
     if (i < 4) {
