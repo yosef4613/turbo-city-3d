@@ -42,7 +42,7 @@ export function createRig(E, o = {}) {
   function ride(yes) {
     if (yes === on) return; on = yes;
     if (on) { loco.add(g); readPose(); lastX = pose.x; lastZ = pose.z; P.setControlEnabled(false); const p = W(...SEAT.me); pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = pose.h; P.teleport(p.x, p.z, pose.h); P.puppet(pup); }
-    else { g.removeFromParent(); P.puppet(null); P.setControlEnabled(true); R.setCameraOverride(null); readPose(); const q = W(SEAT.step[0] * (o.side || 1), 0, SEAT.step[2]); P.teleport(q.x, q.z, pose.h); mates = []; }
+    else { g.removeFromParent(); P.puppet(null); P.setControlEnabled(true); R.setCameraOverride(null); readPose(); const q = W(SEAT.step[0] * (o.side || 1), 0, SEAT.step[2]), at = P.position(); if (Math.hypot(at.x - q.x, at.z - q.z) < 25) P.teleport(q.x, q.z, pose.h); /* טעינה באמצע הנסיעה כבר העבירה את יוסף — לא מחזירים אותו לקטר */ mates = []; }
     hudShow();
   }
   function horn(sec = 0.9) { if (hornT > 0) return false; hornT = Math.max(0.7, sec); hornN++; readPose(); try { E.api('audio').play('dieselHorn', { x: pose.x, y: pose.y + 3.5, z: pose.z, volume: 1, d: sec }); } catch { /* */ } if (o.onHorn) o.onHorn(); return true; }

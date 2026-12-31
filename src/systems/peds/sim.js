@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { flightView as FV } from '../../shared/flight_view.js';
 import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F, STYLE } from './mesh.js';
+import { SKY, toLocal } from '../city/skytower/layout.js';
 // r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
 const byD = (a, b) => (a._d < b._d ? -1 : a._d > b._d ? 1 : 0); // (הפרש עשרוני נארז בכל השוואה של המיון)
 function w4(at, i, a0, a1, a2, a3) { const arr = at.array, o = i * 4; arr[o] = a0; arr[o + 1] = a1; arr[o + 2] = a2; arr[o + 3] = a3; }
@@ -425,7 +426,8 @@ export function createPedSim(ctx) {
     return inside;
   }
   const plazaY = (x, z) => pn.H(x, z) + 0.13; // גובה המשטח של הרחבה (areas.js: plaza lift 0.13)
-  function plazaFree(x, z) { return !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !(pn.furnitureAt && pn.furnitureAt(x, z)) && !nearAvoid(x, z, 3); }
+  const inLake = (x, z) => { if (Math.abs(x - SKY.C[0]) > 90 || Math.abs(z - SKY.C[1]) > 90) return false; const [v, q] = toLocal(x, z), L = SKY.lake; return Math.abs(v) < L.v + 1.2 && q > L.s0 - 1.2 && q < L.s1 + 1.2; }; // אגם המזרקות: הרחבה מקיפה אותו, ובלי זה הלכו על המים
+  function plazaFree(x, z) { return !inLake(x, z) && !onRoadAt(x, z, pn.H(x, z) + 0.1) && !(pn.buildingAt && pn.buildingAt(x, z)) && !(pn.furnitureAt && pn.furnitureAt(x, z)) && !nearAvoid(x, z, 3); }
   function plazaPoint(P) {
     for (let k = 0; k < 12; k++) {
       const x = P.minX + rnd() * (P.maxX - P.minX), z = P.minZ + rnd() * (P.maxZ - P.minZ);
