@@ -28,7 +28,7 @@ vec3 transformed = (bM * vec4(lp, 1.0)).xyz;`);
 }
 
 export function createMovers() {
-  const g = new Geo(4096), bones = []; // bones[k] = [קודקוד ראשון, אחרון)
+  let g = null, draws = [], count = 0, tris = 0; const bones = []; // bones[k] = [קודקוד ראשון, אחרון)
   const data = new Float32Array(MAX_BONES * 16), names = new Map();
   const tex = new THREE.DataTexture(data, MAX_BONES * 4, 1, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.NoColorSpace; tex.needsUpdate = true;
@@ -38,10 +38,9 @@ export function createMovers() {
     tex, names,
     /** n עצמים בשם name; draw(g, i) מצייר כל אחד במרחב שלו (‎-Z קדימה, Y למעלה). מחזיר את מספר העצם הראשון */
     add(name, n, draw) {
-      const first = bones.length;
+      const first = count;
       if (first + n > MAX_BONES) throw new Error('funpark: יותר מדי חלקים נעים');
-      for (let i = 0; i < n; i++) { const a = g.count; draw(g, i); bones.push([a, g.count]); }
-      names.set(name, [first, n]);
+      draws.push([n, draw]); count += n; names.set(name, [first, n]); // הציור עצמו — ב-build, כשמתקרבים לפארק
       return first;
     },
     set(k, m4) { data.set(m4.elements, k * 16); dirty = true; },
@@ -58,7 +57,12 @@ export function createMovers() {
     hide(k) { const o = k * 16; for (let i = 0; i < 16; i++) data[o + i] = 0; data[o + 13] = -50; data[o + 15] = 1; dirty = true; },
     hidden: (k) => data[k * 16] === 0 && data[k * 16 + 5] === 0 && data[k * 16 + 10] === 0,
     get: (k, m4) => m4.fromArray(data, k * 16),
-    count: () => bones.length, tris: () => g.count / 3,
+    count: () => count, tris: () => tris,
+    /** כל החלקים, חלק אחרי חלק (yield), ואז הרשת — finish. הבנאי משתחרר */
+    *build(...end) {
+      g = new Geo(4096); for (const [n, draw] of draws) { for (let i = 0; i < n; i++) { const a = g.count; draw(g, i); bones.push([a, g.count]); if (i % 4 === 3) yield; } yield; }
+      draws = null; tris = g.count / 3; yield; M.finish(...end); g = null; return mesh;
+    },
     /** last — השם של החלקים שיושבים בסוף האינדקס, ו-trim(true) לא שולח אותם לכרטיס */
     finish(center, radius, last) {
       const geo = g.build(true, false), at = new Float32Array(g.count);
@@ -72,7 +76,7 @@ export function createMovers() {
       for (let k = bones.length; k < MAX_BONES; k++) M.hide(k);
       return mesh;
     },
-    trim(on) { mesh.geometry.setDrawRange(0, on ? lean : full); },
+    trim(on) { if (mesh) mesh.geometry.setDrawRange(0, on ? lean : full); },
     flush() { if (dirty) { tex.needsUpdate = true; dirty = false; } },
     mesh: () => mesh,
   };

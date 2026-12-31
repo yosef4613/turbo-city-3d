@@ -75,6 +75,7 @@ export function createPhone(U) {
   const tiles = new Map();
   function tile(a) { const k = a.id + '@' + (window.devicePixelRatio || 1); let e = tiles.get(k); if (!e) tiles.set(k, (e = tileEl(a, 47))); return e; }
 
+
   // ===== ניתוב =====
   function show(view, { push = true } = {}) {
     if (push && P.app !== view.app) P.stack.push(P.viewArgs || { app: P.app });
