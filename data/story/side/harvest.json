@@ -1,0 +1,470 @@
+{
+ "id": "harvest",
+ "name": "הזמנה לפני הבוקר",
+ "giver": "ss_yedidya",
+ "summary": "ידידיה הבטיח למאפייה חיטה ותירס משני שדות. הוא שכח דבר אחד: לקצור.",
+ "cast": {
+  "ss_yedidya": {
+   "name": "ידידיה",
+   "short": "ידידיה",
+   "role": "מנהל העבודה בחווה",
+   "color": "#c0a422",
+   "voice": "Fenrir",
+   "style": "a cheerful overwhelmed farm manager in his thirties who always promises too much, talks fast",
+   "gameVoice": {
+    "pitch": 138,
+    "range": 7,
+    "rate": 5.9,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.78,
+    "age": 34,
+    "build": {
+     "width": 1.0,
+     "belly": 0.1,
+     "shoulders": 1
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#2a1c12"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#2a1c12"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#f0ead8",
+     "main": "#5a7a3a",
+     "trousers": "#4a4336",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "cap",
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.9,
+     "gesture": "lively"
+    },
+    "beard": {
+     "style": "short",
+     "color": "#2a1c12"
+    }
+   }
+  },
+  "ss_azriel": {
+   "name": "עזריאל",
+   "short": "עזריאל",
+   "role": "אופה",
+   "color": "#b8733a",
+   "voice": "Charon",
+   "style": "a gentle giant of a baker in his fifties, deep and quiet, speaks about bread with respect",
+   "gameVoice": {
+    "pitch": 92,
+    "range": 7,
+    "rate": 4.0,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.86,
+    "age": 55,
+    "build": {
+     "width": 1.18,
+     "belly": 0.6,
+     "shoulders": 1
+    },
+    "skin": "#cc9a78",
+    "hair": {
+     "style": "short",
+     "color": "#6b625a"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#6b625a"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 1,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0.4
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#ffffff",
+     "main": "#ffffff",
+     "trousers": "#3a3a3a",
+     "trim": "#c9a25a",
+     "shoes": "#2a1e16"
+    },
+    "accessories": [
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0.05,
+     "energy": 0.35,
+     "gesture": "calm"
+    },
+    "beard": {
+     "style": "full",
+     "color": "#7a7168"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m06"
+  ],
+  "if": "@done:ss_seed",
+  "at": {
+   "x": 1884.8,
+   "z": 124.0,
+   "h": -2.2,
+   "label": "ידידיה"
+  },
+  "hours": [
+   5,
+   20
+  ],
+  "hook": {
+   "char": "ss_yedidya",
+   "shout": {
+    "id": "ss_harvest.00",
+    "char": "ss_yedidya",
+    "text": "אתה נוהג? תגיד לי שאתה נוהג. על משהו גדול."
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_harvest.01",
+    "char": "ss_yedidya",
+    "text": "הבטחתי למאפייה שני שדות. חיטה ותירס. להיום."
+   },
+   {
+    "id": "ss_harvest.02",
+    "char": "yosef",
+    "text": "ומה הבעיה?"
+   },
+   {
+    "id": "ss_harvest.03",
+    "char": "ss_yedidya",
+    "text": "הם עדיין שדות."
+   },
+   {
+    "id": "ss_harvest.04",
+    "char": "yosef",
+    "text": "ידידיה, מתי הבטחת?"
+   },
+   {
+    "id": "ss_harvest.05",
+    "char": "ss_yedidya",
+    "text": "לפני חודש. הייתי בטוח שחודש זה הרבה."
+   },
+   {
+    "id": "ss_harvest.06",
+    "char": "ss_yedidya",
+    "text": "הטרקטור בחצר, הקוצר לידו. אני אשב בצד ואדאג. בזה אני הכי טוב."
+   }
+  ]
+ },
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_harvest.19",
+    "char": "ss_azriel",
+    "text": "תגיד לידידיה שההזמנה הבאה לעוד חודשיים."
+   },
+   {
+    "id": "ss_harvest.20",
+    "char": "yosef",
+    "text": "באמת?"
+   },
+   {
+    "id": "ss_harvest.21",
+    "char": "ss_azriel",
+    "text": "לא. לעוד שבוע. אבל שיהיה רגוע."
+   }
+  ]
+ },
+ "reward": {
+  "money": 600
+ },
+ "world": [
+  {
+   "npc": "ss_yedidya",
+   "at": {
+    "x": 1884.8,
+    "z": 124.0,
+    "h": -2.2,
+    "label": "ידידיה"
+   },
+   "steps": [
+    "s1",
+    "s4"
+   ]
+  },
+  {
+   "prop": {
+    "kind": "breadcart"
+   },
+   "at": {
+    "x": 1364.6,
+    "z": 1830.1,
+    "h": 3.1416
+   },
+   "solid": [
+    2,
+    0.8
+   ],
+   "steps": [
+    "s4",
+    "s6"
+   ]
+  },
+  {
+   "npc": "ss_azriel",
+   "at": {
+    "x": 1364.6,
+    "z": 1831.2,
+    "h": 0
+   },
+   "steps": [
+    "s4",
+    "s6"
+   ]
+  },
+  {
+   "npc": "ss_yedidya",
+   "at": {
+    "x": 1884.8,
+    "z": 124.0,
+    "h": -2.2,
+    "label": "ידידיה"
+   },
+   "if": "done",
+   "gesture": "wave",
+   "say": [
+    {
+     "id": "ss_harvest.22",
+     "char": "ss_yedidya",
+     "text": "הבטחתי למישהו משהו. אני רק לא זוכר למי ומה."
+    }
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "הלחם מכאן. אביתר, זה גם שלך",
+    "w": 1.9
+   },
+   "at": {
+    "x": 1886.4,
+    "z": 117.2,
+    "h": 0.07
+   },
+   "up": 1.0,
+   "if": [
+    "done",
+    "loaf=boy"
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "שולחן הפועלים: היום יש לחם חם",
+    "w": 1.9
+   },
+   "at": {
+    "x": 1886.4,
+    "z": 117.2,
+    "h": 0.07
+   },
+   "up": 1.0,
+   "if": [
+    "done",
+    "loaf=all"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "type": "farm_work",
+   "kind": "harvest",
+   "by": "tractor",
+   "plots": [
+    "A6-WHEAT",
+    "A6-CORN",
+    "C0-WHEAT",
+    "D1-FIELD"
+   ],
+   "ripe": [
+    [
+     "A6-WHEAT",
+     "wheat"
+    ],
+    [
+     "A6-CORN",
+     "corn"
+    ]
+   ],
+   "count": 2,
+   "hint": "קצור שני שדות, עם הטרקטור או ביד",
+   "say": {
+    "kind": "scene",
+    "lines": [
+     {
+      "id": "ss_harvest.07",
+      "char": "ss_yedidya",
+      "text": "תן גז! לא יותר מדי! קצת יותר! תשכח שאני כאן!"
+     }
+    ]
+   }
+  },
+  {
+   "id": "s2",
+   "type": "drive_to",
+   "hint": "חזור אל ידידיה",
+   "at": {
+    "x": 1884.8,
+    "z": 124.0,
+    "h": -2.2,
+    "label": "ידידיה"
+   },
+   "radius": 8,
+   "onFoot": true
+  },
+  {
+   "id": "s3",
+   "type": "talk",
+   "hint": "דבר עם ידידיה",
+   "lines": [
+    {
+     "id": "ss_harvest.08",
+     "char": "ss_yedidya",
+     "text": "שני שדות! שמעתי את הטרקטור שר."
+    },
+    {
+     "id": "ss_harvest.09",
+     "char": "yosef",
+     "text": "הוא חרק."
+    },
+    {
+     "id": "ss_harvest.10",
+     "char": "ss_yedidya",
+     "text": "אצל טרקטורים זה אותו דבר. העמסתי לך ארגזים. עזריאל מחכה, והוא לא איש של טלפונים."
+    },
+    {
+     "id": "ss_harvest.11",
+     "char": "yosef",
+     "text": "למה?"
+    },
+    {
+     "id": "ss_harvest.12",
+     "char": "ss_yedidya",
+     "text": "הוא אומר שבצק לא אוהב צלצולים."
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "type": "deliver",
+   "hint": "מסור את התבואה לעזריאל, בשוק",
+   "pickup": {
+    "x": 1884.8,
+    "z": 124.0,
+    "h": -2.2,
+    "label": "ידידיה"
+   },
+   "dropoff": {
+    "x": 1364.6,
+    "z": 1828.2,
+    "h": 0,
+    "label": "דוכן הלחם של עזריאל, בשוק"
+   },
+   "cargo": "ארגזי התבואה",
+   "radius": 12
+  },
+  {
+   "id": "s5",
+   "type": "talk",
+   "hint": "דבר עם עזריאל",
+   "lines": [
+    {
+     "id": "ss_harvest.13",
+     "char": "ss_azriel",
+     "text": "חיטה של היום. עוד חמה מהשדה."
+    },
+    {
+     "id": "ss_harvest.14",
+     "char": "yosef",
+     "text": "ידידיה מתנצל על האיחור."
+    },
+    {
+     "id": "ss_harvest.15",
+     "char": "ss_azriel",
+     "text": "הוא לא איחר. אמרתי לו להיום, וידעתי שישכח. אז אמרתי לו לפני חודש."
+    },
+    {
+     "id": "ss_harvest.16",
+     "char": "ss_azriel",
+     "text": "יש לי כיכר אחת ראשונה מהקמח של החווה. למי מגיע?"
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "choice",
+   "flag": "loaf",
+   "q": "הכיכר הראשונה. למי?",
+   "objective": "החלט למי הכיכר הראשונה",
+   "options": [
+    {
+     "id": "boy",
+     "label": "לאביתר, על החלקה שלו",
+     "lines": [
+      {
+       "id": "ss_harvest.17",
+       "char": "ss_azriel",
+       "text": "לילד שזרע סוכרייה? לו אני אכניס גם צימוקים."
+      }
+     ]
+    },
+    {
+     "id": "all",
+     "label": "לפועלים, לארוחה משותפת",
+     "lines": [
+      {
+       "id": "ss_harvest.18",
+       "char": "ss_azriel",
+       "text": "אז לא כיכר. מגש. לחם לא נועד להיאכל לבד."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

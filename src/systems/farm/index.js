@@ -334,6 +334,9 @@ export default function create() {
     price: (id) => R.priceOf(id, bonus()),
     value: (id, n = R.S.bag[id] || 0) => R.sellValue(id, n, bonus()), // כמה ישלמו עכשיו על n יחידות (הביקוש יורד תוך כדי מכירה)
     fullPrice: (id) => Math.round(R.item(id).price * (1 + bonus())),
+    // לסיפורי הצד (missions/sidestories/act_harvest.js): זרעים במתנה · ripen — חלקות ריקות (לא של השחקן) מתמלאות בגידול בשל
+    giveSeeds(crop, n = 1) { if (!R || !R.byId[crop]) return false; R.addSeeds(crop, n); return true; },
+    ripen(list) { if (!R) return 0; let n = 0; for (const [id, crop] of list) { const s = R.get(id); if (s && R.ripen(s, crop)) n++; } return n; },
     setPref(crop) { R.S.pref = R.byId[crop] ? crop : null; ctx.emit('farm:pref', { crop: R.S.pref }); return R.S.pref; },
     tractor: () => (T ? { vid: T.vid, down: tool.down, kind: tool.kind } : null),
     // לבדיקות: קידום הזמן של החווה, והמצב הפנימי
