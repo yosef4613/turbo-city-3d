@@ -39,6 +39,6 @@ export function raft() { return kit().ring(1.25, 1.75, 0.3, 0.1, '#f08a24').ring
 /** משטחי ההמראה של מסוקי העבודה: עיגולי בטון עם H ומספר לבן, ברשת אחת */
 export function padsMesh(list) {
   const K = kit();
-  for (const p of list) { const at = (g, hex) => { g.translate(p.x, p.y, p.z); K.raw(g, hex); }; at(new THREE.CylinderGeometry(p.r, p.r + 0.5, 0.16, 40), '#7f8588'); const ring = new THREE.RingGeometry(p.r - 0.75, p.r - 0.35, 40); ring.rotateX(-Math.PI / 2); ring.translate(0, 0.1, 0); at(ring, '#f1f1ea'); for (const [w, l, x, z] of [[0.55, 4, -1.25, 0], [0.55, 4, 1.25, 0], [2, 0.55, 0, 0]]) { const b = new THREE.BoxGeometry(w, 0.02, l); b.translate(x, 0.1, z); at(b, p.hex || '#f5b700'); } }
+  for (const p of list) { const at = (g, hex) => { g.translate(p.x, p.y, p.z); K.raw(g, hex); }; at(new THREE.CylinderGeometry(p.r, p.r + 0.5, 0.16, 40), '#7f8588'); const ring = new THREE.RingGeometry(p.r - 0.75, p.r - 0.35, 40); ring.rotateX(-Math.PI / 2); ring.translate(0, 0.1, 0); at(ring, '#f1f1ea'); for (const [w, l, x, z] of [[0.95, p.r * 0.86, -p.r * 0.25, 0], [0.95, p.r * 0.86, p.r * 0.25, 0], [p.r * 0.4, 0.95, 0, 0]]) { const b = new THREE.BoxGeometry(w, 0.02, l); b.translate(x, 0.1, z); at(b, p.hex || '#f5b700'); } }
   return K.mesh('air-work-pads');
 }

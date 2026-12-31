@@ -38,6 +38,7 @@ export default function create() {
   const gateOf = ({ vid, type }) => { // השער של 74: נשאלת בכל כניסה לכלי טיס
     if (ses && vid === ses.vid) return true; if (call('missions', 'active')) return true; // משימה נותנת כלי: מותר
     for (const [id, v] of live) if (v === vid) return isMoving(M.byId(id)) ? 'הגורר עוד מזיז אותו' : M.byId(id).at === 'bay' ? 'קודם מוציאים אותו לרחבה: F' : M.canFly(M.byId(id));
+    if (jobs && jobs.loan(vid)) return true; // r9-planes: המסוק של העבודה — בלי דמי השכרה
     const L = lidOf(type); if (!L) return true; if (!M.has(L)) return `צריך רישיון ${cfg.licenses[L].name}. לומדים ב"טורבו אוויר", כאן בשדה`; const fee = rentOf(type); return money() >= fee ? true : `השכרה ${ils(fee)}. אין מספיק כסף`;
   };
   const rentOf = (type) => { const a = C.air(), s = a && a.spec(type); return s && Number.isFinite(s.rent) ? s.rent : 250; }, lidOf = (type) => { const a = C.air(), s = a && a.spec(type); return s && cfg.licenses[s.lic] ? s.lic : null; };
