@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// סבב 8.5: תמונה אחת לכל דגם, 2×2, מהמשחק עצמו בעיר ביום — ¾ קדמי, צד מלא, ¾ אחורי, ובנסיעה מ-10 מ'.
+// סבב 8.5: תמונה אחת לכל דגם, 3×3, מהמשחק עצמו בעיר ביום — שמונה זוויות סביב הרכב (חזית, ¾, צד, ¾ אחורי, אחור, מלמעלה) ונסיעה מ-10 מ'.
 // node tests/vehicles/look/city85.mjs --m bus,tow [--out docs/v2/r9-cars-b/85] [--color '#fff'] [--tod 11] [--q high] · TC3D_DIST
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +28,7 @@ const S = await p.evaluate(async (at) => {
 const R = Math.PI / 180, conv = await browser.newPage();
 for (const t of arg('m', '').split(',')) {
   const i = mkInfo(t), g = { len: i.len, w: i.w, h: i.h }, shots = [];
-  for (const [az, el, fit] of [[36, 9, 1], [90, 4, 0.97], [146, 11, 1], ['drive']]) {
+  for (const [az, el, fit] of [[0, 3, 1], [36, 9, 1], [62, 6, 1], [90, 3, 0.97], [118, 8, 1], [146, 10, 1], [180, 5, 1], [35, 38, 1.05], ['drive']]) {
     await p.evaluate(async ([t, c, S, g, az, el, fit]) => {
       const T = window.__TC3D, V = T.api('vehicles'), R = T.api('render'), P = T.api('player'), f = [Math.sin(S.h), -Math.cos(S.h)], r = [-f[1], f[0]];
       const wait = () => new Promise((q) => setTimeout(q, 50)), y = (x, z) => T.api('world').raycastGround(x, z);
@@ -52,9 +52,9 @@ for (const t of arg('m', '').split(',')) {
     shots.push((await p.screenshot({ type: 'png' })).toString('base64'));
   }
   const b = await conv.evaluate(async ([s, W, H]) => {
-    const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const x = c.getContext('2d');
-    for (let k = 0; k < 4; k++) { const m = new Image(); m.src = 'data:image/png;base64,' + s[k]; await m.decode(); x.drawImage(m, (k % 2) * W, (k >> 1) * H); }
-    x.fillStyle = '#fff'; x.fillRect(W - 2, 0, 4, H * 2); x.fillRect(0, H - 2, W * 2, 4);
+    const c = document.createElement('canvas'); c.width = W * 3; c.height = H * 3; const x = c.getContext('2d');
+    for (let k = 0; k < 9; k++) { const m = new Image(); m.src = 'data:image/png;base64,' + s[k]; await m.decode(); x.drawImage(m, (k % 3) * W, ((k / 3) | 0) * H); }
+    x.fillStyle = '#fff'; for (const k of [1, 2]) { x.fillRect(k * W - 2, 0, 4, H * 3); x.fillRect(0, k * H - 2, W * 3, 4); }
     return c.toDataURL('image/jpeg', 0.88).split(',')[1];
   }, [shots, W, H]);
   fs.writeFileSync(path.join(OUT, t + '.jpg'), Buffer.from(b, 'base64')); console.log(t, '✓');
