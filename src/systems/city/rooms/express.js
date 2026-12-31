@@ -40,7 +40,7 @@ for (const v of VEST) { plan.rooms.push({ id: v.id, name: 'המעבר', r: [v.x,
 export default (place) => {
   const world = place.world; let X = null;
   return {
-    id: 'express', storeys: [plan], furnish, calm: false, ambience: null, people: [],
+    id: 'express', storeys: [plan], furnish, calm: false, camRoom: true, ambience: null, people: [],
     actions: (R) => {
       const L = [], G = { st: (c) => (X && X.S.cs[c]) || {}, done: (p) => !!(X && X.S.solved[p]) };
       for (const c of CARS) for (const [k, u, z] of SPOTS[c.n]) L.push({ id: c.id + '.' + k, room: c.id, at: [c.x + u, z], r: /^screw/.test(k) ? 0.62 : 1.15, text: () => { const t = (BY[k] && BY[k][c.id]) || LABEL[k]; return typeof t === 'function' ? t(G) : t; }, sub: () => (SOLVES[k] && G.done(SOLVES[k]) ? 'נפתר' : ''), when: () => X && X.ready && !X.game.busy && !X.panel.on && X.shown(c.n, k), run: () => X.touch(c.n, k) });
@@ -80,7 +80,7 @@ async function create(R, world, S, gone) {
   const obsCtx = { id: 'obs' };
   function obs(k) {
     void obsCtx; if (k === 'scope') { snd.sfx('click'); R.shot({ x: CARS[0].x + 1.2, y: 1.5, z: -0.8, fov: 26 }, { x: CARS[0].x + 9, y: 2.6, z: 9 }, 4.5); sub(`דרך הטלסקופ רואים, הרחק באופק, את האורות של ${end.name.replace(/ —.*/, '')}.`, 5200); return null; }
-    if (k === 'chest' && !S.secret) { S.secret = true; snd.sfx('unlock'); setTimeout(() => snd.sfx('gold'), 300); sync(); R.earn(500, 'express-chest'); sub('התיבה נפתחת, ובתוכה מטבעות וגם תעודה. ₪500 נכנסו לארנק.', 5200); return null; }
+    if (k === 'chest' && !S.secret) { S.secret = true; snd.sfx('unlock'); setTimeout(() => snd.sfx('gold'), 300); sync(); R.earn(500, 'express-chest'); call('goals', 'bump', 'expressChest', 1); sub('התיבה נפתחת, ובתוכה מטבעות וגם תעודה. ₪500 נכנסו לארנק.', 5200); return null; }
     if (k === 'chest') { sub('עשרה חריצים, עשרה כרטיסי זהב. הכול במקום.', 3600); return null; } game.view({ title: 'תעודת נוסע הזהב', html: CERT }); return null;
   }
   // ---------- מה שרואים לפי המצב ----------
@@ -112,39 +112,39 @@ async function create(R, world, S, gone) {
   const ENTER = { obs: 'קרון התצפית הסודי! חלונות עד התקרה, כורסאות קטיפה, ובאמצע תיבת אוצר עם עשרה חריצים לכרטיסי זהב.' };
   function arriveCar(c) {
     const t = c.n ? game.CARS[c.n].enterText : ENTER.obs, L = c.len, side = c.n === 4 ? -0.5 : -0.6; snd.sfx('door');
-    R.shot({ x: c.x + 0.7, y: c.h - 0.72, z: side, fov: 66, to: undefined }, { x: c.x + L * 0.62, y: 1.0, z: -2.9 }, 3.4); sub(t, Math.max(5200, t.length * 70));
+    if (c.n) R.shot({ x: c.x + 0.6, y: c.h - 0.72, z: side, fov: 66, to: { x: c.x + 1.8, y: c.h - 0.85, z: side - 0.3 } }, { x: c.x + L * 0.62, y: 1.0, z: -2.9 }, 3.4); else R.shot({ x: c.x + L - 0.6, y: 2.3, z: -0.8, fov: 66 }, { x: c.x + L * 0.38, y: 1.0, z: -2.7 }, 3.4); R.move(entry(c.n), 0); sub(t, Math.max(5200, t.length * 70));
   }
   function go(n) { const e = entry(n); snd.sfx('door'); R.travel(e, 0, CARS[n].name); }
   function leave() {
     if (leaving) return; leaving = true; S.inside = false; const RM = R.api('city').rooms(); R.sfx('trainOpen', { volume: 0.5 }); R.exit('main');
-    if (RM.state() === 'out' && RM.has('station_center')) RM.enter('station_center', { room: 'plat2', at: [-8.6, -23.4], yaw: P, force: true }).then(() => R.toast('ההתקדמות נשמרה. ממשיכים מכאן, או מ"חדרי בריחה" בטלפון.', 'ok', 5200));
+    if (RM.state() === 'out' && RM.has('station_center')) RM.enter('station_center', { room: 'plat2', at: [-8.6, -23.4], yaw: P, force: true }).then(() => R.toast('ההתקדמות נשמרה. ממשיכים מכאן, או מ"חדרי בריחה" בטלפון.', 'check', 5200));
   }
   // ---------- הסיום ----------
   async function finale() {
     ending = { t: 0 }; R.locked = true; sync(); const c = CARS[5], sec = view.brake(c.x + 2, 7.6); R.sfx('trainBrake', { volume: 0.55, d: 5.2 }); sub('הבלם נמשך. גלגלי הברזל חורקים, והרציף מתקרב.', 5200);
-    R.move({ x: c.x + 4.1, z: -1.5, yaw: P / 2 }); R.shot({ x: c.x + 3.0, y: 2.05, z: -3.3, fov: 62, to: { x: c.x + 5.5, y: 1.75, z: -3.35 } }, { x: c.x + 13, y: 1.2, z: -2.6 }, sec + 1.4, async () => {
+    R.move({ x: c.x + 4.1, z: -1.5, yaw: P / 2 }); R.shot({ x: c.x + 7.1, y: 1.85, z: -3.43, fov: 66, to: { x: c.x + 8.2, y: 1.72, z: -3.43 } }, { x: c.x + 60, y: 3.4, z: -9 }, sec + 1, async () => {
       if (loop) { call('audio', 'stop', loop); loop = null; } R.sfx('steamWhistle', { volume: 0.5 }); const pz = prizes(); const v = await game.endDialog(pz); void v; if (gone) landing();
     });
   }
   function prizes() {
     const mem = R.mem, e = S.end, first = !mem.wins, L = []; mem.wins = (mem.wins || 0) + 1; const sum = (first ? 2000 : 600) + e.stars * 300 + e.gold * 50; R.earn(sum, 'express'); L.push(`₪${sum.toLocaleString('he-IL')} מהנהלת הרכבת`);
-    if (!mem.pass) { mem.pass = true; L.push('כרטיס זהב: מהיום כל נסיעה ברכבת העירונית חינם'); } if (first) L.push(e.gold >= 5 ? 'דגם מוזהב של הקטר, על המדף בבית' : 'דגם של הקטר, על המדף בבית'); if (!mem.best || e.t < mem.best.t || e.stars > mem.best.stars) mem.best = { t: mem.best ? Math.min(mem.best.t, e.t) : e.t, stars: Math.max(e.stars, mem.best ? mem.best.stars : 0), gold: Math.max(e.gold, (mem.best && mem.best.gold) || 0) };
-    call('goals', 'bump', 'expressWins', 1); if (e.gold >= 10) call('goals', 'bump', 'expressGold', 1); R.emit('escape:done', { room: 'express', ...e }); return L;
+    if (!mem.pass) { mem.pass = true; L.push('כרטיס זהב: מהיום כל נסיעה ברכבת העירונית חינם'); } if (first) L.push('דגם של הקטר, על המדף בבית'); if (e.gold >= 5 && !mem.goldLoco) { mem.goldLoco = true; L.push('ולידו דגם מוזהב, על חמישה כרטיסי זהב ויותר'); } if (!mem.best || e.t < mem.best.t || e.stars > mem.best.stars) mem.best = { t: mem.best ? Math.min(mem.best.t, e.t) : e.t, stars: Math.max(e.stars, mem.best ? mem.best.stars : 0), gold: Math.max(e.gold, (mem.best && mem.best.gold) || 0) };
+    call('goals', 'bump', 'expressWins', 1); if (e.gold >= 5) call('goals', 'bump', 'expressGold', 1); R.emit('escape:done', { room: 'express', ...e }); return L;
   }
   function landing() {
     leaving = true; const ctx = R.ctx, mem = R.mem, now = clockNow(ctx), day = Math.floor(now / 1440), q = outOfShabbat(ctx.clock.tod < 6 ? day : day + 1, 6.1), at = q.day * 1440 + q.tod * 60, spot = exitSpot(end, (x, z) => freeSpot(ctx, x, z)); mem.run.inside = false; mem.run = null;
-    arriveAt(R, spot, { title: end.name, sub: 'השמש עולה. יורדים לרציף…', icon: '🌅', row: ['אקספרס חצות', 'הגיע'], bg: 'radial-gradient(ellipse at 50% 80%,#e0905a 0%,#7a3a5a 45%,#1a1236 100%)', done: () => { clockTo(ctx, at); ctx.emit('rail:arrived', { from: 'express', to: END, x: spot.x, z: spot.z }); ctx.api('ui').toast('בוקר טוב! הדגם של הקטר מחכה על המדף בבית.', { icon: 'star', ms: 6000 }); } });
+    arriveAt(R, spot, { title: end.name, sub: 'השמש עולה. יורדים לרציף…', icon: '🌅', row: ['אקספרס חצות', 'הגיע'], bg: 'radial-gradient(ellipse at 50% 80%,#e0905a 0%,#7a3a5a 45%,#1a1236 100%)', done: () => { clockTo(ctx, at); ctx.emit('rail:arrived', { from: 'express', to: END, x: spot.x, z: spot.z }); ctx.api('ui').toast('בוקר טוב! הדגם של הקטר מחכה על מדף הגביעים בבית.', { icon: 'star', ms: 6000 }); } });
   }
   // ---------- בכל צעד ----------
   function step(dt) {
     if (leaving) return; if (dirty) sync(); const id = R.room(); if (id && id !== X.rid) { X.rid = id; room(id); } if (!panel.on && !ending && X.ready) { S.t += dt; idle += dt; } R.locked = panel.on || !!ending;
-    if (marks && ((mt -= dt) <= 0)) clearMark(); if (idle > 100) { idle = 0; const p = game.nextUp(); if (p && !S.solved[p.id]) R.toast('נתקעת? H נותן רמז לחידה הבאה.', 'bulb', 5000); }
+    if (marks && ((mt -= dt) <= 0)) clearMark(); if (idle > 100) { idle = 0; const p = game.nextUp(); if (p && !S.solved[p.id]) R.toast('נתקעת? H נותן רמז לחידה הבאה.', 'star', 5000); }
   }
   function frame(dt) {
     view.update(Math.min(dt, 0.05)); const c = S.cs.cargo || {}, U = R.U; U.uDay.value = 0; // תמיד לילה מחוץ לחלונות
     const dark = carN === 1 && !c.power, want = dark ? (c.lamp ? 0.62 : 0.17) : 1; torch += (want - torch) * Math.min(1, dt * 3); if (R.see().includes('cargo') && torch < 0.995) U.uExp.value *= torch; if (marks) marks.position.y = Math.sin(R.t() * 4) * 0.05;
   }
-  function stop() { X.ready = false; offs.forEach((f) => f()); call('ui', 'onKeys', null); hud.remove(); if (loop) call('audio', 'stop', loop); game.dispose(); clearMark(); view.dispose(); snd.dispose(); gone(); }
+  function stop() { X.ready = false; if (!S.done) S.inside = false; /* הועבר למקום אחר: טעינה הבאה לא תחזיר לרכבת */ offs.forEach((f) => f()); call('ui', 'onKeys', null); hud.remove(); if (loop) call('audio', 'stop', loop); game.dispose(); clearMark(); view.dispose(); snd.dispose(); gone(); }
 
   // ---------- התחלה ----------
   for (const v of VEST) { const b = { x: v.x, z: ZM, hw: 0.12, hd: 0.55, c: 1, s: 0, top: 2.2 }; R.walker.addBox(0, b); blocks[v.n] = b; } // דלת נעולה עוצרת
