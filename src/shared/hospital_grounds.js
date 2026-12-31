@@ -5,6 +5,7 @@
 export const DOORS = { main: 77, er: 50 };              // x מקומי, על הקיר הצפוני
 export const WING = { x0: 42, x1: 110, d: 36, y: 7.35, fl: 4.4 }; // אגף הכניסה: שלוש קומות בגובה הקומות שבפנים (0, 4.4, 8.8)
 export const LANE = { x0: -15, x1: 104, z0: -19.4, z1: -12.6 };  // כביש הגישה, בין סוף רחוב הלימון לסוף רחוב המנגו
+export const TURN = { x0: 92, x1: 111, z0: -19.4, z1: -5 };          // רחבת הסיבוב בסוף הכביש: רכב ארוך מסתובב בה בלי רוורס — לא לשים כאן כלום
 export const ER = { x0: 17, x1: 59, z0: -12.6, z1: -0.4 };       // רחבת המיון
 export const DROP = { x0: 64, x1: 92, z0: -12.6, z1: -9.8 };     // מפרץ ההורדה
 export const LOT = { x0: -18.6, x1: -2, z0: -12.6, z1: 45, aisle: [-13.2, -7.4], bay: 2.75, from: -7, n: 18 };
@@ -24,7 +25,7 @@ export function hospitalCars(world) {
 }
 const TREES = [ // [x, z, סוג]
   [114.6, -8.6, 'olive'], [126.6, -7.8, 'plane'], [127, 3.4, 'oak'], [114.4, 8.6, 'olive'], [127, 15.4, 'plane'], [114.6, 22.4, 'oak'], [126.6, 27.4, 'olive'], [114.8, 34.6, 'cypress'],
-  [-4, 48, 'olive'], [64, 74.6, 'cypress'], [72, 74.6, 'olive'], [88, 74.6, 'olive'], [102, 74.6, 'cypress'], [97.6, -7, 'olive'], [107.4, -6.4, 'plane'],
+  [-4, 48, 'olive'], [64, 74.6, 'cypress'], [72, 74.6, 'olive'], [88, 74.6, 'olive'], [102, 74.6, 'cypress'], [97.6, -2.6, 'olive'], [109.6, -2.4, 'olive'],
 ];
 export function addHospitalTrees(world) {
   if (!world || world.hospitalTrees || !world.props || !Array.isArray(world.props.trees) || world.props.trees.length < 1000) return world; // עולם קטן של בדיקות — בלי
