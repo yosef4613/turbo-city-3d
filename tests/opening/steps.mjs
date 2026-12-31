@@ -2,7 +2,7 @@
 // בדיקת ההדרכה בצעדים (src/ui/opening/steps.js) וכרטיסי הטיפים במסך הטעינה (src/ui/tips.js).
 // ההדרכה: משחק חדש (סרט → דילוג) עם ‎&steps‎ — 7 צעדים, כל אחד נגמר במצב אמיתי (הליכה, כניסה לרכב, נסיעה, טלפון,
 // מפה, יציאה מהרכב אחרי משימה 1, G — משימה 2); החץ בעולם והמסגרת על המיני־מפה; הטיפים הקצרים מוחזקים בזמן ההדרכה
-// ומסומנים כנראו; "דלג על ההדרכה" משחרר אותם. הטיפים: 10 כרטיסים עם איור, מתחלפים, ובלי מקש T (הטלפון ב-3D — P).
+// ומסומנים כנראו; "דלג על ההדרכה" משחרר אותם. הטיפים: 12 כרטיסים עם איור, מתחלפים, ובלי מקש T (הטלפון ב-3D — P).
 // הצילומים — מחוץ למאגר: TC3D_SHOTS, או <tmp>/tc3d_shots/steps. שימוש: node tests/opening/steps.mjs [--no-build]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -76,9 +76,9 @@ try {
       const a = r.tips && r.tips.state();
       if (r.tips) r.tips.next();
       const b = r.tips && r.tips.state();
-      return { n: cards.length, art: cards.every((c) => c.querySelector('.art svg')), text: cards.map((c) => c.textContent).join(' '), a, b, on: r.querySelectorAll('.tc-tips .crd.on').length };
+      return { n: cards.length, kinds: new Set(cards.map((c) => c.textContent)).size, art: cards.every((c) => c.querySelector('.art svg')), text: cards.map((c) => c.textContent).join(' '), a, b, on: r.querySelectorAll('.tc-tips .crd.on').length };
     });
-    ok('טעינה: 10 כרטיסים, לכל אחד איור בקוד', info.n === 10 && info.art, `${info.n} כרטיסים`);
+    ok('טעינה: 12 כרטיסים שונים, לכל אחד איור בקוד', info.n === 12 && info.kinds === 12 && info.art, `${info.n} כרטיסים, ${info.kinds} שונים`);
     ok('טעינה: הכרטיסים מתחלפים', info.a && info.b && info.a.index !== info.b.index && info.on === 1, info.a && info.b ? `${info.a.card} → ${info.b.card}` : '');
     ok('טעינה: המקשים של 3D (P לטלפון, מקש הרכב מהקלט, בלי T)', /הטלפון — P/.test(info.text) && /לצאת מהרכב ולהיכנס — [EF]\b/.test(info.text) && !/— T\b/.test(info.text));
     await page.waitForTimeout(300);
