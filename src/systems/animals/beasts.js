@@ -5,6 +5,7 @@ import { sculpt } from './sculpt.js';
 
 /**
  * S: { body, bodyB, neck, neckB, head, dHead, fore, foreB, hind, hindB, tail, tailB, tailHintB, piv, coat(u, d, p, חלק) → [פסים, לבן, הצללה],
+ *      headShape — חתך הראש (heads.js),
  *      sculpt — (r8-herd) { k, muscles, ao, … }: שרירים ומפרקים, ומיזוג חלק בין החלקים (sculpt.js),
  *      paw — צבע הכף (קבוע) או null, wag — מהירות הזנב, lick — היסט הכף בליקוק, extra(m, hd) — אוזניים, עיניים, חוטם… }
  */
@@ -16,7 +17,7 @@ export function quad(S, name) {
   part('neck', S.neck, S.neckB, () => m.loft(S.neck, { n: S.nNeck || 12, B: S.neckB, col: coat('neck'), piv: S.piv, rig: (u) => [RIG.head, ss(-0.1, 0.9, u), 0, 0], bump: S.neckBump }));
   const d = S.dHead, hd = { piv: S.piv, rig: () => [RIG.head, 1, 0, 0], dB: d }, sh = (T) => T.map((s) => [s[0] + d[2], s[1] + d[1], s[2], s[3], (s[4] || 0) + d[0]]);
   hd.sh = sh;
-  if (S.head) part('head', S.head, sh(S.head), () => m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0 }));
+  if (S.head) part('head', S.head, sh(S.head), () => m.loft(S.head, { n: S.nHead || 12, B: sh(S.head), piv: S.piv, rig: hd.rig, col: coat('head'), sq: S.headSq || 0, shape: S.headShape }));
   const leg = (A, B, kind, off) => {
     if (S.hoof) { const q = A.length - (S.hoofN || 3), dup = (T) => [...T.slice(0, q), T[q], ...T.slice(q)]; B = dup(B); A = dup(A); } // גבול חד בין הפרווה לפרסה
     const top = A[0][1], rig = (u, i) => [RIG.leg, Math.min(1, Math.max(0, (top - A[i][1]) / top)), off, S.lift ?? 0.85];

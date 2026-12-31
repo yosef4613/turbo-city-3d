@@ -5,6 +5,8 @@ import * as N from '../../src/systems/animals/north_models.js';
 import * as D from '../../src/systems/animals/dogs.js';
 import * as S from '../../src/systems/animals/sea.js';
 import * as P from '../../src/systems/city/parks/birds.js';
+import { cow, donkey } from '../../src/systems/animals/farm_more.js';
+import { zebra } from '../../src/systems/animals/wild.js';
 import { monkey, gazelle } from '../../src/systems/animals/wild2.js';
 import { beeEater } from '../../src/systems/animals/birds.js';
 import { hoopoe } from '../../src/systems/animals/park_more.js';
@@ -16,7 +18,7 @@ import { DOG_LOOKS, PET_LOOKS, BREED, breedOf } from '../../src/systems/animals/
 let bad = 0; const ok = (n, c, d = '') => { console.log(`${c ? '✓' : '✗'} ${n}${d ? ' — ' + d : ''}`); if (!c) bad++; };
 
 // [שם, בונה, תקציב, הגובה הנמוך ביותר (null — לא עומד על הקרקע)]
-const L = [['סוס', F.horse, 3000, 0], ['סוס עבודה', F.draft, 3000, 0], ['אוח', N.owl, 1900, null], ['קיפוד', N.hedgehog, 1900, 0], ['שועל', N.fox, 1900, 0], ['עיט', N.eagle, 1900, null], ['קוף', monkey, 3000, 0], ['טרייר', D.terrier, 2100, 0], ['רועה', D.shepherd, 2100, 0], ['קורגי', D.corgi, 2100, 0], ['דולפין', S.dolphin, 3000, null], ['פרפר', S.butterfly, 800, null], ['צב ים', turtle, 3000, null], ['שרקרק', beeEater, 1800, 0]];
+const L = [['סוס', F.horse, 3000, 0], ['פרה', cow, 3000, 0], ['זברה', zebra, 3000, 0], ['חמור', donkey, 3000, 0], ['עז', F.goat, 2100, 0], ['כבשה', F.sheep, 2100, 0], ['סוס עבודה', F.draft, 3000, 0], ['אוח', N.owl, 1900, null], ['קיפוד', N.hedgehog, 1900, 0], ['שועל', N.fox, 1900, 0], ['עיט', N.eagle, 1900, null], ['קוף', monkey, 3000, 0], ['טרייר', D.terrier, 2100, 0], ['רועה', D.shepherd, 2100, 0], ['קורגי', D.corgi, 2100, 0], ['דולפין', S.dolphin, 3000, null], ['פרפר', S.butterfly, 800, null], ['צב ים', turtle, 3000, null], ['שרקרק', beeEater, 1800, 0]];
 for (const [n, make, max, y] of L) {
   const g = make(), A = g.attributes, p = A.position.array, q = A.aPosB.array, N1 = A.normal.array; let nan = 0, y0 = 9, y1 = 9, short = 0;
   for (let i = 0; i < p.length; i++) { if (!Number.isFinite(p[i]) || !Number.isFinite(q[i]) || !Number.isFinite(N1[i])) nan++; if (i % 3 === 1) { y0 = Math.min(y0, p[i]); y1 = Math.min(y1, q[i]); } }

@@ -57,8 +57,8 @@ export class Body {
       const side = norm(cross(hint, T)), up = cross(T, side), out = [];
       for (let j = 0; j < n; j++) {
         const g = (j / n) * TAU, c = Math.cos(g), k = Math.sin(g), sq = o.sq || 0; // sq — חתך מרובע מעט
-        const f = 1 + sq * Math.abs(c * k) * 2;
-        out.push([X(s) + (up[0] * c * s[3] + side[0] * k * s[2]) * f, s[1] + (up[1] * c * s[3] + side[1] * k * s[2]) * f, s[0] + (up[2] * c * s[3] + side[2] * k * s[2]) * f]);
+        const f = 1 + sq * Math.abs(c * k) * 2, h = o.shape ? o.shape(i, c, -k) : null, a = h ? h[0] : c, b = h ? -h[1] : k; // shape — חתך שאינו אליפסה (heads.js)
+        out.push([X(s) + (up[0] * a * s[3] + side[0] * b * s[2]) * f, s[1] + (up[1] * a * s[3] + side[1] * b * s[2]) * f, s[0] + (up[2] * a * s[3] + side[2] * b * s[2]) * f]);
       }
       return out;
     };
