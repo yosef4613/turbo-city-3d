@@ -30,7 +30,7 @@ export const DESTS = [
   { id: 'bay_e', name: 'המרכז הלוגיסטי מזרח', kind: 'bay', x: 1993, z: 3343.2, h: -Math.PI / 2, face: 3332 },
   { id: 'super', name: 'סופר שיבולת שבקניון', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
   { id: 'garage', name: 'המוסך של טורבו', kind: 'curb', x: 1423, z: 2182, h: 1.479 },
-  { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2421, z: 1732, h: -1.63 },
+  { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2442, z: 1730.8, h: -1.63 }, // מזרחית לפתח (2430), שגם החזית לא תעמוד מול הדלת. מערבה אין מקום: הצומת
   { id: 'dealer', name: 'סוכנות הרכב', kind: 'curb', tight: true, x: DEALER_STOP.x, z: DEALER_STOP.z, h: DEALER_STOP.h },
   { id: 'gas_w', name: 'תחנת הדלק מערב', kind: 'curb', x: 1181, z: 1305, h: 2.798 },
   { id: 'gas_air', name: 'תחנת הדלק של שדה התעופה', kind: 'curb', x: 2499, z: 3188, h: 0.985 },
