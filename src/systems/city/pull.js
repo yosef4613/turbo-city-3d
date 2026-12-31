@@ -248,7 +248,7 @@ export class PullSet {
     const texU = { value: packed.tex };
     const surf = new Set(); // סוגי המשטח שבאמת קיימים בחפצים (aPar.x)
     for (const parts of this.kinds) surfacesOf(parts, surf);
-    this.kinds.fill(null); // נארזו לטקסטורה; עותק המקור (עשרות מ"ב) כבר לא נחוץ — נשאר רק המספור
+    if (!(typeof location !== 'undefined' && new URLSearchParams(location.search).has('keepkinds'))) this.kinds.fill(null); // ‏?keepkinds — לבדיקה parked_same בלבד; נארזו לטקסטורה; עותק המקור (עשרות מ"ב) כבר לא נחוץ — נשאר רק המספור
     const known = this.deep ? SURF.main : SURF.deep;
     this.extra = [...surf].filter((s) => !known.includes(s));
     if (this.extra.length) console.warn('[city] pull.js: סוגי משטח שלא ב-SURF: ' + this.extra.join(', '));
