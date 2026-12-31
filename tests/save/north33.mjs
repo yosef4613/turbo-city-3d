@@ -21,7 +21,7 @@ if (make) {
     if (M.active()) M.abort(); step(5); for (let i = 1; i <= 30; i++) { M.start('m' + String(i).padStart(2, '0'), { force: true }); M.complete(); step(20); }
     A('economy').add(50000, 'test'); if (P.vehicle()) P.exit(true);
     const v = V.spawn('minivan', { x: 2036, z: -298, heading: 0 }, { driver: 'none' }); P.teleport(2039, -298, 0); step(5); P.enter(v); step(60);
-    for (const [x, z] of [[2036, -298], [2150, -352], [1852, -540], [1745, -716], [2050, -768], [1620, -716], [1664, -716]]) { V.teleport(v, { x, z, heading: -Math.PI / 2 }); step(150); }
+    for (const [x, z] of [[2036, -298], [2150, -352], [1852, -540], [1745, -716], [2050, -768], [1620, -716], [1665.6, -730.6]]) { V.teleport(v, { x, z, heading: x === 1665.6 ? 4.83 : -Math.PI / 2 }); step(150); } // האחרונה — על הכביש בכפר האגם, במסלול הנסיעה (לא בחצר של בית)
     T.save('north'); return localStorage['tc3d.save.north'];
   });
   // מה ש-save.mjs משווה בכל שמירה ישנה (scenes.js): התקדמות, מקום וצבע — אחרי שהגרסה הזאת טענה אותה בעצמה

@@ -279,7 +279,7 @@ let cullT = 0;
 function cull(dt) {
   if ((cullT += dt) < 0.3) return; cullT = 0; const c = ctx.api('render').camera(); if (!c) return; const e = c.matrixWorld.elements;
   W.G.traverse((m) => {
-    if (!m.isMesh) return; const u = m.userData; if (u.r8 === undefined) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.r8 = g.boundingSphere ? g.boundingSphere.radius : 99; if (u.r8 < 1.6) m.castShadow = false; }
+    if (!m.isMesh || m.isInstancedMesh) return; /* החלונות והנורות: מופעים בכל הכפר, והמרכז של הצורה בראשית הצירים. בלי זה הם נעלמו תמיד */ const u = m.userData; if (u.r8 === undefined) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.r8 = g.boundingSphere ? g.boundingSphere.radius : 99; if (u.r8 < 1.6) m.castShadow = false; }
     if (u.r8 > 3.2) return; const w = m.matrixWorld.elements, b = m.geometry.boundingSphere.center, x = w[0] * b.x + w[4] * b.y + w[8] * b.z + w[12] - e[12], y = w[1] * b.x + w[5] * b.y + w[9] * b.z + w[13] - e[13], z = w[2] * b.x + w[6] * b.y + w[10] * b.z + w[14] - e[14];
     m.layers.mask = x * x + y * y + z * z < (30 + u.r8 * 45) ** 2 ? 1 : 0;
   });
