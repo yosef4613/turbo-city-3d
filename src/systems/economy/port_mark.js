@@ -68,7 +68,7 @@ function build(world, H) {
     if (faces.top) quad(cx, cy + h / 2, cz, [0, 1, 0], Math.abs(c) > 0.7 ? L : W, Math.abs(c) > 0.7 ? W : L, faces.top, faces.em);
   };
   const byId = new Map((world.buildings || []).filter((b) => b.id === WAREHOUSE || STACKS.includes(b.id)).map((b) => [b.id, b]));
-  // המכולות: אותה חלוקה לתאים כמו city/landmarks.js (port) — הטור הקרוב לשער, בכל הקומות, מעטפת גדולה ב-3 ס"מ מהמכולה שבפנים
+  // המכולות: אותה חלוקה לתאים כמו city/landmarks.js (port) — הטור הקרוב לשער, בכל הקומות, מעטפת גדולה מהמכולה שבפנים, ורחבה עד מעבר ללוח של חברת המטען
   const CON = { side: 'side', end: 'end', top: 'top', em: [0.1, 0.02] };
   for (const id of STACKS) {
     const b = byId.get(id);
@@ -84,7 +84,7 @@ function build(world, H) {
       if (!best || d < best.d) best = { x, z, d };
     }
     const y0 = H(best.x, best.z);
-    for (let k = 0; k < tiers; k++) box(best.x, y0 + k * 2.6 + 1.31, best.z, 12.26, 2.62, 2.5, Math.atan2(uz, ux), k === tiers - 1 ? CON : { ...CON, top: null });
+    for (let k = 0; k < tiers; k++) box(best.x, y0 + k * 2.6 + 1.31, best.z, 12.26, 2.62, 2.58, Math.atan2(uz, ux), k === tiers - 1 ? CON : { ...CON, top: null });
   }
   // השלט: על הגג, מעל הקיר שפונה לשער, עם רגלי פלדה
   const w = byId.get(WAREHOUSE);
