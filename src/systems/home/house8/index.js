@@ -569,7 +569,9 @@ export function createHouse8(env) {
     let best = null, bd = 1e9;
     const sn = walker.stairsNear(1.3);
     if (sn && sn.d < bd) { best = { act: 'stairs', s: sn, label: sn.dir === 'up' ? 'לעלות לקומה ' + (st.f + 2) : 'לרדת לקומה ' + st.f, keys: [AK()] }; bd = sn.d; }
+    const sh = I.shelf, atShelf = sh && sh.f === st.f && !I.cups.length && (() => { const dx = st.x - sh.x, dz = st.z - sh.z, out = dx * sh.nx + dz * sh.nz; return out > 0 && out < 1.45 + (sh.high ? 0.7 : 0) && Math.abs(dx * sh.nz - dz * sh.nx) < sh.w / 2 + 0.3 && -(Math.sin(st.yaw) * sh.nx - Math.cos(st.yaw) * sh.nz) > 0.9; })(); // מסתכלים במדף הגביעים: הכורסה שליד לא מציעה לשבת (goals/shelf.js)
     for (const a of I.actions) {
+      if (atShelf && a.act === 'sit') continue;
       if (a.f !== st.f || a.act === 'exit' || (a.act === 'sleep' && missionOut(dt))) continue;
       const d = Math.hypot(st.x - a.x, st.z - a.z);
       if (d < 0.75 && d < bd) { const label = life.label(a); if (label) { best = { ...a, label, keys: [AK()] }; bd = d; } }
