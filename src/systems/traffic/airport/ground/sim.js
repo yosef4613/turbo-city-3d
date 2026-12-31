@@ -814,7 +814,7 @@ export function createGroundSim({ layout, rng, emit }) {
             const dx = x - p.nx, dz = z - p.nz, lx = dx * ch + dz * sh, lz = -dx * sh + dz * ch;
             let hit = null;
             if (Math.abs(lx) < S.R - 0.05 && lz > S.nz + 0.3 && lz < S.nz + S.L - 0.5) hit = 'גוף';
-            else if (TALL[v.kind] && Math.abs(lx) > S.R && Math.abs(lx) < S.H && lz > S.LE(lx) + 0.2 && lz < S.TE(lx) - 0.2 && !S.E.high) hit = 'כנף';
+            else if (TALL[v.kind] && Math.abs(lx) > S.R && Math.abs(lx) < S.H && lz > S.LE(lx) + 0.2 && lz < S.TE(lx) - 0.2 && !S.E.high && S.wingY(lx) < 5) hit = 'כנף';
             if (hit) { bad.push({ v: v.kind + ':' + (v.name || ''), state: v.state, plane: p.id, phase: p.phase, hit, x: r1(x), z: r1(z) }); break; }
           }
         }

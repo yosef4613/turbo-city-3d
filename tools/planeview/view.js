@@ -22,7 +22,7 @@ window.show = async (o) => {
   } else if (o.kind === 'field') {
     const { createFleet } = await import('../../src/systems/traffic/airport/fleet.js');
     cur = new THREE.Group(); scene.add(cur); fleet = createFleet({ ctx: { test: true, sync: true }, root: cur, layout: null });
-    const h = fleet.add(o.id, o.livery ?? 'aurelia:0'); fleet.set(h, { x: 0, y: o.air || 0, z: 0, heading: o.heading || 0, pitch: o.pitch || 0, roll: o.roll || 0, gear: o.gear ?? 1, extra: o.extra, lights: o.lights || (o.air ? { nav: 1, beacon: 1 } : {}), visible: true }); window.fleet = fleet; window.fh = h;
+    const h = fleet.add(o.id, o.livery ?? 'aurelia:0'); fleet.set(h, { x: 0, y: o.air || 0, z: 0, heading: o.heading || 0, pitch: o.pitch || 0, roll: o.roll || 0, gear: o.gear ?? 1, open: o.open, lights: o.lights || (o.air ? { nav: 1, beacon: 1 } : {}), visible: true }); window.fleet = fleet; window.fh = h;
     fleet.frame(cam.position, 0, 1); if (o.logos !== false) { const t0 = performance.now(); while (performance.now() - t0 < 15000 && fleet.debug().rows.some((r) => !r.logos)) { fleet.frame(cam.position, 0, 1); await new Promise((r) => setTimeout(r, 100)); } }
   } else if (o.kind === 'ship') {
     const m = await import(/* @vite-ignore */ o.module); cur = await m[o.fn](THREE, o); scene.add(cur);
