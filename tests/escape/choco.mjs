@@ -5,6 +5,7 @@ import { ENTRY, NET, ROW, TAPS, HOP, FOOD, NEED, MOLDS, SHAPES, TABLE, CUBES, CL
 const T = await launch({ params: '&hide', w: 960, h: 540 }), { page } = T, shots = opt('shots'), from = opt('from') || 'cube', to = opt('to') || 'tickle'; let good = 0, bad = 0; const ok = (n, v, x = '') => { if (v) good++; else bad++; console.log(`${v ? '✓' : '✗'} ${n}${v || x === '' ? '' : ' — ' + JSON.stringify(x)}`); };
 // בלי ציור (הדפדפן מצייר בתוכנה, ולאט): מציירים רק לפני צילום
 const step = (n = 30) => T.ev(async (n) => { const X = window.__TC3D; for (let i = 0; i < n; i += 30) { X.stepOnly(Math.min(30, n - i)); await new Promise((r) => setTimeout(r, 0)); } }, n);
+const warns = []; page.on('console', (m) => { if (/חדרים —|המתכון:/.test(m.text())) warns.push(m.text().slice(0, 200)); }); // שגיאה בצעד נבלעת בערכה ונרשמת כאזהרה בלבד
 const G = (e) => T.ev(new Function('return (()=>{const RM=window.__TC3D.api("city").rooms(),R=RM.R&&RM.R(),G=R&&R.choco;return ' + e + '})()')), snap = async (n) => { if (shots) { await T.step(2); await T.snap(`${shots}/${n}.jpg`); } };
 const key = async (k, n = 2) => { await page.keyboard.down(k); await step(n); await page.keyboard.up(k); await step(2); }, go = async (x, z, a = 0) => { await T.ev(([x, z, a]) => window.__TC3D.api('city').rooms().walkTo(x, z, a, 0), [x, z, a]); await step(6); };
 const until = async (e, max = 40, n = 15) => { for (let i = 0; i < max; i++) { if (await G(e)) return true; await step(n); } return false; }, idle = () => until('G&&G.free()', 60), done = (k) => until(`G&&!!G.S.solved.${k}`, 50), near = () => G('RM.near()');
@@ -30,5 +31,5 @@ try {
   if (opt('cubes')) { for (const [i, [r, x, z]] of CUBES.entries()) { await go(x + (x > (r === 'pack' ? 17 : r === 'boiler' ? 10 : r === 'hall' ? -3 : r === 'pipes' ? -8 : 0) ? -0.75 : 0.75), z + (z > { shop: -3.5, hall: -15, pack: -16, pipes: -30, boiler: -34 }[r] ? -0.5 : 0.5), 0); ok('קובייה ' + CUBES[i][4], (await near()) === 'smile' + i, await near()); await key('KeyF'); await idle(); } const E0 = ENTRY[from === 'cube' ? 'shop' : at(from).room]; await go(E0.x, E0.z, E0.yaw); }
   await key('KeyH'); ok('H נותן רמז', (await G('G.S.hints')) >= 1);
   for (const k of PUZZLES.slice(PUZZLES.indexOf(from), PUZZLES.indexOf(to) + 1)) { console.log('— ' + k); await RUN[k](); }
-  ok('בלי שגיאות', T.errors.length === 0, T.errors.slice(0, 4));
+  ok('בלי שגיאות', T.errors.length === 0 && !warns.length, [...T.errors, ...warns].slice(0, 4));
 } catch (e) { bad++; console.log('✗ נעצר', e.message.slice(0, 500)); if (shots) await T.snap(shots + '/fail.jpg'); } finally { void ENTRY; void CUBE; console.log(`${good} עברו, ${bad} נכשלו`); await T.close(); process.exit(bad ? 1 : 0); }

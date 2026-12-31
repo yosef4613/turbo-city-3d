@@ -171,7 +171,7 @@ export function boiler(K) {
   for (const [x, z, c] of [[1.2, -35.5, RED], [1.2, -37.0, flat('#1d3a78')], [18.6, -26.2, flat('#1f5b3f')]]) K.put([x, z, 0], 1.2, 1.1, 1.3, (g) => { for (let k = 0; k < 4; k++) giftBox(g, (k % 2 ? 0.3 : -0.3), k > 1 ? 0.6 : 0, k % 2 ? 0.1 : -0.1, 0.56, 0.58, 0.8, c); });
   K.prop('gcube', [B.x, fz + 0.6, PI], (g) => { g.box(0, 0, 0, 1.1, 1.1, 1.1, m('metal', '#ffc94a', { gloss: 1 }), { bev: 0.12, bottom: true }); face(g, 0.55, 0.56); }, { y: 0 });
   K.prop('bits', [B.x, fz + 1.2, 0], (g) => { for (let i = 0; i < 60; i++) { const a = i * 2.4, q = 0.4 + (i % 11) * 0.42; g.box(Math.cos(a) * q, Math.sin(i * 1.7) * 1.8, Math.sin(a) * q * 0.8, 0.13, 0.08, 0.1, [CH, MILK, WHT, GOLD, CH2][i % 5], { bottom: true }); } }, { y: 3 });
-  for (const [z, k, t, c] of [[-26.6, 'bean', 'קודם טוחנים', '#7a2a20'], [-34.6, 'cube', 'ואז מחייכים', '#274a7a'], [-38.6, 'car', 'ואז נוסעים', '#2f6a48']]) poster(K, 0.12, z, PI / 2, k, t, c, { w: 2, h: 2.5, y: 2.5 });
+  for (const [z, k, t, c] of [[-26.6, 'bean', 'קקאו מהיער', '#7a2a20'], [-34.6, 'cube', 'קובייה ביום', '#274a7a'], [-38.6, 'car', 'עד הבית', '#2f6a48']]) poster(K, 0.12, z, PI / 2, k, t, c, { w: 2, h: 2.5, y: 2.5 });
   K.put([0, 0, 0], 0, 0, 0, (g) => { for (const y of [6.9, 7.5]) { g.rod([0.35, y, -24.4], [0.35, y, -43.6], 0.13, COP, 10); g.rod([19.65, y, -24.4], [19.65, y, -43.6], 0.13, GOLD, 10); } });
   smiles(K, 'boiler');
 }

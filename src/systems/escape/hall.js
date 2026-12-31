@@ -57,7 +57,7 @@ export function createEscapeHall(U, ctx) {
     root.replaceChildren(h('header', null, h('div', { class: 'tt' }, h('h2', { text: 'חדרי בריחה' }), h('p', { text: 'משחקי צד. אפשר לעצור בכל רגע, וממשיכים בדיוק מאותו מקום.' })), h('button', { type: 'button', class: 'eh-x tc-interactive', on: { click: close } }, h('span', { class: 'keycap', text: 'E' }), 'לצאת')),
       h('div', { class: 'eh-grid n' + Math.min(4, L.length) }, ...L.map(card)),
       h('footer', null, h('span', null, h('span', { class: 'keycap', text: '◀▶▲▼' }), ' לבחור'), h('span', null, h('span', { class: 'keycap', text: 'F' }), ' להיכנס'), h('span', null, h('span', { class: 'keycap', text: 'E' }), ' לצאת')));
-    const el = (cur && root.querySelector(`[data-id="${cur}"]`)) || root.querySelector('.eh-card:not(.shut) .running') || root.querySelector('[data-id^="go_"]'); // בלי בחירה: קודם חדר שנמצאים באמצע שלו nav.setScope(root, el || true);
+    const el = (cur && root.querySelector(`[data-id="${cur}"]`)) || root.querySelector('.eh-card:not(.shut) .running') || root.querySelector('[data-id^="go_"]'); nav.setScope(root, el || true); // בלי בחירה: קודם חדר שנמצאים באמצע שלו
   }
   function key(code, e) {
     if (e && (e.ctrlKey || e.metaKey)) return false;

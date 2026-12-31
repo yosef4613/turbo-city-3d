@@ -67,13 +67,13 @@ export function createGame(R, S, place) {
   }
 
   // ---------- רמזים: H תמיד, ולבד אחרי 40 שניות בלי התקדמות ----------
-  const target = () => { const k = next(), c = T.carry; return { cube: [CUBE.x, CUBE.z, 1.95], steps: [PEEK[0], PEEK[1], 1.4], molds: () => { if (c) return [TABLE.x, TABLE.z + 1.3, 1.5]; const q = SHAPES.find((s) => !S.placed.includes(s)); return [...MOLDS[q], 1.4]; }, belts: () => { const i = Math.max(0, S.dir.findIndex((d, j) => d !== NET.want[j])); return [...NET.desk[i], 1.5]; }, wrap: () => [...ROW.rolls[ROW.seq[ROW.open[Math.min(2, S.wrap)]]], 1.5], claw: [CLAW.stand[0], CLAW.stand[1], 1.3], taps: [TAPS.x[TAPS.map.indexOf('funnel')], -35.2, 1.8], hop: [HOP.start[0], HOP.start[1], 1.6], feed: () => { if (c) return [BOIL.mouth[0], BOIL.mouth[1], 2.1]; const f = FOOD.find(([q]) => NEED.includes(q) && !S.fed.includes(q)); return [f[1], f[2], 1.8]; }, tickle: () => (c ? [BOIL.mouth[0], BOIL.mouth[1], 2.2] : [FEATHER[0], FEATHER[1], 3.0]) }[k]; };
+  const target = () => { const k = next(), c = T.carry; return { cube: [CUBE.x, CUBE.z, 1.95], steps: [PEEK[0], PEEK[1], 1.4], molds: () => { if (c) return [TABLE.x, TABLE.z + 1.3, 1.5]; const q = SHAPES.find((s) => !S.placed.includes(s)); return q ? [...MOLDS[q], 1.4] : null; }, belts: () => { const i = Math.max(0, S.dir.findIndex((d, j) => d !== NET.want[j])); return [...NET.desk[i], 1.5]; }, wrap: () => S.wrap > 2 ? null : [...ROW.rolls[ROW.seq[ROW.open[Math.min(2, S.wrap)]]], 1.5], claw: [CLAW.stand[0], CLAW.stand[1], 1.3], taps: [TAPS.x[TAPS.map.indexOf('funnel')], -35.2, 1.8], hop: [HOP.start[0], HOP.start[1], 1.6], feed: () => { if (c) return [BOIL.mouth[0], BOIL.mouth[1], 2.1]; const f = FOOD.find(([q]) => NEED.includes(q) && !S.fed.includes(q)); return f ? [f[1], f[2], 1.8] : null; }, tickle: () => (c ? [BOIL.mouth[0], BOIL.mouth[1], 2.2] : [FEATHER[0], FEATHER[1], 3.0]) }[k]; };
   let arrowOn = null; function show2(v) { arrowOn = v; }
   // החץ: בין החדרים — מעל הדלת הנכונה. בחדר עצמו — עד שמתקרבים, ושוב אחרי הרמז השני
   const DOOR = { shop: [2.9, -6.6, 1.3], hall: [2.9, -7.4, 1.3], pack: [9.6, -9.6, 1.25], pipes: [-14.4, -23.5, 1.25], boiler: [-0.4, -30, 1.25] }, BACK = { pack: [10.4, -9.6, 1.25], pipes: [-14.4, -24.5, 1.25], boiler: [0.4, -30, 1.25] };
   function guide(id) {
     const k = next(), to = ROOM_OF[k], hint2 = arrowOn === k; if (!id || !DOOR[id]) return null; if (id !== to) { const L = ['shop', 'hall', 'pipes', 'boiler']; if (id === 'pack') return BACK.pack; if (to === 'pack') return id === 'hall' ? DOOR.pack : id === 'shop' ? DOOR.shop : BACK[id]; const a = L.indexOf(id), b = L.indexOf(to); return b > a ? (id === 'shop' ? DOOR.shop : DOOR[L[a + 1]]) : id === 'hall' ? DOOR.hall : BACK[id]; }
-    if (k === 'cube' || k === 'steps') { if (!hint2) return null; } let q = target(); if (typeof q === 'function') q = q(); if (hint2) return q; T.got = T.got || {}; if (Math.hypot(st.x - q[0], st.z - q[1]) < 3.4) T.got[k] = 1; return T.got[k] ? null : q;
+    if (k === 'cube' || k === 'steps') { if (!hint2) return null; } let q = target(); if (typeof q === 'function') q = q(); if (hint2 || !q) return q; T.got = T.got || {}; if (Math.hypot(st.x - q[0], st.z - q[1]) < 3.4) T.got[k] = 1; return T.got[k] ? null : q;
   }
   function hint(asked) {
     const k = next(); if (!k || S.done || T.mode === 'end') return; T.hint = Math.min(2, T.hint + 1); T.idle = 0; if (asked) S.hints++; snd.sfx('hint'); sub(HINT[k][T.hint], ok('steps') ? 'נחי' : 'רמז', 6200); hud.hint(T.hint + 1); if (T.hint >= 1) show2(k);
@@ -96,16 +96,16 @@ export function createGame(R, S, place) {
     TAPS.x.forEach((x, i) => L.push(act('tap' + i, 'pipes', x, -34.6, 0.85, 'לפתוח את הברז', { when: on('taps'), run: () => tap(i) })));
     L.push(act('hop', 'pipes', HOP.start[0] - 0.15, HOP.start[1], 1.8, 'לקפוץ על העוגיות', { sub: 'לפי הסדר שעל השלט', when: on('hop'), run: hopOn }));
     FOOD.forEach(([k, x, z, name]) => L.push(act('food_' + k, 'boiler', x, z, 1.45, 'לקחת ' + name, { when: on('feed', () => !T.carry && !S.fed.includes(k)), run: () => take(k, 'fd_' + k) })));
-    L.push(act('mouth', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 1.9, 'לתת לדוד', { sub: () => (FOOD.find((f) => f[0] === T.carry) || [])[3] || '', when: on('feed', () => !!T.carry), run: feed }));
-    L.push(act('empty', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 1.9, 'הדוד נוחר', { sub: 'הוא רעב, לפי המתכון', when: on('feed', () => !T.carry), run: () => sub('חררר... פשששש. אולי הוא יתעורר מאוכל. המתכון על הקיר, מימין לדלת.') }));
+    L.push(act('mouth', 'boiler', BOIL.x, BOIL.z, 6.0, 'לתת לדוד', { sub: () => (FOOD.find((f) => f[0] === T.carry) || [])[3] || '', when: on('feed', () => !!T.carry), run: feed }));
+    L.push(act('empty', 'boiler', BOIL.x, BOIL.z, 6.0, 'הדוד נוחר', { sub: 'הוא רעב, לפי המתכון', when: on('feed', () => !T.carry), run: () => sub('חררר... פשששש. אולי הוא יתעורר מאוכל. המתכון על הקיר, מימין לדלת.') }));
     L.push(act('feather', 'boiler', FEATHER[0], FEATHER[1], 1.4, 'לקחת את הנוצה', { when: on('tickle', () => !T.carry), run: () => take('feather', 'feather') }));
-    L.push(act('nose', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 1.9, () => ['לדגדג באף', 'לדגדג עוד', 'עוד פעם אחת!'][S.tick] || 'לדגדג', { when: on('tickle', () => T.carry === 'feather'), run: tickle }));
-    L.push(act('cocoa', 'boiler', BOIL.mouth[0], BOIL.mouth[1], 2.2, 'לבקש כוס שוקו', { sub: 'הדוד ער, וזה על חשבונו', when: () => T.ready && !T.mode && S.done, run: () => { snd.sfx('gulp'); sub('הנה. חם, מתוק, ועם קצת נחירה בסוף.', 'הדוד הגדול'); } }));
+    L.push(act('nose', 'boiler', BOIL.x, BOIL.z, 6.0, () => ['לדגדג באף', 'לדגדג עוד', 'עוד פעם אחת!'][S.tick] || 'לדגדג', { when: on('tickle', () => T.carry === 'feather'), run: tickle }));
+    L.push(act('cocoa', 'boiler', BOIL.x, BOIL.z, 6.0, 'לבקש כוס שוקו', { sub: 'הדוד ער, וזה על חשבונו', when: () => T.ready && !T.mode && S.done, run: () => { snd.sfx('gulp'); sub('הנה. חם, מתוק, ועם קצת נחירה בסוף.', 'הדוד הגדול'); } }));
     CUBES.forEach(([room, x, z, , name], i) => L.push(act('smile' + i, room, x, z, 1.05, 'קובייה מחייכת!', { sub: 'להרים אותה', when: () => T.ready && !T.mode && !T.busy && !S.found.includes(i), run: () => find(i, name) })));
     return (T.acts = L);
   }
   function find(i, name) { S.found.push(i); T.idle = 0; const o = P('sm' + i), y = o.position.y; snd.sfx('gold'); anim(0.9, (k) => { o.position.y = y + Math.sin(k * PI) * 1.1; o.rotation.y += 0.25; o.scale.setScalar(k > 0.7 ? Math.max(0.05, (1 - k) / 0.3) : 1); }, () => { show('sm' + i, false); o.scale.setScalar(1); }); sub(CUBES[i][5], name); draw(); hud.cube(); if (S.found.length === CUBES.length) later(3.6, () => sub('זהו, כולן כאן. שבע קוביות, אפס פירורים.', 'נחי')); }
-  function take(k, id) { T.carry = k; R.carry(id); snd.sfx('pick'); T.idle = 0; if (SHAPE_NAME[k]) sub(SHAPE_NAME[k] + '. מביאים לשולחן שמתחת למסגרת האדומה.'); draw(); }
+  function take(k, id) { T.carry = k; R.carry(id); snd.sfx('pick'); T.idle = 0; const food = FOOD.find((f) => f[0] === k); if (food) sub(food[3] + ' אצלך. ועכשיו אל הפה של הדוד.'); else if (k === 'feather') sub('הנוצה אצלך. ועכשיו אל הדוד.'); if (SHAPE_NAME[k]) sub(SHAPE_NAME[k] + '. מביאים לשולחן שמתחת למסגרת האדומה.'); draw(); }
   function drop(x, y, z) { const o = R.carry(null); T.carry = null; if (o) { o.position.set(x, y, z); o.rotation.set(0, 0, 0); } return o; }
 
   // 1. הקובייה
