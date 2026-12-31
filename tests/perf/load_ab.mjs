@@ -2,6 +2,7 @@
 // זמן הפתיחה כמו אצל השחקן: פתיחה קרה, ואחריה פתיחות חמות באותו פרופיל של דפדפן (מטמון הרשת, הקוד המהודר, IndexedDB ו-localStorage נשמרים ביניהן).
 // node tests/perf/load_ab.mjs <בנייה> [--save קובץ.json — localStorage] [--warm 2] [--rate 1 — האטת מעבד] [--mbps 0 — בלי הגבלה] [--rq low] [--json קובץ.jsonl] [--label שם] [--sys]
 // לכל פתיחה: עד התפריט, לפי שלבים (נתונים, מערכות, הכנה, התייצבות), מ"ב מהרשת, כמה זמן הפס עמד על אותו אחוז, ועצירות ב-15 השניות שאחרי הכניסה.
+// בלי ‎--expose-gc: עם gc חשוף המשחק מפעיל אותו אחרי כל מערכת (core/systems.js · heapNow), והטעינה מתארכת בכמה שניות.
 // הציור עצמו מבוטל (אין כרטיס מסך במכונה), הידור השיידרים אמיתי. מודדים לבד במכונה, ולסירוגין בין בניות.
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib'; import { chromium } from 'playwright';
 const [dist, ...a] = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d), ROOT = path.resolve(dist), MB = +arg('--mbps', 0), Z = new Map(), Q = []; let sent = 0;
@@ -19,7 +20,7 @@ await new Promise((r) => srv.listen(0, r));
 const URL0 = `http://localhost:${srv.address().port}/` + (arg('--rq') ? '?rq=' + arg('--rq') : ''), dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'tc3d-load-')), save = arg('--save') ? JSON.parse(fs.readFileSync(arg('--save'), 'utf8')) : null;
 let bad = 0;
 for (let run = 0; run <= +arg('--warm', 2); run++) {
-  const br = await chromium.launchPersistentContext(dir, { viewport: { width: 640, height: 360 }, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] }), page = br.pages()[0] || (await br.newPage()), errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  const br = await chromium.launchPersistentContext(dir, { viewport: { width: 640, height: 360 }, args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] }), page = br.pages()[0] || (await br.newPage()), errs = []; page.on('pageerror', (e) => errs.push(e.message));
   await page.addInitScript((s) => {
     const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {};
     if (s && !localStorage.getItem('__seed')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('__seed', '1'); }
@@ -35,7 +36,7 @@ for (let run = 0; run <= +arg('--warm', 2); run++) {
     const k = Object.keys(localStorage).find((q) => /loadprof/.test(q)), p = JSON.parse(localStorage.getItem(k)), B = window.__BAR, q = p.data ? p : p.v || p; let stuck = 0, at = '';
     for (let i = 0; i < B.length; i++) { const d = (B[i + 1] ? B[i + 1][0] : window.__READY) - B[i][0]; if (d > stuck) { stuck = d; at = B[i][1] + ' ' + B[i][2]; } }
     const L = window.__LT.filter((e) => e[0] > window.__READY + 200);
-    return { ready: window.__READY, first: B[0] && B[0][0], data: q.data, sys: q.sys, prewarm: q.prewarm, settle: q.settle, stuck, at, late: L.length, lateMax: Math.max(0, ...L.map((e) => e[1])), heap: (window.gc && window.gc(), performance.memory.usedJSHeapSize) / 1e6 };
+    return { ready: window.__READY, first: B[0] && B[0][0], data: q.data, sys: q.sys, prewarm: q.prewarm, settle: q.settle, stuck, at, late: L.length, lateMax: Math.max(0, ...L.map((e) => e[1])), heap: performance.memory.usedJSHeapSize / 1e6 };
   });
   const S = Object.entries(r.sys).sort((x, y) => y[1] - x[1]), row = { label: arg('--label', path.basename(dist)), run: run ? 'warm' : 'cold', save: !!save, rate: +arg('--rate', 1), mb, ...r, errs };
   console.log(`${row.label} ${row.run} · עד התפריט ${(r.ready / 1000).toFixed(2)} שנ' · עד הקוד ${Math.round(r.ready - r.data - r.prewarm - r.settle - S.reduce((s, x) => s + x[1], 0))} · נתונים ${r.data} · מערכות ${S.reduce((s, x) => s + x[1], 0)} · הכנה ${r.prewarm} · התייצבות ${r.settle} · ${mb.toFixed(1)} מ"ב · הפס עמד ${Math.round(r.stuck)} (${r.at}) · עצירות אחרי ${r.late}, עד ${Math.round(r.lateMax)} · ערימה ${Math.round(r.heap)}`);

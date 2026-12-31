@@ -46,4 +46,18 @@ const warm = await open(ctx); ok(!preOf(warm).length, 'פתיחה שנייה: ש
 await edit('code'); const c = await open(ctx); ok(preOf(c).length === preOf(cold).length - preOf(cold).filter((j) => j === 'city.roads.load').length, 'בנייה אחרת: מחושב מחדש', String(preOf(c).length)); same(cold, c, 'בנייה אחרת');
 await page0(() => localStorage.setItem('tc3d.boot.try', '1')); const t = await open(ctx); ok(preOf(t).length === preOf(cold).length, 'העלייה הקודמת לא הסתיימה: מחושב מחדש', String(preOf(t).length));
 await edit('junk'); await open(ctx); const j = await open(ctx); same(cold, j, 'רשומות פגומות, הפתיחה שאחריהן');
+// גרסה חדשה: מה שנשאר מהקודמת נמחק, גם בשם שכבר לא קיים
+await page0(() => new Promise((done) => { localStorage.setItem('tc3d.boot.have', 'index-ישן.js'); const r = indexedDB.open('tc3d-boot', 1); r.onsuccess = () => { const db = r.result, t = db.transaction('k', 'readwrite'), s = t.objectStore('k'); s.put({ code: 'index-ישן.js', data: '*', value: new Uint8Array(5e6) }, 'שם.ישן'); t.oncomplete = () => { db.close(); done(); }; }; }));
+await open(ctx); const left = await page0(() => new Promise((done) => { const r = indexedDB.open('tc3d-boot', 1); r.onsuccess = () => { const out = [], c = r.result.transaction('k').objectStore('k').openCursor(); c.onsuccess = () => { const q = c.result; if (!q) { r.result.close(); done(out); return; } out.push([q.key, q.value.code]); q.continue(); }; }; }));
+ok(left.length >= 25 && !left.some((q) => q[0] === 'שם.ישן') && new Set(left.map((q) => q[1])).size === 1, 'גרסה חדשה: הישן נמחק ולא מצטבר', `${left.length} רשומות, גרסה אחת`);
+// אחסון שלא עובד — בחוט הראשי וב-Worker: חסום (זורק), לא עונה, ודיסק מלא
+const BAD = { 'IndexedDB חסום': "IDBFactory.prototype.open = () => { throw new DOMException('חסום', 'SecurityError'); };", 'IndexedDB לא עונה': 'IDBFactory.prototype.open = () => ({});' };
+for (const [name, js] of [...Object.entries(BAD), ['דיסק מלא', '']]) {
+  const c2 = await br.newContext({ viewport: { width: 320, height: 180 } });
+  if (js) { await c2.addInitScript(js); await c2.route(/interior_worker-[^/]*\.js/, async (r) => { const q = await r.fetch(); await r.fulfill({ response: q, body: js + (await q.text()) }); }); } else {
+    const p = await c2.newPage(), cdp = await c2.newCDPSession(p); await cdp.send('Storage.overrideQuotaForOrigin', { origin: new URL(server.url).origin, quotaSize: 300000 }); c2.keep = p;
+  }
+  const t0 = Date.now(), r = await open(c2), n2 = r.jobs.length; ok(!r.page.length && !Object.values(r.st).includes('fallback') && n2 > 5, `${name}: המשחק עולה כרגיל`, `${((Date.now() - t0) / 1000).toFixed(0)} שנ' · ${[...r.page, ...r.errs].slice(0, 2).join(' · ')}`); same(cold, r, name);
+  await c2.close();
+}
 await br.close(); await server.close(); console.log(bad ? `נכשלו ${bad} מתוך ${n}` : `הכול עבר (${n})`); process.exit(bad ? 1 : 0);
