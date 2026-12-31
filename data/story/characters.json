@@ -586,6 +586,132 @@
    },
    "geminiVoice": "Achird",
    "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling"
+  },
+  {
+   "id": "base_chief",
+   "name": "רון, מפקד בסיס הגבעה",
+   "short": "המפקד",
+   "role": "מפקד בסיס הגבעה",
+   "personality": "בטוח בעצמו, חם, הומור יבש.",
+   "color": "#5d6b3a",
+   "symbol": "🎖️",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 104,
+    "range": 5,
+    "rate": 4.4,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "עמוק, בטוח",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Orus",
+   "style": "a confident warm base commander in his fifties, dry humour"
+  },
+  {
+   "id": "base_tanker",
+   "name": "נועם, מפקד הטנקים",
+   "short": "נועם",
+   "role": "מפקד הטנקים בבסיס הגבעה",
+   "personality": "עליז, אוהב את הטנק שלו.",
+   "color": "#8a7a3f",
+   "symbol": "🚜",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 136,
+    "range": 8,
+    "rate": 5.2,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "צעיר, אנרגטי",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Puck",
+   "style": "a cheerful energetic young tank driver"
+  },
+  {
+   "id": "base_pilot",
+   "name": "איתן, הטייס",
+   "short": "איתן",
+   "role": "טייס בבסיס הגבעה",
+   "personality": "רגוע ומדויק, חיוך בקול.",
+   "color": "#4d6a86",
+   "symbol": "✈️",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 112,
+    "range": 5,
+    "rate": 4.7,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "רגוע, נקי",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Charon",
+   "style": "a calm precise pilot in his thirties, a smile in his voice"
+  },
+  {
+   "id": "base_ranger",
+   "name": "אבנר, אחראי המטווח",
+   "short": "אחראי המטווח",
+   "role": "אחראי המטווח בבסיס הגבעה",
+   "personality": "סבלני, מדבר ברור.",
+   "color": "#9a5a30",
+   "symbol": "🎯",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 6,
+    "rate": 4.6,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "ברור, סבלני",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Fenrir",
+   "style": "a patient clear range instructor in his forties"
+  },
+  {
+   "id": "base_cook",
+   "name": "שלמה, הטבח",
+   "short": "הטבח",
+   "role": "טבח חדר האוכל בבסיס הגבעה",
+   "personality": "לבבי, תמיד מציע עוד מנה.",
+   "color": "#b5703a",
+   "symbol": "🍲",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 96,
+    "range": 7,
+    "rate": 4.3,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "עבה, חם",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Algenib",
+   "style": "a hearty warm army cook in his fifties"
+  },
+  {
+   "id": "base_guard",
+   "name": "שומר השער",
+   "short": "השומר",
+   "role": "שומר השער בבסיס הגבעה",
+   "personality": "צעיר, מנומס ושמח.",
+   "color": "#6f7a4a",
+   "symbol": "🚧",
+   "icon": "flag",
+   "gameVoice": {
+    "pitch": 140,
+    "range": 6,
+    "rate": 5,
+    "wave": "triangle",
+    "vibrato": 0.12,
+    "timbre": "צעיר, מנומס",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Iapetus",
+   "style": "a polite cheerful young gate guard"
   }
  ]
 }

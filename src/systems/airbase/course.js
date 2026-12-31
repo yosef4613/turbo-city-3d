@@ -4,7 +4,7 @@ import { makeMaterials } from '../city/materials.js';
 import { Geo, createKit } from '../farm/site_kit.js';
 import { FR } from './site.js';
 export const GATES = [[1228, 275], [1285, 275], [1334, 275], [1382, 275], [1424, 276], [1448, 302], [1424, 330], [1372, 330], [1310, 330], [1262, 330], [1228, 352], [1238, 384], [1274, 385], [1326, 385], [1376, 385], [1440, 385]];
-export const COURSE_MEDALS = [72, 88, 115]; // שניות: זהב, כסף, ארד
+export const COURSE_MEDALS = [64, 78, 105]; // שניות: זהב, כסף, ארד
 const R = 9;
 export function createCourse({ H }) {
   const group = new THREE.Group(); group.name = 'airbase-course'; group.visible = false; let next = null, after = null, run = null, armed = true;

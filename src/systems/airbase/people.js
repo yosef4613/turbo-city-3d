@@ -13,7 +13,7 @@ function look(q, i) {
 }
 const E = Math.PI / 2, P = [];
 const add = (x, z, h, k = 's', o = {}) => { P.push({ x, z, h, k, ...o }); return P.length - 1; }; // h — לאן פונים: 0 צפון, עם השעון
-export const GUARD = add(GATE.x - 3.6, GATE.z - 5.9, E, 'g'); export const CHIEF = add(HQ.x - HQ.w / 2 - 3.4, HQ.z + 3, -E, 'c'); export const TANKER = add(1140, 171, Math.PI, 's', { pose: POSE.TALK }); export const PILOT1 = add(1156, 38, -E, 'p', { pose: POSE.TALK }); export const RANGER = add(1190, 338, -E, 's'); export const COOK = add(MESS.x + MESS.w / 2 - 1.6, MESS.z, -E, 's', { pose: POSE.ARRANGE });
+export const GUARD = add(GATE.x - 3.6, GATE.z - 5.9, E, 'g'); export const CHIEF = add(HQ.x - HQ.w / 2 - 3.4, HQ.z + 3, -E, 'c'); export const TANKER = add(1140, 171, Math.PI, 's', { pose: POSE.TALK }); export const PILOT1 = add(1156, 38, -E, 'p', { pose: POSE.TALK }); export const RANGER = add(1192.5, 409, -E, 's'); export const COOK = add(MESS.x + MESS.w / 2 - 1.6, MESS.z, -E, 's', { pose: POSE.ARRANGE });
 add(GATE.x - 3.6, GATE.z + 7.8, E, 'g'); add(1155.2, 36.4, 0.9, 'p'); add(1143, 40, E, 'm', { pose: POSE.POINT }); add(1138.6, 172.4, 1.2, 's'); add(1141.6, 172.8, -1.1, 's', { pose: POSE.TALK });
 for (const [i, h] of HANGARS.entries()) { add(h.x - 6, h.z + 9, Math.PI, 'm', { pose: POSE.ARRANGE }); add(h.x + 8, h.z + 2, -E, 'm', { pose: i ? POSE.KNEEL : POSE.POINT }); }
 for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) add(SQUARE.x - 10 + j * 4.6, SQUARE.z - 6 + i * 4, 0, 's', { drill: true, from: 7.5, to: 18 }); add(SQUARE.x, SQUARE.z - 17, Math.PI, 'c', { pose: POSE.TALK, from: 7.5, to: 18 });
