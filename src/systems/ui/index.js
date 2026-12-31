@@ -796,7 +796,11 @@ export default function create() {
     on('player:district', (e) => { st.district = e.name; hud.showDistrict(e.name); });
     // ליד המוסך — בלי הודעה ובלי פתיחה אוטומטית: ההנחיה הקטנה "F — המוסך של טורבו" (places.js) מספיקה (בקשת הבעלים 13.12)
     on('player:poi-enter', (e) => {
-      if (e.poi === 'player_home') hud.toast('הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת', { kind: 'info', icon: 'home', ms: 4200 });
+      if (e.poi !== 'player_home' && e.poi !== 'neighbor_home') return;
+      // שני הבתים באותו רחוב, והשבילים שלהם צמודים: ההודעה היא על זה שקרוב יותר (מי שבא אל השכן קיבל "הבית שלך", והלך לדלת הלא נכונה)
+      const p = safe('player', 'position'), L = safe('home', 'pois') || [], d = (id) => { const q = L.find((o) => o.id === id); return p && q ? Math.hypot(q.x - p.x, q.z - p.z) : Infinity; };
+      const other = e.poi === 'player_home' ? 'neighbor_home' : 'player_home'; if (d(other) < d(e.poi)) return;
+      hud.toast(e.poi === 'player_home' ? 'הבית שלך — הדלת בסוף השביל, ליד החניה · הולכים פנימה דרך הדלת' : 'בית השכן — יורדים במדרגות שליד החניה, והדלת משמאל · הולכים פנימה', { kind: 'info', icon: 'home', ms: 5200 });
     });
     on('home:ready', () => addHomePoi());
     on('fishing:ready', () => addFishPois());

@@ -14,6 +14,7 @@
 //   damage 0..1, inWater, ev, kind, tier ('full'|'simple'|'sleep'), redline,
 //   pitch, roll — נטיית המרכב במעלות (סבב 4; pitch חיובי = האף למעלה) }
 // state(vid) → get(vid) + telemetry(vid) במיזוג (תמונת מצב אחת לממשק/לקול).
+// foot: 1 — בלם הרגל (רווח אצל השחקן): בולם ישר לשני הכיוונים, ואף פעם לא נכנס לרוורס
 // setControls(vid, {..., keys}) — סבב 4: keys: 1 = הקלט מהמקלדת של השחקן (player כותב אותו): S בעמידה = רוורס (והדוושות
 //   מתחלפות), ומודל ההגה של המקלדת (חד באיטי, יציב במהיר). בלי keys — סמנטיקה של נהג מחשב גם ברכב של השחקן:
 //   רוורס רק עם reverse: 1, בלם הוא תמיד בלם, וגבול ההגה הקבוע ש-traffic/police מחשבים לפיו.
@@ -54,7 +55,7 @@ import { createAir } from './air/index.js'; // r5-fly: מסוק ומטוס קל 
 // שנהגים אוטומטיים (traffic, police, missions, תסריטים) מחשבים לפיה.
 import { GARAGE_RIMS } from './mesh_wheel.js';
 const _rc = new THREE.Color();
-const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0 };
+const ZERO = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, reverse: 0, keys: 0, foot: 0 };
 const FULL_N = 8;
 const FULL_R = 320;
 // קצב נמוך (r8-bikes, אותו עיקרון כמו בנמל): רכב תנועה רגיל שמעל SLOW.R מ' מהשחקן, או מחוץ לתמונה ומעל SLOW.RB — מחושב 10 פעמים בשנייה
@@ -717,7 +718,7 @@ export default function create() {
       // r6-cpu: שדה־שדה (במקום Object.assign(controls, ZERO, c)) — אותה תוצאה לשדות של החוזה, בלי מעבר על המפתחות
       const k = v.controls;
       k.throttle = c.throttle || 0; k.brake = c.brake || 0; k.steer = c.steer || 0; k.handbrake = c.handbrake || 0;
-      k.boost = c.boost || 0; k.reverse = c.reverse || 0; k.keys = c.keys || 0;
+      k.boost = c.boost || 0; k.reverse = c.reverse || 0; k.keys = c.keys || 0; k.foot = c.foot || 0;
       if (v.sleep && (c.throttle > 0 || Math.abs(c.steer || 0) > 0 || c.boost || c.reverse)) wake(v);
     },
     setDriver,
@@ -1181,9 +1182,9 @@ export default function create() {
 
   function telInto(v, o) {
     o.rpm = Math.round(v.rpm); o.gear = v.gear; o.load = Math.round(v.load * 100) / 100; o.slip = Math.round(skidOf(v) * 100) / 100; o.slipMs = Math.round(v.slip * 100) / 100;
-    o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.brake || 0)) * 100) / 100;
+    o.nitro = Math.round((v.nitro / v.ph.nitroCap) * 100) / 100; o.nitroOn = !!v.nitroOn; o.onGround = !!v.onGround; o.brake = Math.round(Math.max(0, Math.min(1, v.controls.foot || v.controls.brake || 0)) * 100) / 100;
     o.speed = v.speed; o.kmh = Math.round(Math.abs(v.speed) * KMH); o.drift = Math.round((v.beta * 180) / Math.PI); o.airborne = !!v.air;
-    o.braking = v.controls.brake > 0.1; o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
+    o.braking = v.controls.brake > 0.1 || !!v.controls.foot; o.brakeLight = brakeLit(v); o.handbrake = !!v.controls.handbrake; o.damage = v.damage; o.inWater = !!v.inWater;
     o.ev = !!v.info.ev; o.kind = v.info.kind; o.ship = v._shipN > 0; o.lights = lightsOn(v); o.siren = !!v.siren && !v.sirenQuiet; o.tier = v.sleep ? 'sleep' : v.tier; o.redline = v.ph.redline;
     // סבב 4: נטיית המרכב במעלות — pitch חיובי = האף למעלה (עלייה), roll חיובי = הצד הימני גבוה יותר
     o.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -2 * (v.q.y * v.q.z - v.q.w * v.q.x)))) * 573) / 10;
@@ -1209,6 +1210,15 @@ export default function create() {
     const w = R && R.weather();
     autoLights = !!(R && (R.isNight() || w === 'fog' || w === 'storm' || w === 'rain' || w === 'snow'));
     return autoLights;
+  }
+  // אורות הבלם: בלם הרגל (רווח), בלם היד (S בנסיעה), וברוורס — W, שעוצר את הנסיעה לאחור (אצל השחקן הדוושות מתחלפות, physics.js).
+  // handbrake בלי keys ובעמידה = רכב מוחזק (שיחה, תסריט) ולא בלימה; במסוק, בסירה ובסוס handbrake הוא לא בלם
+  function brakeLit(v) {
+    const c = v.controls;
+    if (v.destroyed || v.driver === 'none') return false;
+    if (c.foot) return true;
+    if (c.handbrake && v.info.kind !== 'boat' && v.info.kind !== 'air' && (c.keys || Math.abs(v.speed) > 0.5)) return true;
+    return (v.dir < 0 && v.driver === 'player' && c.keys ? c.throttle : c.brake) > 0.1;
   }
   function lightsOn(v) {
     if (v.ph.horse) return false; // לסוס אין פנסים
@@ -1881,7 +1891,7 @@ export default function create() {
       const L = vis.lightM.userData.U.uL.value;
       // רכב חונה בלי נהג — הפנסים כבויים גם בגשם/בלילה (אלא אם הודלקו במפורש); אחרת גם "נהג" מופיע בו (look.js)
       const on = v.driver === 'none' ? v.lightsMode === true : lightsOn(v);
-      const brake = !v.destroyed && v.driver !== 'none' && v.controls.brake > 0.1 && (v.dir > 0 || v.driver !== 'player');
+      const brake = brakeLit(v);
       L[LG.head] = v.destroyed ? 0 : on ? 1.15 : v.driver !== 'none' ? 0.18 : 0;
       L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;
       L[LG.rev] = v.gear < 0 && !v.destroyed ? 1 : 0;
