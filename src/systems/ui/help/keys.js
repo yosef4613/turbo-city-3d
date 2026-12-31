@@ -14,6 +14,7 @@ export const KEY_GROUPS = [
     ['יציאה מהרכב', ['E'], ['Enter']],
     ['תפריט המקום שלידו (המוסך, עסק)', ['F']],
     ['צופר', ['H']],
+    ['להזמין את הרכב שלי אליי, בכל מקום', ['T']],
     ['מבט לאחור', ['Q']],
   ]],
   ['טיסה — מסוק ומטוס קל', 'plane', [
@@ -39,6 +40,7 @@ export const KEY_GROUPS = [
     ['ריצה', ['Shift']],
     ['קפיצה', ['רווח']],
     ['כניסה לרכב (ליד הדלת)', ['E'], ['Enter']],
+    ['להזמין את הרכב שלי אליי, בכל מקום', ['T']],
     ['כניסה למבנה ויציאה — הולכים פנימה דרך הדלת', ['W']],
     ['פעולה: לקנות, לדבר, לישון, מעלית, רכבל · תפריט של מוסך או עסק', ['F']],
   ]],
@@ -162,7 +164,7 @@ export function barFor(s) {
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
-        if (m.need === 'vehicle' || m.need === 'role') add('E', 'היכנס לרכב', true);
+        if (m.need === 'vehicle' || m.need === 'role') { add('E', 'היכנס לרכב', true); if (m.need === 'vehicle' && !m.needVid && s.myCar) add('T', 'הרכב שלי'); }
         else if (m.need === 'foot' && s.inCar) add('E', 'צא מהרכב — ממשיכים ברגל', true);
         else if (m.type === 'stunt') add('Shift', 'ניטרו — צריך ' + (m.minSpeed || 120) + ' קמ"ש', true);
         else if (m.interact || m.f) add('F', m.interact === 'photo' ? 'צלם' : 'פעולה במשימה', true);
@@ -181,7 +183,7 @@ export function barFor(s) {
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);
-        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.aboard) add('E', s.aboard, true); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
+        if (!ESC.on) add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (s.aboard) add('E', s.aboard, true); if (s.myCar && !s.aboard) add('T', 'הרכב שלי', true); add('Shift', 'ריצה'); if (s.phones) add('R', 'רדיו'); if (!s.place) add('רווח', 'קפיצה');
       }
     }
   }

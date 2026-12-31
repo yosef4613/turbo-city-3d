@@ -2136,6 +2136,15 @@ export function createEngine(ctx, story, acts) {
     guide: () => (M && M.step && !M.introWait ? { stepId: M.step.id, objective: currentObjective(), answer: guide.answer(), point: guide.point(), where: guide.where(), near: guide.near() } : null),
     available: () => [...storyAvail, ...offers].map((a) => ({ id: a.id, poi: typeof a.def.start.at === 'string' && !a.resume ? a.def.start.at : null, x: a.at ? a.at.x : null, z: a.at ? a.at.z : null, title: a.def.title, kind: a.kind })),
     festival: festInfo, // ההופעה בכיכר (r8-pirchei): מה קורה בה עכשיו, או null
+    // r9-mygarage: למה אי אפשר להזמין עכשיו רכב משלך (economy/summon.js), או null. vid — הרכב עצמו, אם הוא כבר בחוץ
+    carRule(vid) {
+      if (!M) return null;
+      if (vid && Object.values(M.vehicles).includes(vid)) return 'הרכב הזה תפוס עכשיו במשימה';
+      if (npcConv || director() || (M.st && (M.st.cine || M.st.seq || M.st.stgLock))) return 'עוד רגע: קודם מסיימים כאן, ואז הזמן את הרכב';
+      const q = M.step && !M.introWait ? requirement(M.step, M.st) : null; if (!q) return null;
+      if (q.role || q.boat || q.vid) return 'בשלב הזה של המשימה נוסעים ב' + String((q.role && (ROLES[q.role] || {}).name) || q.name || 'רכב מסוים').replace(/^ה(?=.)/, '') + '. אחריו אפשר להזמין את שלך';
+      return null;
+    },
     active() {
       if (!M) return null;
       if (!M.step) {
