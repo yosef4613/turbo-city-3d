@@ -64,7 +64,7 @@ try {
     await g.ev(() => { __TC3D.load('base'); __S.steps(5); });
     const r = await g.ev((k) => __S.scenes[k](), n);
     const w0 = await g.ev(() => __S.where()), p0 = await g.ev(() => __S.profile());
-    if (!r) { ok(`${n}: המצב הוקם`, false, J(r)); continue; }
+    if (!r) { ok(`${n}: המצב הוקם`, false, J(r) + ' ' + J(await g.ev(() => ({ p: __TC3D.state().police, me: __S.where() })))); continue; }
     // א. טוענים את הבסיס מתוך המצב
     const w1 = await g.ev(() => { __TC3D.save('x'); if (__S.A('player')._testHole) __S.A('player')._testHole(0); __TC3D.load('base'); __S.steps(20); return __S.where(); });
     const p1 = await g.ev(() => __S.profile());
@@ -137,6 +137,7 @@ try {
     // מכסה מלאה
     const quota = await g.ev(async () => {
       __TC3D.load('base'); __TC3D.save('q'); const before = localStorage['tc3d.save.q'];
+      for (const x of ['auto', 'slot1', 'slot2', 'slot3']) delete localStorage[`tc3d.save.${x}.bak`]; // גיבוי ישן שנמחק מפנה מקום, ואז השמירה מצליחה בצדק — תלוי אם הייתה שמירה אוטומטית שנייה
       let s = 'x'.repeat(1 << 20), i = 0; while (s.length) { try { localStorage['fill' + i++] = s; } catch { s = s.slice(0, s.length >> 1); } }
       __S.A('ui').phoneMessage('zeev', 'הודעה ארוכה '.repeat(400)); __S.A('economy').add(777, 'test');
       const r = __TC3D.save('q'); const ev = __TC3D.events(30).some((e) => e.type === 'core:save-failed' && e.payload.reason === 'quota');

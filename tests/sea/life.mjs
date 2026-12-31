@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // הדגים שרואים מלמעלה (src/systems/sealife/surface.js): נמצאים במזחים, במעגן ובאגמים, רק המינים של העמדה, במים בלבד, קופצים, בורחים
-// מסירה, צב ים ליד האי; ובעיר, בנסיעה מהירה ובתוך מבנה — הרשת כבויה (אפס קריאות ציור). TC3D_DIST=<בנייה> node tests/sea/life.mjs --no-build
+// מסירה, צב ים ליד האי; ובעיר, בנסיעה מהירה ובתוך מבנה — הרשת כבויה (אפס קריאות ציור). TC3D_DIST=<בנייה> node tests/sea/life.mjs --no-build --part=1 (ואז --part=2: מתחיל ברכב)
 import path from 'node:path'; import fs from 'node:fs'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
 const part = (process.argv.find((a) => a.startsWith('--part=')) || '').slice(7); // 1 — העמדות והאגמים · 2 — התנהגות, עיר, מעבד
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };

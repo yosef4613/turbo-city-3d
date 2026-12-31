@@ -36,6 +36,8 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   const forceFb = new Set((params.get('fallback') || '').split(',').filter(Boolean));
   const failInit = new Set((params.get('fail') || '').split(',').filter(Boolean));
   const failRun = new Set((params.get('failrun') || '').split(',').filter(Boolean));
+  const failOnce = new Set((params.get('failonce') || '').split(',').filter(Boolean));
+  const failKeep = new Set((params.get('failkeep') || '').split(',').filter(Boolean));
   let updates = 0;
   // מדידת זמן לכל מערכת (רק במצב אבחון ?diag — אחרת בלי עלות): id → { u: מ"ש update, f: מ"ש frame } מצטבר
   let timing = null;
@@ -44,7 +46,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   const now = () => performance.now();
 
   for (const d of order) {
-    entries.set(d.id, { id: d.id, def: d, impl: null, status: 'pending', errors: [], listeners: [], switching: false, ctx: null });
+    entries.set(d.id, { id: d.id, def: d, impl: null, status: 'pending', errors: [], listeners: [], switching: false, ctx: null, hits: 0, hitAt: 0 });
   }
   // אותן רשומות במערך (לפי הסדר): הלולאות של update/frame בכל צעד ופריים — בלי איטרטור של Map ובלי מערך זמני
   const list = [...entries.values()];
@@ -59,6 +61,18 @@ export function createSystems({ registry, bus, makeCtx, params }) {
     e.errors.push({ phase, error: String(err && err.message ? err.message : err), tick: updates });
     if (e.errors.length > 20) e.errors.shift();
     if (!quiet) console.warn(`[מערכת ${e.id}] שגיאה ב-${phase}`, (err && (err.stack || err.message)) || err);
+  }
+
+  // שגיאה אחת לא מכבה מערכת שלמה (30.12: טעינת שמירה במשימה 21 כיבתה את כל המשימות עד סוף המשחק). הצעד הזה נעצר, השגיאה נרשמת,
+  // והמערכת ממשיכה בצעד הבא. לגיבוי עוברים רק כשהיא נכשלת שוב ושוב: 60 צעדים עם שגיאה, בלי 2 שניות נקיות ביניהם.
+  const STRIKES = 60, CLEAN = 120;
+  function strike(e, phase, err) {
+    if (e.switching) return;
+    if (err && err.forced) { toFallback(e, phase, err); return; }
+    if (e.hitAt === updates && e.hits) return; // כמה שגיאות באותו צעד — פגיעה אחת
+    if (!e.hits || updates - e.hitAt > CLEAN) { e.hits = 0; note(e, phase, err); bus.emit('core:system-error', { id: e.id, phase, error: String(err && err.message ? err.message : err) }); }
+    e.hits++; e.hitAt = updates;
+    if (e.hits >= STRIKES) { e.hits = 0; toFallback(e, phase, err); }
   }
 
   async function toFallback(e, phase, err) {
@@ -133,7 +147,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
           try {
             return fn.apply(A, arguments);
           } catch (err) {
-            toFallback(e, 'api.' + String(key), err);
+            strike(e, 'api.' + String(key), err);
             return undefined;
           }
         };
@@ -156,12 +170,14 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   // weights — משקל לכל מערכת בפס ההתקדמות (זמן הטעינה שלה בפעם הקודמת, מ"ש); בלי — משקל שווה.
   // בין מערכת למערכת — הפסקה קצרה לציור (רק אחרי מערכת שלקחה זמן), כדי שהפס באמת יזוז על המסך.
   async function initAll(onProgress, weights = null) {
-    const W = (id) => Math.max(20, (weights && weights[id]) || 200);
+    const W = (id) => Math.max(20, (weights && weights[id]) || 30);
     const total = order.reduce((a, d) => a + W(d.id), 0);
     let done = 0, tYield = now();
     for (const d of order) {
       const e = entries.get(d.id);
       e.ctx = makeCtx(e, { api, status: (id) => entries.get(id)?.status || 'missing' });
+      // מערכת שתופסת שגיאה בעצמה וממשיכה (missions: shield, part) — רושמת אותה כאן, כדי ש-errors() והבדיקות יראו אותה
+      e.ctx.noteError = (phase, err) => note(e, phase, err, true);
       if (onProgress && now() - tYield > 50 && typeof requestAnimationFrame === 'function') {
         // (בלשונית מוסתרת requestAnimationFrame לא נקרא — ממשיכים בכל מקרה אחרי 100 מ"ש)
         await new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
@@ -170,7 +186,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const tInit = now();
       // הזיכרון שהמערכת מחזיקה אחרי האתחול (בערך — כולל זבל שעוד לא נאסף; עם gc חשוף (‎--expose-gc) — מדויק יותר)
       const heap0 = heapNow();
-      onProgress && onProgress(done / total, d);
+      onProgress && onProgress(done / total, d, (done + W(d.id)) / total, W(d.id));
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
         await toFallback(e, 'forced', new Error('גיבוי בכוח (?fallback)'));
@@ -205,10 +221,13 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       if (!e.impl || e.switching || !e.impl.update) continue;
       if (((paused && !(film && FILM.has(e.id))) || (covered && e.id !== 'audio')) && !e.impl.alwaysUpdate) continue;
       try {
-        if (failRun.has(e.id) && updates === 30 && e.status !== 'fallback') throw new Error('כשל מכוון בריצה (?failrun)');
+        if (updates >= 30 && e.status !== 'fallback') {
+          if (failRun.has(e.id) && updates === 30) throw Object.assign(new Error('כשל מכוון בריצה (?failrun)'), { forced: true });
+          if ((failOnce.has(e.id) && updates === 30) || failKeep.has(e.id)) throw new Error('כשל מכוון לבדיקה (?failonce / ?failkeep)');
+        }
         e.impl.update(dt);
       } catch (err) {
-        toFallback(e, 'update', err);
+        strike(e, 'update', err);
       }
       if (timing || probe) {
         const t1 = now();
@@ -221,11 +240,13 @@ export function createSystems({ registry, bus, makeCtx, params }) {
 
   // קודם כל המערכות הרגילות, ואחריהן ה"מאוחרות" (late — render), בשני מעברים על אותו מערך
   // onlyAlways — מסך מעבר אטום (engine.covered): רק מערכות שתמיד רצות (שמע, ממשק)
-  function frame(alpha, real, onlyAlways = false) {
+  // still — מצב צילום: האנימציות של כל המערכות עומדות (זמן אפסי); רק הציור, הממשק והמצלמה חיים
+  const LIVE = new Set(['render', 'ui', 'goals', 'audio', 'core']);
+  function frame(alpha, real, onlyAlways = false, still = false) {
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e.impl || e.switching || !e.impl.frame || e.impl.late || (onlyAlways && !e.impl.alwaysUpdate && e.id !== 'audio')) continue;
-      runFrame(e, i, alpha, real);
+      runFrame(e, i, alpha, still && !LIVE.has(e.id) ? 1e-6 : real);
     }
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
@@ -235,7 +256,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   }
   function runFrame(e, i, alpha, real) {
     const t0 = timing || probe ? now() : 0;
-    try { e.impl.frame(alpha, real); } catch (err) { toFallback(e, 'frame', err); }
+    try { e.impl.frame(alpha, real); } catch (err) { strike(e, 'frame', err); }
     if (probe) probe[i * 2 + 1] += now() - t0;
     if (timing) (timing[e.id] || (timing[e.id] = { u: 0, f: 0 })).f += now() - t0;
   }

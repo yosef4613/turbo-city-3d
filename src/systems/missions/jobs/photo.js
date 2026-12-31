@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { addFx, removeFx, groundY, clamp } from './fx.js';
 import { roadSpot } from './common.js';
+import { judge } from '../../goals/album/judge.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const TIME_HE = { evening: 'שקיעה', night: 'לילה', morning: 'בוקר' };
@@ -21,7 +22,8 @@ export function photoStep(spot) {
 }
 
 // הנושא: הבניין הקרוב ל-POI (או הגבוה, לאנטנה) — או ה-POI עצמו עם גובה מהנתונים
-function subjectOf(E, s) {
+// (r5-careers) export — גם לסיורים: careers/tours.js
+export function subjectOf(E, s) {
   const p = s.at ? { x: s.at[0], z: s.at[1] } : E.api('world').poi(s.subject); // at — מה שבאמת מצלמים (הסירות, ההיכל), לא נקודת הכניסה
   if (!p) return null;
   const y0 = groundY(E, p.x, p.z);
@@ -53,7 +55,7 @@ function planeSubject(E, st, p) {
 
 // ---------- מה שעל המסך: מסגרת הנושא, ההבזק והתמונה ----------
 let ui = null;
-function screen() {
+export function screen() { // גם צילומי הספארי (safari/camera.js)
   if (typeof document === 'undefined') return null;
   if (ui) return ui;
   const css = document.createElement('style');
@@ -69,14 +71,14 @@ function screen() {
   root.innerHTML = '<div class="tc-ph-b"><span></span></div><div class="tc-ph-w"></div><div class="tc-ph-c"><canvas width="640" height="360"></canvas><div><b></b><i></i></div><small>צילום: יוסף · קול טורבו 101.7</small></div>';
   document.body.appendChild(root);
   const q = (s) => root.querySelector(s);
-  ui = { root, box: q('.tc-ph-b'), lab: q('.tc-ph-b span'), white: q('.tc-ph-w'), card: q('.tc-ph-c'), cv: q('canvas'), title: q('.tc-ph-c b'), stars: q('.tc-ph-c i') };
+  ui = { root, box: q('.tc-ph-b'), lab: q('.tc-ph-b span'), white: q('.tc-ph-w'), card: q('.tc-ph-c'), cv: q('canvas'), title: q('.tc-ph-c b'), stars: q('.tc-ph-c i'), by: q('.tc-ph-c small') }; ui.by0 = ui.by.textContent;
   return ui;
 }
-function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
+export function hideAll() { if (ui) { ui.box.style.display = 'none'; ui.card.style.display = 'none'; ui.white.style.opacity = 0; ui.root.style.display = 'none'; } }
 
 const _v = new THREE.Vector3();
 // איפה הנושא על המסך: {x,y — NDC, front}
-function project(E, sb) {
+export function project(E, sb) {
   const cam = E.api('render').camera();
   if (!cam) return null;
   cam.updateMatrixWorld();
@@ -86,7 +88,7 @@ function project(E, sb) {
   return { x: _v.x, y: _v.y, front };
 }
 // בניין אחר מסתיר? קרן מהעיניים אל הנושא
-function hidden(E, p, sb) {
+export function hidden(E, p, sb) {
   const C = E.api('city'), W = E.api('world');
   if (!C || !C.raycast) return false;
   const y = (p.y || 0) + 1.7, ty = sb.y0 + sb.h * 0.7, d = Math.hypot(sb.x - p.x, sb.z - p.z);
@@ -102,7 +104,7 @@ function hidden(E, p, sb) {
   return false;
 }
 
-function viewSpot(E, sb) {
+export function viewSpot(E, sb) {
   const net = E.env().net, C = E.api('world');
   if (!net || !net.count) return null;
   const want = sb.d || clamp(Math.max(sb.h, sb.r) * 2.1, 26, 120), me = E.pos();
@@ -157,6 +159,9 @@ const H = {
         if (q && q.front && Math.abs(q.x) < 0.5 && q.y > -0.9) state = (st.hidT = (st.hidT || 0) - dt) > 0 ? st.hid : (st.hidT = 0.3, st.hid = hidden(E, p, sb) ? 'hidden' : 'ok');
       }
       if (state !== st.state) { st.state = state; E.stepChanged(M); }
+      // צילם במצלמה של הטלפון (ui/camera.js) ולא ב-F: אם הנושא בתמונה ושום דבר לא מסתיר, זו התמונה של מרדכי, והציון שלה קובע
+      const C = sb && E.api('ui').camera && E.api('ui').camera(), shot = C && C.taken && C.taken(st);
+      if (shot) { const r = judge(shot, { x: sb.x, y: sb.y0, z: sb.z, h: sb.h, w: sb.r * 2, k: 0.6 }, { big: true, hidden: () => hidden(E, p, sb) }); if (r && r.g) { H.pay(M, s, st, E, r.g); st.phase = 'shot'; st.t = SHOW - 1.4; st.taken = st.viaPhone = true; E.stepChanged(M); } else E.flash(r && r.why === 'hidden' ? 'משהו מסתיר את ' + s.name : 'למרדכי צריך את ' + s.name + ' בתמונה', 1800, 'warn'); }
       return null;
     }
     // הצילום
@@ -170,16 +175,19 @@ const H = {
     if (st.state !== 'ok') { E.flash(st.state === 'hidden' ? 'משהו מסתיר — זוז כמה צעדים' : st.state === 'none' ? 'אין עוד מטוס בפריים — רגע' : 'סובב את המבט אל הסימון הצהוב', 1400, 'warn'); return true; }
     const p = E.pos(), sb = H.subject(s, st, E, p);
     const off = st.q ? Math.abs(st.q.x) : 0.5;
-    st.stars = off < 0.16 ? 3 : off < 0.34 ? 2 : 1;
-    M.def.reward = { ...(M.def.reward || {}), money: Math.round((s.reward * (1 + 0.125 * (st.stars - 1))) / 10) * 10 };
+    H.pay(M, s, st, E, off < 0.16 ? 3 : off < 0.34 ? 2 : 1);
     st.phase = 'shot'; st.t = 0; st.taken = false;
     st.eye = { x: p.x, y: (p.y || 0) + 1.65, z: p.z };
     H.cut(E, st, sb);
     E.api('player').setControlEnabled(false);
     st.locked = true;
-    E.emit('photo:taken', { id: s.photo, stars: st.stars });
     E.stepChanged(M);
     return true;
+  },
+  /** הציון קובע את השכר (עד 25% יותר), ומודיעים שיש תמונה */
+  pay(M, s, st, E, stars) {
+    st.stars = stars; M.def.reward = { ...(M.def.reward || {}), money: Math.round((s.reward * (1 + 0.125 * (stars - 1))) / 10) * 10 };
+    E.emit('photo:taken', { id: s.photo, stars });
   },
   cut(E, st, sb) {
     if (!sb) return;
@@ -219,17 +227,18 @@ const H = {
         try {
           const g = U.cv.getContext('2d'), W = cv.width, HH = cv.height, w = Math.min(W, HH * 16 / 9), h = w * 9 / 16;
           g.drawImage(cv, (W - w) / 2, (HH - h) / 2, w, h, 0, 0, U.cv.width, U.cv.height);
+          const Al = E.api('goals').album && E.api('goals').album(); if (Al && Al.fromJob) Al.fromJob(U.cv, s.photo, st.stars); // גם הצילום הזה בגלריה ובאלבום המקומות
         } catch { /* בלי תמונה */ }
       });
       U.title.textContent = s.title;
       U.stars.textContent = '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars);
     }
-    U.card.style.display = st.taken && st.t > SNAP + 0.3 ? '' : 'none';
+    U.card.style.display = st.taken && !st.viaPhone && st.t > SNAP + 0.3 ? '' : 'none';
     void dt;
   },
   target(M, s, st) { return st.phase === 'go' && st.tg ? { ...st.tg, radius: st.r } : null; },
-  objective(M, s, st) {
-    if (st.phase === 'go') return s.objective;
+  objective(M, s, st, E) {
+    if (st.phase === 'go') { const p = E && st.tg && E.pos(); return p && Math.hypot(p.x - st.tg.x, p.z - st.tg.z) < 45 ? 'עצור על הסימון הצהוב כדי לצלם' : s.objective; }
     if (st.phase === 'wait') return `F — חכה ${{ evening: 'לשקיעה', night: 'ללילה', morning: 'לבוקר' }[s.time] || ''} · מרדכי ביקש ${TIME_HE[s.time] || ''}`;
     if (st.phase === 'shot') return 'צילמת: ' + s.title;
     if (st.state === 'ok') return 'F — צלם: ' + s.name;

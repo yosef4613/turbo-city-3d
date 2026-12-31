@@ -523,6 +523,7 @@ const HEAD_UP = 0.128;
 // הקסדה ביד של יעקב לפני המסירה
 function helmetFrame(S) {
   const N = REAL.npcOf(S.E), g = N && N.get('yaakov'); if (!g) return;
+  if (S.helmetHeld) return; // ביד עצמה (npc.hold)
   const h = g.heading, o = S.helmet, k = S.helmetK || 0;
   o.position.set(g.x + fwdX(h) * lerp(0.34, 0.6, k) + Math.cos(h) * 0.1 - S.root.position.x, (g.y || S.y) + lerp(1.02, 1.2, k) - S.root.position.y, g.z + fwdZ(h) * lerp(0.34, 0.6, k) + Math.sin(h) * 0.1 - S.root.position.z);
   o.rotation.y = -h;
@@ -616,10 +617,12 @@ const port_meet = {
     const h = headingOf(g.x - p.x, g.z - p.z), y = REAL.groundY(E, g.x, g.z), P = { x: g.x - fwdX(h) * 1.25, z: g.z - fwdZ(h) * 1.25 };
     E.api('player').teleport(P.x, P.z, h); turnTo(E, 'yaakov', P.x, P.z);
     const mx = (P.x + g.x) / 2, mz = (P.z + g.z) / 2, rx = Math.cos(h), rz = Math.sin(h);
-    S.helmet = helmetMesh(); S.root.add(S.helmet); S.helmetK = 0;
+    S.helmet = helmetMesh(); S.root.add(S.helmet); S.helmetK = 0; S.helmetHeld = false;
+    // הקסדה תלויה בכף היד של יעקב. קודם היא זזה לפי הגוף, וריחפה מתחת ליד המושטת
+    if (N && N.hold && N.get('yaakov')) { S.helmet.position.set(0.02, -0.13, 0); S.helmet.rotation.set(0, 0, 0); S.helmetHeld = N.hold('yaakov', S.helmet) !== false; if (!S.helmetHeld) S.root.add(S.helmet); }
     const two = (side, d, up, fov, lift = 1.35) => ({ x: mx + rx * side * d, y: y + up, z: mz + rz * side * d, lx: mx, ly: y + lift, lz: mz, fov });
     const face = (who, o, dist, sd) => { const dx = o.x - who.x, dz = o.z - who.z, l = Math.hypot(dx, dz) || 1; return { x: who.x + (dx / l) * dist - (dz / l) * sd, y: y + 1.62, z: who.z + (dz / l) * dist + (dx / l) * sd, lx: who.x, ly: y + 1.52, lz: who.z, fov: 36 }; };
-    const hat = () => { if (S.helmet) { S.helmet.removeFromParent(); S.helmet.geometry.dispose(); S.helmet.material.dispose(); S.helmet = null; } };
+    const hat = () => { if (S.helmet) { if (S.helmetHeld && N) { try { N.hold('yaakov', null); } catch { /* */ } } S.helmetHeld = false; S.helmet.removeFromParent(); S.helmet.geometry.dispose(); S.helmet.material.dispose(); S.helmet = null; } };
     const ln = (id) => linesOf(s, id);
     st.clean = () => { hat(); quiet(E, false); N && (N.talk('yaakov', false), N.follow('yaakov', null)); REAL.setPose(E, null); };
     st.seq = createSeq(E, M, [
@@ -904,14 +907,14 @@ const port_stamp = {
   talk(M, s, st, E, ids, done) { const N = REAL.npcOf(E); if (N) N.talk('yaakov', true); E.say(M, { kind: 'scene', lines: linesOf(s, ...ids) }, () => { const n = REAL.npcOf(E); if (n) n.talk('yaakov', false); if (done) done(); }); },
   interact(M, s, st, E) {
     const p = E.pos(), S = st.S, y = S.y;
-    if (st.phase === 'go' && D(p, SCRAPE) < 1.9) {
+    if (st.phase === 'go' && D(p, SCRAPE) < 2.4) {
       port_stamp.talk(M, s, st, E, ['m16.08']);
       st.phase = 'mini:scrape'; E.api('player').teleport(SCRAPE.x, SCRAPE.z, Math.PI / 2); lockPlayer(E, true); REAL.setPose(E, 'look');
       st.cam = createCam(E); st.cam.go({ x: SCRAPE.x - 1.5, y: y + 1.9, z: SCRAPE.z + 1.75, lx: DROP.x - W / 2, ly: y + 1.34, lz: SCRAPE.z - 0.05, fov: 48 }, { x: SCRAPE.x - 1.0, y: y + 1.75, z: SCRAPE.z + 1.4, lx: DROP.x - W / 2, ly: y + 1.34, lz: SCRAPE.z - 0.05, fov: 44 }, 5);
       E.stepChanged(M); return true;
     }
     if (st.phase === 'mini:scrape') return true;
-    if (st.phase === 'slit' && D(p, PEEK) < 1.9) { port_stamp.peek(M, s, st, E); return true; }
+    if (st.phase === 'slit' && D(p, PEEK) < 2.4) { port_stamp.peek(M, s, st, E); return true; }
     return false;
   },
   reveal(M, s, st, E) {
@@ -953,17 +956,18 @@ const port_stamp = {
   manual(M, s, st, E, name) { if (name !== 'solve' || st.phase !== 'mini:scrape') return false; st.auto = true; st.k = Math.max(st.k, 0.8); return true; },
   target(M, s, st, E) {
     const p = E.pos();
-    if (st.phase === 'go') return D(p, SCRAPE) < 1.7 ? null : { ...SCRAPE, radius: 1.2, label: 'המכולה' };
-    if (st.phase === 'slit') return D(p, PEEK) < 1.7 ? null : { ...PEEK, radius: 1.2, label: 'החריץ בדלת' };
+    if (st.phase === 'go') return D(p, SCRAPE) < 2.4 ? null : { ...SCRAPE, radius: 1.2, label: 'המכולה' };
+    if (st.phase === 'slit') return D(p, PEEK) < 2.4 ? null : { ...PEEK, radius: 1.2, label: 'החריץ בדלת' };
     if (st.phase === 'hide') return st.safe ? null : { ...COVER, radius: 1.4, label: 'מאחורי המכולה' };
     return null;
   },
+  help: (M, s, st) => ({ go: 'לך אל הלוח החלק שבצד המכולה, מתחת לחץ, ולחץ F', slit: 'הדלת בקצה המכולה. עמוד מול החריץ ולחץ F', hide: 'עמוד בסימון שמאחורי המכולה ואל תזוז, עד שהפנס עובר' }[st.phase] || ''),
   objective(M, s, st, E) {
     const p = E.pos();
-    if (st.phase === 'go') return D(p, SCRAPE) < 1.7 ? FPRESS('גרד את הצבע') : s.objective;
+    if (st.phase === 'go') return D(p, SCRAPE) < 2.4 ? FPRESS('גרד את הצבע') : s.objective;
     if (st.phase === 'mini:scrape') return FPRESS('החזק וגרד את הצבע החדש');
-    if (st.phase === 'slit') return D(p, PEEK) < 1.7 ? FPRESS('הצץ בחריץ') : 'לך אל הדלת של המכולה';
-    if (st.phase === 'hide') return st.safe ? 'אל תזוז עד שהשומר עובר' : 'הסתתר מאחורי המכולה';
+    if (st.phase === 'slit') return D(p, PEEK) < 2.4 ? FPRESS('הצץ בחריץ') : 'לך אל החריץ שבדלת המכולה';
+    if (st.phase === 'hide') return st.safe ? 'אל תזוז עד שהשומר עובר' : 'השומר בא! לך אל מאחורי המכולה';
     return st.phase === 'reveal' ? 'החותמת של "הנשר"' : st.phase === 'peek' ? 'הסתכל פנימה' : 'הקשב ליעקב';
   },
   exit(M, s, st, E) {

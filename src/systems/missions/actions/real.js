@@ -153,12 +153,35 @@ function leftTick(dt) {
   let pp = null;
   try { pp = LEFT.E.pos(); } catch { pp = null; }
   LEFT.list = LEFT.list.filter((p) => {
+    // השלט שתלו והדליקו (m03) — נשאר בקניון לתמיד, ומצויר רק מקרוב
+    if (p.litK > 0 && p.kind === 'sign') { p.group.visible = !pp || Math.hypot(p.group.position.x - pp.x, p.group.position.z - pp.z) < 160; return true; }
     p.leftAt += step;
     const far = pp && Math.hypot(p.group.position.x - pp.x, p.group.position.z - pp.z) > (p.leaveR || 300);
     if (far || p.leftAt > 600) { p.dispose(); return false; }
     return true;
   });
-  if (!LEFT.list.length) { removeFx(LEFT.fx); const R = LEFT.E.api('render'); if (R && R.remove) R.remove(LEFT.root); LEFT.root.removeFromParent(); LEFT.root = null; LEFT.fx = null; }
+  if (!LEFT.list.length) leftClose();
+}
+function leftClose() { if (!LEFT.root) return; removeFx(LEFT.fx); const R = LEFT.E.api('render'); if (R && R.remove) R.remove(LEFT.root); LEFT.root.removeFromParent(); LEFT.root = null; LEFT.fx = null; }
+// שמירה וטעינה של מה שהונח (engine.js): אחרי רענון השלט ושקי החול עדיין שם, ומה שהונח אחרי השמירה — לא
+const LEFT_MAX = 24;
+export function leftSave() {
+  return LEFT.list.slice(-LEFT_MAX).filter((p) => p.made && !(p.leaveR < 100) /* כבלים ושקעים — רק לרגע */).map((p) => { const g = p.group; return { k: p.made.kind, o: p.made.opts, p: [g.position.x, g.position.y, g.position.z].map((v) => Math.round(v * 100) / 100), r: [g.rotation.x, g.rotation.y, g.rotation.z].map((v) => Math.round(v * 1000) / 1000), at: Math.round(p.leftAt || 0), lit: p.litK > 0 ? 1 : 0, open: p.openK || 0, far: p.leaveR }; });
+}
+export function leftLoad(E, list) {
+  for (const p of LEFT.list) p.dispose();
+  LEFT.list = []; leftClose();
+  for (const q of Array.isArray(list) ? list.slice(0, LEFT_MAX) : []) {
+    if (!q || typeof q.k !== 'string' || !Array.isArray(q.p) || !q.p.every(Number.isFinite)) continue;
+    try {
+      const p = makeProp(q.k, q.o || {});
+      p.group.position.set(...q.p); p.group.rotation.set(...(Array.isArray(q.r) ? q.r : [0, 0, 0]));
+      if (q.open && p.open) p.open(q.open);
+      if (q.lit && p.light) p.light(1);
+      if (q.far) p.leaveR = q.far;
+      keepLeft(E, null, [p]); p.leftAt = q.at || 0;
+    } catch (err) { console.warn('[missions] חפץ שהונח לא נבנה שוב:', q.k, err && err.message); }
+  }
 }
 export function realEnd() {
   const c = CUR;
@@ -422,26 +445,36 @@ function carryPose(P, p) { return P.pose || (p && p.heavy) || P.heavy ? 'carryHe
 function isBoat(E, vid) {
   try { const V = E.api('vehicles'); const v = V.get(vid); const sp = v && V.spec ? V.spec(v.type) : null; return !!(sp && sp.kind === 'boat'); } catch { return false; }
 }
+// אופניים, קטנוע, טרקטורון: אין תא מטען (ארגז ענק ישב בתוך הגב של יוסף)
+export function noTrunk(E, vid) {
+  try { const V = E.api('vehicles'), v = V.get(vid), sp = v && V.spec ? V.spec(v.type) : null; return !!(sp && sp.form); } catch { return false; }
+}
 function cargoVid(E, st) {
   const c = CUR;
   const V = E.api('vehicles');
-  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai') return st.vid;
+  if (st.vid && V.get(st.vid) && V.get(st.vid).driver !== 'ai' && !noTrunk(E, st.vid)) return st.vid;
   const p = E.pos();
   if (p.vid) return p.vid;
-  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai') return c.vid;
+  if (c && c.vid && V.get(c.vid) && V.get(c.vid).driver !== 'ai' && !noTrunk(E, c.vid)) return c.vid;
   // הרכב הקרוב (אחרי שיחה ברגל — m18: ההוכחות מיעקב אל הרכב שחונה בשער)
   // קודם הרכב שיוסף בא איתו; אחרת רכב עומד בלי נהג — לא מכונית של התנועה, שנוסעת עם הסמן
-  const free = (v) => !isBoat(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
+  const free = (v) => !isBoat(E, v.id) && !noTrunk(E, v.id) && v.driver !== 'ai' && Math.abs(v.speed || 0) < 1 && !(E.isTrafficAi && E.isTrafficAi(v.id));
   const P = E.api('player'), last = P.lastVehicle && P.lastVehicle(), my = last && V.get(last);
   const near = my && free(my) && D(p, my) < 200 ? last : V.nearest ? V.nearest(p.x, p.z, 45, free) : null;
   if (near) { st.vid = near; return near; }
   // חנו רחוק יותר (r5: m05, 60 מ' מהקניון): הרכב האחרון של השחקן. בלי זה "F — העמס לרכב" בלי חץ ובלי שום תגובה
   const l = E.lastCar ? E.lastCar() : null, lv = l && V.get(l);
-  if (lv && D(lv, p) < 400) { st.vid = l; return l; }
+  if (lv && !noTrunk(E, l) && D(lv, p) < 400) { st.vid = l; return l; }
   return null;
 }
 
-const canHop = (M, s, st, E) => !!s.hop && st.phase === 'drop' && !!st.drop && !!E.pos().vid && M.t - (st.t0 || 0) > 12 && D(E.pos(), st.drop) > 900;
+// לאן מדלגים עכשיו, או null. בדרך אל היעד — תמיד; בדרך אל האיסוף — רק כש-hop.go (השם שמוצע שם) כתוב. הבחירה של השחקן: G, אחרי 12 שנ' נסיעה
+const hopTo = (M, s, st, E) => {
+  if (!s.hop || !E.pos().vid) return null;
+  const go = st.phase === 'go' && !!s.hop.go, to = go ? st.pick : st.phase === 'drop' ? st.drop : null;
+  return to && (go ? M.stepT : M.t - (st.t0 || 0)) > 12 && D(E.pos(), to) > 900 ? to : null;
+};
+const hopText = (M, s, st, E, o) => (typeof o === 'string' && hopTo(M, s, st, E) ? `${o} · G — ${(st.phase === 'go' ? s.hop.go : s.hop.label) || 'דלג לשם'}` : o);
 export function withRealDeliver(base) {
   const R = {
     wantsInteract: (M, s) => !!s.prop,
@@ -708,14 +741,15 @@ export function withRealDeliver(base) {
       return null;
     },
     objective(M, s, st, E) {
-      if (!s.prop) return base.objective(M, s, st, E);
+      if (!s.prop) return hopText(M, s, st, E, base.objective(M, s, st, E));
       const P = s.prop, k = KEY(), p = E.pos();
       const name = P.label || s.cargo || 'החפץ';
       const list = st.rp.list;
       const n = list.length;
       const cnt = (f) => (n > 1 ? ` (${list.filter(f).length}/${n})` : '');
       switch (st.phase) {
-        case 'go': return s.objective + (D(p, st.pick || p) < 70 ? ' · עצור ליד ' + name : '');
+        // קודם לאן ומה לקחת, ורק אחרי ההעמסה — לאן מביאים (r8-clear: "הבא X מ-א' ל-ב'" לא אמר מה עושים עכשיו)
+        case 'go': return hopText(M, s, st, E, D(p, st.pick || p) < 70 ? `עצור ליד ${name}` : st.pick && st.pick.label ? `סע אל ${st.pick.label} וקח את ${name}` : s.objective);
         case 'pick': {
           const t = R.target(M, s, st, E);
           const nx = list.filter((q) => q.state === 'shop').sort((a, b) => D(p, a.group.position) - D(p, b.group.position))[0];
@@ -723,7 +757,7 @@ export function withRealDeliver(base) {
           return t ? `לך אל ${nm}` : `${k} — הרם את ${nm}${cnt((q) => q.state !== 'shop')}`;
         }
         case 'load': return R.target(M, s, st, E) ? `סחוב אל הרכב · ${name}` : `${k} — העמס לרכב`;
-        case 'drop': { const o = base.objective(M, s, st, E); return canHop(M, s, st, E) && typeof o === 'string' ? `${o} · G — ${s.hop.label || 'דלג לשם'}` : o; }
+        case 'drop': { const o = base.objective(M, st.drop && st.drop.label ? { ...s, objective: `הבא את ${name} אל ${st.drop.label}${s.fragile ? ', בלי טלטלות' : ''}` } : s, st, E); return hopText(M, s, st, E, o); }
         case 'unload': return R.target(M, s, st, E) ? 'לך אל תא המטען' : `${k} — הוצא את ${name}`;
         case 'place': { const t = R.target(M, s, st, E); return t ? `סחוב אל ${P.dropLabel || 'היעד'}` : `${k} — ${P.handTo ? 'מסור' : 'הנח'} את ${name}${cnt((q) => q.state === 'placed' || q.state === 'carry')}`; }
         case 'install': return holdObjective(st, R.target(M, s, st, E) ? `לך אל ${P.dropLabel || 'המקום'}` : null, P.install.label || 'התקן');
@@ -733,8 +767,8 @@ export function withRealDeliver(base) {
     event(M, s, st, E, type, e) { if (base.event) base.event(M, s, st, E, type, e); },
     // hop: דרך ארוכה שכבר מכירים (הביתה, h2 ו-h3). G — אל אותו כביש, s.hop.left מטרים לפני היעד, ונוסעים את הסוף
     travel(M, s, st, E) {
-      if (!canHop(M, s, st, E)) return false;
-      const p = E.pos(), r = E.env().net.route({ x: p.x, z: p.z }, st.drop); if (!r || r.length < 2) return false;
+      const to = hopTo(M, s, st, E); if (!to) return false;
+      const p = E.pos(), r = E.env().net.route({ x: p.x, z: p.z }, to); if (!r || r.length < 2) return false;
       const pts = r.map((q) => (Array.isArray(q) ? q : [q.x, q.z])); let L = 0, i = pts.length - 1;
       while (i > 1 && L < (s.hop.left || 600)) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); i--; }
       const h = headingOf(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);

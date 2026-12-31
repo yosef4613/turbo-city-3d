@@ -3,6 +3,7 @@
 // החוזה המלא: PLAN.md, סעיף 12.3.
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
+import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -81,7 +82,7 @@ export default function createWorldFallback() {
     needs: ['render'],
     async init(c) {
       ctx = c;
-      world = applyAquarium(applyDealer(applySite(await ctx.data.parts('world/world')))); // + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyAquarium(applyShuls(applyDealer(applySite(await ctx.data.parts('world/world'))))); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       if (world && world.water && Array.isArray(world.water.sea) && world.water.sea.length) {
         // sea: מצולע אחד [[x,z]...] או רשימת מצולעים

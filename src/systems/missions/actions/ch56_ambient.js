@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { createCrowd, groundY, dist, wrap, fx, fz, rand, tickLingers, clearLingers } from './ch56_kit.js';
 import { mat, sceneGroup, addFx, removeFx } from '../jobs/fx.js';
-import { festStep, festDrop } from './ch56_festival_set.js';
+import { festStep, festDrop, fest } from './ch56_festival_set.js';
+import { weeklyStep, weeklySave, weeklyLoad, weeklyReset, weeklyInfo, posterSpots, weeklyGuide } from './ch56_weekly.js';
 import { createFlood, createSplash, waterDrag, fallenTree, fillTick, CREW } from './ch5_storm.js';
 
 // ---------- סערה ----------
@@ -146,12 +147,20 @@ function festivalAmbient(E, dt, info) {
   const a = info.active, id = a ? a.id : '', t = E.clock();
   if (id === 'm30') FS.endAt = t + 3600;
   if (id === 'm29') FS.openAt = t + 240;
+  const week = weeklyStep(E, dt, info);
   const story = id.length === 3 && id >= 'm26' && id <= 'm30';
-  const on = story || (!info.done('m30') ? info.done('m25') : FS.endAt != null && t < FS.endAt);
-  const crowd = id === 'm29' || (!a && FS.openAt != null && t < FS.openAt);
+  const on = week || story || (!info.done('m30') ? info.done('m25') : FS.endAt != null && t < FS.endAt);
+  const crowd = week || id === 'm29' || (!a && FS.openAt != null && t < FS.openAt);
   festStep(E, dt, on, crowd, addFx, removeFx, !!a && id !== 'm29');
 }
-function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.openAt = null; }
+// שמירה: כמה שניות עוד נשארו לפסטיבל ולקהל (אחרי m30 הכיכר התרוקנה והחשיכה ברגע הטעינה)
+export function ambientSave() { const t = FS.E ? FS.E.clock() : 0, left = (x) => (x != null && x > t ? Math.round(x - t) : 0), o = { end: left(FS.endAt), open: left(FS.openAt) }; const w = weeklySave(); if (w) o.week = w; return o.end || o.open || w ? o : null; }
+export function ambientLoad(E, o) { const t = E.clock(); FS.E = E; weeklyLoad(o && o.week); if (o && o.end > 0) FS.endAt = t + Math.min(3600, o.end); if (o && o.open > 0) FS.openAt = t + Math.min(240, o.open); }
+function festivalReset() { if (FS.E) festDrop(FS.E, removeFx); FS.endAt = FS.openAt = null; weeklyReset(); }
 
 export function ambient(E, dt, info) { stormAmbient(E, dt, info); festivalAmbient(E, dt, info); tickLingers(dt); }
 export function ambientReset() { clearLingers(); stormClose(); festivalReset(); }
+
+// מצב ההופעה — לבדיקות ולאבחון: { stage, clock, on, src, part, … } או null
+export function festInfo() { const f = fest(), S = f && f.show; const w = { week: weeklyInfo(), posters: posterSpots(), guide: weeklyGuide(FS.E) }; return f ? { ...w, stage: f.stage || null, ready: !!(f.people && f.cast), crowd: f.crowd ? f.crowd.list.length : 0, booms: f.fw ? f.fw.booms : 0, ...(S ? { ...S.info(), clock: S.on ? S.t : -1 } : {}) } : { ...w, stage: null, on: false }; }
+export const festGuide = () => (FS.E ? weeklyGuide(FS.E) : null);

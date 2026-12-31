@@ -103,14 +103,14 @@
 .tcui .rk-name { font: 700 max(15px, var(--tc-min))/1.2 var(--tc-font); color: var(--tc-ink); }
 .tcui .rk-lvl { font: 500 max(11px, var(--tc-min))/1 var(--tc-font); color: var(--tc-gold); opacity: 0.85; }
 .tcui .rk-xp { margin-right: auto; font: 500 max(11px, var(--tc-min))/1 var(--tc-font-num); color: var(--tc-mut); font-variant-numeric: tabular-nums; }
-.tcui .rk-bar { position: relative; height: 5px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; direction: rtl; }
-.tcui .rk-bar > i {
+.tcui .rk-ln { position: relative; height: 5px; margin-top: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; direction: rtl; }
+.tcui .rk-ln > i {
   position: absolute; inset: 0; border-radius: 3px; transform-origin: 100% 50%; transform: scaleX(0);
   background: linear-gradient(270deg, var(--ui-turq), var(--tc-blue) 45%, var(--tc-gold));
   box-shadow: 0 0 10px rgba(98, 200, 244, 0.55);
   transition: transform 900ms var(--tc-ease);
 }
-.tcui .w-rank.max .rk-bar > i { background: linear-gradient(270deg, var(--tc-gold), #fff3c4, var(--tc-gold)); }
+.tcui .w-rank.max .rk-ln > i { background: linear-gradient(270deg, var(--tc-gold), #fff3c4, var(--tc-gold)); }
 
 /* הנכסים: שורה קטנה; בלחיצה / כשהטלפון פתוח — רשימה */
 .tcui .w-assets {
@@ -202,6 +202,36 @@
 .tcui .hud .objective .od:empty { display: none; }
 .tcui .hud .objective .tl { font: 700 18px/1 var(--tc-font-num); padding: 5px 9px; border: 0; margin: 0; border-radius: 8px; background: rgba(255, 209, 102, 0.14); color: var(--tc-warn); }
 
+/* r8-clear: הרמז שמתחת למטרה, והמסגרת שפועמת אחרי דקה בלי התקדמות */
+.tcui .hud .objective .ohint { font: 600 max(14.5px, var(--tc-min))/1.35 var(--tc-font); color: var(--tc-gold); max-width: 540px; margin-top: 3px; padding-top: 5px; border-top: 1px solid rgba(255, 224, 138, 0.25); text-wrap: balance; }
+.tcui .hud .objective .ohint:empty { display: none; }
+.tcui .hud .objective .ohint.in { animation: tcui-hintin 420ms var(--tc-ease); }
+@keyframes tcui-hintin { from { opacity: 0; transform: translateY(-6px); } }
+.tcui .hud .objective.stuck { border-color: var(--tc-gold); animation: tcui-stuck 1.5s ease-in-out infinite; }
+@keyframes tcui-stuck { 50% { box-shadow: 0 0 0 3px rgba(255, 196, 70, 0.4), 0 0 26px rgba(255, 196, 70, 0.55); } }
+
+/* ===== r8-clear: המצביע — חץ על הדבר הבא, גם דרך קירות (pointer.js) ===== */
+.tcui > .missionptr { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; will-change: transform; transition: opacity 220ms linear; z-index: 1; }
+.tcui > .missionptr.on { opacity: 0.92; }
+.tcui > .missionptr svg { position: absolute; width: calc(26px * var(--ui-k)); height: calc(26px * var(--ui-k)); left: calc(-13px * var(--ui-k)); top: calc(-26px * var(--ui-k)); overflow: visible; }
+.tcui > .missionptr.edge svg { top: calc(-13px * var(--ui-k)); }
+.tcui > .missionptr path { fill: var(--tc-gold); stroke: rgba(12, 16, 24, 0.85); stroke-width: 3; stroke-linejoin: round; }
+.tcui > .missionptr .pt-t { position: absolute; left: 0; bottom: calc(31px * var(--ui-k)); transform: translateX(-50%); white-space: nowrap; font: 700 max(12px, calc(14px * var(--ui-k)))/1 var(--tc-font); color: #fff; padding: 5px 9px; border-radius: 9px; background: rgba(12, 16, 24, 0.78); }
+.tcui > .missionptr.loud svg { width: calc(72px * var(--ui-k)); height: calc(72px * var(--ui-k)); left: calc(-36px * var(--ui-k)); top: calc(-72px * var(--ui-k)); }
+.tcui > .missionptr.loud.edge svg { top: calc(-36px * var(--ui-k)); }
+.tcui > .missionptr.loud path { animation: tcui-ptr 0.9s ease-in-out infinite; transform-origin: 50% 100%; }
+.tcui > .missionptr.loud .pt-t { bottom: calc(80px * var(--ui-k)); font-size: max(15px, calc(19px * var(--ui-k))); padding: 8px 14px; box-shadow: 0 0 0 2px var(--tc-gold); }
+@keyframes tcui-ptr { 50% { transform: translateY(-7px) scale(1.12); fill: #fff3b0; } }
+.tcui > .missionptr.under .pt-t { bottom: auto; top: 6px; }
+.tcui > .missionptr.under.edge .pt-t { top: calc(20px * var(--ui-k)); }
+.tcui > .missionptr.under.loud.edge .pt-t { top: calc(42px * var(--ui-k)); }
+/* הודעה מהטלפון לא נכתבת על ההודעות שמעליה: במסך נמוך האחרונות מחכות עד שהיא יורדת */
+@media (max-height: 760px) { .tcui .hud:has(.notif.on) .toasts > :nth-child(n + 3) { visibility: hidden; } }
+@media (max-height: 600px) { .tcui .hud:has(.notif.on) .toasts > :nth-child(n + 2) { visibility: hidden; } }
+.tcui[data-hud='cine'] > .missionptr, .tcui[data-hud='off'] > .missionptr { opacity: 0; }
+.tcui.choosing > .missionptr { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .tcui .hud .objective.stuck, .tcui > .missionptr.loud path { animation: none; } }
+
 /* ===== r9-home: הנחיית פעולה (ליד דלת הבית) — גדולה, במרכז למטה, מעל הכתוביות ===== */
 .tcui .hud .actprompt {
   position: absolute; left: 50%; bottom: max(140px, calc(var(--tc-sub-top, 0px) / var(--ui-k) + 12px)); transform: translate(-50%, 10px); opacity: 0; pointer-events: none; max-width: calc(100vw / var(--ui-k) - 40px);
@@ -288,3 +318,15 @@
   .tcui .hud-tr { top: 14px; right: 16px; }
   .tcui .hud-tl { top: 14px; left: 16px; }
 }
+
+/* r5-careers: מד הדלק לצד מד המהירות */
+.tcui .hud .speedo .fuelg { position: absolute; left: -46px; bottom: 22px; width: 44px; padding: 7px 0 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: color-mix(in srgb, var(--tc-bg) 78%, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); transition: opacity 200ms; }
+.tcui .hud .speedo .fuelg.off { opacity: 0; }
+.tcui .hud .speedo .fuelg .cells { display: grid; gap: 2px; width: 20px; }
+.tcui .hud .speedo .fuelg .cells i { height: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.13); }
+.tcui .hud .speedo .fuelg .cells i.on { background: var(--tc-gold); }
+.tcui .hud .speedo .fuelg small { font: 700 16px/1 var(--tc-font-num); letter-spacing: -0.4px; color: var(--tc-ink); direction: ltr; }
+.tcui .hud .speedo .fuelg > canvas { position: static; }
+.tcui .hud .speedo .fuelg.low { box-shadow: inset 0 0 0 1px var(--tc-red); }
+.tcui .hud .speedo .fuelg.low .cells i.on { background: var(--tc-red); }
+.tcui .hud .speedo .fuelg.fill .cells i.on { background: var(--tc-ok); }

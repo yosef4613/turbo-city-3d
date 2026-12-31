@@ -17,6 +17,13 @@
    "radio.song_transition.07"
   ]
  },
+ "show": {
+  "note": "ההופעה בכיכר (m29) וההופעות החוזרות במוצאי שבת (missions/actions/ch56_show.js). opening — השירים לערב הפתיחה, לפי הסדר (חסום — הבא). start — מאיזו שנייה מתחילים בסרטון. קובץ שמע של המקהלה, אם יש ברשות: data/radio/choir_show.bin (mp3 / m4a בשם הזה, עד 1.3 מ״ב; ארוך יותר — choir_show_0.bin, choir_show_1.bin) — הוא קודם ליוטיוב; השם שלו — fileTitle, והקצב — bpm.",
+  "opening": ["_eX_k4H5WHo", "s_CNJzzsA8g"],
+  "start": {},
+  "fileTitle": "",
+  "bpm": 96
+ },
  "songs": [
   {
    "id": "-4sE-rfQI1k",

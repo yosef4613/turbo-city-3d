@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import { NA, NB, NC, RURAL } from './masks.js';
 import { NT, groundPixels } from './ground_pixels.js';
+import { SEASON_U, SEASON_DECL, SNOW_GLSL, GROUND_SEASON, LOOK } from '../../shared/season.js'; // r8-seasons
+
+const HIDE_N = 74; // 64 אריחי העיר + 8 של הצפון + הטבעת החיצונית + low (terrain_tiles.js: NTILES + 2)
 
 const C = (hex) => new THREE.Color(hex);
 
@@ -105,8 +108,20 @@ export function createGroundMaterial(masks, px = null) {
     uRural: { value: new THREE.Vector3(RURAL[0], RURAL[1] * 0.0, RURAL[2]) },
   };
   for (const [k, v] of Object.entries(GROUND_COLORS)) uniforms['c_' + k] = { value: C(v) };
+  uniforms.tcSea = SEASON_U.tcSea; uniforms.tcSnow = SEASON_U.tcSnow; uniforms.tcHold = SEASON_U.tcHold;
+  // הצבעים לפי העונה: אותם מדים, ערכים אחרים (world/index.js קורא כשהעונה זזה)
+  const pal = Object.entries(GROUND_SEASON).map(([k, a]) => [uniforms['c_' + k].value, a.map(C)]);
+  let seen = -1;
+  const paint = () => {
+    if (seen === LOOK.rev) return false;
+    seen = LOOK.rev;
+    const w = LOOK.w;
+    for (const [c, a] of pal) c.setRGB(a[0].r * w[0] + a[1].r * w[1] + a[2].r * w[2] + a[3].r * w[3], a[0].g * w[0] + a[1].g * w[1] + a[2].g * w[2] + a[3].g * w[3], a[0].b * w[0] + a[1].b * w[1] + a[2].b * w[2] + a[3].b * w[3], THREE.LinearSRGBColorSpace);
+    return true;
+  };
+  paint();
   const mat = groundVariant(uniforms, false, false);
-  mat.userData.uniforms = uniforms;
+  mat.userData.uniforms = uniforms; mat.userData.season = paint;
   // גרסה "קלה" (TC_LITE) לאריחים בפירוט בינוני: בלי פרטים קרובים (רעש עדין, בליטות, תלמים, מרצפות, סימוני מסלול)
   mat.userData.lite = groundVariant(uniforms, false, true);
   // גרסה לרשת המאוחדת של האריחים הרחוקים: aTile + uHide[66] — אריח שמצויר בפירוט גבוה "מתקפל" לנקודה
@@ -124,14 +139,14 @@ function groundVariant(uniforms, merged, lite, sharedHide = null) {
   mat.name = merged ? (lite ? 'world-ground-far-lite' : 'world-ground-far') : lite ? 'world-ground-mid' : 'world-ground';
   if (lite) mat.defines = { TC_LITE: '' };
   else if (merged) mat.defines = { TC_FADE: '' };
-  const hide = merged ? (sharedHide || { value: new Array(66).fill(0) }) : null;
+  const hide = merged ? (sharedHide || { value: new Array(HIDE_N).fill(0) }) : null;
   if (merged) mat.userData.hide = hide;
-  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-4' : 'tc-ground-far-6') : lite ? 'tc-ground-mid-4' : 'tc-ground-4');
+  mat.customProgramCacheKey = () => (merged ? (lite ? 'tc-ground-far-lite-5' : 'tc-ground-far-7') : lite ? 'tc-ground-mid-5' : 'tc-ground-5');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (merged) shader.uniforms.uHide = hide;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;\nvarying vec3 vTcMac;\nuniform sampler2D tNoise;' + (merged ? '\nattribute float aTile;\nuniform float uHide[66];' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorld;\nvarying vec3 vTcNormal;\nvarying vec3 vTcMac;\nuniform sampler2D tNoise;' + (merged ? '\nattribute float aTile;\nuniform float uHide[' + HIDE_N + '];' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>' + (merged ? '\nif (uHide[int(aTile + 0.5)] > 0.5) transformed = vec3(0.0, -20000.0, 0.0);' : ''))
       // vTcMac — הגוון של כל האזור (כתמים של כ-300 מטר): דגימה לקודקוד ולא לפיקסל
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTcWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTcNormal = normalize(mat3(modelMatrix) * objectNormal);\nvTcMac = textureLod(tNoise, vTcWorld.xz * (1.0 / 2400.0), 3.0).rgb;');
@@ -144,6 +159,8 @@ varying vec3 vTcMac;
 uniform sampler2D tMaskA; uniform sampler2D tMaskB; uniform sampler2D tMaskC;
 uniform float uHasMask; uniform vec4 uRunway; uniform vec4 uField; uniform vec4 uSandBox; uniform vec3 uRural;
 ${decl}
+${SEASON_DECL}
+${SNOW_GLSL}
 ${NOISE_GLSL}
 float tcRough;
 float tcBump;
@@ -174,7 +191,13 @@ vec2 tcDuv;
   // ערוץ החול: בתוך מלבן החול — חול; מחוצה לו — צל רך מתחת לעצים
   float isSand = step(uSandBox.x, wp.x) * step(wp.x, uSandBox.z) * step(uSandBox.y, wp.z) * step(wp.z, uSandBox.w);
   float treeS = mA.r * (1.0 - isSand); mA.r *= isSand;
-  vec4 mB = mix(vec4(uRural, 0.0), texture2D(tMaskB, muv), fadeIn);
+  // הצפון (r8-north · shared/north.js: northField, northDry): שדות ליד הדרך, ורכס יבש וסלעי
+  vec3 rur = uRural;
+  if (wp.z < 60.0 && wp.z > -1500.0 && wp.x > 1000.0 && wp.x < 3400.0) {
+    rur.g = smoothstep(1060.0, 1110.0, wp.x) * (1.0 - smoothstep(2890.0, 2940.0, wp.x)) * smoothstep(-226.0, -206.0, wp.z);
+    rur.r = 0.4 + 0.42 * (1.0 - smoothstep(-800.0, -640.0, wp.z)) * smoothstep(1780.0, 2000.0, wp.x);
+  }
+  vec4 mB = mix(vec4(rur, 0.0), texture2D(tMaskB, muv), fadeIn);
   vec4 mC = uHasMask > 0.5 ? texture2D(tMaskC, clamp(muv, 0.0, 1.0)) : vec4(0.0);
   float h = wp.y;
   float grad = sqrt(max(0.0, 1.0 / max(wn.y * wn.y, 1e-4) - 1.0)); // שיפוע במטר למטר
@@ -195,6 +218,7 @@ vec2 tcDuv;
   float cav = 0.4 + 0.9 * nC.r + 0.3 * nB.r;                    // הצללה זולה מגובה הפרט (ממוצע 1)
   vec3 grass = mix(c_grassDeep, mix(c_grassCool, c_grass, smoothstep(0.35, 0.65, nA.g * 0.5 + nS.r * 0.5)), smoothstep(0.2, 0.7, tuft));
   float dry = clamp(mB.r + (h - 35.0) * 0.00235 + (nA.r - 0.5) * 0.35 + (nS.r - 0.5) * 0.5, 0.0, 1.0);
+  float sav = smoothstep(0.92, 0.97, mB.r); // סוואנה (r8-safari): יובש 1 במסכה, גבוה מכל רובע. שם הכתמים רכים
   // עשב יבש: זהוב, עם ירקרק בכתמים
   vec3 dryg = mix(c_dryDeep, c_dry, smoothstep(0.2, 0.75, tuft));
   dryg = mix(dryg, c_olive, smoothstep(0.5, 0.72, nS.g * 0.55 + nB.g * 0.45) * 0.75);
@@ -203,11 +227,12 @@ vec2 tcDuv;
   vec3 soil = mix(c_dirt, c_dirtRed, smoothstep(0.4, 0.65, nA.b * 0.5 + nS.g * 0.5)) * (0.45 + 0.8 * nC.g + 0.3 * nB.r);
   soil = mix(soil, c_gravel * (0.5 + nC.b), smoothstep(0.62, 0.78, nC.b));
   float bare = smoothstep(0.56, 0.74, nS.a * 0.5 + nB.g * 0.5) * (0.25 + 0.6 * dry);
-  col = mix(col, soil, tcHB(bare, 1.0 - nC.r));
+  col = mix(col, soil, mix(tcHB(bare, 1.0 - nC.r), smoothstep(0.36, 0.86, nS.a * 0.45 + nB.g * 0.35 + nA.r * 0.2) * 0.62, sav));
   // --- חורש נמוך: כתמים עגולים כהים באזורים היבשים ---
   if (dry > 0.42 && mB.g < 1.0) {
     float scrub = smoothstep(0.55, 0.61, nB.b * 0.62 + nS.b * 0.38) * smoothstep(0.42, 0.75, dry) * (1.0 - mB.g);
-    col = mix(col, mix(c_maquis, c_olive, nB.r * 0.5) * (0.4 + 0.7 * nC.a + 0.5 * nB.g), scrub * 0.85);
+    col = mix(col, mix(c_maquis, c_olive, nB.r * 0.5) * (0.4 + 0.7 * nC.a + 0.5 * nB.g), scrub * 0.85 * (1.0 - sav));
+    col = mix(col, mix(c_olive, c_grass, 0.45) * cav, smoothstep(0.34, 0.78, nS.b * 0.5 + nA.b * 0.3 + nB.b * 0.2) * 0.5 * sav);
   }
 
   // --- שדות: לכל חלקה זהות. החלוקה — כמו fieldAt() למעלה; לא לשנות בלי לשנות שם ---
@@ -286,6 +311,15 @@ vec2 tcDuv;
 #endif
     col = mix(col, lawnC, mA.g);
   }
+  // --- אביב: מרבדי פריחה (r8-seasons). כתם שלם בצבע אחד — כלניות, חרציות, תורמוס; מקרוב נקודות, ומרחוק גוון ---
+  if (tcSea.x > 0.01) {
+    float bed = smoothstep(0.50, 0.60, nB.b * 0.45 + nS.b * 0.55) * tcSea.x * (1.0 - 0.75 * mB.g) * (1.0 - fld) * (1.0 - smoothstep(0.3, 0.5, grad));
+    if (bed > 0.0) {
+      vec3 flC = nS.g < 0.44 ? vec3(0.72, 0.075, 0.045) : nS.g < 0.58 ? vec3(0.86, 0.60, 0.07) : vec3(0.36, 0.22, 0.66);
+      float dots = mix(0.30, smoothstep(0.60, 0.74, nC.a) * 0.95, near);
+      col = mix(col, flC * (0.75 + 0.5 * nB.r), bed * dots * (1.0 - 0.45 * mA.g));
+    }
+  }
   // --- גדות הנהר: ירוק יותר, קנים כהים ---
   float rv = mC.g;
   if (rv > 0.0) col = mix(col, mix(c_grassDeep, c_olive, nB.b * 0.7) * cav, rv * (0.35 + 0.4 * nB.g) * (1.0 - mA.b) * (1.0 - 0.6 * mA.g));
@@ -351,7 +385,10 @@ vec2 tcDuv;
   // --- מתחת לעצים: מחטים ועלים יבשים (כתם שבור, לא עיגול), והכהיה — עדינה מקרוב (יש צל אמיתי), חזקה מרחוק ---
   if (treeS > 0.0) {
   float litter = smoothstep(0.2, 0.8, treeS + (nB.g - 0.5) * 0.7 + (nC.a - 0.5) * 0.3) * min(1.0, treeS * 4.0);
-  col = mix(col, mix(c_dirt, c_dryDeep, nB.r) * (0.4 + 0.7 * nC.a + 0.5 * nB.g), litter * 0.35 * (1.0 - rk));
+  // בסתיו: שטיח עלים זהוב־חלוד, רחב יותר מהצל
+  litter = max(litter, tcSea.z * smoothstep(0.02, 0.3, treeS + (nC.a - 0.5) * 0.35));
+  vec3 litC = mix(mix(c_dirt, c_dryDeep, nB.r), nC.g > 0.52 ? vec3(0.66, 0.30, 0.06) : vec3(0.50, 0.14, 0.05), tcSea.z * 0.9);
+  col = mix(col, litC * (0.4 + 0.7 * nC.a + 0.5 * nB.g), litter * (0.35 + 0.5 * tcSea.z) * (1.0 - rk));
   col *= 1.0 - treeS * mix(0.22, 0.5, smoothstep(50.0, 110.0, camD)) * (1.0 - under);
   }
   // מתחת למים: קרקעית חולית שמכהה עם העומק, כתמי פוסידוניה; בנהר — בוץ
@@ -403,6 +440,15 @@ vec2 tcDuv;
     col = mix(col, pv, pvW);
     tcRough = mix(tcRough, 0.85, pvW);
     tcBump = mix(tcBump, 0.08, pvW);
+  }
+  // --- שלג (r8-seasons): מכסה את מה ששטוח קודם; במדרון חד, בגושים ומתחת לעצים האדמה מבצבצת. על ריצוף — פחות ---
+  if (tcSnow.z > 0.004) {
+    float sk = tcSnowK(wp) * (1.0 - under) * (1.0 - tcWet);
+    if (sk > 0.01) {
+      float sn = smoothstep(0.30, 0.58, sk + (nB.g - 0.5) * 0.42 + (nS.r - 0.5) * 0.3 - 0.45 * smoothstep(0.55, 1.1, grad) - 0.16 * treeS - 0.15 * pvW - 0.42 * rk * (0.5 + nB.a) + (nC.b - 0.5) * 0.12);
+      col = mix(col, mix(vec3(0.56, 0.66, 0.82), TC_SNOW, smoothstep(0.25, 0.7, nB.r * 0.6 + nS.g * 0.4)) * (0.95 + 0.16 * (nC.g - 0.5)) * (1.0 - 0.12 * treeS), sn * 0.97);
+      tcRough = mix(tcRough, 0.9, sn); tcBump *= 1.0 - 0.75 * sn;
+    }
   }
   diffuseColor.rgb *= col;
 }

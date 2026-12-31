@@ -116,11 +116,20 @@ const tow_story = {
       if (st.phase !== st.ph && ['tow', 'drop', 'lowering'].includes(st.phase)) { st.ph = st.phase; M.dirty = true; }
       if (!st.dmgSaid && st.cond < 93 && s.onDamage) { st.dmgSaid = true; E.say(M, s.onDamage); }
       tow_story.live(M, s, st, E, dt);
+      if (st.onAirSay && p.vid === st.tvid && p.kmh > 22) { st.onAirSay = false; E.say(M, s.onPickup); }
       if (r && r.fail) return null;
-      return r === 'done' ? 'done' : null;
+      if (r === 'done') { st.ph = 'out'; st.outT = 0; st.req = null; M.dirty = true; }
+      return null;
+    }
+    // הניידת על הכביש: יוסף, יוני ומרדכי יורדים, ורק אז מדברים. קודם מרדכי דיבר לגלגל של הגרר, ויוני מתוך תא חשוך
+    if (st.ph === 'out') {
+      if (!st.outT) { if (p.vid) { try { player(E).exit(); } catch { /* */ } } if (N && st.who && N.get(st.who)) { const r = N.riding(st.who); if (r && r.phase === 'in') N.alight(st.who, { stay: true, despawn: false }); } }
+      st.outT += dt;
+      const w = N && st.who && N.get(st.who) ? N.riding(st.who) : null;
+      return (st.outT > 1.6 && !E.pos().vid && !(w && w.phase !== 'stood')) || st.outT > 6 ? 'done' : null;
     }
     if (!V.get(st.tvid)) { tow_story.set(M, st, 'park'); return null; }
-    const sp = tow_story.spot(st, E), n = near(E, sp, st.ph === 'lever' ? 1.7 : 1.9);
+    const sp = tow_story.spot(st, E), n = near(E, sp, st.ph === 'lever' ? 2.3 : 2.1);
     if (n !== st.near) { st.near = n; M.dirty = true; }
     if (st.ph === 'clip') {
       st.ct += dt;
@@ -148,13 +157,32 @@ const tow_story = {
           tow_story.set(M, st, 'tow');
           st._sayAt = null;
           if (st.van) st.van.onAir(true);
-          if (s.onPickup) E.say(M, s.onPickup);
+          st.onAirSay = !!s.onPickup; // "הגרר טס בכביש הטבעתי" — רק כשנוסעים
         }
       } else if (st.pull) { st.pull = false; player(E).setAction(null); M.dirty = true; }
       if (st.cam && (!st.pull || st.ph !== 'lever')) { st.cam = false; player(E).cameraCut(null); }
       return null;
     }
     return null;
+  },
+  // נקודת ביניים (guard.js): הניידת כבר על הגרר — ממשיכים משם. קודם כל טעינה החזירה את השחקן 2 ק"מ, להעמיס הכול מחדש
+  save: (st) => ({ ph: st.ph, cond: Math.round(st.cond), aired: !!st.aired, horned: !!st.horned, dmgSaid: !!st.dmgSaid }),
+  restore(M, s, st, E, q) {
+    const V = E.api('vehicles'), N = npcOf(E), vid = M.vehicles.tow_truck, tv = vid && V.get(vid), c = st.car && V.get(st.car);
+    if (!q || !['tow', 'drop', 'lowering'].includes(q.ph) || !tv || !c) return true;
+    const L = specOf(E, vid).len || 6.8, back = L / 2 + st.cl / 2;
+    V.teleport(st.car, { x: tv.x - Math.sin(tv.heading) * back, z: tv.z + Math.cos(tv.heading) * back, heading: tv.heading });
+    st.tvid = st.truck = vid; st.end = 1; st.hu = tv.heading;
+    tow.hookCheck(E, st, E.vehicle(vid), V.get(st.car));
+    st.realTow = st.bed = !!V.attachTow(vid, st.car, { slide: true });
+    if (!st.realTow) return true;
+    V.towSlide(vid, 1);
+    st.phase = 'tow'; st.cond = Number.isFinite(q.cond) ? q.cond : 100; st.dmgSaid = !!q.dmgSaid; st.horned = !!q.horned; st.aired = !!q.aired;
+    if (N && st.who) N.board(st.who, { vid: st.car, seat: ['front', 'rearR'], priority: 2, instant: true });
+    if (st.van) st.van.onAir(true);
+    st._sayAt = null;
+    tow_story.set(M, st, 'tow');
+    return true;
   },
   // השידור החי: אחרי "תגיד שלום למאזינים" — צופרים, וכל הכביש עונה
   live(M, s, st, E, dt) {
@@ -197,7 +225,7 @@ const tow_story = {
   objective(M, s, st, E) {
     const n = st.near;
     switch (st.ph) {
-      case 'park': return D(E.pos(), E.vehicle(st.car) || E.pos()) < 60 ? 'עצור עם הגרר לפני הניידת' : s.objective;
+      case 'park': return D(E.pos(), E.vehicle(st.car) || E.pos()) < 60 ? 'עצור עם הגרר לפני הניידת' : 'סע עם הגרר אל הניידת של מרדכי';
       case 'hook': return n ? 'F — קח את הוו של הכננת' : 'לך אל הכננת, מאחורי הגרר';
       case 'haul': return n ? 'F — חבר את הוו לניידת' : 'משוך את הכבל אל הניידת';
       case 'clip': return 'מחבר את הוו…';
@@ -205,6 +233,7 @@ const tow_story = {
       case 'tow': return s.horn && st.aired && !st.horned ? 'H — צפור שלום למאזינים!' : `הבא את הניידת למוסך · מצב ${Math.round(st.cond)}%`;
       case 'drop': return 'F — הורד את הניידת';
       case 'lowering': return 'מוריד את הניידת…';
+      case 'out': return 'הגעתם! יורדים אל מרדכי';
       default: return s.objective;
     }
   },

@@ -8,6 +8,7 @@
 // חדש ב-3D: מתחמקים מרכב (קפיצה הצידה), מסתכלים כשצופרים, ואם בכל זאת נפגעים — נופלים וקמים (בלי פגיעה גרפית).
 import { VIEW } from '../../shared/view_focus.js';
 import * as THREE from 'three';
+import { flightView as FV } from '../../shared/flight_view.js';
 import { buildPedGraph, sampleLane, hyp, COMMERCIAL } from './graph.js';
 import { makePedMeshes, F, STYLE } from './mesh.js';
 // r3-perf3: עזרים ברמת המודול — בלי סגירות חדשות בכל פריים / מופע
@@ -20,8 +21,8 @@ const TAU = Math.PI * 2;
 const DENS = { downtown: 4.8, oldtown: 4.6, marina: 4.0, island: 2.0, suburbs: 2.0, sports: 1.5, hills: 0.9, port_airport: 0.8, rural: 0.3 };
 const CLS_W = { avenue: 1.25, street: 1.0, lane: 0.7 };
 const Q = {
-  low: { R: 150, max: 76, near: 9, nearD: 26, farD: 150 },
-  medium: { R: 190, max: 110, near: 14, nearD: 34, farD: 190 },
+  low: { R: 150, max: 76, near: 12, nearD: 26, farD: 150 },
+  medium: { R: 190, max: 110, near: 18, nearD: 34, farD: 190 },
   high: { R: 230, max: 150, near: 24, nearD: 42, farD: 230 },
 };
 const HOURS = [[5.5, 2], [7, 18], [9.5, 44], [17, 40], [20, 48], [22.5, 24], [24, 8]];
@@ -167,7 +168,10 @@ export function createPedSim(ctx) {
   const rnd = ctx.rng('peds').next;
   let graph = null, pn = null;
   let meshes = null;
-  let walkers0 = NONE; // setWalkers: מי שהולך עם כלב (systems/animals) — אותם אובייקטים, מתעדכנים שם
+  let walkers0 = NONE; // setWalkers: מי שמישהו אחר מזיז — הבעלים של הכלבים (systems/animals), אנשי הרחוב (systems/life). אותם אובייקטים, מתעדכנים שם
+  const walkSets = new Map(); // לפי מפתח
+  let blocks = NONE; // setBlocks: מקום תפוס על המדרכה (אירוע ברחוב) — עוקפים אותו
+  const crowds = new Map(); // setCrowd: קבוצות של מערכות אחרות (הכבאים והצופים של traffic/fire.js) — אותם אובייקטים, מתעדכנים שם
   let guests = []; // setGuests: [{x, y, z, yaw, look (makeLook), ph, amp}]
   let group = null;
   const agents = [];
@@ -220,7 +224,7 @@ export function createPedSim(ctx) {
     graph.stats.plazas = plazas.length;
     graph.stats.ms = Math.round(performance.now() - t0);
     graph.stats.stops = stops.length;
-    meshes = makePedMeshes(Q.high.near, Q.high.max + 16);
+    meshes = makePedMeshes(Q.high.near, Q.high.max + 64);
     group = new THREE.Group();
     group.name = 'peds';
     group.add(meshes.near, meshes.far);
@@ -334,13 +338,14 @@ export function createPedSim(ctx) {
     }
     return best;
   }
+  let pedNo = 0;
   function newAgent(look, x, y, z) {
     // סבב 4 (הקצאות): כל השדות מראש ובאותו סדר — צורה אחת לכולם ב-V8 (שדות שנוספו בדרך, בסדר שונה לכל אחד, הפילו את הקוד
     // הממוטב של stepAgent כ-18 פעמים בדקה), והשדות המספריים מתחילים כעשרוניים (0.5) ורק אז מקבלים את הערך
     const a = { id: nextId++, look, x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, st: ST.WALK, lane: null, s: 0.5, dir: 1, off: 0.5, v: 0.5, vCur: 0.5, ph: 0.5, amp: 0.5,
       pose: 0, pitch: 0.5, headYaw: 0.5, path: null, pathL: null, pi: 0, pt: 0.5, link: null, t: 0.5, tEnd: 0.5, bench: null, lookAt: null, wait: 0.5, hop: 0.5, cooldown: 0.5,
       lookYaw: NaN, offT: NaN, _d: 0.5, _sy: 0.5, _st: 0.5, _sT: NaN, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
-      d0: null, d1: null, fv: null, threat: null };
+      d0: null, d1: null, fv: null, threat: null, _k: 0, _kst: 0, _n: pedNo++ % 6, _p: new Float64Array(10) };
     a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
     a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0; a._sy = 0; a._st = 0;
     agents.push(a);
@@ -967,6 +972,7 @@ export function createPedSim(ctx) {
         const big = isBig(v.type || '');
         hit = around(a, v.x, v.z, v.heading, big ? 4.5 : 2.35, big ? 1.25 : 0.95);
       }
+      for (let j = 0; j < blocks.length && !hit; j++) { const b = blocks[j]; if ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 < 60) hit = around(a, b.x, b.z, 0, b.r, b.r); }
       if (!hit && a.offT === a.offT) { a.offT = a.dir * Math.min(a.look.k, a.lane.w * 0.5 - 0.35); if (Math.abs(a.offT - a.off) < 0.02) a.offT = NaN; }
     }
   }
@@ -995,8 +1001,16 @@ export function createPedSim(ctx) {
     const jump = lastPX == null || hyp(px - lastPX, pz - lastPZ) > 120;
     lastPX = px; lastPZ = pz;
     if (jump) { while (agents.length) removeAgent(agents.length - 1); for (const s of stops) s.n = 0; candT = -10; }
-    if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; rainHurry = Number.isFinite(w) && w > 0.35; }
-    if (simT - candT > 1 || jump) { candT = simT; refreshCandidates(px, pz, q.R); }
+    // r5-fly: גבוה מעל הרחוב — בלי הולכי רגל: יוצאים אחד־אחד (לא כולם יחד), ולא נוצרים חדשים. חוזרים בירידה, מתחת ל-60 מ'
+    if (FV.on && !FV.street) {
+      if (tick % 3 === 0 && agents.length) removeAgent(agents.length - 1);
+      candT = -10; zact.length = 0; vnear.length = 0;
+      for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
+      return;
+    }
+    if (simT - avoidT > 2) { avoidT = simT; refreshAvoid(); const R = api('render'); const w = R && R.wetness ? R.wetness() : 0; const k = R && R.weather ? R.weather() : ''; rainHurry = Number.isFinite(w) && (w > 0.35 && k !== 'clear' && k !== 'cloudy' || k === 'snow'); } // מטריות נסגרות כשהגשם נגמר, ולא כשהכביש מתייבש
+    const air = FV.on && FV.alt > 40; // r5-fly: מגובה כזה מי שמופיע הוא נקודה — מותר גם בתוך התמונה, והרחוב מתמלא לפני הנחיתה
+    if ((simT - candT > 1 && !FV.fast) || jump) { candT = simT; refreshCandidates(px, pz, q.R); }
     if (tick % 15 === 0 || jump) pollCrossings(px, pz, q.R);
     // הופעה / היעלמות
     if (tick % 20 === 0 || jump) {
@@ -1004,10 +1018,10 @@ export function createPedSim(ctx) {
       const want = targetCount();
       let walkers = 0;
       for (const a of agents) if (!a.stop && !a.plaza) walkers++;
-      const n = jump ? want : Math.min(3, want - walkers);
-      for (let i = 0; i < n; i++) spawnOne(px, pz, q.R, ci, jump);
-      for (let i = 0; i < (jump ? 12 : 1); i++) spawnStopWaiters(px, pz, q.R, ci, jump);
-      for (let i = 0; i < (jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump);
+      const n = FV.fast ? 0 : jump ? want : Math.min(3, want - walkers); // r5-fly: חולפים מהר בגובה — לא מולידים כאן
+      for (let i = 0; i < n; i++) spawnOne(px, pz, q.R, ci, jump || air);
+      for (let i = 0; i < (FV.fast ? 0 : jump ? 12 : 1); i++) spawnStopWaiters(px, pz, q.R, ci, jump || air);
+      for (let i = 0; i < (FV.fast ? 0 : jump ? 30 : 1); i++) spawnPlaza(px, pz, q.R, ci, jump || air);
       for (let i = agents.length - 1; i >= 0; i--) {
         const a = agents[i];
         const d = hyp(a.x - px, a.z - pz);
@@ -1019,15 +1033,45 @@ export function createPedSim(ctx) {
       const V = api('vehicles');
       const list = V && V.listInto ? V.listInto(vlist) : V && V.list ? V.list() : [];
       vnear.length = 0; // r3-perf-cpu: אותו מערך (בלי הקצאה כל שני צעדים)
-      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
+      if (list) for (let j = 0; j < list.length; j++) { const v = list[j]; if (v.driver === 'player' && FV.alt > 4) continue; if (Math.abs(v.x - px) < q.R + 30 && Math.abs(v.z - pz) < q.R + 30) vnear.push(v); }
       reactCars(dt * 2);
     }
     if (tick % 4 === 0) { separate(); avoidStanding(); scanZebras(dt * 4); }
     if (clearT > 0) keepOut(dt);
-    for (let i = 0; i < agents.length; i++) stepAgent(agents[i], dt);
+    stepAll(dt, px, pz);
     const ms = performance.now() - t0;
     stat.ms = stat.ms * 0.95 + ms * 0.05;
     if (ms > stat.maxMs) stat.maxMs = ms;
+  }
+
+  // ---------- קצב נמוך (r8-bikes) ----------
+  // מי שמעל 90 מ' מהשחקן, או מחוץ לתמונה ומעל 45 — מחושב 10 פעמים בשנייה: צעד של SL_N צעדים מראש, ובצעדים הבאים זז בקו ישר אל המקום שחושב.
+  // מצב שהוחלף מבחוץ (קפץ מרכב, נפל) — חוזר מיד לקצב הרגיל, מהמקום שבו רואים אותו
+  const SL_N = 6;
+  function stepAll(dt, px, pz) {
+    let cx = 0, cz = 0, cl = 0; const c = api('render').camera();
+    if (c && c.matrixWorld) { const e = c.matrixWorld.elements; cx = -e[8]; cz = -e[10]; cl = Math.sqrt(cx * cx + cz * cz); if (cl > 0.3) { cx /= cl; cz /= cl; } else cl = 0; }
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a._k > 0) {
+        if (a.st === a._kst) { showPed(a, ++a._k); if (a._k >= SL_N) a._k = 0; continue; }
+        a._k = 0;
+      }
+      if ((tick + a._n) % SL_N !== 0 || FV.on || a.st === ST.DODGE || a.st === ST.FALL || a.st === ST.LOOK || a.st === ST.INSIDE) { stepAgent(a, dt); continue; }
+      const dx = a.x - px, dz = a.z - pz, d2 = dx * dx + dz * dz;
+      if (d2 < 8100 && !(d2 > 2025 && cl > 0 && dx * cx + dz * cz < 0.34 * Math.sqrt(d2))) { stepAgent(a, dt); continue; }
+      const p = a._p; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = a.yaw; p[4] = a.ph;
+      stepAgent(a, dt * SL_N);
+      const mx = a.x - p[0], mz = a.z - p[2];
+      if (a.gone || mx * mx + mz * mz > 1) continue; // עבר למקום אחר (נכנס לחנות): בלי החלקה
+      p[5] = a.x; p[6] = a.y; p[7] = a.z; p[8] = a.yaw; p[9] = a.ph; a._kst = a.st; a._k = 1; showPed(a, 1);
+    }
+  }
+  function showPed(a, n) {
+    const p = a._p, k = n >= SL_N ? 1 : n / SL_N;
+    if (k === 1) { a.x = p[5]; a.y = p[6]; a.z = p[7]; a.yaw = p[8]; a.ph = p[9]; return; }
+    a.x = p[0] + (p[5] - p[0]) * k; a.y = p[1] + (p[6] - p[1]) * k; a.z = p[2] + (p[7] - p[2]) * k;
+    let d = p[8] - p[3]; d = Math.atan2(Math.sin(d), Math.cos(d)); a.yaw = p[3] + d * k; if (p[9] > p[4]) a.ph = p[4] + (p[9] - p[4]) * k;
   }
 
   // ---------- ציור ----------
@@ -1062,6 +1106,11 @@ export function createPedSim(ctx) {
       }
       for (let i = 0; i < walkers0.length; i++) {
         const a = walkers0[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
+        a._d = d; vis.push(a);
+      }
+      for (const L of crowds.values()) for (let i = 0; i < L.length; i++) {
+        const a = L[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
         if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
@@ -1105,7 +1154,7 @@ export function createPedSim(ctx) {
     const at = L.at;
     c4(g.iShirt, k, at.iShirt); c4(g.iPants, k, at.iPants); c4(g.iSkin, k, at.iSkin); c4(g.iCoat, k, at.iCoat); c4(g.iBody, k, at.iBody);
     let fl = L.flags;
-    if (rain && L.umb && !(fl & F.CART)) fl |= F.UMB;
+    if (rain && L.umb && !(fl & F.CART) && !(a.pose > 4) && a.pose !== 1) fl |= F.UMB;
     w4(g.iAcc, k, L.acc[0], L.acc[1], L.acc[2], fl);
     const pose = a.st === ST.SIT ? 1 : a.pose || 0;
     w4(g.iAnim, k, a.ph % (TAU * 64), a.amp, pose, a.headYaw || 0);
@@ -1128,7 +1177,30 @@ export function createPedSim(ctx) {
     /** אנשים שעומדים במקום קבוע, מצוירים עם הולכי הרגל בלי קריאת ציור נוספת: [{x, y, z, yaw, look — makeLook}] */
     setGuests(l) { guests = (l || []).map((a, i) => ({ ...a, st: ST.WALK, ph: i * 1.7, amp: 0, headYaw: 0, _d: 0 })); return true; },
     /** מטיילים שמישהו אחר מזיז (הבעלים של הכלבים): [{ on, x, y, z, yaw, look, ph, amp, headYaw }] — נשמר אותו מערך */
-    setWalkers(l) { walkers0 = l || NONE; for (const a of walkers0) { a.st = ST.WALK; a._d = 0; } return true; },
+    setWalkers(l, key = 'animals') {
+      if (l && l.length) walkSets.set(key, l); else walkSets.delete(key);
+      const all = []; for (const s of walkSets.values()) for (const a of s) { a.st = ST.WALK; a._d = 0; all.push(a); }
+      walkers0 = all; return true;
+    },
+    /** מקום תפוס על המדרכה: [{x, z, r}] — הולכי הרגל עוקפים (או חוזרים, אם אין מקום). [] — פנוי */
+    setBlocks(l) { blocks = l && l.length ? l : NONE; return true; },
+    /** המדרכה הקרובה ל-(x, z): {x, y, z (האמצע), tx, tz (לאורך), ox, oz (מהכביש החוצה), w, side, s, len, lane, ei, dist} או null */
+    sidewalk(x, z, r = 12) {
+      const hit = graph && graph.nearestLane(x, z, r); if (!hit) return null;
+      const l = hit.l, p = sampleLane(l, hit.s, _ls);
+      return { x: p.x, y: p.y, z: p.z, tx: p.tx, tz: p.tz, ox: p.nx * l.side, oz: p.nz * l.side, w: l.w, side: l.side, s: hit.s, len: l.len, lane: l.id, ei: l.ei, dist: l.dist, k: p.k };
+    },
+    /** נקודה על אותה מדרכה: s — לאורך, off — מהאמצע החוצה (אל הבניינים) */
+    along(lane, s, off = 0) {
+      const l = graph && graph.lanes[lane]; if (!l) return null;
+      const p = sampleLane(l, Math.max(0.05, Math.min(l.len - 0.05, s)), _ls), o = off * l.side;
+      return { x: p.x + p.nx * o, z: p.z + p.nz * o, y: p.y + p.k * o };
+    },
+    raining: () => rainHurry,
+    /** המקום שסצנה ביקשה לפנות עכשיו (keepClear): {x, z, r} או null — גם אנשי הרחוב (systems/life) מפנים אותו */
+    clearZone: () => (clearT > 0 ? { x: clearX, z: clearZ, r: clearR } : null),
+    /** קבוצת אנשים של מערכת אחרת: [{ on, x, y, z, yaw, look, ph, amp, pose, headYaw }] — נשמר אותו מערך; null — מסירים */
+    setCrowd(id, l) { if (l) crowds.set(id, l); else crowds.delete(id); return true; },
     setEnabled(v) { enabled = !!v; if (!enabled) { while (agents.length) removeAgent(agents.length - 1); if (meshes) { meshes.near.count = 0; meshes.far.count = 0; } } return enabled; },
     // בדיקות: האם הולך הרגל על משטח כביש (לא על מדרכה)
     audit() {

@@ -5,7 +5,7 @@ import { dist, fx, fz, headingOf, rel, clamp, ease } from './ch56_kit.js';
 import { lighthouseRoom, TOWER } from './ch56_lighthouse.js';
 import { textSign } from '../jobs/fx.js';
 import { makeSong } from '../../audio/lib/songs.js';
-import { choirBuffer } from './ch56_choir_sound.js';
+import { FIRE_AT } from './ch56_show.js';
 import { makeProp } from './props.js';
 import { realState } from './real.js';
 
@@ -91,6 +91,7 @@ function m29Mingle(k) {
     cur = q; phase = 'talk'; vol(0.1);
     k.npc(q.id, q.at, { force: false, keep: true });
     const say = () => k.dialogue(lines(s, q.line), { then: () => {
+      k.cinema(false); // שמואל: הקולנוע נפתח לפני השיחה, ולכן היא לא סוגרת אותו לבד
       q.done = true; phase = 'walk'; cur = null; k.dirty(); vol(0.3);
       if (N) N.wave(q.id, true);
       k.after(1.6, () => { if (N && N.get(q.id)) N.wave(q.id, false); });
@@ -125,9 +126,9 @@ function m29Mingle(k) {
         } else music();
       }
       if (phase === 'walk' && !p.vid) {
-        const q = left().find((x) => dist(p, front(x)) < 1.5);
+        const q = left().find((x) => dist(p, front(x)) < 2);
         if (q) talk(q);
-        else if (!left().length && dist(p, bench()) < 1.7) return 'done';
+        else if (!left().length && (dist(p, bench()) < 2 || dist(p, SPOTS.bench) < 3.2)) return 'done'; // מכל צד של הספסל
       }
       return 'hold';
     },
@@ -143,7 +144,7 @@ function m29Mingle(k) {
       if (phase === 'test') return 'הרמקולים מחוברים';
       if (cur) return `מדברים עם ${cur.name}`;
       const n = left().length;
-      return n ? `הסתובב בכיכר ודבר עם החברים (${3 - n}/3)` : 'מנשה יושב על ספסל בקצה הכיכר — לך אליו';
+      return n ? dist(E.pos(), SPOTS.mic) > 110 ? 'סע לכיכר העיר — החברים מחכים' : left().some((x) => dist(E.pos(), x.at) < 4.2) && !E.pos().vid ? `F — דבר עם ${(nearest() || {}).name}` : `גש אל ${(nearest() || {}).name} ודבר איתו (${3 - n}/3)` : 'לך אל מנשה, על הספסל בקצה הכיכר';
     },
   };
 }
@@ -151,30 +152,23 @@ function m29Mingle(k) {
 // ---------- m29.s3 — הנאום הקצר, המקהלה והזיקוקים ----------
 const OFFSHORE = [{ x: 112, z: 1925 }, { x: 80, z: 2010 }, { x: 92, z: 1850 }];
 const BAY = [{ x: 640, z: 1960 }, { x: 560, z: 2010 }, { x: 610, z: 1880 }], NEARBY = [{ x: 1862, z: 1712 }, { x: 1846, z: 1698 }, { x: 1868, z: 1688 }];
-// השיר: מנגינה מקורית, איטית וחגיגית, ואז גדלה. כאן הליווי הכלי (המלחין המקומי); הבנים שרים מעליו (ch56_choir_sound.js — אותם תווים, קצב ואקורדים)
-const SONG = {
-  len: 50, sfx: [], amb: [],
-  cues: [
-    { t0: 0, t1: 17.2, bpm: 84, ch: 'D A/C# Bm G D G A D', cb: 3, pad: 'str', padV: 0.6, bass: 'cello', arp: 'harp', arpR: 0.5, arpV: 0.35, v: 0.85, fadeIn: 0.4, mel: { i: 'flute', s: 'A4:1 D5:1 E5:1 F#5:2 E5:1 D5:1 F#5:1 A5:1 G5:3 F#5:1 E5:1 D5:1 B4:2 D5:1 C#5:1 E5:1 A4:1 D5:3', v: 0.34, loop: 1, dbl: 'str', dblV: 0.55 } },
-    { t0: 17.2, t1: 47.2, bpm: 96, ch: 'D G A D Bm Em A D', cb: 4, pad: 'str', padV: 0.6, bass: 'bass', pulse: 'pizz', pulseR: 0.5, pulseV: 0.35, timp: 1, timpEvery: 2, startCym: 1, roll: 1.2, end: 'hit', v: 0.95, mel: { i: 'brass', s: 'D5:1 F#5:1 A5:2 B5:1 A5:1 G5:2 E5:1 G5:1 C#5:1 E5:1 D5:3 r:1 B4:1 D5:1 F#5:2 G5:1 F#5:1 E5:2 A5:1.5 G5:.5 E5:1 C#5:1 D5:4', v: 0.3, loop: 1, dbl: 'str', dblV: 0.6 } },
-  ],
-};
 function m29Show(k) {
   const { s, st, E, N } = k;
-  let phase = 'go', shot = null, song = false, end = false;
+  let phase = 'go', shot = null, end = false, cues = [];
   const A = () => E.api('audio');
-  const stopSong = () => { if (song) { song = false; try { A().stopMusic('fest-song'); A().stopMusic('fest-choir'); } catch { /* */ } } };
-  const songVol = (v) => { if (song) { try { A().musicVolume('fest-song', v * 0.75); A().musicVolume('fest-choir', v); } catch { /* */ } } };
+  const show = () => { const f = fest(); return f && f.show; };
+  const songVol = (v) => { const S = show(); if (S) S.volume(v); };
   const cut = (c, sec) => { if (shot) shot.stop(); shot = null; k.cam({ ...c, sec: sec || 4, hold: true }); };
   const move = (a, b, sec) => { if (shot) shot.stop(); shot = k.dolly(a, b, sec); };
   // צילום פנים: מרחק קדימה, הצידה, גובה המצלמה
   const face = (at, a, r, y, fov = 40) => { const b = at.y - SQ.y; return eye(at.x + fx(at.h) * a + Math.cos(at.h) * r, b + y, at.z + fz(at.h) * a + Math.sin(at.h) * r, at.x, b + 1.5, at.z, fov); };
   const over = () => k.dead || end;
-  k.onDispose(stopSong);
+  k.onDispose(() => { const S = show(); if (S) S.stop(end ? 3.5 : 0); try { if (N && N.conduct) N.conduct('mordechai', null); } catch { /* */ } }); // נגמר יפה — השיר דועך; יציאה באמצע — מיד
   k.every(2, () => { if (phase === 'choir' || phase === 'fire') { k.alive(); try { A().stopMusic('skytower-show'); } catch { /* */ } } }); // ובלי המנגינה של מזרקות מגדל הרקיע מתחת לשיר // רצף ארוך בלי דיבור — שומר השליטה לא משחרר אותו
 
   function speech(f) {
     phase = 'speech'; k.cinema(true);
+    f.show.prepare(); // בזמן הנאומים: קובץ של המקהלה, או בדיקה מושתקת של השיר ביוטיוב
     // ערב עמוק יותר — בתוך החיתוך הראשון, בלי מסך שחור
     if (E.tod() >= 17 && E.tod() < 20.2) { try { E.api('core').setTime(20.2); } catch { /* */ } }
     k.npc('mordechai', SPOTS.host, { keep: true }); k.npc('mayor', { ...SPOTS.mic }, { keep: true }); k.npc('menashe', SPOTS.bench, { force: false, keep: true });
@@ -193,67 +187,73 @@ function m29Show(k) {
       then: () => choir(f),
     });
   }
+  // ההופעה: 72 שניות, שמונה זוויות. הזמן הוא של השיר (f.show.t), והזיקוקים נופלים על המשפט האחרון שלו
+  const ST = (r, fw, y, lr, lf, ly, fov) => eye(SQ.x + fw, y, SQ.z + r, SQ.x + lf, ly, SQ.z + lr, fov);
   function choir(f) {
     if (over()) return;
     phase = 'choir'; k.dirty();
-    // מרדכי עובר לדוכן המנצח, ראש העיר זז הצידה
+    // מרדכי עולה לדוכן המנצח, הגב לקהל; ראש העיר יורד מהבמה אל השורה הראשונה
     k.npc('mordechai', { ...SPOTS.conduct, h: SQ.h + Math.PI, y: SPOTS.conduct.y + 0.16 }, { keep: true });
-    k.npc('mayor', { ...SQ.p(5.6, 2.2, SQ.H), h: SQ.h - 0.6 }, { keep: true });
-    if (N) N.lookAt('mordechai', SQ.x - 3, SQ.y + 2.6, SQ.z);
-    f.sing(true);
-    if (!song) {
-      try {
-        song = !!A().placeMusic('fest-song', { spec: SONG, volume: 0.68 });
-        // הקולות מתחילים יחד עם הליווי (placeMusic מתחיל 0.05 שנ' אחרי הקריאה). אין placeBuffer או שהחוצץ לא מוכן — נשאר הליווי
-        const v = choirBuffer(); if (v && A().placeBuffer) song = !!A().placeBuffer('fest-choir', v, { volume: 0.9 }) || song;
-      } catch { /* */ }
-    }
-    // המנצח: ידיים בתנועה (talk) והנפה של היד בתחילת כל משפט
-    let up = false;
-    const beat = () => { if (over()) return; if (N && N.get('mordechai')) { up = !up; N.talk('mordechai', true); N.wave('mordechai', up); } k.after(f.t - f.songT < 17 ? 1.071 : 1.25, beat); }; // חצי תיבה
-    beat();
-    move(eye(SQ.x + 9.5, 2.6, SQ.z - 5.5, SQ.x - 2.4, 2.9, SQ.z + 0.6, 40), eye(SQ.x + 6.6, 2.9, SQ.z + 3.6, SQ.x - 2.6, 2.9, SQ.z - 0.4, 40), 8.5);
-    // מאחורי המקהלה: מרדכי מנצח, ומאחוריו כל הכיכר
-    k.after(8.5, () => { if (phase === 'choir') move(eye(SQ.x - 3.9, 4.5, SQ.z + 3.4, SQ.x + 5, 1.7, SQ.z - 1, 54), eye(SQ.x - 3.9, 4.6, SQ.z + 1.2, SQ.x + 5, 1.7, SQ.z - 0.6, 54), 5.5); });
-    k.after(14, () => { if (phase === 'choir') fire(f); });
+    k.npc('mayor', { ...SQ.p(-9.9, 6.6), h: SQ.h - 2.4 }, { keep: true });
+    if (N) { N.talk('mordechai', false); N.wave('mordechai', false); N.lookAt('mordechai', SQ.x - 3, SQ.y + 2.6, SQ.z); N.lookAt('mayor', SQ.x - 2, SQ.y + 2.4, SQ.z); }
+    const S = f.show; S.conduct = true; S.play();
+    f.cheer(0.9, 2.5); k.sound('cheer');
+    const face1 = (dx, dz, y) => { const s0 = S.mic; return eye(s0.x + dx, SQ.H + y, s0.z + dz, s0.x, SQ.H + 1.12, s0.z, 36); };
+    cues = [
+      [0, () => { move(ST(8, 31, 5.1, 0, 0, 4.6, 52), ST(2.5, 18, 3.6, 0, 0, 3.9, 52), 8.6); S.caption('פרחי שמיים', 'בניצוח מרדכי' + (S.title ? ' · ' + S.title : '')); }],
+      [8.6, () => { S.caption(null); move(ST(2.6, 5.2, 2.75, -0.6, -2.6, 2.7, 44), ST(1.7, 3.4, 2.7, -0.5, -2.6, 2.7, 42), 8.4); }],
+      [17.2, () => { f.cheer(0.5, 1.5); move(ST(-6.6, 1.1, 2.1, -1.5, -2.7, 2.5, 38), ST(-3.6, 1.4, 2.2, 1.6, -2.7, 2.5, 38), 9.2); }],
+      [26.4, () => move(ST(4.4, -3.7, 4.5, -1, 9, 1.4, 56), ST(1.2, -3.8, 4.6, -0.6, 9, 1.3, 56), 9.6)],
+      [36, () => move(face1(3.6, -1.7, 1.25), face1(2.5, -0.9, 1.22), 9)],
+      [45, () => move(ST(1.5, 0.6, 3.1, -0.4, 14, 1.2, 54), ST(0.7, 1.5, 2.8, -0.4, 14, 1.4, 50), 7.2)],
+      [52.2, () => { f.cheer(0.8, 3); k.sound('cheer'); move(ST(-19, 21, 2.2, 1, 0, 4.6, 58), ST(-13, 24, 4.4, 0.6, 0, 4.6, 58), 9.8); }],
+      [62, () => move(ST(-1.6, -2.1, 2.75, 0.1, 1.2, 2.72, 44), ST(-0.9, -1.9, 2.7, 0.1, 1.2, 2.72, 40), 4.6)],
+      [66.6, () => move(ST(0.6, 11, 3.3, 0, -1, 3.7, 58), ST(3, 29, 4.9, 0, -1, 6.4, 62), 6.2)],
+      [FIRE_AT - 1.1, () => { launch(f, 0.35); }],
+      [FIRE_AT, () => fire(f, true)],
+    ];
   }
-  function fire(f) {
+  const launch = (f, step) => NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 72 + i * 11, kind: ['ball', 'willow', 'ring'][i], size: 1.35, rise: 1.1 + i * step }));
+  // onSong — הגענו מהשיר (הרקטות כבר באוויר); אחרת דילגו לכאן ב-F
+  function fire(f, onSong) {
     if (over()) return;
-    phase = 'fire'; k.dirty();
+    phase = 'fire'; cues = []; f.show.caption(null); k.dirty();
     const T = (sec, fn) => k.after(sec, () => { if (!over() && phase === 'fire') fn(); });
     let show = null;
     const start = (sec, o) => { if (show) show.stop(); show = f.fw.show(sec, o); };
     const b = SPOTS.bench, bs = (r, q, y) => eye(b.x + Math.cos(b.h) * r + fx(b.h) * q, y, b.z + Math.sin(b.h) * r + fz(b.h) * q, 0, 0, 0);
-    // 1: מאחורי הקהל — הזיקוקים עולים מעל הבמה והעירייה
-    NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 72 + i * 10, kind: ['ball', 'willow', 'ring'][i], size: 1.1, rise: 0.7 + i * 0.35 }));
-    start(11, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 104], size: 1.1, rate: 1.4, finale: 0 });
-    f.cheer(1, 10); k.sound('cheer');
-    move(eye(1988, 3, 1729, 1902, 32, 1710, 66), eye(1981, 2.7, 1726, 1902, 34, 1710, 66), 4.6);
+    // 1: מאחורי הקהל — הבמה, השם על המסך, והזיקוקים שעולים מעליה עם המשפט האחרון של השיר; מזרקות ניצוצות בקדמת הבמה
+    if (!onSong) launch(f, 0.35);
+    start(13, { sites: NEARBY, y: [SQ.y + 62, SQ.y + 108], size: 1.3, rate: 1.75, finale: 0 });
+    f.cheer(1, 12); k.sound('cheer');
+    const jets = (rs) => rs.forEach((r) => { const q = SQ.p(r, 4.3, SQ.H); f.fw.launch({ x: q.x, z: q.z, y: q.y, ground: q.y, kind: 'jet', size: 0.62, rise: 0 }); });
+    for (let i = 0; i < 9; i++) k.after(i * 0.62, () => { if (!over() && phase === 'fire') jets(i % 2 ? [-6.6, -2.6, 2.6, 6.6] : [-7.6, -4.6, 4.6, 7.6]); });
+    move(ST(6.5, 29, 2.3, -1.5, -10, 15, 68), ST(3.5, 25, 2.2, -1.5, -10, 15.5, 68), 6.8);
     // 2: הילדים בשורה הראשונה
-    T(4.6, () => move(eye(1931.4, 1.5, 1707.5, 1937.5, 1.25, 1712.5, 44), eye(1931.4, 1.5, 1709.5, 1937.5, 1.25, 1714, 44), 2.7));
+    T(7, () => move(eye(1931.4, 1.5, 1707.5, 1937.5, 1.25, 1712.5, 44), eye(1931.4, 1.5, 1709.5, 1937.5, 1.25, 1714, 44), 2.7));
     // (לצילום מאחורי מנשה — זיקוקים מעל רחוב הספר, מאחורי הבמה כמו שרואים משם)
-    T(6.6, () => [0, 1, 2, 3].forEach((i) => f.fw.launch({ x: 1904 + (i % 2) * 7, z: 1753 - i * 3, y: SQ.y + 25 + (i % 3) * 5, kind: ['ball', 'ring', 'ball', 'willow'][i], size: 0.36, rise: 0.8 + i * 0.45 })));
+    T(9, () => [0, 1, 2, 3].forEach((i) => f.fw.launch({ x: 1904 + (i % 2) * 7, z: 1753 - i * 3, y: SQ.y + 25 + (i % 3) * 5, kind: ['ball', 'ring', 'ball', 'willow'][i], size: 0.36, rise: 0.8 + i * 0.45 })));
     // 3: מנשה על הספסל — קודם מעבר לכובעים, ואז הפנים שלו
-    T(7.3, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); cut(eye(b.x + 0.6, 1.6, b.z - 2.1, 1927, 4.6, 1719, 60)); });
-    T(10, () => {
+    T(9.7, () => { if (N) N.lookAt('menashe', 1880, 60, 1700); cut(eye(b.x + 0.6, 1.6, b.z - 2.1, 1927, 4.6, 1719, 60)); });
+    T(12.4, () => {
       const c = bs(0.7, 2.4, 1.35);
       cut({ ...c, lx: b.x, ly: SQ.y + 1.05, lz: b.z, fov: 40 });
 // בלי הקלטה עדיין — כטקסט על המסך; ממשיך מעל הצילום של המפרץ
       if (N) { N.talk('menashe', true); k.after(3.4, () => { if (N.get('menashe')) N.talk('menashe', false); }); }
       songVol(0.5); k.after(5, () => songVol(0.9));
-      k.note('מנשה: "כל החיים חיכיתי לראות את המפרץ ככה. ומחר — גם עם אור במגדלור."', { ms: 6500 });
+      f.show.caption('מנשה: "כל החיים חיכיתי לראות את המפרץ ככה. ומחר — גם עם אור במגדלור."', '', true); k.after(6.5, () => { if (!over()) f.show.caption(null); });
       if (N) N.lookAt('menashe', 1880, 60, 1700);
     });
     // 4: המפרץ (מנשה ממשיך לדבר מעל התמונה), ואז המגדלור החשוך
-    T(11.6, () => start(7.4, { sites: BAY, y: [90, 165], size: 2.6, rate: 1.7, finale: 5 }));
-    T(13, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 52 }, { x: 885, y: 22, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 50 }, 5.8));
-    T(17, () => start(6.6, { sites: OFFSHORE, y: [90, 170], size: 2.5, rate: 1.6, finale: 5.6 }));
-    T(18.8, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
+    T(14, () => start(7.4, { sites: BAY, y: [90, 165], size: 3, rate: 2, finale: 5 }));
+    T(15.4, () => move({ x: 905, y: 17, z: 1905, lx: 420, ly: 62, lz: 2010, fov: 52 }, { x: 885, y: 22, z: 1912, lx: 420, ly: 66, lz: 2005, fov: 50 }, 5.8));
+    T(19.4, () => start(6.6, { sites: OFFSHORE, y: [90, 170], size: 2.9, rate: 1.9, finale: 5.6 }));
+    T(21.2, () => move({ x: 452, y: 8, z: 2392, lx: 178, ly: 58, lz: 2060, fov: 46 }, { x: 436, y: 11, z: 2384, lx: 182, ly: 62, lz: 2060, fov: 44 }, 5.8));
     // 5: חזרה לכיכר — הסיום
-    T(23.2, () => start(9.6, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.25, rate: 1.35, finale: 6 }));
-    T(23.6, () => NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 74 + i * 12, kind: ['ring', 'ball', 'willow'][i], size: 1.25, rise: 0.8 + i * 0.25 })));
-    T(24.6, () => { f.cheer(1, 9); k.sound('cheer'); move(eye(1999, 8, 1736, 1900, 33, 1708, 68), eye(1991, 11, 1732, 1900, 33, 1708, 68), 8.8); });
-    T(34, () => finish(f));
+    T(25.6, () => start(9.6, { sites: NEARBY, y: [SQ.y + 66, SQ.y + 116], size: 1.45, rate: 1.6, finale: 6 }));
+    T(26, () => NEARBY.forEach((q, i) => f.fw.launch({ ...q, y: SQ.y + 74 + i * 12, kind: ['ring', 'ball', 'willow'][i], size: 1.25, rise: 0.8 + i * 0.25 })));
+    T(27, () => { f.cheer(1, 9); k.sound('cheer'); move(eye(1999, 8, 1736, 1900, 33, 1708, 68), eye(1991, 11, 1732, 1900, 33, 1708, 68), 8.8); });
+    T(36.4, () => finish(f));
   }
   function finish(f) {
     if (over()) return;
@@ -266,6 +266,8 @@ function m29Show(k) {
     enter() { keepDark(E, 'evening'); },
     tick() {
       const f = ready(), p = E.pos();
+      if (f) f.stage = phase;
+      if (phase === 'choir' && f) { const t = f.show.t; while (phase === 'choir' && cues.length && t >= cues[0][0]) cues.shift()[1](); }
       if (phase === 'out') return 'done';
       if (phase !== 'go') { if (!f) return 'done'; return 'hold'; }
       st.req = dist(p, SPOTS.mic) < 75 ? { foot: true } : null;
@@ -332,6 +334,8 @@ function buildWorkshop(k) {
   const sign = textSign(['סדנת שדה התעופה', 'חרטות · גלגלי שיניים · תיקונים'], { w: 4.4, h: 0.86, bg: '#1f3d33', fg: '#ffe2a0' });
   { const q = P(0, 2.55, 3.62); sign.position.set(q.x, q.y, q.z); sign.rotation.y = Math.atan2(fx(WS.h), fz(WS.h)); g.add(sign); }
   k.add(g);
+  // הקיר האחורי עוצר את המצלמה: מי שעמד ליד הגלגל עם הפנים לרחוב ראה רק פח אפור על כל המסך (נטענו באמצע, או הסתובבו)
+  { const C = k.E.api('city'), a = P(-3.7, -1.95, 0), c = P(3.7, -1.95, 3.05), box = C.addSolid ? C.addSolid({ minX: Math.min(a.x, c.x), maxX: Math.max(a.x, c.x), minZ: a.z - 0.1, maxZ: a.z + 0.1, y0: Y, y1: Y + 3.05 }) : null; if (box) k.onDispose(() => C.removeSolid(box)); }
   return { P, Y };
 }
 // ניצוצות: 70 נקודות מהסכין החוצה ולמטה
@@ -405,7 +409,7 @@ function m28Gear(k) {
       if (ws && inShop && !made) { spin += dt * speed; if (g.spin) g.spin(spin); }
       if (ws && inShop && ph === 'pick' && !made && dist(p, rel(WS, 0, 2.6)) < 6 && !p.vid) {
         // השן האחרונה: הניצוצות נגמרים, הגלגל נעצר ויורד אל העגלה
-        made = { t: 0 }; k.note('החרט: "רגע. עוד שן אחת…"');
+        made = { t: 0 }; k.note('החרט: "בדיוק בזמן. רגע, מורידים אותו מהמחרטה…"');
       }
       if (made && !made.done) {
         made.t += dt;
@@ -438,7 +442,7 @@ function m28Gear(k) {
       return undefined;
     },
     objective() {
-      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מסיים את השן האחרונה' : 'גש אל החרט';
+      if (st.phase === 'pick' && ws && !(made && made.done)) return made ? 'החרט מוריד את הגלגל מהמחרטה' : 'גש אל החרט';
       return undefined;
     },
   };
@@ -510,12 +514,9 @@ function m28Fit(k) {
     const near = (o, side) => { const X = (r, f) => [y.x + sx * r + fx(h) * f, y.z + sz * r + fz(h) * f]; const [cx, cz] = X(side * 1.5, -0.55), [lx, lz] = X(o, 0); return { x: cx, y: L.F + 1.72, z: cz, lx, ly: L.F + 1.52, lz, fov: 40 }; };
     const face = (id) => { if (!N) return; if (id === 'm28.09') N.lookAt('shabtai', y.x - sx * 0.45, L.F + 1.6, y.z - sz * 0.45); else N.lookAt('shabtai', a.x, L.F + 1.6, a.z); };
     const end = () => { k.cam(null); k.cinema(false); k.lock(false); k.after(0.4, () => { phase = 'out'; }); };
-    // "נדליק?" — והתשובה בלי הקלטה: שבתאי פונה אליו, וטקסט על המסך
+    // "נדליק?" — והתשובה: שבתאי פונה אליו (קודם זו הייתה הודעה קטנה בצד, והשאלה נשארה בלי תשובה)
     k.dialogue(lines(s, 'm28.07'), { holdCam: true, lock: false, shots: { 'm28.07': w }, onLine: face, then: () => {
-      if (N) { face('m28.09'); N.talk('shabtai', true); }
-      k.cam({ ...near(0.6, -1), sec: 4, hold: true });
-      k.note('שבתאי: "לא עכשיו. אחרי המירוץ."', { ms: 3600 });
-      k.after(3.2, () => { if (N) N.talk('shabtai', false); k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }); });
+      k.dialogue(lines(s, 'm28.12'), { holdCam: true, lock: false, shots: { 'm28.12': near(0.6, -1) }, onLine: () => face('m28.09'), then: () => k.dialogue(lines(s, 'm28.09', 'm28.10'), { holdCam: true, lock: false, shots: { 'm28.09': 'hold', 'm28.10': near(-0.45, 1) }, onLine: face, then: end }) });
     } });
   }
   k.onDispose(() => { if (bar) bar.remove(); });
@@ -548,11 +549,12 @@ function m28Fit(k) {
       if (phase === 'go') return { x: PARK.x, z: PARK.z, radius: 15, label: 'המגדלור' };
       if (phase !== 'lift' && phase !== 'turn') return null;
       const w = L.way(); if (w) return { x: w.x, z: w.z, radius: w.radius, label: w.label };
-      const q = phase === 'lift' ? L.A.standLift : L.A.standYosef; return dist(p, q) <= (phase === 'lift' ? 1.6 : 2.4) ? null : { x: q.x, z: q.z, radius: 1, label: 'הכננת' };
+      const q = phase === 'lift' ? L.A.standLift : L.A.standYosef; return dist(p, q) <= (phase === 'lift' ? 1.6 : 2.4) ? null : { x: q.x, z: q.z, radius: 1, label: phase === 'lift' ? 'הכננת' : 'גלגל השיניים' };
     },
     objective() {
       const h = phase === 'lift' ? lift : phase === 'turn' ? turn : null;
-      if (h) return h.objective() || 'גש אל המנגנון';
+      if (h) return h.objective() || (L.way() ? 'היכנס למגדלור, אל הכננת' : phase === 'lift' ? 'גש אל הכננת' : 'גש אל גלגל השיניים');
+      if (phase === 'go') return 'סע למגדלור — שבתאי מחכה להרכבה';
       if (phase === 'align') return 'F — יישר את הגלגל כשהוא מול הציר';
       if (phase === 'seat') return 'הגלגל נכנס למקום';
       if (phase === 'listen' || phase === 'flash') return 'המנגנון עובד';

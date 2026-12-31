@@ -67,7 +67,7 @@ try {
   const f1Always = (h) => (h.barKeys || []).some((t) => t === 'F1 — כל המקשים וההוראות');
   ok('ברכב: השורה במצב "car" — G, ניטרו, יציאה מהרכב', b1.bar === 'car' && b1.barKeys.some((t) => /^G — /.test(t)) && b1.barKeys.some((t) => /Shift — ניטרו/.test(t)), JSON.stringify(b1.barKeys));
   ok('ברכב: "F1 — כל המקשים וההוראות" בשורה', f1Always(b1));
-  const vis = await ev(() => { const e = document.querySelector('.tcui .kbar'); const r = e.getBoundingClientRect(); return { on: e.classList.contains('on'), w: r.width, h: r.height, x: r.left, y: r.top }; });
+  const vis = await ev(() => { const e = document.querySelector('.tcui .kline'); const r = e.getBoundingClientRect(); return { on: e.classList.contains('on'), w: r.width, h: r.height, x: r.left, y: r.top }; });
   ok('השורה על המסך (בפינה השמאלית)', vis.on && vis.w > 100 && vis.x < 200, JSON.stringify(vis));
   await shot('help_bar_car');
 
@@ -83,7 +83,7 @@ try {
   // ===== מסך F1 =====
   await page.keyboard.press('F1');
   const h1 = await ev(() => { const T = window.__TC3D; T.step(2); return { h: T.state().ui.help, mode: T.api('core').mode(), menu: T.state().ui.menu, grp: document.querySelectorAll('.tcui .helpscr.on .hs-grp').length, rows: document.querySelectorAll('.tcui .helpscr.on .hs-tbl tr').length, howto: document.querySelectorAll('.tcui .helpscr.on .hc').length }; });
-  ok('F1 פותח את מסך המקשים — 7 נושאים (עם הדיג), "איך משחקים"', h1.h.screen && h1.grp === 7 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
+  ok('F1 פותח את מסך המקשים — 8 נושאים (עם הדיג והטיסה), "איך משחקים"', h1.h.screen && h1.grp === 8 && h1.rows >= 25 && h1.howto === 4, JSON.stringify({ grp: h1.grp, rows: h1.rows, howto: h1.howto }));
   ok('המשחק עוצר כשהמסך פתוח (ובלי תפריט ההפסקה)', h1.mode === 'pause' && !h1.menu, JSON.stringify({ mode: h1.mode, menu: h1.menu }));
   await shot('help_f1_screen');
   await page.keyboard.press('Escape');

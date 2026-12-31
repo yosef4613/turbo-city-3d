@@ -26,6 +26,9 @@ const SHUT = ['#3E6B57', '#2F6480', '#8A5A38', '#5C7F8C'].map((h) => col(h));   
 
 let LOOK = null;
 /** לכל מגרש: { type, flip, wall, roof, acc, shut, cars, r } — cars: הרכבים שעומדים על השביל (shared/villa_cars.js) */
+/** הכניסה מהרחוב: שער גינה סגור בין שני עמודים (r8-lobbies — לווילות אין פנים, והדלת שלהן נראתה כאילו נכנסים בה). במסגרת המגרש: u, חצי רוחב, v */
+export const ENTR = [-2.2, -1.2, -2.5, -1.6, -2.7, -2.6, 0];
+export const gateOf = (L, tip) => ({ u: tip ? (L.style ? 1 : 0) : ENTR[L.type], w: tip ? 1.6 : 0.95, v: (tip ? -6.9 : -5.35) + 0.25 });
 export function villaLooks() {
   if (LOOK) return LOOK;
   const plan = palmPlan();

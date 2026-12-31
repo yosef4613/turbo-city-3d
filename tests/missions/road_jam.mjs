@@ -2,7 +2,7 @@
 // (r5-story-drives) פקק באמצע נסיעה של משימה: השחקן עומד — התנועה מידלדלת, ומישהו מדבר ולא שתיקה; בסוף השלב התנועה חוזרת.
 // שימוש: node tests/missions/road_jam.mjs <dist>
 import { open } from './probe_lib.mjs';
-const h = await open(process.argv[2] || 'dist');
+const h = await open(process.argv[2] || process.env.TC3D_DIST || 'dist');
 const r = await h.ev(() => {
   const T = window.__TC3D, M = T.api('missions'), P = T.api('player'), V = T.api('vehicles'), C = T.api('city'), TR = T.api('traffic'), out = { ease: [], said: [] };
   const U = T.api('ui'), sub0 = U.subtitle; let heard = []; U.subtitle = (who, t, ...z) => { if (t) heard.push(t); return sub0.call(U, who, t, ...z); };

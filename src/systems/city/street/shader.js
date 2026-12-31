@@ -5,6 +5,7 @@
 //   כביש (20/28): aFac = (אורך, רוחב מהשפה השמאלית), aPar.y = מספר הנתיבים, aPar.w = הרוחב (שלילי — כביש עם שוליים); 0 — צומת/מגרש
 //   מדרכה (21/24): aFac = (אורך, מרחק מאבן השפה), aPar.y = 1 + צבע השפה (0 — לא מדרכה), aPar.z = רוחב, aPar.w = דוגמת הריצוף (שכבה)
 //   אבן שפה (22): aFac = (אורך, גובה), aPar.w = צבע (1 אדום-לבן, 2 כחול-לבן)
+import { SEASON_GROUND } from '../../../shared/season_city.js'; // r8-seasons: עלים בסתיו ושלג
 export const STREET_UNIFORMS = /* glsl */`
 uniform highp sampler2DArray uGndTex; uniform vec4 uHead; uniform vec4 uHeadDir;
 `;
@@ -14,6 +15,7 @@ float ex = vPar.w;
 vec3 base = diffuseColor.rgb;
 float rough = 0.92;
 vec2 wp = vWPos.xz;
+float camLeaf = distance(cameraPosition, vWPos);
 bool isRoad = fKind == 20.0 || fKind == 28.0;
 float roadW = isRoad ? abs(ex) : 0.0;
 float walk = (fKind == 21.0 || fKind == 24.0) && vPar.y > 0.5 ? 1.0 : 0.0;
@@ -171,7 +173,7 @@ else if (fKind == 29.0) {
 float gWet = uWet;
 puddle *= gWet;
 if (gWet > 0.004) { base *= 1.0 - 0.28 * gWet; rough = mix(rough, mix(0.42, 0.08, puddle), gWet); }
-diffuseColor.rgb = base;
+${SEASON_GROUND}diffuseColor.rgb = base;
 `;
 
 // הפנסים על הקרקע: albedo דחוס × אור; ובנוסף — האלומות של הרכב של השחקן (שני פנסים, בלי אור אמיתי), ובגשם מריחות
@@ -181,6 +183,8 @@ vec3 wetGlow = vec3(0.0);
 if (uNight > 0.004) {
   vec3 lNw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
   vec3 lamp = lampLight(vWPos, lNw) * uNight * (fKind == 22.0 && ex > 2.5 ? 0.4 : 1.0); // גב המדרכה: אבן בהירה ביום, ובלילה לא זוהרת
+  // (r8-beauty) כיכרות (אבן PLAZA): אור עיר חם ורך על הריצוף, וזוהר סביב מזרקת כיכר העיר — חישוב בלבד, בלי פנס נוסף
+  if (gLay == 9.0) { vec2 pf = vWPos.xz - vec2(1961.0, 1721.0); lamp += vec3(1.0, 0.66, 0.36) * uNight * (0.06 + 0.08 * g1.a + 0.62 / (1.0 + dot(pf, pf) / 150.0)); }
   // albedo דחוס (שורש): מדרכה בהירה לא "נשרפת" ללבן, והאספלט הכהה עדיין מקבל שלולית ברורה
   vec3 lAlb = sqrt(max(diffuseColor.rgb, vec3(0.0))) * 0.21;
   totalEmissiveRadiance += lamp * (lAlb * (1.0 + 0.5 * uWet) + 0.012 * uWet);
@@ -229,10 +233,11 @@ export const GROUND_OUT = /* glsl */`
 if (gWet > 0.004) {
   vec3 Vg = normalize(vWPos - cameraPosition);
   vec2 rip = (g0.rg - 0.5) * (1.0 - puddle) * 0.35;
+  if (puddle > 0.05 && tcRain > 0.05) rip += tcRings(vWPos.xz, camLeaf) * puddle;
   vec3 Ng = normalize(vec3(rip.x, 1.0, rip.y));
   float fc = 1.0 - max(dot(-Vg, Ng), 0.0); fc *= fc * fc * fc;
   float mirror = (0.03 + 0.97 * fc) * mix(0.34, 0.95, puddle) * gWet;
-  outgoingLight = outgoingLight * (1.0 - mirror * 0.75) + skyRefl(reflect(Vg, Ng)) * mirror * (1.0 - 0.35 * uNight);
+  outgoingLight = outgoingLight * (1.0 - mirror * 0.75) + tcStreetRefl(reflect(Vg, Ng), puddle) * mirror * (1.0 - 0.35 * uNight);
   outgoingLight += wetGlow * (0.10 + 0.30 * puddle) * (0.45 + 1.1 * g0.a);
 }
 #include <opaque_fragment>`;
@@ -248,7 +253,7 @@ if (fKind == 14.0) {
   float shopH = h21(vec2(seed, 21.0)), sh2 = h21(vec2(seed, 47.0));
   float xm = (fu - 0.5) * bw, hb = bw * 0.5, y = f.y;
   float ax = aa.x * bw, ay = aa.y * flH;
-  float isDoor = step(abs(col - floor(sh2 * 2.0)), 0.5) * step(0.5, f.y + 1.0);
+  const float isDoor = 0.0; // (r8-doors) בלי דלת מצוירת במפרץ אקראי: הדלת היא רק זו שנכנסים בה, מתחת לשלט (inside/doorway.js)
   vec3 brand = base;
   vec3 frameC = stoneS > 0.5 ? (shopH < 0.4 ? vec3(0.10, 0.19, 0.15) : shopH < 0.7 ? vec3(0.21, 0.10, 0.05) : vec3(0.06, 0.12, 0.20))
     : shopH < 0.45 ? vec3(0.035, 0.037, 0.04) : shopH < 0.7 ? vec3(0.62, 0.62, 0.60) : vec3(0.23, 0.12, 0.06);

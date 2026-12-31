@@ -10,10 +10,13 @@ import { setTaxiInput } from './jobs/taxi.js';
 import { createMarkers3d } from './markers3d.js';
 import { frameJobs } from './jobs/fx.js'; // הציור של הגרר והאמבולנס (אחרי vehicles, לפני הציור)
 import { createBuyHint } from './buy_hint.js';
+import { loadSideCode } from './sidestories/lazy.js';
 import { loadStages } from './actions/stage.js';
 import { createFishLines } from './fish_lines.js'; // הדיג בסיפור: שיחות לילה של נחום, והדגים לאי (m23)
 import { createShabbat } from './shabbat.js'; // השעון לא נכנס לשבת: כרטיס וממשיכים במוצאי שבת
 import { createHomeLines } from './home_lines.js'; // שורה לכל עליית רמה בבית + ניקוי אחרי טעינה
+import { createLicenses } from './licenses/index.js'; // הרישיונות (r5-careers)
+import { createDesk } from './jobs/desk.js'; // לוח העבודות: מקומות, משימה מיוחדת, תוספת רישיון
 import { setRoadData } from './actions/ch1_road.js';
 import { worldInit, worldTick, worldDispose } from './actions/index.js'; // תפאורה קבועה של הפרקים (WORLD)
 
@@ -32,6 +35,7 @@ export default function create() {
   let pendingLoad = null;
   let markMax = 0; // הפריים הכבד ביותר של הסימונים (מ"ש) — לבדיקות ביצועים
   let visRamps = 0; // כמה רמפות מסומנות בפריים האחרון (לבדיקות)
+  let lic = null, desk = null; // רישיונות ולוח העבודות (r5-careers)
   let hint = null; // "רמזים בכל מקום" — רמז לקנייה אחרי איסוף/משימה (buy_hint.js)
 
   const onKey = (e) => {
@@ -44,6 +48,16 @@ export default function create() {
     const r = ctx.api('render');
     if (marks && r.add) { r.add(marks.root); addedTo = r; }
   };
+
+  // שגיאה אחת לא מוחקת לשחקן את הסיפור: core/systems.js מעביר מערכת לגיבוי, לתמיד, על כל חריגה ב-update, ב-frame או בקריאת api.
+  // כאן כל כניסה מוגנת: השגיאה נרשמת פעם אחת בקונסול, והמשימות ממשיכות (engine.js — part ו-stepCrash מתקנים את השלב עצמו)
+  const seen = new Set();
+  const soft = (name, fn, d) => { try { return fn(); } catch (err) { if (!seen.has(name)) { seen.add(name); if (ctx && ctx.noteError) ctx.noteError(name, err); console.error(`[missions] שגיאה ב-${name} — המשימות ממשיכות:`, err); } return d; } };
+  const DEF = { list: [], available: [], jobs: [], active: null, brief: null, progress: null };
+  function shield(a) {
+    for (const k of Object.keys(a)) { const f = a[k]; if (typeof f !== 'function') continue; a[k] = (...x) => soft('api.' + k, () => f.apply(a, x), k in DEF ? DEF[k] : false); }
+    return a;
+  }
 
   const sys = {
     id: 'missions',
@@ -59,6 +73,7 @@ export default function create() {
         places: await ctx.data.json('activities/places.json'),
         delivery: await ctx.data.json('jobs/delivery.json').catch(() => null), // עבודת המשלוחים (jobs/delivery.js)
         gigs: await ctx.data.json('jobs/gigs.json').catch(() => null), // משימות צד על המשלוחים והמונית (jobs/gigs.js)
+        port: await ctx.data.json('jobs/port.json').catch(() => null), // שורות יעקב למשמרות בנמל (jobs/port.js)
         npcLooks: await ctx.data.json('story/npc_looks.json').catch(() => null),
         // "הצוות מדבר" (crew_chatter.js) — השורות, ואיזו שורה הוקלטה (מפתח → חבילה)
         crew: await ctx.data.json('story/crew_chatter.json').catch(() => null),
@@ -66,15 +81,24 @@ export default function create() {
         voiceDur: await ctx.data.json('voices/durations.json').catch(() => null), // אורך כל הקלטה (tools/voices_durations.mjs)
       };
       setRoadData(await ctx.data.json('story/road.json').catch(() => null)); // מה קורה בדרך (actions/ch1_road.js)
+      lic = createLicenses(ctx);
+      { const CM = await import('./jobs/careers/index.js'), list = await CM.loadCareers(ctx); acts.careers = { list, make: CM.careerJob, tools: CM.TOOLS, owned: lic.owned }; }
       if (ctx.test) await loadStages(); // בבדיקות הצעדים סינכרוניים — הבמות של פרקים 5–6 טעונות מראש; במשחק — בעצלות (stage.js)
       eng = createEngine(ctx, story, acts);
+      // הקוד של סיפורי הצד — ברקע, אחרי שהמשחק עלה (בבדיקות — מיד)
+      { const e0 = eng, go = () => loadSideCode(ctx).then(() => e0.sidesReady()).catch((e) => ctx.warn('סיפורי הצד:', e && e.message)); if (ctx.test) await go(); else ctx.on('core:ready', () => setTimeout(go, 1500)); }
       setTaxiInput(ctx.input); // הצופר — לנוסעים שמבקשים שקט (jobs/taxi.js)
-      sys.api = eng.api;
+      lic.center = (await import('./licenses/center.js')).createCenter(ctx, () => eng, lic); // מרכז הרישוי (r5c-d)
+      desk = createDesk(ctx, () => eng, lic, acts.careers.list);
+      eng.api.license = lic; // missions.license.owned('LIC-05') · list() · grant(id)
+      eng.api.desk = desk; // missions.desk.special(job) · arm(job) · reason(job)
+      eng.api.careers = () => acts.careers.list;
+      sys.api = shield(eng.api);
       for (const k of Object.keys(api)) delete api[k];
       Object.assign(api, eng.api);
       const evs = ['audio:voice-start', 'audio:voice-end', 'vehicle:collision', 'vehicle:airborne', 'vehicle:landed', 'vehicle:despawned', 'vehicle:destroyed', 'police:wanted', 'police:escaped', 'police:busted', 'player:enter-vehicle', 'player:exit-vehicle'];
-      for (const type of evs) ctx.on(type, (e) => eng.onEvent(type, e || {}));
-      ctx.on('ui:choice', (e) => eng.choice(e));
+      for (const type of evs) ctx.on(type, (e) => soft('אירוע ' + type, () => eng.onEvent(type, e || {})));
+      ctx.on('ui:choice', (e) => soft('בחירה', () => eng.choice(e)));
       hint = createBuyHint(ctx, ctx.params.has('hintgap') ? { gap: Number(ctx.params.get('hintgap')) || 0, same: 0 } : {});
       for (const type of ['activity:collected', 'mission:completed', 'job:completed']) ctx.on(type, (e) => hint.on(type, e || {}));
       shabbat = createShabbat(ctx, () => !eng.free());
@@ -92,39 +116,43 @@ export default function create() {
       // ומאגר היעד האמיתיים. חימום משלנו — רק כשהמערכת עולה אחרי החימום של הליבה (החלפה/גיבוי), ומול הסצנה עצמה
       // (בלי היעד — עם 0 אורות ובלי ערפל: 6 תוכניות כפולות שאף פעם לא מצוירות)
       if (ctx.engine && ctx.engine.ready) { const r = ctx.api('render'); try { marks.prewarm(r.renderer && r.renderer(), r.camera && r.camera(), r.scene && r.scene()); } catch { /* בלי חימום */ } }
-      if (pendingLoad) { eng.load(pendingLoad); pendingLoad = null; }
+      if (pendingLoad) { eng.load(pendingLoad); lic.load(pendingLoad.lic, pendingLoad); desk.load(pendingLoad.desk); pendingLoad = null; }
       worldInit(ctx);
     },
     update(dt) {
       if (!eng) return;
       const g = gKey || ctx.input.pressed('mission');
       gKey = false;
-      eng.update(dt, g);
-      if (hint) hint.update(dt);
-      if (shabbat) shabbat.tick(dt);
-      if (fishLines) fishLines.tick(dt);
-      worldTick(dt);
+      soft('update', () => eng.update(dt, g));
+      soft('רמזים', () => hint && hint.update(dt));
+      soft('עבודות מיוחדות', () => desk && desk.update(dt));
+      soft('מרכז הרישוי', () => lic && lic.center && lic.center.update(dt));
+      soft('שבת', () => shabbat && shabbat.tick(dt));
+      soft('דיג', () => fishLines && fishLines.tick(dt));
+      soft('תפאורה', () => worldTick(dt));
     },
     frame(alpha, real) {
       if (!eng || !marks) return;
+      marks.root.visible = !(ctx.engine && ctx.engine.still); // מצב צילום: בלי סמני משימה בתמונה
       frameT += Math.min(real || 0.016, 0.1);
       const cam = ctx.api('render').camera();
       const cp = cam && cam.position ? cam.position : (ctx.api('player').position() || { x: 0, y: 0, z: 0 });
       const t0 = performance.now();
-      { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); }
+      soft('סימונים', () => { const vis = eng.visuals(); visRamps = vis.ramps.length; marks.update(vis, cp, frameT, !!ctx.api('render').isNight()); });
       const ms = performance.now() - t0;
       if (ms > markMax) markMax = ms;
-      frameJobs(real);
+      soft('ציור', () => frameJobs(real));
     },
-    save: () => (eng ? eng.save() : pendingLoad || {}),
+    save: () => (eng ? { ...eng.save(), lic: lic.save(), desk: desk.save() } : pendingLoad || {}),
     load(s) {
       if (!s) return;
-      if (eng) eng.load(s);
+      if (eng) { eng.load(s); lic.load(s.lic, s); desk.load(s.desk); }
       else pendingLoad = s;
     },
     snapshot: () => (eng ? { ...eng.snapshot(), hints: hint ? hint.snapshot() : null, sparks: marks ? marks.sparks() : 0, markers: marks ? marks.count() : 0, ramps: visRamps, markMaxMs: Math.round(markMax * 10) / 10 } : { ready: false }),
     dispose() {
       worldDispose();
+      if (lic && lic.center) lic.center.dispose();
       if (keyTarget) keyTarget.removeEventListener('keydown', onKey);
       if (marks) {
         if (addedTo) addedTo.remove(marks.root);

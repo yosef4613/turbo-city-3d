@@ -32,10 +32,23 @@ export function createPlaceList(U, o) {
   input.addEventListener('input', () => { sel = null; render(); list.scrollTop = 0; });
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); esc(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); const typed = !!input.value; esc(); if (!typed) o.close(); return; } // שדה ריק — אין מה לנקות, סוגרים את המפה
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); key(e.code); }
   });
 
+  // (r8-map) הכנה מראש, כשעומדים: מרחקים, רובעים וסמלים של כל המקומות — הפתיחה הראשונה של המפה קצרה כמו הבאות.
+  // עד deadline בכל קריאה; מחזיר true כשנגמר
+  let warmL = null, warmI = 0;
+  function warm(deadline) {
+    if (warmI < 0) return true;
+    if (!warmL) { warmL = collect(U); return false; }
+    while (warmI < warmL.length) {
+      const r = warmL[warmI++]; walkOf(U, r); districtOf(U, r); icon(r.icon, 17, tok['ui-tone-' + r.tone] || tok['tc-mut']);
+      if (performance.now() > deadline) return false;
+    }
+    icon('door', 12, tok['tc-ok']); warmL = null; warmI = -1;
+    return true;
+  }
   function reload() {
     const P = U.playerPose() || { x: 2000, z: 2000 };
     items = collect(U);
@@ -48,7 +61,7 @@ export function createPlaceList(U, o) {
 
   function renderChips() {
     chips.replaceChildren(...CATS.map(([id, name]) => {
-      const n = new Set(items.filter((r) => id === 'all' || catsOf(r).includes(id)).map((r) => r.group)).size;
+      const n = new Set(items.filter((r) => !r.extra && (id === 'all' || catsOf(r).includes(id))).map((r) => r.group)).size;
       return h('button', { class: 'pl-cat tc-interactive' + (id === cat ? ' on' : '') + (n ? '' : ' empty'), data: { cat: id }, on: { click: (e) => { cat = id; sel = null; e.currentTarget.blur(); renderChips(); render(); list.scrollTop = 0; } } }, name, h('i', { text: String(n) }));
     }));
   }
@@ -56,7 +69,7 @@ export function createPlaceList(U, o) {
   function row(r, extra = {}) {
     const col = tok['ui-tone-' + r.tone] || tok['tc-mut'];
     const disc = h('span', { class: 'pl-ic', style: { background: rgba(tok['tc-bg'], 0.9), boxShadow: 'inset 0 0 0 1.5px ' + col } }, icon(r.icon, 17, col));
-    const badge = r.shut ? h('span', { class: 'pl-badge shut', title: r.shut, text: 'סגור עכשיו' }) : h('span', { class: 'pl-badge' }, icon('door', 12, tok['tc-ok']), 'נכנסים פנימה');
+    const badge = r.shut ? h('span', { class: 'pl-badge shut', title: r.shut, text: 'סגור עכשיו' }) : h('span', { class: 'pl-badge' }, icon(r.outdoor ? r.icon : 'door', 12, tok['tc-ok']), r.outdoor || 'נכנסים פנימה'); // outdoor — מקום פתוח, בלי דלת (r8-north)
     const b = h('button', { class: 'pl-row tc-interactive' + (extra.sub ? ' sub' : ''), data: { id: r.id, group: r.group }, on: { click: (e) => { e.currentTarget.blur(); choose(r); } } },
       disc,
       h('span', { class: 'pl-main' },
@@ -72,7 +85,7 @@ export function createPlaceList(U, o) {
     const q = input.value.trim(), top = list.scrollTop;
     const groups = new Map();
     for (const r of items) {
-      if ((cat !== 'all' && !catsOf(r).includes(cat)) || !matches(U, r, q)) continue;
+      if ((r.extra && !q) || (cat !== 'all' && !catsOf(r).includes(cat)) || !matches(U, r, q)) continue;
       let g = groups.get(r.group);
       if (!g) groups.set(r.group, (g = []));
       g.push(r); // items ממוין לפי קרבה — הראשון הוא הקרוב
@@ -84,13 +97,13 @@ export function createPlaceList(U, o) {
       out.push(row(g[0], { near: g.length > 1 }));
       if (g.length < 2) continue;
       const isOpen = open.has(key);
-      out.push(h('button', { class: 'pl-more tc-interactive', data: { group: key }, 'aria-expanded': String(isOpen), on: { click: (e) => { e.currentTarget.blur(); toggle(key); } } }, isOpen ? 'לסגור את הסניפים ▴' : `עוד ${g.length - 1} סניפים ▾`));
+      out.push(h('button', { class: 'pl-more tc-interactive', data: { group: key }, 'aria-expanded': String(isOpen), on: { click: (e) => { e.currentTarget.blur(); toggle(key); } } }, isOpen ? 'לסגור את הסניפים ▴' : (g.length === 2 ? 'עוד סניף אחד ▾' : `עוד ${g.length - 1} סניפים ▾`)));
       if (isOpen) for (const r of g.slice(1)) out.push(row(r, { sub: true }));
     }
     if (!out.length) out.push(h('div', { class: 'pl-empty' }, q ? `לא נמצא מקום בשם "${q}"` : cat === 'mine' ? 'עוד אין לך נכסים עם פנים' : 'אין כאן מקומות עדיין'));
     list.replaceChildren(...out);
     list.scrollTop = top;
-    count.textContent = groups.size + ' מקומות שנכנסים אליהם';
+    count.textContent = groups.size === 1 ? 'מקום אחד' : groups.size + ' מקומות';
     mark();
   }
 
@@ -147,11 +160,11 @@ export function createPlaceList(U, o) {
   }
 
   return {
-    el, input, reload, render, mark, key, esc, reveal,
+    el, input, reload, render, warm, mark, key, esc, reveal,
     reset() { input.value = ''; input.blur(); sel = null; cat = 'all'; open = new Set(); list.scrollTop = 0; },
     focus() { input.focus({ preventScroll: true }); },
     get typing() { return document.activeElement === input; },
     get only() { return only; },
-    items: () => items,
+    items: () => items.filter((r) => !r.extra),
   };
 }

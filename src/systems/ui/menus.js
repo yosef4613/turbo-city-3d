@@ -4,7 +4,9 @@
 import { h, num, fmtMoney } from './dom.js';
 import { iconEl } from './icons.js';
 import { settingsSections } from './controls.js';
-import { createShopScreen, pricesIn, isExit } from './shop/index.js';
+import { createSure } from './sure.js';
+import { createShopScreen, pricesIn, isExit, parse } from './shop/index.js';
+import { whereIs, hasPlace } from './shop/themes.js';
 import { createNav } from './nav.js';
 import { buildId } from '../../ui/version.js';
 
@@ -60,6 +62,7 @@ export function createMenus(U) {
         btn('מפת העיר', () => U.menuMap(), '', h('span', { class: 'k', text: 'M' })),
         btn('הגדרות', () => go('settings')),
         btn('שמירה', () => { const ok = U.doSave('auto'); U.toast(ok ? 'המשחק נשמר' : 'השמירה נכשלה', { kind: ok ? 'ok' : 'warn', icon: 'save' }); buildPause(); }),
+        btn('מצב צילום', () => U.menuPhoto(), '', h('span', { class: 'k', text: 'O' })),
         btn('תפריט ראשי', () => U.menuTitle()))),
     pzCards); // המקשים — בשורה הקבועה (help/), לא פעמיים
   function buildPause() {
@@ -82,7 +85,7 @@ export function createMenus(U) {
 
   // ===== ההגדרות =====
   const setNav = h('div', { class: 'set-nav' });
-  const setBody = h('div', { class: 'set-body' });
+  const setBody = h('div', { class: 'set-in' });
   const scrSettings = h('div', { class: 'scr' }, h('div', { class: 'set-wrap glass' }, setNav, setBody));
   let setTab = 'sound';
   function buildSettings() {
@@ -137,30 +140,33 @@ export function createMenus(U) {
   // ===== בחירה (משימות) =====
   const choiceEl = h('div', { class: 'choice glass' });
   const CH = { id: null, opts: [], nav: createNav(), age: 0, x: 0, z: 0, big: false };
-  const shop = createShopScreen(choiceEl, { money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), close: () => closeChoice('closed') });
+  const sure = createSure(); // קנייה מעל ₪5,000: שאלת אישור אחת
+  const shop = createShopScreen(choiceEl, { api: (id) => (U.ctx ? U.ctx.api(id) : null), ctx: U.ctx || null, money: () => U.money(), nav: CH.nav, answer: (i) => answer(i), unsure: () => sure.off(), close: () => closeChoice('closed') });
   // o.keep — החלטה בסיפור: נשארת פתוחה עד שעונים (או מתרחקים)
   // שלושה מראות, ובכולם אותם מקשים (F / Enter — לבחור, E / Esc — לצאת, חצים או WASD, מספרים, עכבר):
-  //   shop: true, או 'auto' עם כמה מחירים — מסך הקנייה · יותר משלוש אפשרויות, או אפשרויות עם ציור (item.art) — לוח הצד · השאר — חלון קטן
-  function lookOf(question, o) {
+  //   חנות או נותן שירות (shop/themes.js מזהה לפי המקום) — המסך המלא · 'side', או מקום בלי מראה משלו — לוח הצד · החלטה בסיפור, "לנסות שוב?" וכן או לא — חלון קטן
+  function lookOf(id, question, o) {
     if (CH.keep) return null;
     if (o && o.shop && (o.shop !== 'auto' || pricesIn(CH.opts) > 1)) return o.shop;
     const L = CH.opts.filter((q) => !isExit(q)), p = U.playerPose && U.playerPose();
     if (p && Math.abs(p.kmh || 0) > 12) return null; // נוסעים — לא מכסים את הכביש
+    const yes = L.length <= 2 && L.some((q) => /^(כן|לא|בעד|נגד|נסה|מסכים)(\s|$|,)/.test(q.label));
+    if (!yes && !/^(missions|side|biz-event|home8|closet|wardrobe)/.test(String(id)) && hasPlace(whereIs((n) => { try { return U.ctx ? U.ctx.api(n) : null; } catch { return null; } }, id, o)) && (L.length > 1 || pricesIn(L) || L.some((q) => q.item && q.item.art))) return true;
     return L.length > 3 || L.some((q) => q.item && q.item.art) || (/^(ה?מעלית|לאן (יורדים|עולים))/.test(question) && pricesIn(L) === 0) ? 'side' : null;
   }
   function choice(id, question, options, o) {
-    CH.id = id;
+    CH.id = id; sure.off();
     CH.keep = !!(o && o.keep);
     CH.age = 0; CH.fAt = -1;
     CH.asked = !CH.keep && !/^missions:/.test(String(id)); // השחקן ביקש את התפריט (F ליד משהו); אחרת הוא קפץ מעצמו
     const p = U.playerPose && U.playerPose();
     CH.x = p ? p.x : 0; CH.z = p ? p.z : 0;
     CH.opts = (options || []).map((o, i) => (typeof o === 'object' && o ? { id: o.id ?? i, label: o.label ?? o.text ?? String(o.id ?? i), item: o.item } : { id: i, label: String(o) }));
-    const look = lookOf(question || '', o), big = !!look;
+    const look = lookOf(id, question || '', o), big = !!look;
     if (CH.big && !big) shop.hide();
     CH.big = big; CH.side = look === 'side'; choosing(true);
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* */ }
-    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look); return; }
+    if (big) { choiceEl.classList.add('on'); shop.show(question || '', CH.opts, look, { id, o }); return; }
     const key = (...k) => k.map((t) => h('span', { class: 'keycap', text: t }));
     let n = 0;
     choiceEl.replaceChildren(
@@ -170,10 +176,23 @@ export function createMenus(U) {
     choiceEl.classList.add('on');
     CH.nav.setScope(choiceEl, true);
   }
+  // כמה עולה האפשרות — רק קנייה שיש לה כסף (מכירה, "כבר שלך", חסר כסף והחלטה בסיפור עוברים בלי שאלה)
+  function bigCost(o) {
+    if (CH.keep || isExit(o)) return 0; const q = { ...parse(o.label), ...(o.item || {}) }, p = Number(q.price) || 0;
+    return q.ask === false || q.gain || q.state != null || /^למכור|נעול/.test(o.label) || /נעול/.test(q.verb || '') || p > (U.money() || 0) ? 0 : p;
+  }
+  function askSmall(i) {
+    const b = choiceEl.querySelectorAll('.opts button')[i], s = b && b.lastElementChild; if (!s) return;
+    CH.nav.focus(b); s.textContent = `בטוח? ללחוץ שוב כדי לשלם ${fmtMoney(bigCost(CH.opts[i]))}`; b.classList.add('sure');
+  }
+  // במסך עם מחירים מספר רק בוחר, ו-F קונה. בלי מחירים (מעלית, שיחה, כן או לא) מספר עונה מיד
+  const digitPicks = () => !CH.keep && !/^missions:/.test(String(CH.id)) && CH.opts.some((o) => !/^(כן|לא)(\s|$|,)/.test(o.label) && priced(o));
+  const priced = (o) => !(o.item && o.item.gain) && !/^(למכור|למסור)/.test(o.label) && ((o.item && o.item.price != null) || parse(o.label).price != null); // מה שמשלמים עליו; שכר ומכירה הם לא קנייה
   function answer(i) {
     if (CH.id == null) return;
     const o = CH.opts[i];
     if (!o) return;
+    if (!sure.ask(i, bigCost(o))) { if (CH.big) shop.sure(i); else askSmall(i); return; }
     const id = CH.id;
     CH.id = null;
     if (!CH.big) hideChoice();
@@ -188,10 +207,13 @@ export function createMenus(U) {
   // חלון שקפץ מעצמו (החלטה בסיפור, "לנסות שוב?"): מי שלוחץ F ברצף כדי לדלג על דיבור לא בוחר בטעות — צריך חצי שנייה בלי F
   function choiceKey(code, e) {
     if (CH.id == null) return false;
-    if (CH.big) return shop.key(code, e);
+    if (CH.big) return shop.key(code, e, digitPicks());
     if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false;
     const rep = !!(e && e.repeat), m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-    if (m) { if (!rep) answer(Number(m[1]) - 1); return true; }
+    if (m) {
+      const i = Number(m[1]) - 1, b = choiceEl.querySelectorAll('.opts button')[i], q = U.playerPose && U.playerPose(), go = q && Math.abs(q.kmh || 0) > 3 && U.api('player', 'vehicle');
+      if (!rep) { if (b && !go && digitPicks()) CH.nav.focus(b); else answer(i); } return true; // בנסיעה F הוא של הנהיגה, ולכן מספר עונה מיד
+    }
     if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') {
       if (CH.keep) return code !== 'Escape'; // בהחלטה בסיפור Esc נשאר ההפסקה
       if (!rep) { const i = exitIndex(); if (i >= 0) answer(i); else closeChoice('closed'); }
@@ -234,8 +256,9 @@ export function createMenus(U) {
     get choiceOpen() { return CH.id != null; },
     get choiceId() { return CH.id; },
     get choiceCount() { return CH.id != null ? CH.opts.length : 0; },
+    get digitPicks() { return CH.id != null && digitPicks(); }, // לבדיקות: כאן מספר רק בוחר, ו-F מאשר
     get shop() { return CH.id != null && CH.big ? shop : null; },
-    preloadShop: () => shop.load(),
+    preloadShop: () => shop.warm(),
     shopSay(text) { if (CH.big) shop.say(text); },
     open(kind, screen) {
       M.kind = kind;

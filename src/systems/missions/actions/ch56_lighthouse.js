@@ -87,17 +87,19 @@ export function solid(E, c) {
 // later: [פונקציות] — בנייה בפריסה: אחת בכל צעד; פונקציה שמחזירה true נקראת שוב. ready(k, o, f) — f כשהכול בנוי
 // persist(key, k, make): make(k) → { at:{x,z}, far, destroy(), tick?(dt), later? }. הבמה הבאה עם אותו key מקבלת את אותו עצם; כשאין במה — נמחק כשהשחקן מתרחק
 const KEPT = new Map();
+export function keptReset() { for (const o of [...KEPT.values()]) if (!o.owner) o.drop(); }
 export function persist(key, k, make) {
   let o = KEPT.get(key);
   if (!o) {
     o = make(k);
     KEPT.set(key, o);
+    o.drop = () => { removeFx(fxo); KEPT.delete(key); if (o.later) o.later.length = 0; o.destroy(); };
     const E = k.E;
     const fxo = addFx({ frame(dt) {
       if (o.tick) o.tick(dt);
       o.idle = o.owner ? 0 : (o.idle || 0) + dt;
       const p = E.pos();
-      if (o.idle > 1.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) > o.far) { removeFx(fxo); KEPT.delete(key); if (o.later) o.later.length = 0; o.destroy(); }
+      if (o.idle > 1.2 && Math.hypot(p.x - o.at.x, p.z - o.at.z) > o.far) o.drop();
     } });
   }
   o.owner = k;
@@ -230,12 +232,14 @@ function build(k) {
       for (const o of [beam, prints]) if (o) o.removeFromParent(); for (const o of own) o.dispose();
     },
   };
+  let wantT = 0;
   function step(dt) {
     const inn = inside();
     if (wasIn && !inn) { R = beam = prints = null; ext = false; back = 0; locked = false; if (L.owner) L.owner.dirty(); }
     wasIn = inn;
-    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים
-    const p = pos0(), q = L.wantIn;
+    // עומדים על הסף והדלת לא נפתחה (10 שנ') — מכניסים, ולא נתקעים. way() נקראת רק כל כמה צעדים: הבקשה תקפה חצי שנייה (אחרת המונה התאפס בכל צעד)
+    if (L.wantIn) wantT = 0.6; else wantT -= dt;
+    const p = pos0(), q = wantT > 0;
     if (!inn && q && !p.vid && RM.state() === 'out' && Math.hypot(p.x - A.outside.x, p.z - A.outside.z) < 2.2) { if ((doorT += dt) > 10) { doorT = 0; RM.enter(ROOM_ID, { force: true }); } } else doorT = 0;
     L.wantIn = false;
   }

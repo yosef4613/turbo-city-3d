@@ -1,5 +1,6 @@
 // חיות ודברים על הכביש: ברווזים, עדר כבשים, אבטיחים שנפלו ממשאית, ועץ שנופל בסערה. החוזה — ch1_road_shows.js.
 // חיות ואנשים לא נפגעים לעולם: dodge מזיז אותם הצידה עוד לפני הרכב, ומי שהרכב כבר נוגע בו — מיד החוצה.
+import * as THREE from 'three';
 import { F, pedBody } from '../../peds/mesh.js';
 import { makeShow, spot, people, flock, part, G, threats, dodge, roadCar, detour, roadAt, groundY, rel, D, wrap, clamp, sound, rand, cars, headingOf } from './ch1_road_kit.js';
 
@@ -138,10 +139,10 @@ export function sheep(ctx, b) {
 
 // ---------- אבטיחים שנופלים ממשאית ----------
 function melonPart() {
-  const g = G.ball(1, 14, 10), T = part(), P = g.attributes.position, n = P.count, pos = P.array.slice();
+  const g = G.ball(1, 10, 7), T = part(), P = g.attributes.position, n = P.count, pos = P.array.slice();
   T.add(g, 0x7cc552, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.2);
   // פסים כהים מקוטב לקוטב, גבעול בקצה
-  for (let i = 0; i < n; i++) { const a = Math.atan2(pos[i * 3 + 2], pos[i * 3]); if (Math.round(((a + PI) / (2 * PI)) * 14) % 2) { T.c[i * 3] *= 0.12; T.c[i * 3 + 1] *= 0.2; T.c[i * 3 + 2] *= 0.14; } }
+  for (let i = 0; i < n; i++) { const a = Math.atan2(pos[i * 3 + 2], pos[i * 3]); if (Math.round(((a + PI) / (2 * PI)) * 10) % 2) { T.c[i * 3] *= 0.12; T.c[i * 3 + 1] *= 0.2; T.c[i * 3 + 2] *= 0.14; } }
   return T.add(G.cyl(0.05, 0.07, 0.18, 5), 0x8a6a35, [0, 1.05, 0]);
 }
 function splatPart(r) {
@@ -151,18 +152,29 @@ function splatPart(r) {
   for (let i = 0; i < 12; i++) { const a = r() * 6.3, d = r() * 0.75; T.add(G.ball(0.022, 4, 3), 0x1a1210, [Math.cos(a) * d, 0.035, Math.sin(a) * d], [0, a, 0], [1.6, 0.7, 1], 0); }
   return T;
 }
+// הכפתורים של הנוסע (m05.s7): אותו אירוע, מטען אחר. מתגלגלים על הצד, ומי שנדרס נשבר לשניים
+const BTN = [0xe8232e, 0x1f7be0, 0xffc400, 0x2fb344, 0xffffff, 0x9b3fd1, 0xff7a1a];
+function buttonPart(c) { // הציר ב-y (כמו האבטיח): דיסקית עם שוליים וארבעה חורים
+  const T = part().add(G.cyl(1, 1, 0.26, 18), c, [0, 0, 0], [0, 0, 0], [1, 1, 1], 0.12); for (const y of [-1, 1]) { T.add(G.cyl(0.78, 0.84, 0.05, 18), new THREE.Color(c).multiplyScalar(0.72).getHex(), [0, y * 0.14, 0], [0, 0, 0], [1, 1, 1], 0); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; T.add(G.cyl(0.13, 0.13, 0.04, 8), 0x14161a, [Math.cos(a) * 0.32, y * 0.165, Math.sin(a) * 0.32], [0, 0, 0], [1, 1, 1], 0); } }
+  return T;
+}
+function snapPart(c) { const T = part(); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) T.add(G.box(0.36, 0.05, 0.2), c, [s * 0.14 + (i - 1.5) * 0.05, 0.03 + i * 0.012, (i - 1.5) * 0.17 * s], [0, s * 0.5 + i * 0.35, 0.05 * s], [1, 1, 1], 0); return T; }
+export const buttons = (ctx, b) => melons(ctx, { ...b, load: 'buttons' });
 export function melons(ctx, b) {
+  const BT = b.load === 'buttons';
   const { E, R } = ctx, V = E.api('vehicles'), from = Math.max(122, b.ahead || 130); if (!R.path) return null;
   let q = null, W = null; for (let m = from; m < from + 90 && !q; m += 10) { const x = ctx.ahead(m, 0), w = x && roadAt(E, x.x, x.z); if (x && w && !w.bridge) { const c = rel(x, w.lane, 0); if (!V.nearest(c.x, c.z, 9)) { q = x; W = w; } } }
   if (!q || R.lens[R.lens.length - 1] - q.s < 150) return null;
-  const c = roadCar(E, 'workpickup', R.path, q.s, W.lane, { color: 0x3f7f4a, speed: 6 }); if (!c) return null;
-  const N = 12, LOAD = 13, r = rand(19 + Math.round(q.x)), mp = melonPart(), T = []; for (let i = 0; i < N; i++) T.push(mp); for (let i = 0; i < N; i++) T.push(splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(mp); T.push(crate());
+  const c = roadCar(E, 'workpickup', R.path, q.s, W.lane, { color: BT ? 0xf2f2ee : 0x3f7f4a, speed: 6 }); if (!c) return null;
+  const N = BT ? 18 : 16, LOAD = BT ? 19 : 30, // אבטיח אמיתי: 28–34 ס"מ, ולכן יותר מהם
+    r = rand(19 + Math.round(q.x)), mp = BT ? null : melonPart(), one = BT ? BTN.map(buttonPart) : null, T = [], pc = (i) => (BT ? one[i % 7] : mp); let crushed = 0, told = false; for (let i = 0; i < N; i++) T.push(pc(i)); for (let i = 0; i < N; i++) T.push(BT ? snapPart(BTN[i % 7]) : splatPart(r)); for (let i = 0; i < LOAD; i++) T.push(pc(i)); T.push(crate());
   let at = { x: q.x, z: q.z }, fl = flock(E, 'road-melons', at, T, N), t = 0, ph = 'drive', drop = 0, dt0 = 0, near = 999, center = null, away = 0; const L = [], sp = V.spec('workpickup'), OUT = V.object3d(c.vid);
   function crate() { const K = part(), w = 0.82, l = 1.12, col = 0xb98a4e; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) K.add(G.box(0.05, 0.13, l * 2), col, [s * w, 0.1 + k * 0.17, 0]).add(G.box(w * 2, 0.13, 0.05), col, [0, 0.1 + k * 0.17, s * l]); return K; }
   for (let i = 0; i < N; i++) { fl.hide(i); fl.hide(N + i); }
   // מיקום בארגז (מקומי לרכב: x ימינה, z אחורה) ← עולם
   const w3 = (lx, ly, lz) => { const v = c.v, h = v.heading, f = -lz; return { x: v.x + Math.cos(h) * lx + Math.sin(h) * f, z: v.z + Math.sin(h) * lx - Math.cos(h) * f, y: groundY(E, v.x, v.z) + ly }; };
-  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => ({ x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true }));
+  const bed = { y: 0.86, z: sp.len / 2 - 1.28 }, load = Array.from({ length: LOAD }, (_, i) => (BT ? { x: ((i % 4) - 1.5) * 0.39, y: bed.y + 0.24 + (i > 7 ? 0.36 : 0) + (i > 15 ? 0.3 : 0), z: bed.z + (Math.floor(i / 4) % 3 - 1) * 0.62 + (i > 7 ? 0.25 : 0), r: 0.23 + r() * 0.03, a: r() * 6, on: true }
+      : { x: ((i % 5) - 2) * 0.32 + (r() - 0.5) * 0.03 + (i > 24 ? 0.1 : 0), y: bed.y + 0.19 + (i > 24 ? 0.25 : 0), z: bed.z + (i > 24 ? (r() - 0.5) * 1.4 : (Math.floor(i / 5) - 2) * 0.42), r: 0.14 + r() * 0.03, a: r() * 6, on: true }));
   return makeShow(E, {
     at: () => center || c.v,
     gone: () => !c.get() && !center,
@@ -172,8 +184,8 @@ export function melons(ctx, b) {
       if (ph === 'fall') {
         c.drive(dt, 8.5, w.lane + Math.sin(t * 3) * 0.35, 1.4); // מתנדנדת
         if ((dt0 -= dt) < 0 && drop < N) {
-          dt0 = 0.21; const o = w3((r() - 0.5) * 1.1, bed.y + 0.75, sp.len / 2 + 0.1), h = c.v.heading, sv = c.v.speed, side = ((drop % 5) - 2) * 1.05 + (r() - 0.5) * 0.6, f = sv * (0.35 + r() * 0.4);
-          L.push({ x: o.x, y: o.y, z: o.z, vx: Math.sin(h) * f + Math.cos(h) * side, vz: -Math.cos(h) * f + Math.sin(h) * side, vy: 1.6 + r() * 1.4, r: 0.46 + r() * 0.08, q: [r() * 6, r() * 6], ax: r() * 6, alive: true, i: drop }); if (load[LOAD - 1 - drop]) load[LOAD - 1 - drop].on = false; if (++drop === N) ph = 'roll';
+          dt0 = BT ? 0.15 : 0.16; const o = w3((r() - 0.5) * 1.1, bed.y + 0.75, sp.len / 2 + 0.1), h = c.v.heading, sv = c.v.speed, side = ((drop % 5) - 2) * 1.05 + (r() - 0.5) * 0.6, f = sv * (0.35 + r() * 0.4);
+          L.push({ x: o.x, y: o.y, z: o.z, vx: Math.sin(h) * f + Math.cos(h) * side, vz: -Math.cos(h) * f + Math.sin(h) * side, vy: 1.6 + r() * 1.4, r: BT ? 0.46 + r() * 0.08 : 0.14 + r() * 0.03, q: [r() * 6, r() * 6], ax: r() * 6, alive: true, i: drop }); if (load[LOAD - 1 - drop]) load[LOAD - 1 - drop].on = false; if (++drop === N) ph = 'roll';
           sound(E, 'plop', o, 1);
         }
       } else if (c.get()) { c.drive(dt, 21, w.lane); if (D(p, c.v) > 185) c.dispose(); }
@@ -182,16 +194,18 @@ export function melons(ctx, b) {
       for (const o of L) {
         if (!o.alive) continue;
         const g = groundY(E, o.x, o.z) + o.r; o.vy -= 9.8 * dt; o.x += o.vx * dt; o.z += o.vz * dt; o.y += o.vy * dt;
-        if (o.y < g) { o.y = g; if (o.vy < -1.2) { if (o.vy < -2.4) sound(E, 'plop', o, 0.6); if (o.i % 4 === 1) { o.alive = false; o.sy = g - o.r; sound(E, 'splashSmall', o, 0.8); continue; } o.vy *= -0.42; } else o.vy = 0; const k = Math.max(0, 1 - dt * 0.42); o.vx *= k; o.vz *= k; }
+        if (o.y < g) { o.y = g; if (o.vy < -1.2) { if (o.vy < -2.4) sound(E, 'plop', o, 0.6); if (!BT && o.i % 4 === 1) { o.alive = false; o.sy = g - o.r; sound(E, 'splashSmall', o, 0.8); continue; } o.vy *= -0.42; } else o.vy = 0; const k = Math.max(0, 1 - dt * 0.42); o.vx *= k; o.vz *= k; }
         const sv = Math.hypot(o.vx, o.vz); if (sv > 0.05) { o.ax = headingOf(o.vx, o.vz); o.q[0] -= (sv / o.r) * dt; }
-        for (const k of th) { const sq = V.spec(k.type) || {}, dx = o.x - k.x, dz = o.z - k.z, f = dx * Math.sin(k.heading) - dz * Math.cos(k.heading), rr = dx * Math.cos(k.heading) + dz * Math.sin(k.heading); if (Math.abs(f) < (sq.len || 4.6) / 2 + 0.1 && Math.abs(rr) < (sq.w || 1.9) / 2 + 0.12 && o.y < g + 0.8) { o.alive = false; o.sy = groundY(E, o.x, o.z); sound(E, 'splashSmall', o, 1); sound(E, 'plop', o, 1); break; } } // נמעך: כתם, בלי נזק
+        for (const k of th) { const sq = V.spec(k.type) || {}, dx = o.x - k.x, dz = o.z - k.z, f = dx * Math.sin(k.heading) - dz * Math.cos(k.heading), rr = dx * Math.cos(k.heading) + dz * Math.sin(k.heading); if (Math.abs(f) < (sq.len || 4.6) / 2 + 0.1 && Math.abs(rr) < (sq.w || 1.9) / 2 + 0.12 && o.y < g + 0.8) { o.alive = false; o.sy = groundY(E, o.x, o.z); if (BT) { sound(E, 'clank', o, 0.7); if (k.id === p.vid) crushed++; } else { sound(E, 'splashSmall', o, 1); sound(E, 'plop', o, 1); } break; } } // נמעך: כתם, בלי נזק
       }
+      // עברו את הכפתורים: כמה נשברו — הנוסע ספר
+      if (BT && !told && center && near > 14 && (center.x - p.x) * Math.sin(p.heading) - (center.z - p.z) * Math.cos(p.heading) < 0) { told = true; ctx.pick(crushed > 1 ? 'crushed' : 'saved'); }
       return false;
     },
     draw() {
       fl.root.visible = near < 250; const o3 = OUT, y0 = fl.y0;
       const v = c.get(); if (v && o3) { const px = o3.position.x - at.x, py = o3.position.y - y0, pz = o3.position.z - at.z, h = v.heading, C = Math.cos(h), Sn = Math.sin(h), P = (lx, lz) => [px + C * lx - Sn * lz, pz + Sn * lx + C * lz]; for (let i = 0; i < LOAD; i++) { const k = load[i], j = 2 * N + i; if (!k.on) { fl.hide(j); continue; } const a = P(k.x, k.z); fl.set(j, a[0], py + k.y, a[1], k.a, -h, PI / 2, k.r, k.r * 1.22, k.r); } const a = P(0, bed.z); fl.set(2 * N + LOAD, a[0], py + bed.y, a[1], 0, -h, 0); } else if (!o3 || !v) for (let i = 0; i <= LOAD; i++) fl.hide(2 * N + i);
-      for (const o of L) { const x = o.x - at.x, z = o.z - at.z; if (o.alive) { fl.set(o.i, x, o.y - y0, z, o.q[0], -o.ax, PI / 2, o.r, o.r * 1.22, o.r); fl.blob(o.i, x, o.y - y0 - o.r, z, 1); } else { fl.hide(o.i); fl.set(N + o.i, x, o.sy - y0 + 0.01, z, 0, o.ax, 0, 2.1); fl.blob(o.i, x, -50, z, 0.01); } }
+      for (const o of L) { const x = o.x - at.x, z = o.z - at.z; if (o.alive) { if (BT) { const e = clamp(Math.hypot(o.vx, o.vz) * 0.9, 0, 1); o.e = o.e == null ? 1 : Math.min(1, Math.max(e, o.e - 0.06)); fl.set(o.i, x, o.y - y0 - o.r * (1 - o.e) * 0.84, z, o.q[0], -o.ax, (PI / 2) * o.e, o.r); /* נעצר — נופל על הצד */ } else fl.set(o.i, x, o.y - y0, z, o.q[0], -o.ax, PI / 2, o.r, o.r * 1.22, o.r); fl.blob(o.i, x, o.y - y0 - o.r, z, 1); } else { fl.hide(o.i); fl.set(N + o.i, x, o.sy - y0 + 0.01, z, 0, o.ax, 0, BT ? 2.1 : 0.8); fl.blob(o.i, x, -50, z, 0.01); } }
       fl.commit();
     },
     dispose() { fl.dispose(); c.dispose(); },

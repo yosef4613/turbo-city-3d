@@ -37,7 +37,7 @@ function ward(M, s, st, E, R) {
   R.ctx.data.json('story/npc_looks.json').then((d) => { const q = (d.characters || d).menashe; return mk({ id: 'm07_menashe_bed', look: { ...q, id: 'menashe_bed', accessories: ['kippah', 'peyot'] }, room: 'er', at: BED }); })
     .then((P) => { if (P) { R.people.hide(P); w.lying = P; } }).catch(() => { /* נשאר עם המגבעת */ });
   onStep(R, (dt) => chairStep(w, R, dt));
-  R.goal = { x: GOAL[0], z: GOAL[1] };
+  R.goal = { x: GOAL[0], z: GOAL[1], label: 'מיטה 6' };
 }
 // הכיסא לפני יוסף: מסתובב קצת אחריו, ולא נכנס לקירות ולרהיטים
 function chairStep(w, R, dt) {
@@ -181,14 +181,14 @@ function visit(M, s, st, E, dt) {
   }
   if (q.si === 0) {
     if (w.stage === 'lobby') {
-      ring(R, LOBBY[0] + 1.1, LOBBY[1] + 0.7, 0); R.goal = { x: LOBBY[0] + 1.1, z: LOBBY[1] + 0.7 };
+      ring(R, LOBBY[0] + 1.1, LOBBY[1] + 0.7, 0); R.goal = { x: LOBBY[0] + 1.1, z: LOBBY[1] + 0.7, label: 'שמואל' };
       if ((w.shm ? far(R, w.shm.x, w.shm.z) < 2.6 : far(R, LOBBY[0], LOBBY[1]) < 2) || q.z < -9.6) { w.stage = 'lift'; w.t = 0; if (w.shm) w.shm.anim.wave(false); go(R, w.shm, [-6.4, -13.6], 2); ring(R, 0, 0, 0, false); }
     } else if (w.stage === 'lift' && w.t > 1.5 && !w.up) { w.up = true; R.travel(UP, 1, 'במעלית · קומה 1'); } // הולכים יחד אל המעליות
     else if (w.up && w.stage === 'lift') { if (w.t > 6) { w.up = false; w.t = 0; } } // המעבר נקטע — שוב
-    else if (w.stage !== 'lift') { ring(R, LIFT[0], LIFT[1], 0); R.goal = { x: LIFT[0], z: LIFT[1], act: 'lift0' }; } // ירד לבד
+    else if (w.stage !== 'lift') { ring(R, LIFT[0], LIFT[1], 0); R.goal = { x: LIFT[0], z: LIFT[1], act: 'lift0', label: 'המעלית' }; } // ירד לבד
   } else if (q.si === 1) {
     const P = w.shm;
-    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4 };
+    ring(R, -8.7, -7.4, 1); R.goal = { x: -8.7, z: -7.4, storey: 1, label: 'חדר 102' };
     if (P && (w.stage !== 'room' || P.si !== 1)) { w.stage = 'room'; const near = far(R, UP.x, UP.z) < 3; P.path = null; P.roomNow = null; R.people.place(P, { x: near ? -17.4 : clamp(q.x + 1.6, -20, 20), z: -13.3, yaw: PI / 2, storey: 1 }, 'stand'); P.anim.wave(false); w.lead = { P, way: [[-8.4, -13.7], [-7, -10.4], BY], end: BY, i: -1, speed: 2.3 }; }
     if (w.lead) lead(R, w.lead, dt);
   } else { ring(R, 0, 0, 0, false); R.goal = null; }
@@ -211,7 +211,7 @@ function say10(st, E) {
   const v = st.v;
   if (!v) return null;
   if (v.at) return 'גש אל מנשה, ליד הכניסה';
-  if (!v.R) return wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס לבית החולים, אל מנשה';
+  if (!v.R) return 'היכנס לבית החולים, אל מנשה';
   const si = v.R.st.si, w = v.R.m10;
   if (si === 2) return 'רד במעלית לקומה 1';
   if (si === 1) return w && w.stage === 'sit' ? 'שב ליד מנשה' : 'לך אחרי שמואל, לחדר 102';
@@ -284,8 +284,8 @@ function lobby5(M, s, st, E, R) {
   const c = (st.c = { R, t: 0 }), h = cakeOf(st);
   if (h) h.group.traverse((o) => o.layers.enable(LAYER)); // העוגה שביד נראית גם בפנים
   c.off = () => { R.removeAction('m05_cake'); ring(R, 0, 0, 0, false); R.goal = null; };
-  R.addAction({ id: 'm05_cake', room: 'lobby', at: [0.3, -7.1], r: 1.7, first: true, text: 'להניח את העוגה על הדלפק', run: () => { c.put = true; } });
-  ring(R, 0.3, -7.1, 0); R.goal = { x: 0.3, z: -7.1, act: 'm05_cake' };
+  R.addAction({ id: 'm05_cake', room: 'lobby', at: [0.3, -7.1], r: 2.2, first: true, text: 'להניח את העוגה על הדלפק', run: () => { c.put = true; } });
+  ring(R, 0.3, -7.1, 0); R.goal = { x: 0.3, z: -7.1, act: 'm05_cake', label: 'דלפק המודיעין' };
   M.dirty = true;
 }
 const m05s5 = {
@@ -317,8 +317,8 @@ const m05s5 = {
   },
   interact: (M, s, st) => st.phase === 'place' && !!st.gate && !st.gate.off && !st.letPut, // בחוץ F לא מניח אותה על המדרכה
   objective(M, s, st, E) {
-    if (st.c) return st.c.done ? 'העוגה הגיעה, והקצפת בצד הנכון' : 'הנח את העוגה על דלפק המודיעין';
-    return st.phase === 'place' && st.gate && !st.gate.off ? (wanted(E) ? 'קודם תיפטר מהמשטרה — הדלת סגורה' : 'היכנס עם העוגה לבית החולים') : null;
+    if (st.c) return st.c.done ? 'העוגה הגיעה, והקצפת בצד הנכון' : 'לך אל דלפק המודיעין והנח את העוגה (F)';
+    return st.phase === 'place' && st.gate && !st.gate.off ? 'היכנס עם העוגה לבית החולים' : null;
   },
   target: (M, s, st, E) => (st.c ? false : st.phase === 'place' && st.gate && !st.gate.off ? doorTarget(E, 'main', 'הכניסה לבית החולים') : null),
   exit(M, s, st, E) { const c = st.c; if (!c) return; st.c = null; if (inside(E) === c.R) { if (!c.done) c.off(); letGo(E, c.R); } },

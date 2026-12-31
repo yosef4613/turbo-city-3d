@@ -126,6 +126,7 @@
     {"do": "set_flag", "flag": "island_saved", "value": true}
    ],
    "fail": {
+    "on": ["time"],
     "kind": "call",
     "lines": [
      {"id": "m26.21", "char": "rivi", "text": "לא הספקנו — אבל ראש העיר עוד לא חתם. הוא התחיל פרק שני בנאום. יש לנו עוד הזדמנות. מהר!"}
@@ -140,6 +141,7 @@
    "name": "מכונית המירוץ",
    "giver": "shabtai",
    "summary": "גדעון הזמין אותך למירוץ הגדול. אוספים ארבעה חלקים, בונים מכונית במוסך, ולומדים את המסלול עם שוקי.",
+   "brief": {"where": "תחנת הדלק ליד שדה התעופה", "vehicles": ["כל רכב"]},
    "start": {"after": ["m26"], "delay": 30, "time": "morning", "clock": 0.4, "nextDay": true, "bridge": {"kind": "call", "char": "shabtai", "after": 6, "cut": {"at": {"x": 2703, "z": 2669, "heading": 3.27, "label": "שדרות האלונים"}, "time": "morning", "car": true}}},
    "intro": {
     "kind": "call",
@@ -150,6 +152,7 @@
    "steps": [
     {
      "id": "m27.s1",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_fuel",
      "hint": "הגע לדלק המירוצים לפני אנשי גדעון",
@@ -177,6 +180,7 @@
     },
     {
      "id": "m27.s2",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_turbo",
      "hint": "קח את המגדש מבעל התחנה",
@@ -198,6 +202,7 @@
     },
     {
      "id": "m27.s3",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_wheels",
      "hint": "תפוס את הגלגלים בסדנה ליד הטרמינל",
@@ -213,6 +218,7 @@
     },
     {
      "id": "m27.s4",
+     "cargoCar": true,
      "type": "scene",
      "stage": "m27_chassis",
      "hint": "העמס את השלדה מתחת למנוף בנמל",
@@ -228,6 +234,7 @@
     },
     {
      "id": "m27.s5",
+     "cargoCar": true,
      "type": "drive_to",
      "stage": "m27_home",
      "hint": "חזור למוסך עם כל החלקים",
@@ -376,7 +383,7 @@
        {"id": "m28.05", "char": "shabtai", "text": "יוסף, הגלגל עדין. כל שן בו נחרטה ביד. תתייחס אליו כמו לביצה. ביצה שעולה הרבה כסף."}
       ]
      },
-     "prop": {"kind": "gear", "r": 0.55, "label": "גלגל השיניים", "heavy": true, "dropLabel": "המנגנון"}
+     "prop": {"kind": "gear", "r": 0.55, "label": "גלגל השיניים", "heavy": true, "dropLabel": "המנגנון, בתוך המגדלור"}
     },
     {
      "id": "m28.s2",
@@ -388,6 +395,7 @@
      "lines": [
       {"id": "m28.06", "char": "shabtai", "text": "עכשיו… סיבוב אחד ביד. שומע? זה הצליל של מאה שנה שמתעוררות."},
       {"id": "m28.07", "char": "yosef", "text": "נדליק?"},
+      {"id": "m28.12", "char": "shabtai", "text": "לא עכשיו. אחרי המירוץ."},
       {"id": "m28.09", "char": "shabtai", "text": "יוסף… תודה. לא על הגלגל. על זה שהבאת אותנו עד הנה."},
       {"id": "m28.10", "char": "yosef", "text": "הבאנו את עצמנו. ביחד."}
      ]
@@ -399,6 +407,7 @@
     {"do": "set_flag", "flag": "lighthouse_ready", "value": true}
    ],
    "fail": {
+    "on": ["damage"],
     "kind": "call",
     "lines": [
      {"id": "m28.11", "char": "shabtai", "text": "הגלגל נפגע. לא נורא — בסדנה חורטים עוד אחד. הפעם תביא אותו כמו שמביאים עוגה."}
@@ -444,7 +453,7 @@
       "count": 2,
       "gap": 1.6,
       "dropLabel": "צד הבמה",
-      "install": {"seconds": 4, "label": "מחבר את הרמקולים", "done": "הרמקולים מחוברים — מרדכי בשידור"}
+      "install": {"seconds": 4, "label": "חבר את הרמקולים", "done": "הרמקולים מחוברים — מרדכי בשידור"}
      }
     },
     {
@@ -612,6 +621,7 @@
     {"do": "set_flag", "flag": "story_complete", "value": true}
    ],
    "fail": {
+    "on": ["race"],
     "kind": "radio",
     "lines": [
      {"id": "m30.25", "char": "mordechai", "text": "גדעון ברק חוצה ראשון! אבל רגע — ראש העיר מכריז על מירוץ חוזר! כי בפסטיבל, כולם מקבלים הזדמנות נוספת!"}

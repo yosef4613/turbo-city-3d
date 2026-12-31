@@ -27,7 +27,7 @@ import { CSMFrustum } from 'three/examples/jsm/csm/CSMFrustum.js';
 export const SHADOW_Q = {
   // stagger (r3-perf-gpu): השכבות הרחוקות מתעדכנות לסירוגין — ראו staggerCascades
   high: { cascades: 3, size: 2048, far: 1400, splits: [0.045, 0.22, 1], radius: 2.5, stagger: true, cull: true, pcf4: typeof location !== 'undefined' && /[?&]pcfhi=4/.test(location.search) },
-  medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2 },
+  medium: { cascades: 2, size: 1024, far: 700, splits: [0.12, 1], radius: 2, stagger: true, cull: true }, // r8-light: כמו ב-high — מה שהצל שלו מחוץ לתמונה לא מצויר, והשכבה הרחוקה כל פריים שני
   // סבב 4: 150→110 מ' — פחות מטילי צל, מפה חדה יותר. ‏pcf4 (r6-gpu): דגימת צל זולה — ראו PCF4 למטה
   low: { cascades: 1, size: 1024, far: 110, splits: [1], radius: 1.5, tight: true, pcf4: true },
 };
@@ -201,7 +201,7 @@ const _vfs = [new THREE.Frustum(), new THREE.Frustum(), new THREE.Frustum()]; //
 const STEP_DEG = 0.1, STEP_MIN = 0.02, SIZE_Q = 16, REF = 25;
 const _p = new THREE.Vector3(), _f = new THREE.Vector3();
 const _c = new THREE.Vector3();
-const LIT = (m) => m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
+const LIT = (m) => m && !m.userData.tcInside /* חומר של פנים בלבד: בלי צללי שמש, ובלי הידור שני כשהסריקה מוצאת אותו */ && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial);
 
 // dbg (‏?shtight=…, לבדיקות): '0' — בלי הקופסה ההדוקה בכלל · 'nocull' — בלי בדיקת המטילים · 'nofar' — בלי קיצור העומק
 export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, stagger = true, depthOnly = true, skipLocal = true }) {
@@ -226,7 +226,7 @@ export function createShadows({ scene, camera, renderer, dbg = '', pcf4 = true, 
   const stagCos = Math.cos(STAG.turn * Math.PI / 180);
   function staggerCascades() {
     const L = csm.lights;
-    if (!q.stagger || stagOff || L.length < 3) { for (const l of L) l.shadow.autoUpdate = true; return; }
+    if (!q.stagger || stagOff || L.length < 2) { for (const l of L) l.shadow.autoUpdate = true; return; }
     stagFrame++;
     camera.getWorldDirection(_cd);
     for (let i = 0; i < L.length; i++) {

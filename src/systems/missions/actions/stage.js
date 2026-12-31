@@ -1,6 +1,6 @@
 // "במה" של שלב (פרקים 5–6): שלב עם stage:'<מפתח>' מקבל קוד במה מעל ה-handler הרגיל שלו — דמויות, קהל, מים, מצלמות, רגע שמשתבש.
 // הקוד עצמו (ch56.js ומה שהוא מייבא) נטען בעצלות, בקובץ נפרד בבנייה; כאן רק הרישום והעטיפה.
-// במה: (k) => ({ enter?, tick?(dt), exit?(ok), event?(type, e), interact?(), target?(), objective?(base), extra?(), timeLeft?(), skip?() })
+// במה: (k) => ({ save?(), restore?(q), enter?, tick?(dt), exit?(ok), event?(type, e), interact?(), target?(), objective?(base), extra?(), timeLeft?(), skip?() })
 //   k — ערכת הבמה (ch56_kit.js): { M, s, st, E, ... }.
 //   tick מחזיר: undefined — ה-handler ממשיך כרגיל · 'hold' — ה-handler לא רץ בצעד הזה · 'done' — השלב נגמר · { fail }.
 //   finish?() — כשה-handler סיים: false — עוד לא (הבמה ממשיכה, ותסיים ב-'done' או כש-finish יחזיר true).
@@ -30,8 +30,10 @@ function open(M, s, st, E) {
   if (!make) { st.stgOff = true; return; }
   const k = MOD.createKit(M, s, st, E);
   st.stg = { k };
-  guard(st, s.stage, () => { const g = make(k) || {}; g.k = k; st.stg = g; if (g.enter) g.enter(); });
+  guard(st, s.stage, () => { const g = make(k) || {}; g.k = k; st.stg = g; if (g.enter) g.enter(); resumeStage(st); });
 }
+// במה עם save()/restore(q) (שלב ארוך: בניית המכונית ושיעור הנהיגה ב-m27) — אחרי טעינה ממשיכים מאותו מקום. הבמה נטענת בעצלות, ולכן הנתונים מחכים לה
+function resumeStage(st) { const q = st._stgSave; if (q && st.stg && st.stg.restore) { st._stgSave = null; st.stg.restore(q); } }
 
 export function withStage(H) {
   const W = {
@@ -76,6 +78,8 @@ export function withStage(H) {
       const r = st.stg && st.stg.objective ? guard(st, s.stage, () => st.stg.objective(base)) : undefined;
       return r !== undefined ? r : base;
     },
+    help(M, s, st, E) { const r = st.stg && st.stg.help ? guard(st, s.stage, () => st.stg.help()) : ''; return r || (H.help ? H.help(M, s, st, E) : ''); },
+    guideAt(M, s, st, E) { const r = st.stg && st.stg.guideAt ? guard(st, s.stage, () => st.stg.guideAt()) : null; return r != null ? r : H.guideAt ? H.guideAt(M, s, st, E) : null; },
     extra(M, s, st, E) {
       const b = H.extra ? H.extra(M, s, st, E) || [] : [];
       const r = st.stg && st.stg.extra ? guard(st, s.stage, () => st.stg.extra()) : null;
@@ -95,15 +99,27 @@ export function withStage(H) {
       if (H.exit) H.exit(M, s, st, E);
     },
   };
+  if (H.stageOnly) {
+    W.save = (st) => (st.stg && st.stg.save ? st.stg.save() || null : st._stgSave || null);
+    W.restore = (M, s, st, E, q) => { if (!q) return 'start'; st._stgSave = q; if (st.stg) guard(st, s.stage, () => resumeStage(st)); return true; };
+  }
   return W;
 }
 
 // שלב שכולו במה (type: 'scene')
-export const scene = { enter() {}, tick: () => 'done', target: () => null };
+export const scene = { stageOnly: true, enter() {}, tick: () => 'done', target: () => null };
 
 // תפאורה של פרקים 5–6 בין השלבים והמשימות (העיר מתכוננת לסערה, קישוטי הפסטיבל) — נקרא מ-engine.update פעם בצעד
 export function ambientTick(E, dt, info) {
   if (!MOD || !MOD.ambient) { if (info.near && !loading) loadStages(); return; }
+  if (ambPend && MOD.ambientLoad) { const q = ambPend; ambPend = null; try { MOD.ambientLoad(E, q); } catch { /* */ } }
   try { MOD.ambient(E, dt, info); } catch (err) { console.warn('תפאורת הפרקים נכבתה:', err); MOD = { ...MOD, ambient: null }; }
 }
+// מה שנשמר מהתפאורה (הפסטיבל אחרי m30): הקוד נטען בעצלות, ולכן הנתונים מחכים לו
+let ambPend = null;
+export const ambientSave = () => { try { return ambPend || (MOD && MOD.ambientSave ? MOD.ambientSave() : null); } catch { return null; } };
+export const ambientLoad = (q) => { ambPend = q && typeof q === 'object' ? q : {}; }; // שמירה בלי תפאורה — מאפסים (בלי זה נשאר מצב ההופעה השבועית של משחק אחר)
+export const festGuide = () => { try { return MOD && MOD.festGuide ? MOD.festGuide() : null; } catch { return null; } };
+export const festInfo = () => { try { return MOD && MOD.festInfo ? MOD.festInfo() : null; } catch { return null; } };
+export function sceneryReset() { try { if (MOD && MOD.sceneryReset) MOD.sceneryReset(); } catch { /* */ } }
 export function ambientReset() { try { if (MOD && MOD.ambientReset) MOD.ambientReset(); } catch { /* */ } }

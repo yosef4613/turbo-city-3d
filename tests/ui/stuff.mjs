@@ -40,10 +40,10 @@ try {
   const key = async (k) => { await page.keyboard.press(k); await ev(() => { const T = window.__TC3D; T.input.tap('_'); T.step(7); }); await sleep(120); };
   const click = async (sel) => { await page.locator(sel).first().click(); await tick(); };
   const app = () => ev(() => { const u = window.__TC3D.state().ui; return u.open === 'phone' ? u.phoneApp : null; });
-  const body = () => ev(() => (document.querySelector('.tcui .phone .pbody') || {}).textContent || '');
-  const focused = () => ev(() => { const e = document.querySelector('.tcui .phone .pbody .focus'); return e ? e.dataset.id || e.textContent : null; });
-  const rows = () => ev(() => [...document.querySelectorAll('.tcui .phone .pbody .st-item')].map((e) => ({ id: e.dataset.id, text: e.textContent })));
-  const counts = () => ev(() => Object.fromEntries([...document.querySelectorAll('.tcui .phone .pbody .st-cat')].map((e) => [e.dataset.id.slice(3), e.querySelector('.st-n').textContent])));
+  const body = () => ev(() => (document.querySelector('.tcui .phone .pcont') || {}).textContent || '');
+  const focused = () => ev(() => { const e = document.querySelector('.tcui .phone .pcont .focus'); return e ? e.dataset.id || e.textContent : null; });
+  const rows = () => ev(() => [...document.querySelectorAll('.tcui .phone .pcont .st-item')].map((e) => ({ id: e.dataset.id, text: e.textContent })));
+  const counts = () => ev(() => Object.fromEntries([...document.querySelectorAll('.tcui .phone .pcont .st-cat')].map((e) => [e.dataset.id.slice(3), e.querySelector('.st-n').textContent])));
   const shot = async (name) => {
     for (const [w, h] of [[1366, 768], [1920, 1080]]) {
       await page.setViewportSize({ width: w, height: h }); await tick(); await sleep(350);
@@ -58,7 +58,7 @@ try {
   const pick = async (getMenu, re) => {
     const m = await ev(getMenu); const i = m ? m.options.findIndex((o) => new RegExp(re).test(o)) : -1;
     if (i < 0) return null;
-    if (i < 9) await page.keyboard.press('Digit' + (i + 1));
+    if (i < 9) { await page.keyboard.press('Digit' + (i + 1)); if (await ev(() => window.__TC3D.state().ui.digitPicks)) { await tick(2); await page.keyboard.press('KeyF'); } } // מספר בוחר, F קונה
     else { const c = page.locator(`.tcui .sh-card[data-opt="${i}"]`); if (!(await c.evaluate((e) => e.classList.contains('focus')))) await c.click(); await c.click(); } // מהמוצר העשירי — בעכבר
     await tick(4);
     return m.options[i];
@@ -105,13 +105,13 @@ try {
   // כל שמונה הקטגוריות נראות בלי גלילה, בשני הגדלים
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await openStuff(); await sleep(400);
-    const hid = await ev(() => { const b = document.querySelector('.tcui .phone .pbody').getBoundingClientRect(); return [...document.querySelectorAll('.tcui .st-cat')].filter((e) => e.getBoundingClientRect().bottom > b.bottom + 1).length; });
+    const hid = await ev(() => { const b = document.querySelector('.tcui .phone .pcont').getBoundingClientRect(); return [...document.querySelectorAll('.tcui .st-cat')].filter((e) => e.getBoundingClientRect().bottom > b.bottom + 1).length; });
     ok(`${w}×${h}: כל הקטגוריות נראות בלי גלילה`, hid === 0, 'חתוכות: ' + hid);
   }
   await page.setViewportSize({ width: 1366, height: 768 }); await tick();
 
   // ===== 2. קניון: חנות הדיג (פיתיון ורישיון) ובגד =====
-  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.step(5); });
+  await ev(() => { window.__TC3D.api('economy').add(2000000, 'test'); window.__TC3D.emit('story:chapter', { chapter: 6 }); window.__TC3D.step(5); });
   const enterMall = () => ev(async () => { const T = window.__TC3D, m = T.api('city').mall(); if (!m.inside()) await m.enter(); for (let i = 0; i < 400 && !m.inside(); i++) { T.step(2); await new Promise((r) => setTimeout(r, 20)); } T.step(10); return m.inside(); });
   ok('נכנסו לקניון', await enterMall());
   const MALL = () => window.__TC3D.api('city').mall().menu();
@@ -164,12 +164,10 @@ try {
   // ===== 4. עסק ורכב (בטלפון, בעכבר) =====
   await openCat('biz'); await click('[data-id="st_more"]');
   ok('"עסקים למכירה" — אל אפליקציית הנכסים', (await app()) === 'business');
-  // ב-2.3 קונים ליד הדלת של העסק או בסניף של בנק המפרץ: רחוק משם רואים "נווט", ובמקום עצמו "קנה"
+  // קונים ישר מהטלפון, גם רחוק מהעסק (בקשת הבעלים, 30.12)
+  await ev(() => { window.__TC3D.api('economy').unlock('garage'); window.__TC3D.step(5); }); // קונים נכס רק אחרי משימה 2
   const biz = await ev(() => { const E = window.__TC3D.api('economy'), b = E.businesses().filter((x) => !x.owned && x.available && x.group === 'biz').sort((p, q) => p.price - q.price)[0]; return b && { id: b.id, x: b.door ? b.door[0] : b.x, z: b.door ? b.door[1] : b.z, name: b.name }; });
-  ok('רחוק מהעסק — אין כפתור קנייה', !(await ev((id) => window.__TC3D.api('economy').canBuyHere(id), biz.id)), JSON.stringify(biz));
-  await key('KeyP');
-  await ev((b) => { const T = window.__TC3D, P = T.api('player'); if (P.vehicle()) { P.exit(); T.step(150); } P.teleport(b.x, b.z, 0); T.step(60); }, biz);
-  await openCat('biz'); await click('[data-id="st_more"]');
+  ok('רחוק מהעסק', !(await ev((id) => window.__TC3D.api('economy').canBuyHere(id), biz.id)), JSON.stringify(biz));
   await ev((id) => { const e = document.querySelector(`.tcui [data-id="${id}"]`) || document.querySelector(`.tcui [data-id$="${id}"]`); if (e) e.scrollIntoView({ block: 'center' }); }, biz.id);
   await click(`.bz-card[data-id$="${biz.id}"]`); await click('.bz-buy');
   ok('קנינו עסק', (await ev(() => window.__TC3D.api('economy').businesses().filter((b) => b.owned).length)) === 1);
@@ -196,7 +194,7 @@ try {
     if (k !== 'prizes') ok(`${k}: יש שורות`, r.length > 0, r.slice(0, 3).map((x) => x.text).join(' | ').slice(0, 160));
     await shot('4_' + k);
   }
-  const fit = await ev(() => [...document.querySelectorAll('.tcui .phone .pbody .st-item, .tcui .phone .pbody .st-side')].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  const fit = await ev(() => [...document.querySelectorAll('.tcui .phone .pcont .st-item, .tcui .phone .pcont .st-side')].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
   ok('שום שורה לא גולשת לרוחב', fit === 0, String(fit));
   // פעולות מהשורות
   await openCat('biz');

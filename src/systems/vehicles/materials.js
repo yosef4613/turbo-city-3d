@@ -10,7 +10,8 @@
 // איכות: setVehicleQuality('low'|'medium'|'high') — מוריד את הנצנוץ ואת פרטי העיר. מספר תוכניות השיידר קבוע.
 import * as THREE from 'three';
 import { LG, LIGHT_COLORS } from './mesh_car.js';
-import { plateAtlas, plateCell, PLATE_CELL } from './plates.js';
+import { plateAtlas, plateCell, personalPlate, PLATE_CELL } from './plates.js';
+import { wrapBands, LAMP_LOOK } from './tune.js';
 import { lookOf } from './geo.js';
 import { vehicleHook } from './look.js';
 
@@ -30,6 +31,17 @@ function rep(src, find, by) {
   if (!src.includes(find)) { console.warn('materials: לא נמצא בשיידר — ' + find.slice(0, 48)); return src; }
   return src.replace(find, by);
 }
+
+// הטקסט הערוך נשמר: כל רכב חדש מביא ארבעה חומרים חדשים, ו-three קורא ל-onBeforeCompile של כל אחד גם כשהתוכנית כבר קיימת. קודם כל אחד
+// חיפש והחליף מחדש כתריסר מקומות בשיידר של עשרות ק"ב, בפריים שבו הרכב מופיע. מדים (uniforms) — לכל חומר משלו, בכל קריאה
+const EDITED = new Map();
+const edited = (id, uniforms, edit) => (sh) => {
+  uniforms(sh);
+  const k = id + VQ, v = sh.vertexShader, f = sh.fragmentShader, e = EDITED.get(k);
+  if (e && e.v === v && e.f === f) { sh.vertexShader = e.V; sh.fragmentShader = e.F; return; }
+  edit(sh);
+  EDITED.set(k, { v, f, V: sh.vertexShader, F: sh.fragmentShader });
+};
 
 // ---------- GLSL משותף ----------
 // גיבוב בלי sin (יציב בכל ה-GPU), רעש ערך, כיוון/צבע השמש בעולם, דגימת מפת הסביבה בחספוס נתון,
@@ -184,16 +196,49 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 }
 `;
 
-// ---------- דלת נפתחת בשיידר: קודקודים עם aDoor (1 שמאל, 2 ימין) מסתובבים סביב ציר אנכי בקצה הקדמי ----------
-// uDoor = (z הציר, |x| הציר, זווית שמאל, זווית ימין). ‏aDoor = 3 — הנהג (בגוף), לא מסתובב.
-const DOOR_N = `#include <beginnormal_vertex>
-  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
-    objectNormal = vec3(objectNormal.x * dc + objectNormal.z * dn, objectNormal.y, -objectNormal.x * dn + objectNormal.z * dc); }`;
+// ---------- דלת נפתחת בשיידר: קודקודים עם aDoor (1/2 קדמית שמאל/ימין, 4/5 אחורית) מסתובבים סביב ציר אנכי בקצה הקדמי ----------
+// uDoor / uDoorR = (z הציר, |x| הציר, זווית שמאל, זווית ימין). ‏aDoor = 3 — הנהג (בגוף), לא מסתובב. ברשתות הפרטים והפנסים
+// הקוד של הדלת בתוך aGrp: ‏100·קוד + הקבוצה (mesh_doors.js).
+const DOOR_FN = `uniform vec4 uDoor;
+uniform vec4 uDoorR;
+vec4 tcDoor(float k) { // (cos, sin, x הציר, z הציר)
+  if (k < 0.5 || abs(k - 3.0) < 0.5) return vec4(1.0, 0.0, 0.0, 0.0);
+  vec4 D = k > 3.5 ? uDoorR : uDoor; float sg = mod(k, 3.0) < 1.5 ? -1.0 : 1.0, a = (sg < 0.0 ? D.z : D.w) * sg;
+  return vec4(cos(a), sin(a), sg * D.y, D.x);
+}
+`;
+const doorN = (k) => `#include <beginnormal_vertex>
+  vec4 tcD = tcDoor(${k});
+  objectNormal = vec3(objectNormal.x * tcD.x + objectNormal.z * tcD.y, objectNormal.y, -objectNormal.x * tcD.y + objectNormal.z * tcD.x);`;
+const DOOR_N = doorN('aDoor');
 const DOOR_P = `
-  if (aDoor > 0.5 && aDoor < 2.5) { float dsg = aDoor < 1.5 ? -1.0 : 1.0; float da = (aDoor < 1.5 ? uDoor.z : uDoor.w) * dsg; float dc = cos(da), dn = sin(da);
-    vec3 pv = vec3(dsg * uDoor.y, 0.0, uDoor.x); vec3 dq = transformed - pv;
-    transformed = pv + vec3(dq.x * dc + dq.z * dn, dq.y, -dq.x * dn + dq.z * dc); }`;
-const DOOR_DECL = 'attribute float aDoor;\nuniform vec4 uDoor;\n';
+  if (tcD.y != 0.0) { vec2 dq = transformed.xz - tcD.zw; transformed.xz = tcD.zw + vec2(dq.x * tcD.x + dq.y * tcD.y, -dq.x * tcD.y + dq.y * tcD.x); }`;
+const DOOR_DECL = 'attribute float aDoor;\n' + DOOR_FN;
+const newDoor = () => ({ uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uDoorR: { value: new THREE.Vector4(0, 0, 0, 0) } });
+const SHUT = newDoor();
+/** הצירים של הדגם (G.hinge מ-mesh_car.js) על החומרים של רכב אחד: הצבע, הזכוכית והפנסים חולקים אותם וקטורים */
+export function bindDoors(H, paint, glass, lights) {
+  const U = paint.userData.U;
+  for (const m of [glass, lights]) for (const k of ['uDoor', 'uDoorR']) m.userData.U[k].value = U[k].value;
+  if (H && H.f) U.uDoor.value.set(H.f.z, H.f.x, U.uDoor.value.z, U.uDoor.value.w);
+  if (H && H.r) U.uDoorR.value.set(H.r.z, H.r.x, U.uDoorR.value.z, U.uDoorR.value.w);
+}
+export const DOOR_MAX = 1.12, DOOR_MAX_R = 1.05; // רדיאנים
+/** a — {left, right, rearL, rearR} ‏0..1. הפרטים (דיפון, מראה) — חומר משותף לכל הרכבים: רכב שדלת שלו פתוחה שואל חומר משלו מהמאגר
+ *  (אותה תוכנית שיידר), ומחזיר כשהיא נסגרת. detail — הרשת */
+const doorPool = [];
+export function moveDoors(paint, detail, a) {
+  const U = paint.userData.U, F = U.uDoor.value, R = U.uDoorR.value;
+  F.z = (a.left || 0) * DOOR_MAX; F.w = (a.right || 0) * DOOR_MAX; R.z = (a.rearL || 0) * DOOR_MAX_R; R.w = (a.rearR || 0) * DOOR_MAX_R;
+  if (!detail) return;
+  const open = F.z + F.w + R.z + R.w > 0; let m = paint.userData.doorMat;
+  if (open && !m) {
+    m = doorPool.pop();
+    if (!m) { const D = newDoor(); m = makeDetail(detail.material.envMap, NO_CRANK, D); m.userData.door = D; m.envMapIntensity = _k; track(crankAll, m); }
+    paint.userData.doorMat = m; detail.material = m;
+  } else if (!open && m) { detail.material = detailMaterial(m.envMap); doorPool.push(m); paint.userData.doorMat = null; }
+  if (open) { m.userData.door.uDoor.value.copy(F); m.userData.door.uDoorR.value.copy(R); }
+}
 
 // ---------- צבע הרכב ----------
 // סוג הצבע לפי הדגם: m — מתכתיות, r — חספוס שכבת הבסיס, f — נצנוץ (פתיתים), cr — חספוס הלכה
@@ -225,8 +270,8 @@ uniform float uOcc;
 `;
 // vOP/vON — המקום והנורמל במנוחה (לפני מכות ודלת): הדוגמאות (לכלוך, פתיתים, מרווחים) "דבוקות" לפח
 const PAINT_VS_BEGIN = `#include <begin_vertex>${DOOR_P}
-  vOP = position; vON = normal; vAO = aAO > 0.0 ? aAO : 1.0; vOcc = aDoor > 2.5 ? 1.0 : 0.0;
-  if (aDoor > 2.5 && uOcc < 0.5) transformed = vec3(0.0, -50.0, 0.0);
+  vOP = position; vON = normal; vAO = aAO > 0.0 ? aAO : 1.0; vOcc = abs(aDoor - 3.0) < 0.5 ? 1.0 : 0.0;
+  if (vOcc > 0.5 && uOcc < 0.5) transformed = vec3(0.0, -50.0, 0.0);
   vPaint = aPaint; vDent = 0.0;
   for (int i = 0; i < ${MAX_DENTS}; i++) {
     float rr = uDentD[i].w;
@@ -251,6 +296,7 @@ uniform vec4 uGap[${GAP_S + GAP_T}];
 uniform vec2 uGapN;
 uniform vec4 uArch[4];
 uniform vec4 uLook;
+uniform vec4 uRoof;
 uniform vec4 uLivB[3];
 uniform vec4 uLivC[3];
 uniform float uFlake;
@@ -297,10 +343,43 @@ float tcArch( vec4 ar, vec3 p ) {
 	float behind = smoothstep( - 0.1, 0.15, d.x ) * ( 1.0 - smoothstep( 0.2, 0.75, d.x ) ) * ( 1.0 - smoothstep( - 0.15, 0.3, d.y ) ) * smoothstep( ar.y - 0.05, ar.y + 0.05, r );
 	return max( lip * 0.8, behind );
 }
+// עטיפה על כל הגוף: b — התחום (y0, y1, z0, z1), p — המקום על הפח במנוחה, sd — 1 בצד, 0 מלמעלה/מלפנים. מחזיר כיסוי, ומשנה את bc
+float tcWrap( vec4 b, float m, vec3 p, float sd, float px, vec3 base, inout vec3 bc ) {
+	if ( m < 3.5 ) { // פסים מלמעלה: מכסה, גג, תא מטען והפגושים. b.w — 0 שני הצדדים, 1 צד אחד
+		float hh = ( b.y - b.x ) * 0.5;
+		return tcLine( abs( mix( abs( p.x ), - p.x, b.w ) - b.x - hh ), hh, px ) * ( 1.0 - sd );
+	}
+	if ( m < 4.5 ) { // גל: החלק התחתון בגוון השני, עולה לאחור, עם קו דק בין הגוונים
+		float yl = mix( b.x, b.y, smoothstep( b.z, b.w, p.z ) ) + 0.035 * sin( p.z * 2.6 );
+		float d = yl - p.y;
+		return clamp( d / px + 0.5, 0.0, 1.0 ) * ( 1.0 - tcLine( abs( d - 0.035 ), 0.009, px ) );
+	}
+	if ( m < 5.5 ) { // אלכסונים שנדחסים לאחור
+		float f = ( p.z - b.z + ( p.y - b.x ) * 0.75 ) / ( b.w - b.z );
+		if ( f < 0.0 || f > 1.0 ) return 0.0;
+		float q = fract( f * 6.0 ), w = mix( 0.22, 0.86, f ), aa = px * 6.0 / ( b.w - b.z );
+		return clamp( ( w - q ) / aa + 0.5, 0.0, 1.0 ) * clamp( q / aa, 0.0, 1.0 ) * sd;
+	}
+	if ( m < 6.5 ) { // להבות מהחזית: לשונות באורך משתנה, ובתוכן ליבה בהירה
+		float s = mix( abs( p.x ) * 1.15 + 0.13, p.y, sd ) * 7.0 + 0.5 * sin( p.z * 5.0 + 1.0 );
+		float id = floor( s ), t = abs( fract( s ) - 0.5 ) * 2.0;
+		float len = 0.3 + ( 0.3 + 0.4 * tcH12( vec2( id, 4.7 ) ) ) * ( 1.0 - t * t ); // החרטום מלא, והלשונות יוצאות ממנו
+		float d = b.z + ( b.w - b.z ) * len - p.z;
+		bc = mix( bc * 0.82, min( bc * 1.15 + vec3( 0.05, 0.035, 0.0 ), vec3( 1.0 ) ), smoothstep( 0.05, 0.45, d ) );
+		return clamp( d / px * 0.35 + 0.5, 0.0, 1.0 );
+	}
+	if ( m < 7.5 ) { // הסוואה דיגיטלית: שלושה גוונים במשבצות של 7 ס"מ
+		vec2 q = floor( mix( p.zx, p.zy, step( 0.5, sd ) ) / 0.07 );
+		float n = tcNoise( q * vec2( 0.31, 0.42 ) + 3.0 ) + 0.18 * ( tcH12( q ) - 0.5 );
+		bc = mix( bc, bc * 0.3, step( 0.62, n ) );
+		return step( 0.44, n );
+	}
+	return smoothstep( b.z, b.w, p.z + ( p.y - 0.6 ) * 0.25 ); // מעבר צבע מהחזית לאחור
+}
 `;
 // תחילת main: צבע הבסיס, לכלוך, מכות ושריטות, שרוף, ומרווחי הפאנלים (כיסוי + שיפוע השפה)
 const PAINT_BASE = /* glsl */`
-	vec4 diffuseColor = vec4( mix( vPaint.rgb, diffuse, vPaint.a ), opacity );
+	vec4 diffuseColor = vec4( mix( vPaint.rgb, uRoof.w > 0.0 ? mix( diffuse, uRoof.rgb, smoothstep( uRoof.w - 0.006, uRoof.w + 0.006, vOP.y ) ) : diffuse, vPaint.a ), opacity );
 	float tcPx = max( length( fwidth( vOP ) ), 1e-5 );
 	// פסי צבע של רכבי שירות (trim.js liveryBands): מוחלקים לפי גודל הפיקסל
 	if ( uLivC[ 0 ].w >= 0.0 && vPaint.a > 0.5 ) {
@@ -311,7 +390,8 @@ const PAINT_BASE = /* glsl */`
 			float hh = ( b.y - b.x ) * 0.5, ll = ( b.w - b.z ) * 0.5;
 			float k = tcLine( abs( vOP.y - b.x - hh ), hh, tcPx ) * tcLine( abs( vOP.z - b.z - ll ), ll, tcPx ) * sd;
 			vec3 bc = c.rgb;
-			if ( c.w > 0.5 ) {
+			if ( c.w > 2.5 ) k = tcWrap( b, c.w, vOP, sd, tcPx, diffuseColor.rgb, bc ); // עטיפות של המוסך (tune.js · wrapBands)
+			else if ( c.w > 0.5 ) {
 				// 1 — משבצות (שתי שורות), 2 — שברון אלכסוני
 				vec2 q = c.w < 1.5 ? vec2( vOP.z, vOP.y - b.x ) / hh : vec2( ( vOP.z + abs( vOP.y - b.x - hh ) ) / ( hh * 2.0 ), 0.5 );
 				float aa = clamp( tcPx / hh, 0.02, 1.0 );
@@ -506,6 +586,25 @@ const PAINT_AO = `
 		reflectedLight.directDiffuse *= mix( 1.0, ao, 0.3 );
 	}`;
 
+const _bc = new THREE.Color();
+function setBands(U, bands) {
+  for (let k = 0; k < 3; k++) {
+    const b = bands && bands[k], B = U.uLivB.value[k], C = U.uLivC.value[k];
+    if (!b) { C.set(0, 0, 0, -1); continue; }
+    _bc.set(b.c); B.set(b.y0, b.y1, b.z0, b.z1); C.set(_bc.r, _bc.g, _bc.b, b.mode);
+  }
+}
+/** r8-tuning: מה שלא משנה צורה — עטיפה, חלונות כהים, צבע הפנסים והלוחית — על החומרים של רכב אחד, מיד. st — tune.js, או null */
+export function tuneLook(st, type, { paint, glass, lights }) {
+  const lk = lookOf(type), w = st && wrapBands(st, lk), q = st && LAMP_LOOK[st.lamps];
+  setBands(paint.userData.U, w || (lk && lk.bands));
+  { const u = paint.userData.U.uRoof.value; if (st && st.roofC) { const c = new THREE.Color(st.roofC); u.set(c.r, c.g, c.b, ((lk && lk.H) || 1.4) * 0.87); } else u.w = 0; }
+  glass.userData.U.uTint.value = st && st.tint ? [0, 0.42, 0.72, 0.93][st.tint] : 0;
+  const U = lights.userData.U;
+  U.uLC.value[LG.head].set(q ? q.lc : LIGHT_COLORS[LG.head]).multiplyScalar(3.2);
+  if (q) U.uLens.value.set(...q.lens); else U.uLens.value.set(1, 1, 1);
+  if (st && st.plate) { U.uPlateTex.value = personalPlate(st.plate); U.uPlate.value.set(0, 0, 1, 1); } else { U.uPlateTex.value = plateAtlas(); const c = plateCell(lights.userData.plateSeed); U.uPlate.value.set(c.x, c.y, PLATE_CELL.x, PLATE_CELL.y); }
+}
 export function paintMaterial(color, env, type) {
   const P = PAINT_BY[type] || (/^turbo_/.test(type) ? PAINT_BY.taxi : PAINT_DEF);
   const m = new THREE.MeshPhysicalMaterial({
@@ -531,19 +630,19 @@ export function paintMaterial(color, env, type) {
   });
   // uOcc — הנהג (קודקודים עם aDoor = 3) מוצג (1) או מוסתר (0); נקבע ב-look.js לפני כל ציור
   const U = {
-    uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uOcc: { value: 1 },
+    uDentP: { value: dentP }, uDentD: { value: dentD }, uWear: { value: 0 }, ...newDoor(), uOcc: { value: 1 },
     uGap: { value: gap }, uGapN: { value: new THREE.Vector2(ns, nt) }, uArch: { value: arch },
     uLook: { value: new THREE.Vector4(lk ? lk.gc || 0.18 : 0.2, lk ? lk.belt || 0.9 : 0.9, lk ? lk.H || 1.4 : 1.4, lk ? 1 : 0) },
-    uLivB: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; return b ? new THREE.Vector4(b.y0, b.y1, b.z0, b.z1) : new THREE.Vector4(); }) },
-    uLivC: { value: [0, 1, 2].map((k) => { const b = lk && lk.bands && lk.bands[k]; if (!b) return new THREE.Vector4(0, 0, 0, -1); const c = new THREE.Color(b.c); return new THREE.Vector4(c.r, c.g, c.b, b.mode); }) },
+    uLivB: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uLivC: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, -1)) },
+    uRoof: { value: new THREE.Vector4(0, 0, 0, 0) }, // r5-careers: גג בצבע אחר (vehicles.setStyle)
     uFlake: { value: P.f }, uFlop: { value: Math.min(0.9, P.m * 1.45) },
   };
+  setBands(U, lk && lk.bands);
   m.userData.U = U;
   m.userData.seat = lk && lk.seat ? lk.seat : null;
   m.userData.type = type; // look.js: רמת הביניים לפי הדגם
   m.onBeforeRender = (r, scene, camera, g, obj) => vehicleHook(m, scene, camera, obj);
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, SH);
+  m.onBeforeCompile = edited('paint', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
     vs = rep(vs, '#include <begin_vertex>', PAINT_VS_BEGIN);
@@ -560,7 +659,7 @@ export function paintMaterial(color, env, type) {
     fs = rep(fs, '#include <aomap_fragment>', '#include <aomap_fragment>' + PAINT_AO);
     fs = rep(fs, '#include <opaque_fragment>', PAINT_GAP_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + PAINT_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-paint-q' + VQ;
   track(paintAll, m);
   return m;
@@ -572,7 +671,7 @@ export function paintMaterial(color, env, type) {
 // קדמיים ~30%, אחוריים ושמשה אחורית ~20% — "פרטיות"), 2 אטום (רמות בלי פנים). רואים את הפנים, אבל עמום.
 // דו־צדדית: מבעד לחלון הקרוב רואים גם את החלון הרחוק מבפנים (שתי שכבות כהות, כמו במציאות) — לא "פתח ריק" אל השמיים.
 const GLASS_VS_PARS = `${DOOR_DECL}attribute float aTint;\nvarying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n`;
-const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\n';
+const GLASS_FS_PARS = 'varying float vTint;\nvarying vec3 vON;\nvarying float vGZ;\nuniform float uTint;\n';
 const GLASS_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	{
@@ -590,6 +689,8 @@ const GLASS_OUT = /* glsl */`
 		// צד: קדמי (לפני ~מרכז הרכב) בהיר מעט מהאחורי; חזית/אחור לפי כיוון הנורמל
 		float Ts = mix( 0.3, 0.2, smoothstep( - 0.1, 0.45, vGZ ) );
 		float Tw = mix( Ts, n0.z < 0.0 ? 0.45 : 0.2, smoothstep( 0.3, 0.6, abs( n0.z ) ) );
+		// חלונות כהים של המוסך: הצדדים והאחור, לא השמשה הקדמית. מבפנים (הפאה האחורית) — רגיל, כדי שהנהג יראה
+		if ( uTint > 0.0 && gl_FrontFacing ) Tw *= 1.0 - uTint * ( n0.z < 0.0 ? 1.0 - smoothstep( 0.3, 0.6, - n0.z ) : 1.0 );
 		float win = step( 0.5, vTint ) * step( vTint, 1.5 );
 		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : 0.0 );
 		float a = clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 );
@@ -606,10 +707,9 @@ export function glassMaterial(env) {
   // שני הצדדים במעבר אחד (בלי זה three מצייר חומר שקוף דו־צדדי פעמיים — קריאת ציור נוספת לכל רכב)
   m.forceSinglePass = true;
   m.userData.tcRole = 'glass';
-  const U = { uDoor: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const U = { ...newDoor(), uTint: { value: 0 } };
   m.userData.U = U;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, SH);
+  m.onBeforeCompile = edited('glass', (sh) => Object.assign(sh.uniforms, U, SH), (sh) => {
     let vs = sh.vertexShader;
     vs = rep(vs, '#include <beginnormal_vertex>', DOOR_N);
     vs = rep(vs, '#include <begin_vertex>', '#include <begin_vertex>' + DOOR_P + '\n vTint = aTint; vON = normal; vGZ = position.z;');
@@ -621,7 +721,7 @@ export function glassMaterial(env) {
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + GLASS_ENV);
     fs = rep(fs, '#include <opaque_fragment>', GLASS_OUT + '#include <opaque_fragment>');
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + GLASS_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-glass-q' + VQ;
   track(glassAll, m);
   return m;
@@ -632,7 +732,8 @@ export function glassMaterial(env) {
 // כאן רק: גומי (מתכתיות 0, חספוס ≥ 0.86, כהה) לא שחור לגמרי, ותא הנוסעים (aGrp = 1) — סגור: מעט אור סביבה ובלי מראה.
 // (r6-bikes) uCrank = (זווית הדוושות, y ו-z של ציר הארכובה, פועל). aGrp 5 — הארכובה (מסתובבת), 6/7 — דוושה ימנית/שמאלית
 // (זזה במעגל ונשארת אופקית). לכל הרכבים חוץ מאופניים w=0 — ואותה תוכנית שיידר לכולם.
-const DETAIL_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
+const DETAIL_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nuniform vec4 uCrank;\n';
+const GRP_DOOR = 'floor(aGrp * 0.01 + 0.001)', GRP_OF = 'aGrp - 100.0 * ' + GRP_DOOR;
 const CRANK_N = /* glsl */`
 	if (uCrank.w > 0.5 && aGrp > 4.5 && aGrp < 5.5) {
 		float cs = cos(uCrank.x), sn = sin(uCrank.x);
@@ -679,11 +780,10 @@ const DETAIL_ENV = /* glsl */`
 	}
 	#endif
 `;
-function makeDetail(env, crank) {
+function makeDetail(env, crank, door = SHUT) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, SH, { uCrank: crank });
-    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp;' + CRANK_P);
+  m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank, uDoor: door.uDoor, uDoorR: door.uDoorR }), (sh) => {
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + ';' + DOOR_P + CRANK_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + DETAIL_COLOR);
@@ -691,7 +791,7 @@ function makeDetail(env, crank) {
     fs = rep(fs, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = tcMet;');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + DETAIL_ENV);
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + DETAIL_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-detail-q' + VQ;
   m.userData.tcRole = 'detail';
   return m;
@@ -707,8 +807,8 @@ export function detailMaterial(env, crank) {
 // עדשה (לכה) מעל מבנה פנימי: פנס ראשי — עדשות הקרנה כהות בתוך קערות כרום; אחורי/רוורס/איתות — עדשה צבעונית
 // מעל מחזיר עם פסי אור דקים (מחזירי פריזמה). דולק: ליבה בוהקת (bloom) ואחידה כמו LED.
 // הלוחיות (קבוצות 8/9) באותה רשת: צבע מהאטלס, התא לפי plateSeed. האחורית מוארת כשהפנסים דולקים.
-const LIGHT_VS_PARS = 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\n';
-const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform vec4 uPlate;\nuniform mat3 normalMatrix;\n';
+const LIGHT_VS_PARS = DOOR_FN + 'attribute vec2 aMR;\nattribute float aGrp;\nvarying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\n';
+const LIGHT_FS_PARS = 'varying vec2 vMR;\nvarying float vGrp;\nvarying vec2 vPUv;\nvarying vec3 vOP;\nvarying vec3 vON;\nuniform float uL[8];\nuniform vec3 uLC[8];\nuniform sampler2D uPlateTex;\nuniform vec4 uPlate;\nuniform vec3 uLens;\nuniform mat3 normalMatrix;\n';
 // הדגימה מחוץ לתנאים (נגזרות המיפמאפ); 4 פיקסלים שוליים בתוך תא של 256×64
 const LIGHT_COLOR = /* glsl */`
 	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
@@ -818,6 +918,7 @@ const LIGHT_COLOR = /* glsl */`
 	} else if ( tcGi <= 6 ) {
 		tcMet = 0.1; tcRgh = 0.14;
 	}
+	if ( tcGi < 2 ) diffuseColor.rgb *= mix( vec3( ( uLens.r + uLens.g + uLens.b ) / 3.0 ), uLens, tcGi == 0 ? 1.0 : 0.0 ); // פנסים צבעוניים / מעושנים
 `;
 const LIGHT_NORMAL = `
 	if ( dot( tcTilt, tcTilt ) > 1e-6 ) normal = normalize( normal + normalMatrix * ( tcU * tcTilt.x + tcV * tcTilt.y ) );`;
@@ -851,11 +952,11 @@ export function lightMaterial(env, plateSeed) {
   const L = new Array(8).fill(0);
   const LC = LIGHT_COLORS.map((c) => new THREE.Color(c).multiplyScalar(3.2));
   const cell = plateCell(plateSeed);
-  m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) } };
+  m.userData.U = { uL: { value: L }, uLC: { value: LC }, uPlateTex: { value: plateAtlas() }, uPlate: { value: new THREE.Vector4(cell.x, cell.y, PLATE_CELL.x, PLATE_CELL.y) }, uLens: { value: new THREE.Vector3(1, 1, 1) }, ...newDoor() };
+  m.userData.plateSeed = plateSeed;
   m.userData.tcRole = 'lights';
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, m.userData.U, SH);
-    sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(sh.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = aGrp; vPUv = uv; vOP = position; vON = normal;');
+  m.onBeforeCompile = edited('lights', (sh) => Object.assign(sh.uniforms, m.userData.U, SH), (sh) => {
+    sh.vertexShader = `#define TC_VQ ${VQ}\n` + LIGHT_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR)), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + '; vPUv = uv; vOP = position; vON = normal;' + DOOR_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);
     fs = rep(fs, '#include <color_fragment>', '#include <color_fragment>' + LIGHT_COLOR);
@@ -866,7 +967,7 @@ export function lightMaterial(env, plateSeed) {
     fs = rep(fs, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat *= tcCcA;\n #endif');
     fs = rep(fs, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + LIGHT_ENV);
     sh.fragmentShader = `#define TC_VQ ${VQ}\n` + LIGHT_FS_PARS + fs;
-  };
+  });
   m.customProgramCacheKey = () => 'tc3d-lights-q' + VQ;
   track(lightsAll, m);
   return m;

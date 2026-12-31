@@ -11,6 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
+/** מקש מספר; במסך עם מחירים הוא רק בוחר, ואז F קונה */
+const digit = async (page, n) => { await page.keyboard.press('Digit' + n); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 if (!process.argv.includes('--no-build')) {
@@ -71,11 +73,12 @@ try {
     // והגשת הציור (render.frame) בנפרד; קריאות ומשולשים של הפריים האחרון
     H.flow = (n) => {
       T.timing(true); T.takeTiming();
-      for (let i = 0; i < n; i++) T.step(1);
+      const I = A('render').renderer().info.render, C = [];
+      for (let i = 0; i < n; i++) { T.step(1); C.push(I.calls); }
       const t = T.takeTiming(); T.timing(false);
       let cpu = 0; for (const id in t) cpu += t[id].u + (id === 'render' ? 0 : t[id].f);
       const r = A('render').renderer().info.render;
-      return { cpu: Math.round(cpu / n * 100) / 100, submit: Math.round(((t.render && t.render.f) || 0) / n * 100) / 100, calls: r.calls, tris: r.triangles };
+      return { cpu: Math.round(cpu / n * 100) / 100, submit: Math.round(((t.render && t.render.f) || 0) / n * 100) / 100, calls: C.slice().sort((a, b) => a - b)[n >> 1], peak: Math.max(...C), tris: r.triangles }; // calls — החציון (פריים אחד מקרי תפס את עדכון מפת הסביבה), peak — הפריים הכבד
     };
   });
 
@@ -142,7 +145,7 @@ try {
   // בדיקת טיסה בצ'ק-אין (תפריט, מקש 1)
   await page.evaluate(() => { window.__TC3D.input.tap('action'); window.__TC3D.step(2); });
   const ck1 = await page.evaluate(() => ({ open: window.__H.choiceOpen(), menu: window.__H.tm().menu() }));
-  await page.keyboard.press('Digit1');
+  await digit(page, 1);
   const ck2 = await page.evaluate(() => { const T = window.__TC3D; T.step(3); const ev = T.events(40).filter((e) => e.type === 'terminal:menu'); return { open: window.__H.choiceOpen(), ev: ev.length }; });
   ok("צ'ק-אין: תפריט \"לבדוק את הטיסה הבאה\" ובחירה במקש 1", ck1.open && ck1.menu && ck1.menu.options[0].includes('לבדוק') && !ck2.open, JSON.stringify(ck1.menu));
 
@@ -173,7 +176,7 @@ try {
   const zoneOk = (S, k, act) => S[k] && S[k].ok && (!act || S[k].act === act);
   ok('דיוטי פרי — מעבר אחרי הבידוק', zoneOk(s5, 'dutyfree', 'shop-apt-dutyfree'), JSON.stringify(s5.dutyfree));
   ok('חנות ספרים ועיתונים — בפנים', zoneOk(s5, 'shopsIn', 'shop-apt-books'), JSON.stringify(s5.shopsIn) + ' ' + JSON.stringify(s5.shops));
-  await page.keyboard.press('Digit2');
+  await digit(page, 2);
   const b1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H; T.step(3); return { after: T.api('economy').money(), bought: H.tm().bought(), open: H.choiceOpen() }; });
   const price = b1.bought.length ? b1.bought[0].price : 0;
   ok('בחנות: "F — לקנות" ותפריט עם מחירים', !!s5.prompt && s5.prompt.includes('לקנות') && s5.open && s5.menu && s5.menu.options.every((o) => o.includes('₪')), JSON.stringify(s5.menu));
@@ -202,7 +205,7 @@ try {
   ok('חדר תפילה — בפנים', zoneOk(s6, 'prayer', 'prayer'), JSON.stringify(s6.prayer));
   ok('השערים', zoneOk(s6, 'gates'), JSON.stringify(s6.gates));
   ok('מתחם המזון', zoneOk(s6, 'food', 'food-salads') && s6.foodOpen, JSON.stringify(s6.food) + ' ' + s6.foodPrompt);
-  await page.keyboard.press('Digit1');
+  await digit(page, 1);
   const f1 = await page.evaluate(() => { const T = window.__TC3D; T.step(3); return window.__H.tm().bought(); });
   ok('קנייה במתחם המזון', f1.length === 2, f1.map((b) => b.item + ' ₪' + b.price).join(', '));
   const s6b = await page.evaluate(() => {
@@ -223,7 +226,7 @@ try {
     T.step(2); T.input.tap('action'); T.step(2);
     return { act: tm.nearAction(), open: H.choiceOpen(), menu: tm.menu(), tod: T.state().tod, rows, ws: ws.map((w) => (w.ok ? 1 : w.at)) };
   });
-  await page.keyboard.press('Digit2');
+  await digit(page, 2);
   const g1 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); T.step(5); return { tod: T.state().tod, seated: tm.pos().seated, rows: tm.board('dep', 8) }; });
   ok('שער 5: תפריט הדלפק', g0.act === 'gate-5' && g0.open && g0.menu.options.length === 2, JSON.stringify(g0.menu) + ' ' + g0.act + ' ' + JSON.stringify(g0.ws));
   ok('לשבת ולחכות: יושבים, והשעה מתקדמת בחצי שעה', g1.seated && Math.abs((g1.tod - g0.tod) - 0.5) < 0.1, `${g0.tod.toFixed(2)} → ${g1.tod.toFixed(2)}`);
@@ -404,7 +407,7 @@ try {
   ok('דלתות "יציאה · מוניות": מגיעים אליהן, בלי כפתור', a4.t2.ok && !(a4.prompt || '').includes('לצאת'), String(a4.prompt));
   // ביצועים במפלס הנחיתות (אולם הכבודה, מבט על הסרטים)
   const lowM = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); tm.walkTo(104, 30, -Math.PI / 2, -0.1, 1); T.step(30); return H.flow(120); });
-  ok('מפלס הנחיתות: לא יותר קריאות מ-2.0.4 ‏(+5%)', lowM.calls <= CALLS_MAX, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} / ${Math.round(lowM.tris / 1000)} אלף`);
+  ok('מפלס הנחיתות: לא יותר קריאות מ-2.0.4 ‏(+5%), ובלי קפיצה של פריים', lowM.calls <= CALLS_MAX && lowM.peak <= CALLS_MAX + 20, `בחוץ ${outM.calls} / ${Math.round(outM.tris / 1000)} אלף · למטה ${lowM.calls} (שיא ${lowM.peak}) / ${Math.round(lowM.tris / 1000)} אלף`);
   ok('מפלס הנחיתות: CPU לפריים לא גדל', lowM.cpu <= outM.cpu * 1.25 + 0.5, `בחוץ ${outM.cpu} מ"ש · למטה ${lowM.cpu} מ"ש`);
   const a5 = await page.evaluate(() => {
     const T = window.__TC3D, H = window.__H, tm = H.tm(), Z = tm.arrZones(), A = (id) => T.api(id);

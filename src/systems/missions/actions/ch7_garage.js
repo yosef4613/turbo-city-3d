@@ -33,7 +33,9 @@ function spot(E, a) {
 function floorY(E, f, u0, v0, u1, v1, up = 0.07) { let y = -1e9; for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [(u0 + u1) / 2, (v0 + v1) / 2]]) { const q = rel(f, u, v); y = Math.max(y, E.api('world').heightAt(q.x, q.z) || 0); } return y + up; }
 const growthRoot = (E) => quiet(() => E.api('render').scene().getObjectByName('growth')) || null;
 const flag = (E, k, v) => { const A = E.api('missions'); return v === undefined ? A.flag(k) : A.setFlag(k, v); };
-const setTod = (E, h) => quiet(() => E.api('core').setTime(h));
+const setTod = (E, h, day) => quiet(() => E.api('core').setTime(h, day));
+// השעה שאליה הסרטון עובר כבר עברה היום — זה מחר (בלי זה: הסניף נבנה ביום שלישי בערב, ונגמר ביום שלישי בבוקר)
+const dayFor = (E, h) => quiet(() => { const t = E.api('core').time(); return h < t.tod - 0.01 ? t.day + 1 : t.day; });
 const tod = (E) => { const t = quiet(() => E.api('core').time()); return t && Number.isFinite(t.tod) ? t.tod : 12; };
 const nis = (n) => '₪' + new Intl.NumberFormat('he-IL').format(n);
 const route = (E, a, b) => { const net = E.env().net, p = net.count ? net.route(a, b) : null; return p && p.length > 1 ? p : [[a.x, a.z], [b.x, b.z]]; };
@@ -105,7 +107,8 @@ export const grow = {
     if (st.had && S.price > 0 && !flag(E, 'growth_story_' + n)) { flag(E, 'growth_story_' + n, true); E.api('economy').add(S.price, 'mission:' + M.id + ':refund'); st.note = S.price; } else if (paidNow) st.note = S.price;
     const y0 = floorY(E, f, ...o.box), cam = (st.cam = createCam(E)), h0 = s.hours ? s.hours[0] : tod(E), h1 = s.hours ? s.hours[1] : h0;
     let T = 0; let film = null, root = null, fr = null;
-    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k))); };
+    st.day = s.hours ? dayFor(E, h0) : undefined;
+    const sun = (k) => { if (s.hours) setTod(E, lerp(h0, h1, clamp(k)), st.day); };
     const say = () => { if (st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); if (s.done) E.notify(s.done, { kind: 'ok', urgent: true, ms: 4000 }); };
     const setK = (k) => { root = growthRoot(E); if (!root || o.tower) return; root.scale.y = k; root.position.y = y0 * (1 - k); };
     const move = (c, sec) => cam.go(shotOf(E, { ...f, y: y0 }, c[0]), shotOf(E, { ...f, y: y0 }, c[1]), sec);
@@ -118,7 +121,7 @@ export const grow = {
     const beats = [{ min: 0.35, start() { if (E.pos().vid) quiet(() => V(E).setControls(E.pos().vid, { brake: 1, handbrake: 1 })); } }];
     const still = shotOf(E, { ...f, y: y0 }, o.C[1]); // אותה זווית לפני הבנייה ואחריה
     if (!st.had) beats.push(
-      { min: 2.3, start() { if (st.carAside) st.carAside(); sun(0); cam.hold(still); dip(E, false, 350); } },
+      { min: 2.3, max: s.waitTalk ? 30 : 2.3, until: () => !s.waitTalk || !E.busy(M), /* waitTalk — המגרש הריק נשאר עד שהשיחה נגמרת (g3: "אין שם עדיין סניף") */ start() { if (st.carAside) st.carAside(); sun(0); cam.hold(still); dip(E, false, 350); } },
       { min: 0.25, start() { dip(E, true, 160); } },
       { min: 0.3, max: 6, until: () => ready(true), start() { sun(0); quiet(() => G.story(n, 0.12)); st.rig = rig(E, f, o, y0); W.root.add(st.rig.root); if (o.tower) { film = towerFilm(E, f, y0); film.set(0); W.root.add(film.g); } fr = W.frame((dt) => { if (st.rig) st.rig.frame(dt); }); move(o.A, 3.0); }, end() { dip(E, false, 220); } },
       { min: 2.7, start() { sfx(E, 'clank', 0.6); }, tick(dt, t) { sun(t / 2.7 * 0.34); if (film) film.set(t / 2.7 * 0.4); if ((T += dt) > 0.75) { T = 0; sfx(E, 'clank', 0.35); } } },
@@ -140,7 +143,7 @@ export const grow = {
   objective: (M, s) => s.objective + ` · ${KEY()} — דלג`,
   exit(M, s, st, E) {
     // דילוג / סוף: השלב נפתח ונשאר פתוח. יציאה מהמשימה באמצע (הפסקה, טעינה) — מסתירים את אתר הבנייה
-    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1]); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
+    if (st.skip || (st.seq && st.seq.done)) { st.open(); if (s.hours) setTod(E, s.hours[1], st.day); if (st.skip && st.note) E.notify(`${s.refundBy || 'זאב'} מחזיר לך את מה ששילמת: ${nis(st.note)}`, { kind: 'ok', urgent: true, ms: 5000 }); } else if (!st.opened) quiet(() => E.api('growth').story(s.stage, null));
     if (st.finish) st.finish(); if (st.W.mem.siteSign && st.opened) { disposeTree(st.W.mem.siteSign); st.W.mem.siteSign = null; } if (st.neon) st.neon.dispose(); if (st.heliOff) st.heliOff();
     if (st.cam) st.cam.end(); cine(false); lock(E, false); if (!s.cutTo) dip(E, false, 450);
   },
@@ -189,9 +192,11 @@ const g_scene = {
     return null;
   },
   target: (M, s, st, E) => (st.phase === 'go' && D(E.pos(), st.at) > st.near ? { x: st.at.x, z: st.at.z, radius: st.near, label: s.where || '' } : null),
-  objective: (M, s, st) => (st.phase === 'go' ? s.objective : s.objective + ` · ${KEY()} — הלאה`),
+  objective: (M, s, st, E) => (st.phase === 'go' ? (D(E.pos(), st.at) > 90 && s.where ? `חזור אל ${s.where}` : s.objective) : listen(s) + ` · ${KEY()} — הלאה`),
   exit(M, s, st, E) { if (st.sc && st.on) st.sc.stop(); if (st.setEnd) st.setEnd(); if (st.prop) { const c = REAL.rt(E); c.held.delete(st.prop); if (c.hand === st.prop) c.hand = null; REAL.setPose(E, null, { prop: null }); REAL.dropProp(c, st.prop); st.prop = null; } if (st.phase === 'play') { cine(false); lock(E, false); dip(E, false, 300); } },
 };
+// בזמן השיחה עצמה כבר לא "גש אל זאב"
+function listen(s) { return /^(גש|סע|דבר|העמס|חזור)/.test(s.objective || '') ? 'הקשב לשיחה' : s.objective; }
 // החפץ עובר ליד של יוסף
 function grab(st, E) { st.passAt = null; if (!st.prop) return; const c = REAL.rt(E); c.held.delete(st.prop); c.hand = st.prop; REAL.setPose(E, 'carrySmall', { prop: st.prop.group }); }
 
@@ -315,7 +320,7 @@ const g_load = {
   },
   interact(M, s, st) { return st.phase === 'load' ? st.L.interact() : false; },
   target: (M, s, st, E) => (st.phase === 'go' ? { x: st.at.x, z: st.at.z, radius: 15, label: s.where || '' } : st.phase === 'load' ? st.L.target() : null),
-  objective: (M, s, st, E) => (st.phase === 'go' ? s.objective + (D(E.pos(), st.at) < 70 && E.pos().vid ? ' · עצור ליד' : '') : st.phase === 'load' ? st.L.text() : s.objective + ` · ${KEY()} — הלאה`),
+  objective: (M, s, st, E) => (st.phase === 'go' ? (D(E.pos(), st.at) < 70 ? s.objective + (E.pos().vid ? ' · עצור ליד' : '') : s.where && !/^סע/.test(s.objective) ? `סע אל ${s.where}` : s.objective) : st.phase === 'load' ? st.L.text() : listen(s) + ` · ${KEY()} — הלאה`),
   exit(M, s, st, E) { if (st.L) st.L.drop(); if (st.sc) st.sc.stop(); if (st.setEnd) st.setEnd(); for (const it of st.items || []) if (it.state === 'shop') REAL.dropProp(REAL.rt(E), it.p); REAL.setMark(REAL.rt(E), null); if (st.keep && !st.sc) st.W.gone(st.keep.id); },
 };
 // שיחה בנסיעה: אחרי כמה שניות ברכב, פעם אחת
@@ -346,10 +351,11 @@ const g_haul = {
       if (d <= (s.radius || 16) && p.vid && p.kmh < 6) { st.phase = 'unload'; st.req = { foot: true }; E.stepChanged(M); }
       return null;
     }
+    keepOut(E); // סוחבים ליד הפתח — לא נכנסים פנימה בטעות
     const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry');
     if (h) { const w = g_haul.spotOf(s, st); REAL.setMark(c, w.x, w.z, 1.5); return null; }
     const q = L.find((x) => x.state === 'car'); if (!q) { REAL.setMark(c, null); return 'done'; }
-    if (!V(E).get(q.vid)) { st.phase = 'drive'; return null; }
+    if (!V(E).get(q.vid) || D(V(E).get(q.vid), st.go) > 45) { st.phase = 'drive'; st.req = { vehicle: true }; E.stepChanged(M); return null; } // נסעו משם באמצע הפריקה — שוב אל היעד
     const tp = REAL.trunkPointOf(E, q.vid); if (tp) REAL.setMark(c, tp.x, tp.z, 1.4); st.req = p.vid ? { foot: true } : null; return null;
   },
   spotOf(s, st) { const q = (s.spots || [[0, 0]])[Math.min(st.put, (s.spots || [0]).length - 1)]; return rel(st.at, q[0], q[1]); },
@@ -361,7 +367,7 @@ const g_haul = {
     q.state = 'carry'; q.vid = null; c.hand = q.p; q.p.group.visible = true; REAL.setPose(E, REAL.carryPose(q.spec, q.p), { prop: q.p.group }); REAL.act(M, s, E, 'unload', q.p); M.dirty = true; return true;
   },
   target(M, s, st, E) { const p = E.pos(); if (st.phase === 'drive') return { x: st.go.x, z: st.go.z, radius: s.radius || 16, label: s.where || '' }; const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry'); if (h) { const w = g_haul.spotOf(s, st); return D(p, w) <= 2 ? null : { x: w.x, z: w.z, radius: 1.4, label: s.dropLabel || '' }; } const q = L.find((x) => x.state === 'car'), tp = q && REAL.trunkPointOf(E, q.vid); return !tp || D(p, tp) <= 2.4 ? null : { x: tp.x, z: tp.z, radius: 1.4, label: 'הרכב' }; },
-  objective(M, s, st, E) { if (st.phase === 'drive') return s.objective; const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry'), t = this.target(M, s, st, E), n = st.ids.length; if (h) return t ? `סחוב אל ${s.dropLabel || 'היעד'}` : `${KEY()} — הנח את ${h.spec.label}`; const q = L.find((x) => x.state === 'car'); return t ? 'לך אל תא המטען' : `${KEY()} — הוצא את ${q ? q.spec.label : 'המטען'}${n > 1 ? ` (${st.put + 1}/${n})` : ''}`; },
+  objective(M, s, st, E) { if (st.phase === 'drive') return D(E.pos(), st.go) < 45 && E.pos().vid ? `עצור ליד ${s.where || 'הסימון'}` : s.objective; const L = g_haul.mine(st), h = L.find((q) => q.state === 'carry'), t = this.target(M, s, st, E), n = st.ids.length; if (h) return t ? `סחוב אל ${s.dropLabel || 'היעד'}` : `${KEY()} — הנח את ${h.spec.label}`; const q = L.find((x) => x.state === 'car'); return t ? 'לך אל תא המטען' : `${KEY()} — הוצא את ${q ? q.spec.label : 'המטען'}${n > 1 ? ` (${st.put + 1}/${n})` : ''}`; },
   exit(M, s, st, E) { const h = g_haul.mine(st).find((q) => q.state === 'carry'); if (h) { REAL.setPose(E, null, { prop: null }); const c = REAL.rt(E); if (c.hand === h.p) c.hand = null; REAL.dropProp(c, h.p); W_drop(st.W, h); } REAL.setMark(REAL.rt(E), null); if (st.setEnd) st.setEnd(); if (st.rider && N(E)) quiet(() => N(E).alight(st.rider, { stay: true, despawn: false })); },
 };
 const W_drop = (W, it) => { W.mem.cargo = cargoOf(W).filter((q) => q !== it); };
@@ -431,7 +437,7 @@ const g_chase = {
   },
   interact(M, s, st) { return st.phase === 'pick' ? st.loader.interact() : false; },
   target(M, s, st, E) { if (st.phase === 'pick') return st.loader.target(); if (st.phase === 'talk' || st.phase === 'bye') return null; const v = V(E).get(st.vid); if (!v) return null; if (st.phase === 'stop' && !E.pos().vid && st.it) { const g = st.it[0].p.group.position; return { x: g.x, z: g.z, radius: 6, label: 'הארגז השני' }; } const c = V(E).get((cargoOf(st.W).find((q) => q.state === 'car' && V(E).get(q.vid)) || {}).vid); if (st.phase === 'run' && !E.pos().vid && c) return { x: c.x, z: c.z, radius: 4, label: 'הרכב שלך' }; return { x: v.x, z: v.z, radius: 13, label: 'המשאית הכחולה' }; },
-  objective(M, s, st, E) { const v = V(E).get(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0; if (st.phase === 'run' && !E.pos().vid) return `היכנס לרכב (${KEY('use')})`; if (st.phase === 'run') return `${s.objective} · ${d} מ' · ${d < 60 ? KEY('horn') + ' — צפור לו' : 'סע אחריו'}`; if (st.phase === 'stop') return E.pos().vid ? (d < 26 ? `עצור מאחוריו וצא (${KEY('use')})` : 'סע אל המשאית הכחולה') : 'לך אל המשאית'; if (st.phase === 'pick') return st.loader.text(); return s.objective; },
+  objective(M, s, st, E) { const v = V(E).get(st.vid), d = v ? Math.round(D(E.pos(), v)) : 0; if (st.phase === 'run' && !E.pos().vid) return `היכנס לרכב (${KEY('use')})`; if (st.phase === 'run') return `${s.objective} · ${d} מ' · ${d < 38 ? KEY('horn') + ' — צפור לו' : 'התקרב אליו'}`; if (st.phase === 'stop') return E.pos().vid ? (d < 26 ? `עצור מאחוריו וצא (${KEY('use')})` : 'סע אל המשאית הכחולה') : 'לך אל המשאית'; if (st.phase === 'pick') return st.loader.text(); return s.objective; },
   exit(M, s, st, E) { if (st.sc) st.sc.stop(); if (st.loader && st.phase === 'pick') st.loader.drop(); if (st.it && st.it[0].state === 'shop') REAL.dropProp(REAL.rt(E), st.it[0].p); REAL.setMark(REAL.rt(E), null); st.W.gone('client'); if (st.rider && N(E)) quiet(() => N(E).alight(st.rider, { stay: true, despawn: false })); },
 };
 
@@ -441,7 +447,7 @@ const g_exit = {
   wantsInteract: () => true,
   enter(M, s, st, E) {
     const W = (st.W = world(M, E)), f = (st.f = site(E, s.site)); st.cam = createCam(E); st.C = createConvoy(E); st.t = 0; lock(E, true); cine(true);
-    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod);
+    if (SETS[s.set]) SETS[s.set](M, s, st, E); if (s.time) E.setTimeOfDay(s.time); else if (s.tod) setTod(E, s.tod, dayFor(E, s.tod));
     const dest = spot(E, s.to); st.cars = s.cars.map((c) => { const vid = W.car(c.type, atSite(f, c.from[0], c.from[1], c.turn || 0)); if (!vid) return null; quiet(() => V(E).setLights(vid, true)); if (c.siren) quiet(() => V(E).setSiren(vid, true)); return { vid, way: wayOut(E, f, [c.from, ...(c.way || []), ...s.way], dest) }; }).filter(Boolean);
     for (const c of st.cars) st.C.add(c.vid, 0);
     for (const w of s.wave || []) { const q = rel(f, ...w.at), l = rel(f, ...s.way[0]); W.npc(w.char, { x: q.x, z: q.z, h: headingOf(l.x - q.x, l.z - q.z) }); }

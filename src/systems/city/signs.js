@@ -137,7 +137,7 @@ export class SignBoard {
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     this.H = H;
     if (cpu) { this.canvas.getContext('2d', { willReadFrequently: true }).clearRect(0, 0, 1, 1); yield; } // הקצאת הזיכרון של הקנבס — צעד לעצמה
-    for (let i = 0; i < this.cells.length; i++) { this.draw(i); yield; }
+    for (let i = 0; i < this.cells.length; i++) { const c = this.cells[i]; if (!c.parts) this.draw(i); else { if (c.draw) this.within(i, c.draw); for (const fn of c.parts) { yield; this.within(i, fn, false); } } yield; } // חלקים (paint) — כל אחד בצעד
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
@@ -175,6 +175,7 @@ export class SignBoard {
     this.mesh.castShadow = false; this.mesh.receiveShadow = true;
     this.mesh.userData.tcShadowSet = true; // שלטים דקים — בלי הטלת צל
     Object.defineProperty(this.mesh.userData, 'board', { value: this, enumerable: false }); // לבדיקות (לא נכנס ל-JSON)
+    { const R = this.items.filter((it) => it.roam); if (R.length) this.mesh.userData.roam = [R[0].start, R[R.length - 1].start + R[R.length - 1].count]; } // נרשמו ברצף (owner_sign.js) — ל-static_cull
     for (const it of this.items) { if (it.hidden) this.hide(it); it.geo = null; }
     return this.mesh;
   }

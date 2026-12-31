@@ -1,11 +1,11 @@
-// הנכסים לקנייה — המקור היחיד לרשימה: 34 עסקים, 8 דירות, 4 קומות משרדים (46), ועוד 5 חברות גדולות.
+// הנכסים לקנייה — המקור היחיד לרשימה: 35 עסקים, 8 דירות, 4 קומות משרדים (47), ועוד 5 חברות גדולות.
 // מי קורא מכאן: economy/index.js (הקנייה והקופה), city/shops.js (איזה בניין שייך לאיזה עסק), tests/economy/balance.mjs.
 // המקור במשחק הקודם: 074v_econ.js ECON_PROPS ו-074v_places.js (src — המזהה הישן; NEW — חדש). הטבלה והסטיות: docs/v2/r5-econ.md.
 // id — קבוע לתמיד (נשמר בשמירות) · group — biz / apt / office / company · brand — הלוגו · chapter — הפרק שפותח את הקנייה
 // income — ₪ לשעת משחק (= דקה אמיתית). המחיר לא כתוב כאן: income × דקות ההחזר לפי kind (econ.json · businesses.payback) — model.js priceOf
-// bid — הבניין ב-world.json · door — [x, z, nx, nz]: הנקודה שלפני הדלת והכיוון החוצה · post — אין קיר ליד הדלת: שלט הבעלות עומד על עמוד בצד (כפולות של 3.2 מ') · r — מרחק הקנייה מהדלת (ברירת מחדל: businesses.buyRadius)
+// bid — הבניין ב-world.json · door — [x, z, nx, nz]: הנקודה שלפני הדלת והכיוון החוצה · post — אין קיר ליד הדלת: שלט הבעלות עומד על עמוד בצד (כפולות של 3.2 מ') · story — הסיפור עצמו מציג את המקום: נפתח רק לפי הפרק, לא לפי דרגת הנהג · r — מרחק הקנייה מהדלת (ברירת מחדל: businesses.buyRadius)
 export const ASSETS = [
-  // ---- 34 עסקים (האחרון — חנות התוצרת של החווה: אין לה בניין בעיר, bid: null) ----
+  // ---- 35 עסקים (שני האחרונים — חנות התוצרת של החווה והספארי: אין להם בניין בעיר, bid: null) ----
   { id: 'corner', src: 'NEW', group: 'biz', brand: 'corner', name: 'מכולת הפינה', kind: 'קטן', type: 'מכולת', chapter: 1, income: 9, bid: 2201, door: [1450.89, 2180.16, -0.15, -0.99], colors: { deep: '#b8322a', accent: '#f6ecd4', light: '#fff8ea' }, slogan: 'הכול במרחק של פינה', note: 'ממש ליד המוסך של טורבו' },
   { id: 'icecream', src: 'C2-ICECREAM', group: 'biz', brand: 'icecream', name: 'גלידת הכפר', kind: 'קטן', type: 'דוכן גלידה', chapter: 1, income: 8, bid: 608, door: [951.77, 1626.3, -0.03, 1], colors: { deep: '#8f1e30', accent: '#f4c7a0', light: '#fbeccf' }, slogan: 'גלידה מחלב טרי', note: 'דוכן על הטיילת' },
   { id: 'cafe', src: 'C2-CAFE', group: 'biz', brand: 'cafe', name: 'קפה טורבו', kind: 'קטן', type: 'בית קפה', chapter: 1, income: 11, bid: 355, door: [1944.76, 1670.1, 0.06, 1], colors: { deep: '#2a140a', accent: '#d99a4e', light: '#f3e6c8' }, slogan: 'הקפה של העיר', note: 'בית הקפה בכיכר העיר' },
@@ -40,6 +40,7 @@ export const ASSETS = [
   { id: 'hotel', src: 'D2-HOTEL-1', group: 'biz', brand: 'hotel', name: 'המלון הגדול', kind: 'גדול', type: 'מלון', chapter: 4, income: 66, bid: 607, door: [934.91, 1580.27, -0.99, 0.11], colors: { deep: '#1d2b4f', accent: '#d4af37', light: '#ffffff' }, slogan: 'בית לכל אורח בעיר', note: 'המלון מול הים' },
   { id: 'mall', src: 'C2-MALL', group: 'biz', brand: 'mall', name: 'קניון טורבו', kind: 'גדול', type: 'קניון', chapter: 5, income: 85, bid: 8, door: [2261.67, 1170.1, -0.06, -1], post: 2, colors: { deep: '#25083f', accent: '#f2c230', light: '#ffffff' }, slogan: 'כל העיר תחת גג אחד', note: 'העסק הגדול ביותר' },
   { id: 'farmshop', src: 'A6-MARKET', group: 'biz', brand: 'farmmarket', name: 'חנות התוצרת של החווה', kind: 'בינוני', type: 'חנות תוצרת', chapter: 1, income: 15, bid: null, door: [1904.05, 121.25, 0.07, 1], post: 1.6, colors: { deep: '#263e17', accent: '#c0a422', light: '#eddfcc' }, slogan: 'ישר מהשדה', note: 'ליד השער של חוות טורבו. הבעלים מוכר תוצרת ב-10% יותר' },
+  { id: 'safari', src: 'NEW', group: 'biz', brand: 'safari', name: 'ספארי טורבו', kind: 'גדול', type: 'פארק חיות', chapter: 1, income: 44, bid: null, door: [3918.2, 2638.6, 0, 1], post: -0.4, r: 16, colors: { deep: '#4a2e12', accent: '#f4b52c', light: '#f6e9c8' }, slogan: 'נוסעים בין החיות', note: 'בסוף דרך הכרמים. הבעלים נכנס בחינם ויכול להוסיף חיות, בקיוסק' }, // r8-safari
   // ---- 8 דירות להשכרה: שתיים בכל בניין ----
   { id: 'apt_w12a', src: 'B4-N0-A', group: 'apt', brand: 'apt', name: 'דירת 3 חדרים — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 2, income: 8, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },
   { id: 'apt_w12b', src: 'B4-N0-B', group: 'apt', brand: 'apt', name: 'דירת גג — טיילת הדקלים 12', kind: 'דירה', type: 'דירה להשכרה', chapter: 3, income: 13, bid: 1721, door: [970.74, 1211.14, 0.99, 0.12], colors: { deep: '#3b4a5a', accent: '#e9c98f', light: '#f7f1e6' }, slogan: '', note: 'השוכר משלם לקופה כל שעה' },
@@ -57,15 +58,15 @@ export const ASSETS = [
   // ---- 5 חברות גדולות (מעבר ל-46) ----
   { id: 'co_taxi', src: 'NEW', group: 'company', brand: 'taxi', name: 'מוניות טורבו', kind: 'חברה', type: 'תחנת מוניות', chapter: 4, income: 110, bid: 1322, door: [2216.5, 1889.96, -1, 0.06], colors: { deep: '#1b1b1d', accent: '#ffc928', light: '#fff6d0' }, slogan: 'תמיד מישהו בדרך אליך', note: 'כל המוניות בעיר נוסעות עם הסמל שלך' },
   { id: 'co_bus', src: 'NEW', group: 'company', brand: 'co_bus', name: 'אוטובוסי טורבו', kind: 'חברה', type: 'חברת אוטובוסים', chapter: 5, income: 130, bid: 298, door: [2002.67, 1139.55, 0.02, 1], colors: { deep: '#17181c', accent: '#f5b700', light: '#ffffff' }, slogan: 'כל העיר בקו אחד', note: 'שלושת הקווים של העיר: האוטובוסים בצהוב של טורבו' },
-  { id: 'co_port', src: 'NEW', group: 'company', brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
+  { id: 'co_port', src: 'NEW', group: 'company', story: true, brand: 'port', name: 'מסוף הנמל', kind: 'חברה', type: 'מסוף מטענים', chapter: 5, income: 170, bid: 228, door: [1403.87, 2790.4, 0, 1], post: 1, colors: { deep: '#02133b', accent: '#bb713b', light: '#edd1a9' }, slogan: 'מהים אל העיר', note: 'המנופים, המחסנים והמכולות' },
   { id: 'co_aqua', src: 'NEW', group: 'company', brand: 'coral', name: 'האקווריום הגדול', kind: 'חברה', type: 'אקווריום', chapter: 3, income: 95, bid: 605, door: [929.66, 1530.62, -0.994, 0.11], post: 2.2, colors: { deep: '#063a52', accent: '#ffb347', light: '#e6fbff' }, slogan: 'כל הים, בלי להירטב', note: 'קונים בקופה שבלובי' }, // r8-reef
   { id: 'co_air', src: 'NEW', group: 'company', brand: 'co_air', name: 'טורבו אוויר', kind: 'חברה', type: 'חברת תעופה', chapter: 6, income: 240, bid: 10, door: [1900, 3352, 0, -1], post: 2.2, colors: { deep: '#14233f', accent: '#f5b700', light: '#ffffff' }, slogan: 'השמיים בצהוב', note: 'המטוסים בשדה בעטיפה של טורבו', r: 45 },
 ];
-/** הפנים שנכנסים אליהם בהליכה, כשהם לא חנות רגילה של city/inside: 'mall', 'terminal', או מזהה ב-city.rooms().places(). כשהם קיימים — אין F ברחוב */
-const WALKIN = { fuel: 'fuel_1', mall: 'mall', apt_w12a: 'apt_n0', apt_w12b: 'apt_n0', apt_s4a: 'apt_n1', apt_s4b: 'apt_n1', apt_n6a: 'apt_n2', apt_n6b: 'apt_n2', apt_n10a: 'apt_n3', apt_n10b: 'apt_n3', off_hq5: 'off_hq', off_hq8: 'off_hq', off_sq6: 'off_sq', off_sq10: 'off_sq', co_bus: 'busco', co_port: 'port', co_air: 'terminal', co_aqua: 'aquarium' };
+/** הפנים שנכנסים אליהם בהליכה, כשהם לא חנות רגילה של city/inside: 'mall', 'terminal', 'farm', או מזהה ב-city.rooms().places(). כשהם קיימים — אין F ברחוב */
+const WALKIN = { fuel: 'fuel_1', mall: 'mall', apt_w12a: 'apt_n0', apt_w12b: 'apt_n0', apt_s4a: 'apt_n1', apt_s4b: 'apt_n1', apt_n6a: 'apt_n2', apt_n6b: 'apt_n2', apt_n10a: 'apt_n3', apt_n10b: 'apt_n3', off_hq5: 'off_hq', off_hq8: 'off_hq', off_sq6: 'off_sq', off_sq10: 'off_sq', co_bus: 'busco', co_port: 'port', co_air: 'terminal', farmshop: 'farm', co_aqua: 'aquarium' };
 for (const a of ASSETS) if (WALKIN[a.id]) a.walkin = WALKIN[a.id];
 /** כמה מ' הנקודה door רחוקה מהקיר: 1.1 ברוב הנכסים; בבנייני הדירות והמשרדים של city/rooms/biz — 2 */
 export const wallOut = (a) => ([1721, 241, 278, 198, 1225].includes(a.bid) ? 2 : 1.1);
 export const GROUPS = { biz: 'עסקים', apt: 'דירות להשכרה', office: 'משרדים', company: 'חברות גדולות' };
 /** הבניין → העסק: לשלטי העיר (city/shops.js). רק חנויות שיש להן שלט */
-export const SHOP_ASSETS = ASSETS.filter((a) => a.group === 'biz' || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));
+export const SHOP_ASSETS = ASSETS.filter((a) => (a.group === 'biz' && a.bid != null) || a.id === 'co_taxi').map((a) => ({ id: a.id, brand: a.brand, bid: a.bid }));

@@ -183,7 +183,7 @@ function raceStage(k) {
     let d1 = k.dolly(cam(-1.2, 36, 4.4, 0, 6, 3.4, 54), cam(-2.4, 13.5, 2.0, 0.6, 0, 1.3, 46), 9); // מעל הכביש: בצד הכיכר דגלוני הפסטיבל עוברים מול העדשה
     k.dialogue(s.opening.lines, {
       lock: false, holdCam: true,
-      shots: { 'm30.01': 'hold', 'm30.02': cam(4.1, 2.5, 1.62, 0.75, 0.1, 1.45, 34), 'm30.03': cam(1.25, 3.5, 1.28, 2.25, -0.2, 0.95, 30), 'm30.04': cam(2.9, 1.5, 1.35, 5.0, 4.6, 1.5, 40), 'm30.08': 'hold' },
+      shots: { 'm30.01': 'hold', 'm30.02': cam(4.1, 2.5, 1.62, 0.75, 0.1, 1.45, 34), 'm30.03': cam(3.7, 3.1, 1.6, 1.15, 0.1, 1.35, 38) /* גדעון שומע אותו: בתוך הרכב החשוך לא רואים את יוסף, ובמקומו היה רק מכסה מנוע */, 'm30.04': cam(2.9, 1.5, 1.35, 5.0, 4.6, 1.5, 40), 'm30.08': 'hold' },
       onLine(id) {
         if (id !== 'm30.01') d1.stop();
         if (id === 'm30.04' && N) { N.wave('shuki', true); k.after(2.6, () => { if (N.get('shuki')) N.wave('shuki', false); }); }
@@ -362,7 +362,7 @@ function raceStage(k) {
 // ---------- על הצוק ----------
 // הרחבה שבין דלת המגדלור לדרך: יוסף והצוות ליד הדלת, הקהל בחצי עיגול סביבם
 export const CLIFF = { x: 209.5, z: 2050.6, h: Math.PI / 2 };
-const CAST = { gideon: [0.05, 1.3], alon: [1.75, 2.35], mayor: [-1.95, 2.1], shabtai: [-2.6, 0.55], shuki: [2.75, 0.9], yoni: [2.5, -0.6] };
+const CAST = { gideon: [0.05, 1.3], alon: [1.75, 2.35], mayor: [-1.95, 2.1], shabtai: [-2.35, 1.05], shuki: [2.75, 0.9], yoni: [2.5, -0.6] };
 function cliffSet(k) {
   const E = k.E, crowd = k.crowd(100), r = rand(311), C = E.api('city'), y0 = k.ground(CLIFF.x, CLIFF.z);
   for (let i = 0, t = 0; i < 62 && t < 400; t++) {
@@ -396,9 +396,9 @@ function cliffStage(k) {
   }
   function talk() {
     const y = k.ground(CLIFF.x, CLIFF.z), c = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
-    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 5.4, 60), 6.5);
+    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 3.9, 60) /* האנשים מעל הכתובית */, 6.5);
     k.dialogue(s.lines, {
-      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(2.5, 2.3, 1.62, -0.35, 0.45, 1.38, 44) }, holdCam: true,
+      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(-1.25, -0.75, 1.62, 0.1, 0.75, 1.56, 42) /* מאחורי הכתף של יוסף: רואים את הפנים של גדעון ואת לחיצת היד */ }, holdCam: true,
       onLine(id) {
         if (id !== 'm30.10') { d.stop(); crowd.cheer = 0.18; }
         if (id === 'm30.11') { k.pose('give'); k.after(3.2, () => k.pose(null)); } // לחיצת היד
@@ -419,7 +419,7 @@ function cliffStage(k) {
     },
     objective: () => 'על צוק המגדלור',
     target: () => null,
-    exit() { U.fade(false, 300); },
+    exit() { P.teleport(CLIFF.x, CLIFF.z, -Math.PI / 2); U.fade(false, 300); }, // הפנים אל דלת המגדלור: "היכנס למגדלור" — ורואים אותו
   };
 }
 
@@ -437,8 +437,9 @@ function lightStage(k) {
     k.npc('shabtai', { ...L.A.waitLever, y: L.F });
     jobs.push(() => k.crowd(100), () => { crowd = cliffSet(k); crowd.face = TOWER; crowd.cheer = 0.3; });
     for (const [id, [r, f]] of Object.entries(CAST)) if (id !== 'shabtai') jobs.push(() => { const p = rel(CLIFF, r < 0 ? r - 0.9 : r + 0.9, f); k.npc(id, { x: p.x, z: p.z, h: headingOf(TOWER.x - p.x, TOWER.z - p.z) }); k.look(id, { x: TOWER.x, y: L.F + 8, z: TOWER.z }); });
-    jobs.push(() => { fw = createFireworks(k); }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
-    hold = k.holdF({ at: L.A.standLever, r: 1.7, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
+    jobs.push(() => { fw = createFireworks(k, { vol: 0.5 }); // בסיום הם רקע: המוזיקה והקולות נשמעים מעליהם
+    }, () => fw.warm()); // קומפילציה בזמן ההליכה פנימה, לא ברגע עצמו
+    hold = k.holdF({ at: L.A.standLever, r: 2.4, sec: 4.6, label: 'משוך את הידית לאט', pose: 'pull', onProgress(q) { L.lever(ease(q)); L.spin(q * q * 1.5); if (q > (S.creak || 0)) { S.creak = q + 0.24; k.sound('creak'); } }, onDone: ignite });
   }
   function ignite() {
     S.mode = 'spin'; S.t = 0;

@@ -28,7 +28,7 @@ const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 fs.mkdirSync(SHOTS, { recursive: true });
-const server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
+const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
 const browser = await chromium.launch({
   headless: !argv.includes('--headed'),
   args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
@@ -130,7 +130,7 @@ try {
     ok('סוף פרק 1 → פרק 2', r.chapter === 2, r.chapter);
     ok('m08: שבתאי מתקין מנוע ובלמים', r.gift.engine === 1 && r.gift.brakes === 1, JSON.stringify(r.gift));
     ok('vehicle:tow_truck — הגרר במוסך', r.towOwned);
-    ok('46 נכסים ו-4 חברות, כל אחד עם בניין ומיקום (לחנות החווה — רק מיקום)', r.biz.length === 50 && r.biz.every((b) => b[3] && (b[2] != null || b[0] === 'farmshop')), r.biz.length);
+    ok('47 נכסים ו-5 חברות, כל אחד עם בניין ומיקום (לחנות החווה ולספארי — רק מיקום)', r.biz.length === 52 && r.biz.every((b) => b[3] && (b[2] != null || b[0] === 'farmshop' || b[0] === 'safari')), r.biz.length);
     ok('גרר: תשלום מינימלי לפי המרחק', r.quote.pay >= 150 + 200, JSON.stringify(r.quote));
     ok('מירוץ: מקום שני — חצי פרס', r.racing.pay === 400, r.racing.pay);
     ok('שמירה וטעינה של הליבה', r.saved && r.loaded && r.afterLoad === r.afterJob, `${r.afterLoad}`);

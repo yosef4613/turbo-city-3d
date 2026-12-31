@@ -28,11 +28,15 @@
 // · שליטה נעולה בלי סיבה (אין שיחה, לא בבית, לא בסרט, לא בספירה/התקנה של משימה) — 6 שנ'; ואחרי שמשימה הושלמה או נכשלה
 //   — 2.5 שנ'. תקרה מוחלטת לכל נעילה — 90 שנ' (במשחק הקודם: 60 לסצנה, 074zu_cutscenes S.max).
 // · מסך שחור (ui.fade) שלא נפתח — 5 שנ'.
+// · מצב סצנה שנשאר פתוח: השליטה אצל השחקן, אף אחד לא מדבר ואין מצלמה של סצנה — 4 שנ' (m29: בלי הוראות, מפה ויעד).
 // · ידני: להחזיק R שנייה וחצי ("תקוע? החזק R") — לחיצה קצרה על R עדיין מחליפה תחנה (audio מחליף בשחרור).
 // · נקודה בטוחה אחרונה (כמו E.last במשחק הקודם, 074zu_locks_phys): נשמרת כל שנייה כשהכול תקין — גיבוי כשאין כביש קרוב.
 // אירוע: 'player:unstuck' {reason, x, z, vid}.
+import { PORT } from '../../shared/portstate.js';
 import './rescue.css';
 import { headingOf } from '../../core/util.js';
+// פני המים בנקודה: הים, או אגם הצפון (r8-north)
+const lvl = (W, x, z) => (W.waterLevel ? W.waterLevel(x, z) : 0) || 0;
 
 const CHECK = 0.25; // שניות בין בדיקות
 const WET_FREE = 3, WET_MISSION_CAR = 3.5, DRY_RESET = 1.2;
@@ -44,6 +48,7 @@ const UNDER_T = 1, UNDER_D = 1.5, FLOOR_Y = -30;
 const TILT_HINT = 2, TILT_AUTO = 4, STUCK_AUTO = 12, BUILD_AUTO = 3;
 const LOCK_T = 6, LOCK_AFTER_MISSION = 2.5, LOCK_MAX = 90;
 const FADE_T = 5;
+const CINE_T = 4; // מצב סצנה (פסים, בלי מפה, יעד והוראות) כשאין סצנה והשחקן חופשי
 const CLIMB_T = 0.75; // כמה זמן הולכים אל קיר הרציף מתוך המים עד שעולים
 const HOLD_SHOW = 0.35, HOLD_T = 1.5, COOLDOWN = 2;
 const SAFE_EVERY = 1;
@@ -58,6 +63,7 @@ const MSG = {
   'car-water': 'הרכב נכנס למים — הוחזר לכביש על החוף',
   control: 'השליטה חזרה אליך',
   fade: '',
+  cine: '',
   manual: 'חולצת — חזרת לכביש הקרוב',
   'manual-car': 'הרכב חזר לכביש',
 };
@@ -74,11 +80,12 @@ export function createRescue({ exitNow }) {
   let veil = null, title = null, sub = null, hintEl = null;
   const _v = {}, _t = {}, _p = {};
   // השומר הכללי
-  let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
+  let underT = 0, buildT = 0, lockT = 0, lockAll = 0, fadeT = 0, cineT = 0, holdT = 0, holdShown = false, cool = 0, safeAcc = 0;
   let lockSoon = 0; // אחרי שמשימה הושלמה/נכשלה — בודקים את השליטה מהר
   let lastSafe = null, unstuck = 0, lastUnstuck = null;
   let dryT = 0, climbT = 0, pend = null; // pend: רכב שיוצא מהמים (אחרי שהמסך התכהה)
   const A = (id) => ctx.api(id);
+  const riding = () => { const C = A('city'), P = C && C.funpark && C.funpark(); return !!(P && P.riding()); }; // על מתקן בפארק הטיילת: הרכבת עוברת מעל הים, והוא לא במים
 
   function dom() {
     const host = (ctx.el && ctx.el.hud) || (typeof document !== 'undefined' ? document.body : null);
@@ -187,10 +194,11 @@ export function createRescue({ exitNow }) {
     dead: 'הסירה הושבתה · R — גרירה ותיקון',
   };
   const isBoat = (vid) => { const V = A('vehicles'), q = V.get(vid), sp = q && V.spec(q.type); return !!sp && sp.kind === 'boat'; };
-  let shipT = 0;
+  let shipT = 0, lingerT = 0;
   // r7: הגיעו למזח והמשימה אומרת "צא מהרכב" — לא שולחים בחזרה למים פתוחים (m23, m20)
   const toLand = () => { try { const a = A('missions').active(); return !!a && a.need === 'foot'; } catch { return false; } };
   function setHint(kind, boat) {
+    if (kind) { try { const u = A('ui'); if (u && u.choiceOpen && u.choiceOpen()) kind = null; } catch { /* */ } } // "לנסות שוב?" פתוח: שם E הוא "לא עכשיו", והרמז כיסה את הכותרת
     if (hint === kind) return;
     hint = kind;
     dom();
@@ -227,7 +235,7 @@ export function createRescue({ exitNow }) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         const q = W.nearestRoad(x + Math.sin(a) * d, z - Math.cos(a) * d, 60);
-        if (!q || q.bridge || (W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) <= 0.05)) continue;
+        if (!q || q.bridge || (W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) <= lvl(W, q.x, q.z) + 0.05)) continue;
         const dd = (q.x - x) ** 2 + (q.z - z) ** 2;
         if (dd < bd) { bd = dd; best = q; }
       }
@@ -245,7 +253,7 @@ export function createRescue({ exitNow }) {
       const offs = onFoot ? [half + 1.2, -(half + 1.2), half - 0.6, 0] : [2.5, -2.5, 0];
       for (const o of offs) {
         const px = r.x + rx * o, pz = r.z + rz * o;
-        if (W.isWater(px, pz) && W.raycastGround(px, pz) <= 0.05) continue;
+        if (W.isWater(px, pz) && W.raycastGround(px, pz) <= lvl(W, px, pz) + 0.05) continue;
         if (inBuilding(px, null, pz, -0.4)) continue;
         return { x: px, z: pz, heading: o < 0 ? (h + Math.PI) % (Math.PI * 2) : h };
       }
@@ -273,7 +281,7 @@ export function createRescue({ exitNow }) {
   // נחסמו (כמעט לא זזים) — גם קיר שבצד נחשב: הולכים אל היעד לאורך הרציף, והעומק עוצר
   const CLIMB_SIDES = [0, 0.7, -0.7, 1.35, -1.35];
   function climbQuay(p) {
-    const W = A('world'), lv = W.waterLevel() || 0;
+    const W = A('world'), lv = lvl(W, p.x, p.z);
     for (const a of CLIMB_SIDES) {
       if (a && Math.abs(p.speed || 0) > 0.4) break;
       const sx = Math.sin(p.heading + a), cz = -Math.cos(p.heading + a);
@@ -310,12 +318,12 @@ export function createRescue({ exitNow }) {
     if (!lastSafe) lastSafe = {};
     lastSafe.x = p.x; lastSafe.z = p.z; lastSafe.heading = p.heading || 0;
   }
-  function report(reason, x, z, vid) {
+  function report(reason, x, z, vid, step) {
     unstuck++;
     cool = COOLDOWN;
     underT = 0; buildT = 0; stuckT = 0; wetT = 0;
-    lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null };
-    const msg = vid && isBoat(vid) ? MSG_BOAT : MSG[reason];
+    lastUnstuck = { reason, x: Math.round(x), z: Math.round(z), vid: vid || null, ...(step ? { step } : null) };
+    const V = A('vehicles'), msg = vid && isBoat(vid) ? MSG_BOAT : vid && V.isTool && V.isTool(vid) ? 'המלגזה הייתה תקועה — הוזזה למקום פנוי' : MSG[reason];
     if (msg) A('ui').toast(msg, { kind: 'info', ms: 3000 });
     ctx.emit('player:unstuck', lastUnstuck);
   }
@@ -356,6 +364,7 @@ export function createRescue({ exitNow }) {
   // ספירה לפני מירוץ / התקנה במוסך (wait_time) בתוך משימה.
   function legitLock() {
     try { if (A('player').puppetOn && A('player').puppetOn()) return 'puppet'; } catch { /* */ } // יוסף מוצג כבובה (פנים מבנה, צלילה, עבודה על סיפון)
+    try { if (A('economy').tuneInstall && A('economy').tuneInstall()) return 'cinematic'; } catch { /* */ } // הרכב על המתקן במוסך (economy/install.js): נגמר לבד
     try { if (A('fishing').busy()) return 'puppet'; } catch { /* */ } // דגים: עומדים במקום בכוונה, כמה זמן שרוצים
     try { const N = A('npc'); if (N.conversing && N.conversing()) return 'converse'; } catch { /* */ }
     try { const H = A('home'); if (H.inside && H.inside()) return 'home'; } catch { /* */ }
@@ -377,6 +386,7 @@ export function createRescue({ exitNow }) {
     } catch { /* */ }
     try { if (A('fishing').shiftActive && A('fishing').shiftActive()) return 'mission'; } catch { /* */ } // משמרת מיון / תיקון רשת (fishing/life)
     try { const C = A('city').cablecar && A('city').cablecar(); if (C && C.riding && C.riding()) return 'cablecar'; } catch { /* */ } // נוסעים ברכבל (r3-cablecar): נסיעה של ~3 דקות, השליטה נעולה בכוונה
+    try { const K = A('city').funpark && A('city').funpark(); if (K && K.riding()) return 'cablecar'; } catch { /* */ } // על מתקן בפארק (r8-park)
     try { const R = A('city').rooms && A('city').rooms(); if (R && R.state && R.state() !== 'out') return 'rooms'; } catch { /* */ } // בתוך מבנה (ערכת החדרים): יוסף שבחוץ נעול בכוונה, אחרת הוא הולך שם במקביל
     return null;
   }
@@ -385,6 +395,7 @@ export function createRescue({ exitNow }) {
     if (P.controlEnabled()) { lockT = 0; lockAll = 0; lockSoon = 0; return; }
     lockAll += step;
     const why = legitLock();
+    if (why === 'rooms' || why === 'home' || why === 'puppet' || why === 'cablecar') lockAll = 0; // נעול בכוונה בלי הגבלה: הזמן בתוך המבנה לא נספר נגד השיחה שבאה אחריו (שיחת הסיום נקטעה)
     if (why && why !== 'home' && why !== 'cinematic' && why !== 'fade' && why !== 'cablecar' && why !== 'puppet' && why !== 'rooms' && lockAll >= LOCK_MAX) {
       // תקרה מוחלטת: שיחה/ספירה שלא נגמרת
       if (why === 'converse') { try { A('npc').converse(null); } catch { /* */ } }
@@ -415,6 +426,22 @@ export function createRescue({ exitNow }) {
       const p = A('player').position();
       report('fade', p.x, p.z, null);
     }
+  }
+  // הקולנוע נשאר פתוח אחרי שהסצנה נגמרה: הממשק חוזר לבד. הקונסול — לבדיקות (staged --clean): המקום עצמו צריך תיקון
+  function cineCheck(step) {
+    const P = A('player'), U = A('ui');
+    if (!(U.sceneOn && U.sceneOn()) || P.cameraMode() === 'cut') { cineT = 0; return; }
+    let free = P.controlEnabled() && !(P.puppetOn && P.puppetOn());
+    if (!free) try { const RM = A('city').rooms(), R = RM && RM.inside() && RM.R(); free = !!R && !R.locked && !R._sheet; } catch { /* */ } // בתוך מבנה: ההולך של החדר חופשי
+    if (!free) { cineT = 0; return; }
+    const M = A('missions');
+    if ((M.speaking && M.speaking()) || (M.inScene && M.inScene())) { cineT = 0; return; }
+    if ((cineT += step) < CINE_T) return;
+    cineT = 0;
+    const m = M.active && M.active(), at = m ? m.stepId : 'בלי משימה', p = P.positionInto ? P.positionInto(_p) : P.position();
+    U.sceneOff();
+    if (typeof console !== 'undefined') console.warn('מצב הסצנה נשאר פתוח ונסגר לבד: ' + at);
+    report('cine', p.x, p.z, null, at);
   }
   // R ארוך — "תקוע? החזק R": ברכב → לכביש, ברגל → לכביש, שליטה נעולה בלי סיבה → משחררים
   function manual() {
@@ -452,6 +479,7 @@ export function createRescue({ exitNow }) {
 
   // ---------- הבדיקה (כל רבע שנייה) ----------
   function check(step) {
+    if (PORT.onFerry) { stuckT = 0; buildT = 0; wetT = 0; setHint(null); return; } // על סיפון המעבורת בהפלגה: הרכב קשור והסיפון זז — לא תקוע ולא במים
     const P = A('player'), V = A('vehicles'), W = A('world');
     const vid = P.vehicle();
     let wet = false, boat = false;
@@ -459,10 +487,11 @@ export function createRescue({ exitNow }) {
       const v = V.getInto ? V.getInto(vid, _v) : V.get(vid);
       const tm = V.telemetryInto ? V.telemetryInto(vid, _t) : V.telemetry(vid);
       if (!v || !tm) return;
+      if (tm.kind === 'air') { setHint(null); stuckT = 0; buildT = 0; wetT = 0; return; } // כלי טיס: vehicles/air דואג לעצמו (התרסקות, מים, בניין)
       boat = tm.kind === 'boat';
       // r2-unstuck (דיווח הבעלים "נכנסתי עם הרכב למים — המשחק נתקע"): בלי תנאי מהירות (רכב שצף עם גז זז מעל 5 קמ"ש),
       // ולפי המקום: מים עמוקים (‎>0.9 מ') מתחת לרכב ולא על גשר (y נמוך) — או שהרכב שקע (inWater, y<-0.3)
-      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < -0.9 && v.y < 1.2) || (!!tm.inWater && v.y < -0.3));
+      wet = !boat && ((W.isWater(v.x, v.z) && W.heightAt(v.x, v.z) < lvl(W, v.x, v.z) - 0.9 && v.y < lvl(W, v.x, v.z) + 1.2) || (!!tm.inWater && v.y < lvl(W, v.x, v.z) - 0.3));
       // תקוע: גז/רוורס בלי תזוזה, נטוי מאוד, או מושבת — 5 שנ' ברצף
       // מתחת לקרקע/לכביש (שומר כללי) — גם סירה שנפלה מתחת לקרקעית
       if (underCheck(v.x, v.y, v.z, step, true)) { autoCar(vid, 'car-underground'); return; }
@@ -474,7 +503,7 @@ export function createRescue({ exitNow }) {
         const upY = Number.isFinite(tm.upY) ? tm.upY : 1;
         const tilt = Math.abs(tm.roll || 0) > 55 || Math.abs(tm.pitch || 0) > 55 || upY < 0.55;
         const flipped = upY < 0.3 || ((Math.abs(tm.roll || 0) > 70 || Math.abs(tm.pitch || 0) > 70) && Math.abs(v.speed) < 1);
-        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6;
+        const pushing = (inp.down('up') || inp.down('down')) && Math.abs(v.speed) < 0.6 && v.type !== 'horse'; // סוס מול גדר לא תקוע: מסתובב במקום, הולך אחורה או קופץ
         const stuck = dead || tilt || pushing || (!boat && tm.onGround === false && Math.abs(v.speed) < 0.3);
         stuckT = stuck ? stuckT + step : 0;
         // בתוך בניין (גז בלי תזוזה, המרכז בתוך קופסת בניין) — 3 שנ'
@@ -486,19 +515,22 @@ export function createRescue({ exitNow }) {
         shipT = boat && tm.ship && Math.abs(v.speed) < 2.5 ? shipT + step : 0;
         if (shipT >= 0.75 && !dead && !tilt && !toLand()) setHint('ship', true);
         else if (stuckT >= STUCK_T || (flipped && stuckT >= TILT_HINT)) setHint(dead ? 'dead' : tilt ? 'tilt' : 'stuck', boat);
-        else if (!stuck) setHint(null);
+        else if (!stuck) { // עזבו את הגז כדי ללחוץ R: ההנחיה נשארת עוד 4 שנ' כל עוד לא זזו (קודם נעלמה תוך רבע שנייה, ו-R החליף תחנת רדיו)
+          if (!(hint === 'stuck' && !boat && Math.abs(v.speed) < 0.6 && (lingerT += step) < 4)) setHint(null);
+        }
+        if (stuck) lingerT = 0;
       } else { stuckT = 0; buildT = 0; setHint(null); }
     } else {
       setHint(null); stuckT = 0;
       const p = P.positionInto ? P.positionInto(_p) : P.position();
       if (underCheck(p.x, p.y, p.z, step, false)) { toRoad('underground'); return; }
-      wet = W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < -0.45 && p.y < 0.2;
+      wet = !riding() && W.isWater(p.x, p.z) && W.heightAt(p.x, p.z) < lvl(W, p.x, p.z) - 0.45 && p.y < lvl(W, p.x, p.z) + 0.2;
       // ברגל בתוך בניין: הולכים ולא זזים, בעומק הקופסה — 3 שנ'
       const inp = ctx.input;
       const walking = inp.down('up') || inp.down('down') || inp.down('left') || inp.down('right');
       buildT = !wet && P.controlEnabled() && walking && Math.abs(p.speed || 0) < 0.2 && inBuilding(p.x, p.y, p.z, 1.5) ? buildT + step : 0;
       if (buildT >= BUILD_AUTO) { toRoad('foot-building'); return; }
-      const up = walking && p.y < 0.2 && P.controlEnabled() && W.isWater(p.x, p.z) ? climbQuay(p) : null;
+      const up = walking && P.controlEnabled() && W.isWater(p.x, p.z) && p.y < lvl(W, p.x, p.z) + 0.2 ? climbQuay(p) : null;
       climbT = up ? climbT + step : 0;
       if (climbT >= CLIMB_T) {
         climbT = 0; wetT = 0;
@@ -506,6 +538,7 @@ export function createRescue({ exitNow }) {
         return;
       }
     }
+    if (!wet && !vid && !riding() && underQuay()) wet = true; // נפל מרציף: מים רדודים מתחת לקיר, בלי שום דרך למעלה
     if (!wet) trackSafe(step, vid);
     // היסטרזיס: רכב שצף "קופץ" בין במים / לא במים — מאפסים רק אחרי 1.2 שנ' ברצף ביבש
     if (wet) { wetT += step; dryT = 0; } else if ((dryT += step) >= DRY_RESET) wetT = 0;
@@ -528,7 +561,7 @@ export function createRescue({ exitNow }) {
     let r = null;
     for (const R of [250, 600]) {
       const q = W.nearestRoad ? W.nearestRoad(v.x, v.z, R) : null;
-      if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < 0.05)) { r = q; break; }
+      if (q && !(W.isWater(q.x, q.z) && W.raycastGround(q.x, q.z) < lvl(W, q.x, q.z) + 0.05)) { r = q; break; }
     }
     // (r4-bridges) הכביש הקרוב ביותר הוא הפתח של גשר המגדלים כשהכנפיים למעלה (אין שם כביש) — מחפשים סביב, קודם הקרוב
     for (let d = 60; !r && d <= 480; d += 60) for (let k = 0; !r && k < 12; k++) {
@@ -546,7 +579,7 @@ export function createRescue({ exitNow }) {
     const P = A('player'), V = A('vehicles'), W = A('world');
     P.setControlEnabled(true);
     let res = V.get(p.vid) && V.respawnNear ? V.respawnNear(p.vid, p.at) : null;
-    if (res && W.isWater(res.x, res.z) && W.heightAt(res.x, res.z) < -0.45 && W.raycastGround(res.x, res.z) < 0.05) res = null;
+    if (res && W.isWater(res.x, res.z) && W.heightAt(res.x, res.z) < lvl(W, res.x, res.z) - 0.45 && W.raycastGround(res.x, res.z) < lvl(W, res.x, res.z) + 0.05) res = null;
     if (!res) {
       // לא הצלחנו — יוסף ברגל לשולי הכביש (והרכב נשאר)
       if (P.vehicle()) exitNow();
@@ -561,6 +594,12 @@ export function createRescue({ exitNow }) {
   }
 
   // מים עמוקים (לא גשר/מזח) — שם רכב טובע וסירה שטה
+  // יוסף ליד המים, בגובה המים, וכל כיוון הוא קיר רציף (גבוה ממטר) או מים עמוקים — אין לאן ללכת (רציף הנמל). חוף רגיל עולה בהדרגה ולכן לא נחשב
+  function underQuay() {
+    const p = A('player').position(), W = A('world'), lv = W.waterLevel() || 0; if (!p || p.y > lv + 0.15 || p.y < lv - 1) return false;
+    let wall = 0, sea = 0; for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, dx = Math.sin(a), dz = Math.cos(a); let k = 0; for (let r = 1.2; r <= 7.2 && !k; r += 1.2) { const x = p.x + dx * r, z = p.z + dz * r; if (deep(x, z)) k = 1; else { const g = W.raycastGround(x, z), h = Number.isFinite(g) ? g : W.heightAt(x, z); if (h > p.y + 1.1) k = 2; else if (h > lv + 0.35) return false; } } if (k === 1) sea++; else if (k === 2) wall++; }
+    return wall >= 3 && sea >= 3;
+  }
   function deep(x, z) {
     const W = A('world');
     return !!W.isWater(x, z) && W.heightAt(x, z) < -0.45 && !(W.raycastGround(x, z) > 0.05);
@@ -607,6 +646,7 @@ export function createRescue({ exitNow }) {
         acc = 0;
         lockCheck(step);
         fadeCheck(step);
+        cineCheck(step);
         if (cool > 0) return;
         try { const H = A('home'); if (H.inside && H.inside()) return; } catch { /* */ }
         check(step);

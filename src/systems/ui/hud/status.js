@@ -26,7 +26,7 @@ export function createStatus(U) {
   const rkLvl = h('span', { class: 'rk-lvl', text: '' });
   const rkXp = h('span', { class: 'rk-xp num', dir: 'ltr', text: '' });
   const rkFill = h('i');
-  const rkBar = h('div', { class: 'rk-bar' }, rkFill);
+  const rkBar = h('div', { class: 'rk-ln' }, rkFill);
   const rankRow = h('div', { class: 'w-rank' }, rkRing, h('div', { class: 'rk-body' }, h('div', { class: 'rk-top' }, rkName, rkLvl, rkXp), rkBar));
 
   // ---- הנכסים (לחיצה — הרחבה; כשהטלפון פתוח — מורחב מעצמו)
@@ -140,24 +140,22 @@ export function createStatus(U) {
   }
 
   // ===== נכסים ועסקים =====
-  // המוסך של טורבו הוא הנכס הראשון (ממשימה 2). אין לו הכנסה לשעה
+  // המספר — מ-economy.holdings, בדיוק כמו בטלפון. המוסך של טורבו (ממשימה 2) הוא שורה ברשימה: לא קונים אותו ואין לו הכנסה, ולכן הוא לא נספר
   const garage = () => !!safe('economy', 'unlocked', 'garage');
   function refreshAssets() {
     S.assetsDirty = false; S.assetsAge = 0;
-    const all = safe('economy', 'businesses') || [];
-    let n = garage() ? 1 : 0, rate = 0;
-    for (const b of all) if (b && b.owned) { n++; rate += b.income || 0; }
-    if (n !== S.assets.n || rate !== S.assets.rate) {
-      S.assets = { n, rate };
-      asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : 'אין נכסים עדיין';
+    const H = safe('economy', 'holdings') || { list: [], n: 0, rate: 0 }, { n, rate } = H, mine = garage();
+    if (n !== S.assets.n || rate !== S.assets.rate || mine !== S.assets.mine) {
+      S.assets = { n, rate, mine };
+      asN.textContent = n ? (n === 1 ? 'נכס אחד' : n + ' נכסים') : mine ? 'המוסך של טורבו' : 'אין נכסים עדיין';
       asRate.replaceChildren(...(rate ? [h('bdi', { class: 'num', dir: 'ltr', text: '+₪' + nf.format(rate) }), ' לשעה'] : []));
-      assetsRow.classList.toggle('empty', !n);
+      assetsRow.classList.toggle('empty', !n && !mine);
     }
-    if (S.expanded) renderList(all);
+    if (S.expanded) renderList(H.list.concat(H.extra || []));
   }
   function renderList(all) {
     S.listAge = 0;
-    const own = (all || safe('economy', 'businesses') || []).filter((b) => b && b.owned);
+    const H = all ? null : safe('economy', 'holdings') || { list: [] }, own = all || H.list.concat(H.extra || []);
     const mine = garage();
     const key = (mine ? 'g|' : '') + own.map((b) => b.id + ':' + Math.floor((b.till / Math.max(1, b.cap)) * 20)).join('|');
     if (key === S.listKey) return;

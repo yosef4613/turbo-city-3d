@@ -39,6 +39,7 @@ async function open(query) {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('response', (r) => { if (r.status() >= 400) console.log(`HTTP ${r.status()} ${r.url()}`); }); // איזה קובץ חסר
   await page.goto(server.url + query);
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 120000 });
   return { page, errors, state: await page.evaluate(() => document.body.dataset.state) };

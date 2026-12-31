@@ -2,6 +2,7 @@
 // Q — מציצים אחורה ומגלים אותו · מרדף במסלול קבוע שתוכנן על רשת הסמטאות (ליד המאפייה והבאר) · סמטה בלי מוצא,
 // ארגזים, הנהג בורח · הכרטיס והפתק ביד. הבאר קבועה בעולם (WORLD).
 // הרכב האפור נוסע "על מסילה" (מיקום לפי זמן משחק): תמיד אותו מסלול, לא נתקע בקירות, וקל לרדוף אחריו.
+import { flightView as FV } from '../../../shared/flight_view.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointAlong, runLengths, headingOf } from '../roadnet.js';
@@ -166,7 +167,7 @@ export const WORLD = {
     try { p = WCTX.api('player').position(); } catch { return; }
     if (!p) return;
     const d = Math.hypot(p.x - WELL.x, p.z - WELL.z);
-    if (d < 400 && !WELLSC && !wellAsked) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); }
+    if (d < 400 && !WELLSC && !wellAsked && !FV.fast) { wellAsked = true; if (WCTX.defer) WCTX.defer(buildWell, { key: 'ch3-well' }); else buildWell(); } // r5-fly: חולפים מהר באוויר — לא בונים (בנייה של 8–16 מ"ש)
     else if (d > 600 && WELLSC) { WELLSC.dispose(); WELLSC = null; }
   },
   dispose() { if (WELLSC) WELLSC.dispose(); WELLSC = null; wellAsked = false; wellGen = null; },
@@ -666,6 +667,9 @@ const alley_chase = {
   target(M, s, st, E) {
     return st.phase === 'mini_spy' && !st.at ? { x: MARKET.x, z: MARKET.z, radius: 40, label: 'השוק' } : null;
   },
+  // מי שעומד או איבד אותו: איפה האפור עכשיו (אין עמוד אור, והוא מחכה מעבר לפינה)
+  guideAt(M, s, st) { return st.phase === 'mini_flee' && st.rail && !st.spin ? { x: st.rail.st.x, z: st.rail.st.z, label: 'הרכב האפור', far: true } : null; },
+  help(M, s, st) { return st.phase === 'mini_flee' ? 'סע אחרי הרכב האפור. מעליו חץ צהוב' : ''; },
   objective(M, s, st) {
     if (st.phase === 'mini_spy') return st.hint && !st.peek ? `תציץ אחורה — החזק ${KEY('lookBack')}` : 'סע לשוק בעיר העתיקה';
     if (st.phase === 'mini_flee') return 'רדוף אחרי הרכב האפור';
@@ -738,13 +742,15 @@ const car_clue = {
   tick(M, s, st, E, dt) {
     if (SC) SC.tick(dt);
     const p = E.pos();
-    if (st.phase === 'walk') { st.near = !p.vid && D(p, st.door) < 2.4; return null; }
+    if (st.phase === 'walk') { st.near = !p.vid && D(p, st.door) < 2.4; if (st.car !== !!p.vid) { st.car = !!p.vid; M.dirty = true; } return null; }
     if (st.seq.tick(dt)) { st.done = true; return 'done'; }
     return null;
   },
   interact(M, s, st, E) {
     if (st.phase !== 'walk' || !st.near) return false;
     st.phase = 'look';
+    // יוני לא עומד בין המצלמה לדלת
+    try { const N = REAL.npcOf(E), c = N && N.companion && N.companion(); if (c && c.mode === 'with') { st.pal = true; N.companion({ with: false }); N.despawn('yoni'); } } catch { /* */ }
     const v = E.api('vehicles').get(M.greyVid);
     const p = E.pos();
     const at = v || st.door;
@@ -783,10 +789,11 @@ const car_clue = {
     return true;
   },
   target(M, s, st) { return st.phase === 'walk' && st.door && !st.near ? { x: st.door.x, z: st.door.z, radius: 1.6, label: 'הרכב האפור' } : null; },
-  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : 'צא מהרכב וגש לדלת הפתוחה'; },
+  objective(M, s, st) { return st.phase !== 'walk' ? 'כרטיס ופתק' : st.near ? 'F — בדוק את המושב' : (st.car ? 'צא מהרכב וגש' : 'גש') + ' לדלת הפתוחה של הרכב האפור'; },
   exit(M, s, st, E) {
     if (st.seq) st.seq.stop();
     if (st.phase === 'look') lockPlayer(E, false);
+    if (st.pal) { st.pal = false; try { REAL.npcOf(E).companion({ with: true }); } catch { /* */ } }
     for (const m of [st.card, st.note, st.pad]) if (m) { m.removeFromParent(); for (const q of m.userData.own) q.dispose(); }
     if (st.stage) st.stage.dispose();
     if (!st.done) disposeScene();

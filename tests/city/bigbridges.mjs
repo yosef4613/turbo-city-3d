@@ -13,7 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 import { mergeWorldPart } from '../../src/shared/worldload.js';
-import { TB, extendWorld, harborShipPaths, unberthTurn } from '../../src/shared/bigbridges.js';
+import { TB, extendWorld } from '../../src/shared/bigbridges.js';
+import { SPOTS, craneIn, craneOut, southIn, southOut, unberthTurn, berthTurn } from '../../src/systems/port/routes.js';
+import { shipSize } from '../../src/systems/port/sizes.js';
 import { heightAt, isWater } from '../../src/shared/terrain.js';
 import { chaikin, makePath, samplePath } from '../../src/systems/traffic/geo.js';
 import { prepareRoads } from '../../src/systems/city/roads.js';
@@ -45,15 +47,19 @@ if (ONLY.includes('data')) {
   ok('פרופיל: שיפוע ≤ 6.5%, מרווח סגור ≥ 6.5 מ\'', rep && rep.grade <= 6.6 && rep.clear >= TB.clear, JSON.stringify(rep));
   const q = net.E.find((x) => x.e.id === bb.bridgeEdge), gap = q.draw.filter((p) => p.gap).map((p) => p.deck);
   ok('הסיפון ישר לגמרי בין הצירים', gap.length > 3 && Math.max(...gap) - Math.min(...gap) < 0.03, f1(gap[0]));
-  const HP = harborShipPaths(S[0].pts, S[1].pts), o = {}, ah = {};
-  for (const [k, L, B, he] of [['cargoIn', 120, 20, 'נשר הים נכנסת'], ['cargoOut', 120, 20, 'נשר הים יוצאת'], ['tankerIn', 110, 18, 'אורה נכנסת'], ['tankerOut', 110, 18, 'אורה יוצאת']]) {
+  void S;
+  const o = {}, ah = {}, HP = {}, LIST = [];
+  for (const [kind, he] of [['container', 'נשר הים'], ['feeder', 'כנף השחר']]) { const { L, B } = shipSize(kind); HP[kind + 'In'] = craneIn(SPOTS.crane[0]); HP[kind + 'Out'] = craneOut(); LIST.push([kind + 'In', L, B, he + ' נכנסת'], [kind + 'Out', L, B, he + ' יוצאת']); }
+  for (const [kind, he] of [['tanker', 'אורה'], ['bulk', 'אסם'], ['roro', 'גלי הכרמל']]) { const { L, B } = shipSize(kind); SPOTS.south.forEach((q, i) => { HP[kind + i + 'In'] = southIn(q, L, B); LIST.push([kind + i + 'In', L, B, `${he} נכנסת ממעגן ${i + 1}`]); }); HP[kind + 'Out'] = southOut(L, B); LIST.push([kind + 'Out', L, B, he + ' יוצאת']); }
+  for (const [k, L, B, he] of LIST) {
     const p = makePath(chaikin(HP[k], 3)); let mn = 99, dry = 0, G = 0;
     for (let s = 0; s < p.L; s++) { samplePath(p, s, o); if (Math.abs(o.x - TB.x) < 0.6) { G = s; break; } }
     for (let s = 0; s < p.L; s++) {
       samplePath(p, s, o); if (o.x < 700) continue;
       samplePath(p, s + Math.max(25, L * 0.3), ah);
       let h = o.h + Math.atan2(Math.sin(ah.h - o.h), Math.cos(ah.h - o.h)) * 0.5; const end = G - L / 2 - 30;
-      if (k.endsWith('Out') && s < end) { const h0 = k === 'cargoOut' ? 0 : Math.PI; h = h0 + Math.atan2(Math.sin(h - h0), Math.cos(h - h0)) * unberthTurn(s, end); }
+      if (k.endsWith('Out') && s < end) { const h0 = /container|feeder/.test(k) ? 0 : Math.PI; h = h0 + Math.atan2(Math.sin(h - h0), Math.cos(h - h0)) * unberthTurn(s, end); }
+      if (k.endsWith('In')) { const hb = /container|feeder/.test(k) ? 0 : Math.PI; h += Math.atan2(Math.sin(hb - h), Math.cos(hb - h)) * berthTurn(p.L - s); }
       const fx = Math.sin(h), fz = -Math.cos(h);
       for (let a = -L / 2; a <= L / 2; a += 3) for (const b0 of [-B / 2, B / 2]) { const b = Math.abs(a) > L * 0.4 ? b0 * 0.6 : b0, x = o.x + fx * a - fz * b, z = o.z + fz * a + fx * b; if (Math.abs(x - TB.x) < 15) mn = Math.min(mn, TB.half - Math.abs(z - TB.zc)); if (!isWater(x, z)) dry++; }
     }
@@ -141,7 +147,7 @@ if (needBrowser) {
         const L = T.api('vehicles').list().filter((v) => Math.abs(v.x - TB.x) < 9 && v.z > TB.z0 && v.z < TB.z1);
         if (i.angle > 0.02) { const z = L.filter((v) => v.z > TB.hingeN - 1 && v.z < TB.hingeS + 1).length; out.maxInZone = Math.max(out.maxInZone, z); if (z && !out.who) out.who = { st: i.state, ang: i.angle, occ: i.occ, v: L.filter((v) => v.z > TB.hingeN - 1 && v.z < TB.hingeS + 1).map((v) => [v.id, v.type, v.driver, +v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1), +v.speed.toFixed(1)]) }; }
         if (i.state === 'opened' || i.state === 'raising') out.stopped = Math.max(out.stopped, L.filter((v) => Math.abs(v.speed) < 0.5).length);
-        for (const s of window.fleet()) if (Math.abs(s.x - TB.x) < 45 && /container|tanker/.test(s.kind) && s.ph === 'move') { out.shipIn = s.name; out.minShipAng = Math.min(out.minShipAng, i.angle); }
+        for (const s of window.fleet()) if (Math.abs(s.x - TB.x) < 45 && /container|feeder|tanker|bulk|roro/.test(s.kind) && s.ph === 'move') { out.shipIn = s.name; out.minShipAng = Math.min(out.minShipAng, i.angle); }
       });
       out.dur = done.t; out.end = done.i;
       // אחרי הפתיחה: התנועה חוצה שוב

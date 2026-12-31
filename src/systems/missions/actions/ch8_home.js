@@ -13,7 +13,7 @@ import { helicopter } from '../../home/house8/parts.js';
 import { createBuilder } from '../../home/geom.js';
 import {
   clamp, lerp, smooth, D, headingOf, wrap, KEY, player, house, spot, me, inside, putYosef, lock, guide, hop, fit, stage, byTable, overlay,
-  room, roomCam, setTod, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
+  room, roomCam, setTod, eveSpan, slowClock, houseDark, thickFog, house8Mesh, lot, gY, tableOf, homeApi, REAL, CFG, toLight, balconyOf, balconySeg,
 } from './ch8_kit.js';
 
 const EYE = 1.62;
@@ -25,6 +25,8 @@ function nav(st, E, tg, r = 1.5) {
   // "נסה שוב" כשיוסף בתוך הבית: המנוע מחזיר את הגוף לנקודת הביקורת בחוץ — יוצאים גם מהחדר, שלא יישאר תקוע בין לבין
   if (m.in && D(E.pos(), spot(E, 'door')) > 9) { homeApi(E).exit(); st.near = false; return false; }
   if (m.in && (hop(E, g.here ? tg : { ...g, f: m.f }))) { st.near = false; return false; }
+  // רחוק מהבית (יצאו משם, או נטענה שמירה): קודם חוזרים, ורק אז "לך אל ארון החשמל"
+  if (!m.in) { const q = spot(E, 'park') || spot(E, 'door'); if (q && D(m, q) > 90 && D(tg, q) < 90) { /* יעד שלא בבית (h1.s1: הטנדר ליד המוסך) — ישר אליו */ st.nav = { x: q.x, z: q.z, y: q.y, here: false, label: 'הבית', text: m.vid ? 'סע אל הבית שעל הגבעה' : 'חזור אל הבית שעל הגבעה' }; st.d = D(m, q); st.near = false; st.req = null; REAL.setMark(c, null); return false; } }
   st.nav = g; st.d = D(m, g); st.near = !!g.here && st.d <= r && !m.vid && !m.climbing;
   if (m.vid && st.d < 30) { st.req = { foot: true }; } else st.req = null;
   if (st.near) REAL.setMark(c, null); else REAL.setMark(c, g.mx ?? g.x, g.mz ?? g.z, g.here ? 1.0 : 1.7, true, g.y);
@@ -179,7 +181,7 @@ const home_scene = {
     return null;
   },
   target: (M, s, st) => (st.phase === 'go' ? navTarget(st) : null),
-  objective: (M, s, st) => (st.phase === 'go' ? navText(st, s.objective, s.objective) : s.objective),
+  objective: (M, s, st) => (st.phase === 'go' ? navText(st, s.go || s.objective, s.go || s.objective) : s.objective),
   exit(M, s, st, E) {
     const SC = SCENES[s.id];
     if (st.S) { st.S.cam.end(); for (const a of st.S.actors.values()) a.talk(false); }
@@ -255,7 +257,7 @@ const home_put = {
     const it = s.items[st.i];
     if (!it) return s.objective;
     const n = s.items.length, cnt = n > 1 ? ` · ${st.i}/${n}` : '';
-    return (st.phase === 'take' ? navText(st, `לך אל ${it.label}`, `${KEY()} — קח את ${it.label}`) : navText(st, `קח ${it.label} ${it.dest}`, `${KEY()} — ${it.act || 'הנח את ' + it.label}`)) + cnt;
+    return (st.phase === 'take' ? navText(st, it.go || `לך אל ${it.label}`, `${KEY()} — קח את ${it.label}`) : navText(st, `סחוב את ${it.label} ${it.dest}`, `${KEY()} — ${it.act || 'הנח את ' + it.label}`)) + cnt;
   },
   exit(M, s, st, E) { const c = REAL.rt(E); if (st.phase === 'put' && c.hand) { /* נשאר ביד לשלב הבא */ } if (st.list) for (const p of st.list) if (p) { p.pulse = false; } REAL.setMark(c, null); },
 };
@@ -324,7 +326,7 @@ const home_sleep = {
     const S = st.S; S.tick(dt);
     const b = spot(E, 'bed');
     if (!b) return 'done';
-    if (st.phase === 'walk') { nav(st, E, b, 1.4); return null; }
+    if (st.phase === 'walk') { nav(st, E, b, 1.9); return null; }
     st.t += dt;
     putYosef(E, st.sitAt);
     const H = homeApi(E);
@@ -447,7 +449,7 @@ const home_film = {
       S.on('hidden', () => { try { player(E).setHidden(false); } catch { /* */ } });
       for (const p of REAL.rt(E).placed) p.group.visible = p.kind === 'fuse_box' ? false : p.group.visible;
       st.site = site(E, S, true); st.site.mute = false;
-      st.tod0 = s.tod ? s.tod[0] : C.time().tod; st.tod1 = s.tod ? s.tod[1] : st.tod0 + 0.4;
+      { const q = !s.tod ? [C.time().tod, C.time().tod + 0.4] : s.sameDay ? eveSpan(C.time(), s.tod) : s.tod; st.tod0 = q[0]; st.tod1 = q[1]; }
       if (s.tod) setTod(E, st.tod0);
       if (s.night) nightLamps(E, S);
       st.shot = 0; E.api('ui').fade(false, 420);
@@ -507,7 +509,7 @@ const home_film = {
     return true;
   },
   target: (M, s, st) => (st.phase === 'go' ? navTarget(st) : null),
-  objective: (M, s, st) => (st.phase === 'film' ? `${s.objective} · ${KEY()} — דילוג` : navText(st, s.objective, s.objective)),
+  objective: (M, s, st) => (st.phase === 'film' ? `${s.objective} · ${KEY()} — דילוג` : navText(st, 'חזור אל הבית', 'חזור אל הבית')),
   exit(M, s, st, E) {
     const S = st.S;
     if (st.rise) st.rise.done();
@@ -618,7 +620,7 @@ const home_peek = {
     const S = st.S; S.tick(dt);
     const p = spot(E, 'scope');
     if (!p) return 'done';
-    if (st.phase === 'walk') { nav(st, E, { ...p, x: p.x - Math.sin(p.h) * 0.75, z: p.z + Math.cos(p.h) * 0.75 }, 1.5); return null; }
+    if (st.phase === 'walk') { nav(st, E, { ...p, x: p.x - Math.sin(p.h) * 0.75, z: p.z + Math.cos(p.h) * 0.75 }, 2); return null; }
     st.t += dt;
     putYosef(E, { ...p, x: p.x - Math.sin(p.h) * 0.75, z: p.z + Math.cos(p.h) * 0.75, h: p.h });
     const L = s.lines, say = (i, then) => { if (st.sent !== i) { st.sent = i; st.ok = false; E.say(M, { kind: 'scene', lines: [L[i]] }, () => { st.ok = true; }); } if (st.ok) then(); };

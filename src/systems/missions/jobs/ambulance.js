@@ -34,6 +34,8 @@ function callPlace(E, v, hosp, randomRoad) {
   const W = E.api('world');
   if (pl.poi) { const q = roadSpot(E, pl.poi); if (q) return q; }
   let p = randomRoad(hosp, 350, 1100, false);
+  // בלי מקום בנתונים ("נפל בגינה") — רחוב מגורים, לא גבעה ריקה
+  if (!pl.district && W.district) for (let k = 0; k < 24 && ['hills', 'rural', 'port_airport'].includes((W.district(p.x, p.z) || {}).id); k++) p = randomRoad(hosp, 350, 1100, false);
   if (pl.district && W.district) for (let k = 0; k < 24 && (W.district(p.x, p.z) || {}).id !== pl.district; k++) p = randomRoad(hosp, 350, 1500, false);
   return p;
 }
@@ -145,10 +147,10 @@ function erSign(E, st, pt) {
   }
   st.door = { x: A.x + ux * 9, z: A.z + uz * 9 };
   const g = new THREE.Group();
-  const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, cross: true });
+  const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, magen: true });
   sign.position.y = 2.5;
   const post = cyl(0.05, 2.2, mat(0x9aa0a6, { m: 0.7, r: 0.4 })); post.position.y = 1.1;
-  const back = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, cross: true }); back.rotation.y = Math.PI; back.position.set(0, 2.5, -0.01);
+  const back = textSign(['מיון', 'כניסת אמבולנסים'], { w: 2.2, h: 0.75, magen: true }); back.rotation.y = Math.PI; back.position.set(0, 2.5, -0.01);
   g.add(post, sign, back);
   g.name = 'amb-sign';
   const sx = st.door.x - uz * 1.8 + ux * 0.6, sz = st.door.z + ux * 1.8 + uz * 0.6;
@@ -441,7 +443,7 @@ export const ambulance = {
     }
     if (st.phase === 'load') return 'החובשים מעלים אותו לאמבולנס…';
     if (st.phase === 'transport') {
-      let o = `קריאה ${s.call} מתוך ${s.calls}: בדרך למיון · מצב הפצוע ${Math.round(st.cond)}%`;
+      let o = `קריאה ${s.call} מתוך ${s.calls}: סע בעדינות, בדרך למיון · מצב הפצוע ${Math.round(st.cond)}%`;
       const av = E && E.pos().vid ? E.vehicle(E.pos().vid) : null;
       if (av && st.drop && D(av, st.drop) < 60) o += ' · עצור בכניסת המיון';
       return o;

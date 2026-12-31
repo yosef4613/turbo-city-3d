@@ -3,6 +3,7 @@
 // ולכן מי שרואה במים להקת דניס יודע מה מחכה לו כאן. הבחירה מתחלפת בכל יום משחק.
 import { pointInPoly } from '../../shared/terrain.js';
 import { palmPlan, palmXZ } from '../../shared/palm.js';
+import { LAKE, inLake, lakeRing } from '../../shared/north.js';
 
 const RARE = { 'FS-SE-05': 1, 'FS-SE-07': 1, 'FS-SE-12': 1, 'FS-LK-09': 1 }, ROCK = { 'FS-SE-05': 1, 'FS-SE-12': 1, 'FS-SE-04': 1 };
 const h1 = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -39,6 +40,11 @@ export function lifeSites({ world, plan, spots, SEA_Y, depthAt = () => 9 }) {
   for (const p of plan.parks) if (p.lake) {
     const l = p.lake, q = Math.max(l.rx || 10, l.rz || 10) * 0.45, along = (l.rx || 10) > (l.rz || 10);
     for (const k of l.fish ? [0] : [-1, 1]) add({ id: `${p.id}:${k}`, x: l.x + (along ? k * q : 0), z: l.z + (along ? 0 : k * q), water: 'pond', y: l.y + 0.02, r: 7, n: 2, ring: l.ring });
+  }
+  // אגם הצפון (r8-north): קו מים וגובה משלו, ושתי להקות נוספות מול הרציף
+  if (spots.some((s) => s.water === 'pond' && inLake(s.x + Math.sin(s.dir) * 5, s.z - Math.cos(s.dir) * 5))) {
+    const ring = lakeRing(); for (const s of out) if (s.water === 'pond' && !s.ring && inLake(s.x, s.z)) { s.ring = ring; s.y = LAKE.y + 0.02; }
+    for (const [i, dx, dz] of [[0, 30, 24], [1, 34, -26]]) add({ id: 'north:' + i, x: LAKE.x + dx, z: LAKE.z + dz, water: 'pond', y: LAKE.y + 0.02, r: 8, n: 2, ring });
   }
   for (const s of out) if (s.water === 'pond' && !s.ring) { const p = plan.parks.find((q) => q.lake && q.lake.fish); s.ring = p ? p.lake.ring : null; }
   // המרינה בין המזחים, הטיילת, מזח המעבורת של האי, והמזחים של הווילות באי הדקל

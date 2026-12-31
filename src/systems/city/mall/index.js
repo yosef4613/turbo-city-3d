@@ -5,6 +5,7 @@
 // בפנים מציירים רק את שכבת הקניון (render.setInterior), בלי מעבר הצל. הבנייה — בצעדים (core/interior_loader.js): מתחילה ברקע
 // כשמתקרבים, הגאומטריה והדמויות ב-Worker, וביציאה הקניון נשאר בזיכרון לכניסה הבאה.
 // החיבור: שורה אחת ב-city/index.js (withMall), ו-city.api.mall() לבדיקות.
+import { chainRow, buyMenu, manageMenu } from '../inside/chain.js';
 import { farSleep } from '../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { makePlan, HALL, FOUNTAIN, MEALS, DEPT_SHOP, SUPER_SHOP, DEPT, Y2, GALLERY, ESCALATORS, UP_D, SHOP_H, WING_H, STREET, ATRIUM, FRONT } from './plan.js';
@@ -227,7 +228,7 @@ export function withMall(lm, { world, env, ctx }) {
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     leave();
     const q = P.gates[gate], o = q.toWorld(Math.max(-1.6, Math.min(1.6, exitX)), -SILL - 1.65); // יוצאים מהדלת שנכנסו בה
-    call('player', 'teleport', o.x, o.z, q.yaw);
+    call('player', 'teleport', o.x, o.z, Math.atan2(-q.v[0], q.v[1])); // הגב אל הדלת. (q.yaw הוא סיבוב של רשת: בדלתות הצד הוא פונה אל הבניין, ו-W החזיר פנימה)
     call('player', 'setControlEnabled', true);
     state = 'out';
     ov.close(450);
@@ -280,7 +281,18 @@ export function withMall(lm, { world, env, ctx }) {
     const opts = [];
     for (const it of id === 'fishing' ? call('fishing', 'shopSort', items) || items : items) opts.push({ label: priced(id, it), item: cardOf(id, it), stay: !(after && MEALS.has(it[0])), run: () => { const ok = buy(id, it[0], it[1], brandColor[id]); if (ok && after) after(it); return ok ? undefined : false; } });
     for (const e of extra) opts.push({ item: { group: 'עוד כאן' }, ...e });
+    opts.push(...ownRow(id));
     return { title, opts, shop: true, again: () => shopMenu(id, title, items, extra, after) };
+  }
+  // העסק עצמו: קונים את הסניף שבקניון או את כל הרשת, ומנהלים — גם מכאן (inside/chain.js). הכסף והמחיר רק מהכלכלה
+  const MALL_SHOPS = [...P.shops, ...P.upper.filter((u) => u.room), ...P.foods, DEPT_SHOP, SUPER_SHOP].filter((s) => s.id !== 'brand'); // חנות המותג היא של הקניון עצמו (קונים בהנהלה)
+  const brandOf = (id) => { const s = MALL_SHOPS.find((q) => q.id === id); return s ? s.brand || s.cat || s.id : null; };
+  const chainOf = (id) => { const br = brandOf(id); return (br && (call('economy', 'businesses', 'biz') || []).find((b) => b.brand === br)) || null; };
+  const ownRow = (id) => { const b = chainOf(id); return chainRow(b, !!b && !!call('economy', 'own', b.id, 'mall'), () => openMenu(id, () => chainMenu(id))); };
+  function chainMenu(id) {
+    const b = chainOf(id); if (!b) return null;
+    const H = { call, toast, open: (m) => openMenu(id, () => m), again: () => {} };
+    return call('economy', 'own', b.id, 'mall') ? manageMenu(H, b, 'mall') : buyMenu(H, b, 'mall');
   }
   function sitNear(tag, maxD = 30) {
     const st = T.walker.st;
@@ -321,7 +333,7 @@ export function withMall(lm, { world, env, ctx }) {
     for (const u of P.upper) {
       const c = u.room && svc('shop-' + u.id); if (!c) continue;
       const E = CATALOG[u.cat];
-      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
+      add('shop-' + u.id, c.x, c.z, 2.8, `לקנות ב${u.name}`, () => (E.keep ? keepMenu({ toast, buy: (n, p) => buy(u.id, n, p), after: () => { if (T && T.view) T.view.mirror(3.6, false); } }, E, u.name, { extra: ownRow(u.id) }) : E.wear ? wearMenu(u.id, u.name, u.cat) : shopMenu(u.id, u.name, E.items)), [KF], 1);
     }
     const eat = (it) => {
       if (!MEALS.has(it[0])) return;
@@ -366,10 +378,9 @@ export function withMall(lm, { world, env, ctx }) {
   // ================= בכל צעד =================
   // הדלתות בהליכה (core/walkdoor.js): הסף בחוץ — כ-0.6 מ' לפני החזית; בפנים — מיד אחרי הדלתות
   // דלת בכל צד של הבניין (P.gates; 0 — החזית): מי שמגיע מכל רחוב נכנס מהצד שלו, ויוצא באותה דלת
-  const canGo = () => ((call('police', 'wanted') || 0) > 0 ? 'סגור — המשטרה מחפשת אותך' : true);
   const dIn = P.gates.map((q, i) => {
     const at = q.toWorld(0, -SILL), out = [-q.v[0], -q.v[1]];
-    return { x: at.x, z: at.z, out, door: walkDoor(ctx, { id: i ? 'mall-' + i : 'mall', name: 'קניון טורבו', at: [at.x, at.z], out, halfW: 2, side: 'enter', open: canGo, go: () => { gate = i; enter(); } }) };
+    return { x: at.x, z: at.z, out, door: walkDoor(ctx, { id: i ? 'mall-' + i : 'mall', name: 'קניון טורבו', at: [at.x, at.z], out, vis: 5.44, spots: () => dIn, side: 'enter', go: () => { gate = i; enter(); } }) };
   });
   const dOut = walkDoor(ctx, { id: 'mall-exit', at: [0, 0.75], out: [0, -1], halfW: 2, side: 'exit', go: () => exit({ smooth: true }) });
   const Z = farSleep();
@@ -489,6 +500,7 @@ export function withMall(lm, { world, env, ctx }) {
     entranceOpen: () => (ent ? ent.open() : null),
     bag: () => bag.slice(),
     shopName: (id) => [...P.shops, ...P.upper, ...P.foods, DEPT_SHOP, SUPER_SHOP].find((s) => s && s.id === id)?.name || null,
+    brands: () => MALL_SHOPS.map((s) => s.brand || s.cat || s.id), // הסניפים שבקניון (economy/holdings.js)
     stats() {
       if (!T) return { inside: false, state };
       const r = call('render', 'renderer');

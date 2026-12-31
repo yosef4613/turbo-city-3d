@@ -8,6 +8,7 @@ import { createJumpWatch } from './jump.js';
 import { tow } from './jobs/tow.js'; // עבודת הגרר (jobs/tow.js)
 import { ambulance } from './jobs/ambulance.js'; // משמרת האמבולנס (jobs/ambulance.js)
 import { ground } from './jobs/ground.js'; // שירותי קרקע בשדה התעופה (jobs/ground.js)
+import { port } from './jobs/port.js'; // משמרות בנמל (jobs/port.js)
 import { DELIVERY_HANDLERS } from './jobs/delivery.js';
 import { withTaxi } from './jobs/taxi.js';
 import { storyRiders } from './jobs/riders_story.js'; // נוסעים ומטופלים שרואים (r3-companion-riders)
@@ -27,19 +28,31 @@ export { fmtTime };
 // st.req (רשות) — דרישה שמשתנה לפי השלב הפנימי (הפעולות האמיתיות: ברגל להרים, ברכב לנסוע); null — בלי דרישה
 export function requirement(s, st) {
   if (st && st.req !== undefined) return st.req;
+  if (HANDLERS[s.type] && HANDLERS[s.type].career) return s.vehicle ? { role: s.vehicle } : null; // הקריירות החדשות — רק מה ש-st.req אומר
   if (s.type === 'talk' && s.foot !== false && (s.interact || s.foot)) return { foot: true }; // פעולה ביד (הידית של המגדלור) — לא מתוך הרכב
   if (s.type === 'talk' || s.type === 'manual' || s.type === 'event' || s.type === 'money' || s.type === 'voice' || s.type === 'timer') return null;
   if (s.type === 'wait_time') return s.vehicle ? { role: s.vehicle } : null;
   if (s.type === 'drive_to' && s.enterVehicle) return null;
   if (s.onFoot) return { foot: true };
-  if (s.needVehicle) return { vehicle: true }; // jobs/delivery.js
+  if (s.needVehicle) return { vehicle: true, cargo: (st && st.cargo) || null }; // jobs/delivery.js
   if (s.type === 'boat_to') return { role: s.boat || 'boat_motor', boat: true };
   if (s.type === 'race' && s.boat) return { role: s.boat, boat: true };
   if (s.type === 'collect' && s.winch) return { boat: true, role: 'boat_motor' };
   if (s.type === 'chase' && s.vehicleKind === 'boat') return { boat: true, role: 'boat_motor' };
   if (s.vehicle) return { role: s.vehicle };
+  if (s.type === 'deliver' && st && st.phase === 'drop' && st.rd && st.rd.vid) return { vehicle: true, vid: st.rd.vid, rider: true }; // הנוסע יושב ברכב הזה — לא מגיעים בלעדיו ברכב אחר
   if (s.type === 'deliver' || s.type === 'tow' || s.type === 'ambulance' || s.type === 'race' || s.type === 'chase' || s.type === 'follow' || s.type === 'stunt' || s.type === 'speed' || s.type === 'landed') return { vehicle: true };
   return null;
+}
+
+// כמה נוסעים צריכים מקום ברכב בשלב הזה (הנהג לא נספר): ride, נוסע / מטופל במשלוח, מנשה בכיסא הגלגלים (m07).
+// המנוע (engine.js gate) שולח להחליף רכב כשאין אף מושב — קודם האיש "עלה" על האופניים ונעלם
+export function riders(s, st) {
+  if (Array.isArray(s.ride) && s.ride.length) return s.ride.length;
+  if (s.type === 'wheelchair') return s.mode === 'out' ? 0 : 2;
+  if (s.cargoCar || (s.type === 'deliver' && s.prop && s.prop.from !== 'hand' && !s.prop.small)) return 'cargo'; // מטען: כל רכב עם תא מטען — לא אופניים
+  if (s.type === 'deliver' && !s.prop && (s.cargo === 'passenger' || s.cargo === 'patient')) return st && st.rd && st.rd.ids ? Math.max(1, st.rd.ids.length) : 1;
+  return 0;
 }
 
 // ---------- הגעה ----------
@@ -87,15 +100,21 @@ const TALK_R = 6.5; // talkR על השלב — מרחק אחר (יוני קור�
 const talk = {
   enter(M, s, st, E) {
     st.waitInteract = !!s.interact;
-    st.who = st.waitInteract ? null : E.stage(M, s);
+    // scene.at עם foot: הסצנה עצמה מעמידה את הדמויות במקום שנכתב — לא הולכים אל מי שחיכה במקום הקודם
+    st.who = st.waitInteract || (s.foot === true && s.scene && s.scene.at) ? null : E.stage(M, s);
     if (st.who) { st.phase = 'walk'; st.req = { foot: true }; st.autoExit = true; st.wt = 0; return; }
+    // סצנה ברגל: קודם יוסף יוצא מהרכב (לבד, כשעצר), ורק אז מתחילים
+    if (s.foot === true && E.pos().vid) { st.autoExit = st.pending = true; return; }
     if (!st.waitInteract) talk.begin(M, s, st, E);
   },
   walkTick(M, s, st, E, dt) {
     const p = E.pos(), g = E.npc(st.who);
     st.wt += dt;
+    if (g) st.home = { x: g.x, z: g.z, heading: g.heading || 0 };
+    // איננה (פונתה כשהתרחקנו, או מצב אחר): חוזרת למקום שלה כשמתקרבים, ועד אז הסמן שם. קודם השיחה התחילה באמצע הדרך, והדמות צצה מול יוסף
+    else if (st.home && D(p, st.home) > 6 && st.wt < 600) { if (D(p, st.home) < 90 && (st.back = (st.back || 0) + 1) % 30 === 1) E.stage(M, s, st.home); return; }
     const d = g ? D(p, g) : 0;
-    // הדמות נעלמה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
+    // הדמות לא חזרה, או שהדרך אליה חסומה (עומדים קרוב הרבה זמן) — מדברים מכאן
     if (g && d > (s.talkR || TALK_R) && !(d < 16 && st.wt > 40)) return;
     st.phase = 'talk'; st.req = undefined;
     talk.begin(M, s, st, E);
@@ -123,16 +142,21 @@ const talk = {
   tick(M, s, st, E, dt) {
     if (st.phase === 'walk') { talk.walkTick(M, s, st, E, dt || 1 / 60); return null; }
     if (st.cineT > 0) { st.cineT -= dt || 1 / 60; if (st.cineT <= 0) { st.cineDone = true; talk.begin(M, s, st, E); } return null; }
-    if (st.pending && !E.busy(M)) talk.begin(M, s, st, E);
+    if (st.pending && !E.busy(M)) {
+      // השיחה חיכתה לסוף השורות הקודמות, והשחקן בינתיים הלך — חוזרים ל"דבר עם…" במקום לדבר מרחוק
+      const g = st.who && (E.npc(st.who) || st.home);
+      if (g && D(E.pos(), g) > 16) { st.pending = false; st.phase = 'walk'; st.req = { foot: true }; st.wt = 0; E.stepChanged(M); return null; }
+      talk.begin(M, s, st, E);
+    }
     return st.finished ? 'done' : null;
   },
   objective(M, s, st, E) {
-    if (st.phase === 'walk') return `דבר עם ${E ? E.charName(st.who) : ''}`;
+    if (st.phase === 'walk') return `גש אל ${E ? E.charName(st.who) : ''} ודבר איתו`; // כל מי ששיחה איתו מתחילה כך — גבר (נשים בטלפון בלבד)
     return st.waitInteract ? 'F — ' + s.objective : s.objective;
   },
   target(M, s, st, E) {
     if (st.phase !== 'walk') return null;
-    const g = E.npc(st.who);
+    const g = E.npc(st.who) || st.home;
     return g ? { x: g.x, z: g.z, radius: 2, label: E.charName(st.who) } : null;
   },
 };
@@ -148,8 +172,13 @@ const deliver = {
     st.person = s.cargo === 'passenger' || s.cargo === 'patient';
     if (s.weather) E.weather(s.weather);
     if (st.tow && st.pick) {
-      const role = M.id === 'm04' ? 'radio_van' : 'broken_car';
+      const role = s.car || (M.id === 'm04' ? 'radio_van' : 'broken_car');
       st.towVid = E.spawnNpc(M, role, E.shoulder(st.pick, 2), { driver: 'none' });
+      if (s.car && st.towVid) M.vehicles[s.car] = st.towVid; // סיפור צד: הרכב הנגרר ממשיך לשלבים הבאים
+      // carAt / truckAt: מקום מדויק — הגרר לפני הרכב, והפנים אל היציאה (לא סיבוב עם רכב נגרר בסמטה)
+      const V = E.api('vehicles'), set = (vid, q) => { if (vid && q && E.pos().vid !== vid) V.teleport(vid, { x: q.x, z: q.z, heading: q.h || 0 }); };
+      set(st.towVid, s.carAt);
+      if (s.truckAt && s.vehicle && !M.vehicles[s.vehicle]) set(E.ensureRole(M, s.vehicle, st.pick), s.truckAt);
     }
     // נוסע / מטופל אמיתי: מחכה על המדרכה, נכנס לרכב, יושב בו ויוצא ביעד (jobs/riders_story.js)
     if (st.person) storyRiders.enter(M, s, st, E);
@@ -304,7 +333,12 @@ const race = {
   tick(M, s, st, E, dt) {
     const p = E.pos();
     if (st.phase === 'gather') {
-      if (D(p, st.start) <= 25 && p.vid) race.setup(M, s, st, E);
+      // דריפט: מספיק להיכנס לאזור שמסומן; במירוץ — לקו הזינוק
+      // נגד השעון (r8-north): הכרטיס נקרא לפני הזינוק ולא מכסה את הדרך — הספירה מתחילה כשסוגרים אותו, ולכל היותר אחרי 9 שניות
+      if (s.clock && E.inScene()) return null; // קודם מסיימים את השיחה עם שוקי
+      const card = s.clock && E.api('ui');
+      if (card && card.briefOpen && card.briefOpen() && (st.read = (st.read || 0) + dt) < 9) return null;
+      if (D(p, st.start) <= (s.drift ? Math.max(25, st.zone.radius * 0.8) : 25) && p.vid) { if (card && card.closeBrief) card.closeBrief({ pending: true }); race.setup(M, s, st, E); }
       return null;
     }
     if (st.phase === 'count') {
@@ -335,7 +369,7 @@ const race = {
       }
       st.lastH = v ? v.heading : null;
       if (st.score >= s.drift.scoreTarget) { st.result = { place: 1, time: tt }; E.emit('race:finished', { id: s.raceId || M.id, place: 1, time: Math.round(tt * 100) / 100 }); return 'done'; }
-      if (tt > s.drift.timeLimit) return { fail: 'slow' };
+      if (tt > s.drift.timeLimit) return { fail: 'score' };
       return null;
     }
     // נקודות ביקורת של השחקן
@@ -388,7 +422,7 @@ const race = {
     const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
     // מפנים את קו הזינוק מתנועה; השחקן בשורה הראשונה מימין, היריבים לידו ומאחוריו
     E.api('traffic').clearArea(st.start.x, st.start.z, 45);
-    E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h);
+    if (!s.drift) E.api('player').teleport(st.start.x + rx * 2.6, st.start.z + rz * 2.6, h); // דריפט: מתחילים איפה שעומדים, בתוך האזור
     const rivals = s.rivals || [];
     rivals.forEach((rv, i) => {
       const row = Math.floor((i + 1) / 2), col = (i + 1) % 2 === 0 ? 1 : -1;
@@ -440,21 +474,22 @@ const race = {
   },
   event() {},
   target(M, s, st) {
-    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: s.drift ? st.zone.radius : 25, label: 'קו הזינוק' } : null;
+    if (st.phase !== 'run') return st.start ? { x: st.start.x, z: st.start.z, radius: 25, label: 'קו הזינוק' } : null;
     if (s.drift) return { x: st.zone.x, z: st.zone.z, radius: st.zone.radius };
     const cp = st.cps[st.k];
-    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true } : null;
+    return cp ? { x: cp.x, z: cp.z, radius: st.cpR, checkpoint: true, built: cp.built } : null;
   },
   next(M, s, st) { return st.phase === 'run' && st.cps ? st.cps[st.k + 1] || null : null; },
   objective(M, s, st, E) {
     if (st.phase === 'gather') return (st.start && D(E.pos(), st.start) > FAR_START ? 'G — קפיצה לקו הזינוק · ' : 'סע לקו הזינוק — ') + s.objective;
     // (מירוץ סירות כשהשחקן ביבשה — ה-gate של המנוע מראה "היכנס לדולפין"; G מעלה לסירה)
     if (st.phase === 'count') return s.objective;
-    if (s.drift) return `${s.objective} · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
+    if (s.drift) return `החלק בסיבובים (Space) בתוך האזור · ${Math.round(st.score)} / ${s.drift.scoreTarget} · ${fmtTime(s.drift.timeLimit - (st.tNow || 0))}`;
     const n = st.rivals.length + 1;
     let o = s.objective + ` · נקודה ${Math.min(st.k + 1, st.cps.length)}/${st.cps.length}`;
     if (st.rivals.length) o += ` · מקום ${st.place}/${n}`;
     if (s.timeTarget) o += ` · ${fmtTime(s.timeTarget - (st.tNow || 0))}`;
+    if (s.clock) o += ` · ${fmtTime(Math.floor(st.tNow || 0))}` + (s.clock.best != null ? ` · שיא ${fmtTime(s.clock.best)}` : ` · זהב עד ${fmtTime(s.clock.medals[0])}`); // נגד השעון (ראלי היער, r8-north)
     return o;
   },
   exit(M, s, st, E) { E.api('player').setControlEnabled(true); },
@@ -539,7 +574,7 @@ const chase = {
       if (!E.isTrafficAi(st.vid)) {
         const out = st.drv.control(v, dt, want);
         E.api('vehicles').setControls(st.vid, out.controls);
-        if (out.teleport && d > 30) E.api('vehicles').teleport(st.vid, out.teleport);
+        if (out.teleport && (d > 30 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
       } else st.drv.control(v, dt, 0);
     } else E.api('vehicles').setControls(st.vid, { brake: 1, handbrake: 1 });
     if (!st.go) return null;
@@ -619,7 +654,7 @@ const follow = {
     if (!E.isTrafficAi(st.vid)) {
       const out = st.drv.control(v, dt, want);
       E.api('vehicles').setControls(st.vid, out.controls);
-      if (out.teleport && d > 20) E.api('vehicles').teleport(st.vid, out.teleport);
+      if (out.teleport && (d > 20 || out.jam > 1)) E.api('vehicles').teleport(st.vid, out.teleport);
     } else st.drv.control(v, dt, 0);
     if (!st.mid && st.drv.progress() > st.total / 2) { st.mid = true; if (s.onMid) E.say(M, s.onMid); }
     for (const x of st.sayAt) {
@@ -753,9 +788,20 @@ const stunt = {
     st.ramp = { ...ramp, both: !ramp.oneWay, pad: run.heading }; // pad — כיוון החצים על הכביש (markers3d)
   },
   // המהירות הנדרשת בשלב: לפי הרכב (jumpNeed), פחות הקלה של 5 קמ"ש אחרי כל ניסיון איטי (עד 20) — אף אחד לא נתקע כאן
-  need(E, s, st) { return Math.max(40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
+  need(E, s, st) { return Math.max(st.lowNeed || 40, jumpNeed(E, s.minSpeed) - (st.relax || 0)); },
   travel(M, s, st, E) {
-    if (!st.run || D(E.pos(), st.run) < 25) return false;
+    if (!st.run) return false;
+    // מכונית קלה מחכה בנקודת התנופה (ch3_jump.js, אחרי שני ניסיונות): G מחליף אליה, והרכב הכבד חונה בצד במקומה
+    const p = E.pos(), L = st.light && p.vid !== st.light ? E.vehicle(st.light) : null;
+    if (L && p.vid) {
+      const V = E.api('vehicles'), P = E.api('player'), old = p.vid, side = { x: L.x, z: L.z, heading: L.heading };
+      P.exit(); V.teleport(old, side); V.teleport(L.id, { x: st.run.x, z: st.run.z, heading: st.run.heading }); P.enter(L.id);
+      E.notify(`מכונית קלה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
+      return true;
+    }
+    if (D(p, st.run) < 25) return false;
+    // רכב מושבת בנקודת התנופה לא זז, והמסך אומר "גז מלא" — שבתאי מתקן אותו בדרך
+    { const v = p.vid && E.vehicle(p.vid); if (v && (Number(v.damage) || 0) >= 0.8) E.api('vehicles').repair(p.vid); }
     E.travelTo({ x: st.run.x, z: st.run.z, heading: st.run.heading });
     E.notify(`מול הרמפה. גז מלא, ניטרו ב-Shift, ישר לאמצע הרמפה — צריך ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true, ms: 5000 });
     return true;
@@ -766,7 +812,8 @@ const stunt = {
     if (r.wrong) { E.notify('עוברים על הרמפה לאורך הכביש, ישר דרך האמצע — לא מהצד. G — לנקודת התנופה מולה', { kind: 'warn', urgent: true, ms: 5000 }); return; }
     if (r.slow) {
       E.notify(`מהר יותר! צריך ${need} קמ"ש (היית ב-${Math.round(r.kmh)}) — G לנקודת התנופה, ונסה שוב`, { kind: 'warn', urgent: true });
-      if ((st.relax || 0) < 20 && r.kmh > need * 0.6) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
+      st.slowN = (st.slowN || 0) + 1;
+      if ((st.relax || 0) < 20 && r.kmh > need * 0.6 && need > (st.lowNeed || 40)) { st.relax = (st.relax || 0) + 5; E.notify(`שבתאי חישב שוב: מספיק ${stunt.need(E, s, st)} קמ"ש`, { kind: 'ok', urgent: true }); }
       return;
     }
     const fast = r.kmh >= need;
@@ -934,6 +981,6 @@ const enter = {
   target: () => null,
 };
 
-const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, ...KIT_HANDLERS, scene });
+const BASE = withChapters({ drive_to: withCompanion(drive_to), talk: withHandoff(talk), deliver: withTaxi(withRealDeliver(deliver)), inspect, install, race, chase, follow, collect: withRealCollect(collect), stunt, boat_to, wait_time, manual, timer, speed, money, wanted, event, voice, landed, enter, ...DELIVERY_HANDLERS, tow, ambulance, ground, port, ...KIT_HANDLERS, scene });
 export const HANDLERS = Object.fromEntries(Object.entries(BASE).map(([k, h]) => [k, withStage(h)])); // הבמות של פרקים 5–6 — מבחוץ
 export const STORY_TYPES = ['drive_to', 'deliver', 'race', 'chase', 'follow', 'collect', 'stunt', 'boat_to', 'talk', 'wait_time', 'inspect', 'install', 'scene', ...KIT_TYPES, ...Object.keys(CHAPTER_HANDLERS)];

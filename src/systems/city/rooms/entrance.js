@@ -36,19 +36,25 @@ export function drawEntrance(env, pl, d) {
 
 /** כנפי הדלתות של כל המבנים: רשת אחת (מופעים), מוצגת רק כשיש דלת עד 60 מ'. הכנפיים נפתחות לפי amount של הדלת בהליכה */
 export function createLeaves(places, env, add) {
-  const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.kind === 'bay' ? 3.5 : 2.62 }); }
+  const list = []; for (const pl of places) for (const d of pl.doors) if (!d.hidden && d.draw !== false) { const y = d.y ?? env.H(d.wx + d.nx * 1.2, d.wz + d.nz * 1.2), a = Math.atan2(-d.nx, d.nz); for (const s of [-1, 1]) list.push({ d, s, y, a, h: d.leafH || (d.kind === 'bay' ? 3.5 : 2.62) }); }
   if (!list.length) return null;
   const geo = new THREE.BoxGeometry(1, 1, 0.05), mat = new THREE.MeshStandardMaterial({ color: 0x9fc4d4, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.55 }); mat.name = 'rooms-entrance-leaf';
   const im = new THREE.InstancedMesh(geo, mat, 24), o = new THREE.Object3D(); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = im.receiveShadow = false; im.userData.shadow = false; im.userData.tcShadowSet = true; im.name = 'rooms-entrance-leaves'; im.renderOrder = 3; add(im); // אחרי התמונה של הפנים (shared/see_through.js: 2.5)
-  let key = '', rest = 0;
+  let rest = 0, scan = 0, sx = 1e9, sz = 1e9, close = [], stale = true;
   return {
     update(x, z, held) {
-      if (rest > 0 && !(held && held.length)) { rest--; return; }
-      let n = 0, k = '', any = false; for (const l of list) { if (!any && Math.abs(l.d.wx - x) < 80 && Math.abs(l.d.wz - z) < 80) any = true; if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; let am = l.d.wd ? l.d.wd.amount || 0 : 0; if (held && held.length) for (const q of held) if (q.d === l.d) am = Math.max(am, Math.min(1, l.hk = Math.min(1, (l.hk || 0) + 0.05))); if (!held || !held.length) l.hk = 0; k += l.d.id + am.toFixed(2); l.am = am; n++; }
-      if (!any) rest = 8; // אין כנף עד 80 מ'
-      if (k === key) return; key = k; im.visible = n > 0; if (!n) return; n = 0;
-      for (const l of list) { if (Math.abs(l.d.wx - x) > 60 || Math.abs(l.d.wz - z) > 60 || n >= 24) continue; const e = l.am * l.am * (3 - 2 * l.am), w = l.d.halfW, u = l.s * (w / 2 + e * w * 0.94); o.position.set(l.d.wx + Math.cos(l.a) * u + l.d.nx * (0.17 + e * 0.05), l.y + l.h / 2, l.d.wz + Math.sin(l.a) * u + l.d.nz * (0.17 + e * 0.05)); o.rotation.y = -l.a; o.scale.set(w - 0.03, l.h, 1); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
-      im.count = n; im.instanceMatrix.needsUpdate = true;
+      const H = held && held.length ? held : null; if (rest > 0 && !H) { rest--; return; }
+      // 24 הכנפיים הקרובות, עד 60 מ' — פעם ב-30 צעדים (או אחרי 8 מ'). בשאר הצעדים רק בודקים אם אחת מהן זזה (ליד המגדלים יש תמיד 24)
+      if (--scan <= 0 || Math.abs(x - sx) + Math.abs(z - sz) > 8) {
+        scan = 30; sx = x; sz = z; let q = []; for (const l of list) { const a = l.d.wx - x, b = l.d.wz - z; if (a < 60 && a > -60 && b < 60 && b > -60) q.push(l); }
+        if (q.length > 24) q = q.map((l) => [Math.hypot(l.d.wx - x, l.d.wz - z), l]).sort((a, b) => a[0] - b[0]).slice(0, 24).map((e) => e[1]);
+        if (q.length !== close.length || q.some((l) => !close.includes(l))) { close = q; stale = true; }
+      }
+      let n = close.length; if (!n) rest = 8;
+      for (const l of close) { let am = l.d.wd ? l.d.wd.amount || 0 : 0; if (H) { for (const q of H) if (q.d === l.d) am = Math.max(am, Math.min(1, l.hk = Math.min(1, (l.hk || 0) + 0.05))); } else l.hk = 0; if (Math.abs(am - (l.am ?? -1)) > 0.004 || (am !== l.am && (am === 0 || am === 1))) { l.am = am; stale = true; } }
+      if (!stale) return; stale = false; im.visible = n > 0; if (!n) return; n = 0;
+      for (const l of close) { const e = l.am * l.am * (3 - 2 * l.am), w = l.d.halfW, bay = l.d.kind === 'bay', u = l.s * (w / 2 + (bay ? 0 : e * w * 0.94)), lh = bay ? l.h * (1 - e * 0.96) : l.h; /* פתח רחב: תריס שעולה, לכל הרוחב */ o.position.set(l.d.wx + Math.cos(l.a) * u + l.d.nx * ((l.d.leafO ?? 0.17) + e * 0.05), l.y + l.h - lh / 2, l.d.wz + Math.sin(l.a) * u + l.d.nz * ((l.d.leafO ?? 0.17) + e * 0.05)); o.rotation.y = -l.a; o.scale.set(w - 0.03, lh, 1); o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
+      im.count = n; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = true; // r8-fast: כנף מאחורי המצלמה לא מצוירת
     },
   };
 }

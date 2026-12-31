@@ -28,7 +28,7 @@ try {
     const tabs = await G.ev(() => [...document.querySelectorAll('.set-nav [data-tab]')].map((e) => e.dataset.tab)); for (const t of tabs) { await G.page.locator(`.set-nav [data-tab="${t}"]`).click(); await both('הגדרות ' + t, '.tcui .menu'); }
     await G.key('KeyE', 6); ok('E חוזר להפסקה', (await ui()).menu === 'pause'); await G.key('KeyE', 6); await G.wait(150); ok('E שוב חוזר למשחק', !(await ui()).menu && (await G.ev(() => window.__TC3D.api('core').mode())) === 'play');
     await G.key('F1', 6); await both('F1', '.tcui .helpscr'); await G.key('Escape', 6); await G.wait(250); ok('Esc סוגר את F1', await G.ev(() => !document.querySelector('.helpscr.on')));
-    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
+    await G.key('KeyM', 8); ok('M פותח מפה', (await ui()).open === 'map'); await G.wait(700); /* העיגול נעלם בהדרגה */ await both('מפה'); await G.key('Escape', 6); ok('Esc סוגר את המפה', !(await ui()).open); ok('אין שגיאות (מסכים)', !G.errors.length, list(G.errors)); await G.page.close();
   }
   if (want('phone')) {
     const G = await open(L), ui = () => G.ev(() => { const u = window.__TC3D.state().ui; return { open: u.open, app: u.phoneApp }; });
@@ -36,7 +36,11 @@ try {
     const apps = await G.ev(() => [...document.querySelectorAll('.ph-app')].map((e) => e.dataset.id)); ok('P פותח את הטלפון', (await ui()).open === 'phone' && apps.length > 10, apps.join(','));
     for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(6, 200); const s = await G.scan('.tcui .phone'); ok('מסך הבית של הטלפון · ' + SIZES[k].width, clean({ ...s, over: [] }), tell({ ...s, over: [] })); } await G.page.setViewportSize(SIZES.s);
     for (const a of apps) {
-      await G.page.locator(`.ph-app[data-id="${a}"]`).click(); await G.wait(320); await G.step(6, 100); if (a === 'map') await G.wait(200); const u = await ui(), s = await G.scan('.tcui .phone');
+      await G.page.locator(`.ph-app[data-id="${a}"]`).click(); await G.wait(320); await G.step(6, 100); if (a === 'map') await G.wait(200);
+      if (a === 'camera') { // לא מסך בטלפון: הטלפון עולה ורואים דרכו (tests/goals/camera.mjs). Backspace מחזיר לטלפון
+        ok('טלפון: camera — נפתחת המצלמה', (await ui()).open === 'camera'); await G.key('Backspace', 6); await G.wait(200); ok('Backspace מהמצלמה חוזר לטלפון', (await ui()).open === 'phone' && (await ui()).app === 'home'); continue;
+      }
+      const u = await ui(), s = await G.scan('.tcui .phone');
       if (a === 'msg') s.cut = []; /* תקציר של הודעה — ההמשך בפנים */ ok(`טלפון: ${a}`, u.app === a && clean({ ...s, over: [] }), tell({ ...s, over: [] })); if (SHOTS) await G.shot(`${SHOTS}/phone_${a}.jpg`); await G.key('Backspace', 4); await G.wait(120); if ((await ui()).app !== 'home') { ok('Backspace חוזר מ-' + a, false); await G.ev(() => window.__TC3D.api('ui').openPhone('home')); await G.wait(200); }
     }
     await G.key('ArrowLeft', 2); const f = await G.ev(() => (document.querySelector('.ph-app.focus') || {}).dataset?.id); await G.key('KeyF', 6); await G.wait(250); ok('F פותח את האפליקציה שבחרו בחצים', !!f && (await ui()).app === f, f);
@@ -63,7 +67,7 @@ try {
     // מה שמוכר הרבה: מסך הרכבים, המוסך (שדרוגים, צבע, הרכבים שלי), הנכסים והבית. שום שם או תיאור לא חתוך — בכל הרשימה, לא רק במה שנראה עכשיו
     const G = await open(L), cutIn = (sel) => G.ev((sel) => { const out = []; for (const e of document.querySelectorAll(sel)) { if (!e.offsetParent || !e.textContent.trim()) continue; const c = getComputedStyle(e), box = e.closest('button,.gr-card,.ch-card') || e.parentElement, r = document.createRange(); r.selectNodeContents(e); const a = r.getBoundingClientRect(), b = box.getBoundingClientRect(); if ((c.overflowX !== 'visible' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3)) || a.left < b.left - 1 || a.right > b.right + 1 || a.bottom > b.bottom + 2) out.push(e.textContent.trim().slice(0, 40)); } return out; }, sel);
     await G.ev(() => { const T = window.__TC3D, E = T.api('economy'); E.unlock('garage'); E.unlock('garage_upgrades'); E.buyVehicle('motorbike'); for (const k of ['tow_truck', 'boat_motor', 'race_car', 'classic_eagle']) E.unlock('vehicle:' + k); const g = T.api('world').poi('garage_turbo'); T.api('player').teleport(g.x + 3, g.z + 3); T.stepOnly(30); });
-    const TXT = '.ch-card b, .ch-card small, .ch-card .pr, .ch-card .lk span, .ch-card .st', GR = '.phone .gr-body b, .phone .gr-body small, .phone .gr-body span, .phone .gr-body .t';
+    const TXT = '.ch-card b, .ch-card small, .ch-card .pr, .ch-card .lk span, .ch-card .st', GR = '.phone .gr-in b, .phone .gr-in small, .phone .gr-in span, .phone .gr-in .t';
     await G.ev(() => { window.__TC3D.api('ui').carHall({ place: 'סוכנות הרכב' }); window.__TC3D.stepOnly(2); });
     for (const k of ['s', 'l']) { await G.page.setViewportSize(SIZES[k]); await G.step(3, 200); const c = await cutIn(TXT), s = await G.scan('.tcui .carhall'), n = await G.ev(() => document.querySelectorAll('.ch-card').length); ok(`מסך הרכבים · ${SIZES[k].width} · ${n} כרטיסים`, n >= 60 && !c.length && clean({ ...s, over: [] }), [...c.slice(0, 4), tell({ ...s, over: [] })].filter(Boolean).join(' | ')); if (SHOTS) { for (let i = 0; i < 40 && (await G.ev(() => window.__TC3D.state().ui.hall.ready)) < 12; i++) await G.step(1, 60); await G.shot(`${SHOTS}/hall_${k}.jpg`); } }
     { const c = await G.ev(() => { const b = document.querySelector('.ch-card b'); b.style.cssText = 'white-space:nowrap;overflow:hidden;width:30px'; return 1; }).then(() => cutIn(TXT)); ok('והבדיקה עצמה תופסת שם חתוך', c.length === 1, list(c)); }

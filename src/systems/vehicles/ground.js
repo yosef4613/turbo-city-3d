@@ -1,7 +1,13 @@
 // כלי רכב — הקרקע לפיזיקה: גובה (world.heightAt), נורמל, משטח ואחיזה, גשרים (city.heightOnRoad), מים (world.isWater).
 // במגרש הניסוי (?test=vehicles) — הקרקע של המגרש גוברת.
+import { northKind } from '../../shared/north.js';
+import { PORT } from '../../shared/portstate.js';
+import { ferryDeck } from '../../shared/ferry.js';
+
 const MU = { ground: 1, road: 1, asphalt: 1, grass: 0.78, sand: 0.62, rock: 0.88, water: 0.5, dirt: 0.82 };
 
+// גלי עפר: קפיצות קטנות (עד ±3.5 ס"מ) שמרגישים במתלים ולא רואים בכביש; חוזרות תמיד באותו מקום
+const rough = (x, z) => 0.018 * Math.sin(x * 1.9 + z * 0.7) + 0.017 * Math.sin(z * 2.3 - x * 0.9 + 1.3);
 export function createGround(ctx, tg) {
   const W = () => ctx.api('world');
   const Cy = () => ctx.api('city');
@@ -16,6 +22,7 @@ export function createGround(ctx, tg) {
   // r4: רציפים (world.deckAt) — קודם רכב שעלה על רציף שקע דרך הדק אל המים (יוסף ברגל עמד עליו). קודם בדיקת מלבן זולה
   let piers = null;
   function pierDeck(x, z) {
+    if (PORT.ferry) { const f = ferryDeck(x, z); if (f != null) return f; } // סיפון המעבורת (shared/ferry.js)
     const w = W();
     if (!piers) {
       const d = w.data && w.data();
@@ -36,6 +43,7 @@ export function createGround(ctx, tg) {
     begin() { hF = fnOf(W(), 'heightFn'); rF = fnOf(Cy(), 'roadHeightFn'); },
     hole: null, // רק ב-?test (tests/player/unstuck.mjs): {x, z, r} — "בור" בקרקע, מדמה רכב שנפל מתחת לכביש
     height(x, z) {
+      if (z < 0 && northKind(x, z) === 2) return rawH(x, z) + rough(x, z); // דרכי העפר של הצפון (r8-north)
       if (api.hole && (x - api.hole.x) ** 2 + (z - api.hole.z) ** 2 < api.hole.r * api.hole.r) return -80;
       if (tg && tg.inside(x, z)) return tg.height(x, z);
       const h = rawH(x, z);
@@ -66,7 +74,7 @@ export function createGround(ctx, tg) {
         o.surf = sf;
         let water = null;
         if (sf === 'water' || w.isWater(x, z)) {
-          const wl = Number(w.waterLevel()) || 0;
+          const wl = Number(w.waterLevel(x, z)) || 0;
           const h = rawH(x, z);
           water = h < wl + 0.6 ? wl : wl + 0.3;
           o.fakeFloor = h >= water - 0.02;
@@ -76,7 +84,7 @@ export function createGround(ctx, tg) {
         o.bridge = b != null && b > rawH(x, z) - 0.5 ? b : null;
         if (o.bridge != null && y != null && y > o.bridge - 1.5) o.water = null;
         o.mu = MU[sf] || 1;
-        if (sf === 'water' && o.bridge == null) o.mu = MU.sand;
+        if (sf === 'water') o.mu = o.bridge == null ? MU.sand : 1; // על מזח או סיפון המעבורת — אחיזה רגילה
       }
       const wet = Number(ctx.api('render').wetness()) || 0;
       o.mu *= 1 - 0.17 * Math.max(0, Math.min(1, wet));

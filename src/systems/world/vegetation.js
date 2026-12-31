@@ -3,13 +3,19 @@
 // הכול נבנה בקוד. ה-billboard — "צילום" של העץ הקרוב לאטלס (render target) בזמן הטעינה, בלי קובצי תמונה.
 // low (סבב 4): כל הצמחייה הקרובה (עצים מכל הסוגים, שיחים, קנים) — InstancedMesh אחד ב"שליפת קודקודים" (ראו pull),
 // כך שבראשי: קריאה אחת לקרובים + אחת ל-billboard; בצל: קריאה אחת. רשת ריקה (count = 0) — מוסתרת (בלי קריאה ריקה).
+import { NORTH, inNorth, northRoad } from '../../shared/north.js';
+import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
+import { SEASON_U, SEASON_DECL, SNOW_GLSL, LOOK } from '../../shared/season.js'; // r8-seasons
 import { heightAt, isWater } from '../../shared/terrain.js';
 import { TREE_TYPES, buildTreeGeometries, buildBushGeometry, buildReedGeometry, buildGrassGeometry, createLeafAtlas } from './trees.js';
 import { siteShrubs } from '../../shared/homesite.js';
 import { DECOR_KINDS, buildDecorGeometries, createDecor } from './decor.js';
 
 const MAP = 4000;
+// מחוץ לעולם: מעבר לקצוות, חוץ מהצפון (r8-north)
+export const offMap = (x, z, p) => x < p || x > MAP - p || z > MAP - p || (z < p && !inNorth(x, z, 0) && !(z >= 0 && z < p && inNorth(x, -1)));
+const northBlock = (x, z, S) => x + S > NORTH.x0 && x < NORTH.x1 && z + S > NORTH.z0;
 const hash = (a, b, s = 0) => {
   let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -23,6 +29,7 @@ export function meshHeight(x, z, segs, sink = 0, road = null) {
     const X = a * d, Z = b * d;
     let y = heightAt(X, Z);
     if (road && X >= 0 && Z >= 0 && X < MAP && Z < MAP && road[Math.floor((Z / MAP) * 2048) * 2048 + Math.floor((X / MAP) * 2048)]) y -= sink;
+    else if (Z < 0 && sink && northRoad(X, Z)) y -= sink;
     return y;
   };
   if ((i + j) & 1) { // אלכסון 00–11
@@ -72,10 +79,39 @@ float tcOwn = 0.0;
   diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.25; }
 #endif`;
 
+// העונות (r8-seasons). צבע המופע קובע את הצבע של העלים בלבד (קודקוד ירוק); הגזע לא משתנה.
+// הכחול של צבע המופע נושא גם קוד: b = כחול + 8·q. ‏q = 0 — ירוק־עד או צמח: צבע הקודקוד × צבע המופע × גוון העונה (tcVegG).
+// q ≥ 1 — עץ נשיר: צבע המופע הוא הצבע עצמו, מוכפל בבהירות של הקודקוד; (q − 1)/7 — כמה מהעלים כבר נשרו.
+const SEA_VERT = `
+${SEASON_DECL}
+uniform vec3 tcVegG; uniform float tcNight;
+varying float vTcS;
+${SNOW_GLSL}
+float tcQ;
+// (r8-beauty) בלילה אור הירח הכחול הפך פריחה לבנה־ורודה לכחול־סגול בוהק: צבע חיוור מתעמעם ומתחמם, עלה ירוק לא משתנה
+vec3 tcPale(vec3 c) { return c * mix(vec3(1.0), vec3(0.62, 0.42, 0.25), tcNight * smoothstep(0.45, 0.75, min(c.r, min(c.g, c.b)) / max(max(c.r, max(c.g, c.b)), 1e-3))); }
+vec3 tcTint(vec3 v, vec3 inst) {
+  tcQ = floor(inst.b * 0.125 + 1e-4);
+  vec3 t = vec3(inst.rg, inst.b - tcQ * 8.0);
+  float gr = step(max(v.r * 1.03, v.b * 1.05), v.g);
+  if (tcQ > 0.5) { t = tcPale(t); vec3 c = mix(v, t * dot(v, vec3(0.3, 0.6, 0.1)), gr); tcQ = min(0.92, (tcQ - 1.0) / 7.0 * 1.35) * gr; return c; }
+  tcQ = 0.0;
+  return v * t * mix(vec3(1.0), tcVegG, step(max(v.r * t.r * 1.03, v.b * t.b), v.g * t.g));
+}
+// עלה שנשר: כל המשולשים של אותו כרטיס מתקפלים יחד
+#define TC_BARE(id) if (tcQ > 0.0 && fract(sin(float(id) * 12.9898) * 43758.5453) < tcQ) transformed = vec3(0.0);
+// שלג על מה שפונה למעלה
+#define TC_SNOWV(p, n) vTcS = tcSnow.z > 0.004 ? tcSnowK(p) * smoothstep(0.02, 0.95, n) : 0.0;
+`;
+const SEA_FRAG = `
+if (vTcS > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84) * SNOWB, smoothstep(0.34, 0.74, vTcS * SNOWK));`;
+
 const LEAF_COL = `
 #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
 diffuseColor.rgb *= mix(vColor.rgb, vec3(0.115, 0.23, 0.05), tcOwn);
 #endif`;
+// הבהירות של הטקסטורה (R) נשמרת חלקית בשלג, כדי שהצמרת לא תהיה כתם לבן
+const LEAF_SEA = `float tcL0 = diffuseColor.r;` + LEAF_COL + SEA_FRAG.replace('SNOWB', '(0.62 + 0.4 * tcL0)').replace('SNOWK', '(0.55 + 0.75 * tcL0)');
 
 // הרוח בקודקודים: sway — 0 בגזע → 1 בקצות (aSway, או ערך שנשלף); הפאזה לפי מקום המופע
 const windGlsl = (sway) => `
@@ -101,24 +137,47 @@ const SOFT_SHADOW = `#if defined( USE_SHADOWMAP )
 // רעש למסיכת ההמסה — אותו רעש לעץ הקרוב ול-billboard, כך שכל פיקסל מצויר בדיוק באחד מהם
 const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
+// r8-story-c: עלווה של עץ שנכנסת בין המצלמה לשחקן נמסה — המצלמה כבר לא "בתוך צמרת" (גרר, חניה מתחת לעץ, סמטה ירוקה).
+const NEAR_MAX = 24;
+// uNear.x — המרחק מהמצלמה עד השחקן; uNear.y — עד איזה עומק נמס בכל רוחב המסך. סביב קו המבט (2.5–5 מ') נמס כמעט עד השחקן.
+// רק עצים (vTcF ≤ 1): לשיחים ולדשא vTcF = 2, כדי שלא ייפער "חור" בדשא שלפני המצלמה. הצל על הקרקע נשאר
+const NEAR_FADE = `if (vTcF < 1.5) {
+float tcLim = mix(uNear.x, uNear.y, smoothstep(2.5, 5.0, length(vViewPosition.xy)));
+if (vViewPosition.z < tcLim && ${DITHER} >= (vViewPosition.z - tcLim) / 1.6 + 1.0) discard; }
+`;
+// צבע הקודקוד × צבע המופע, לפי העונה (במקום color_vertex של three)
+const SEA_COLOR = (v) => `#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) || defined( USE_INSTANCING_COLOR )
+vColor = vec4(1.0);
+#ifdef USE_INSTANCING_COLOR
+vColor.rgb = tcTint(${v}, instanceColor.rgb);
+#else
+vColor.rgb = ${v};
+#endif
+#endif`;
+
 // רוח בקודקודים (aSway) + פרמטר זמן
 function windMaterial(opts, uniforms, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({}, opts, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-wind-4';
+  m.customProgramCacheKey = () => 'tc-veg-wind-6';
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTcF;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_COL).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTcF;\nuniform vec2 uNear;\nvarying float vTcS;')
+      .replace('#include <map_fragment>', NEAR_FADE + `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA).replace('#include <lights_fragment_begin>', SOFT_SHADOW);
+    Object.assign(sh.uniforms, SEASON_U);
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;')
+      .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;' + SEA_VERT)
+      .replace('#include <color_vertex>', SEA_COLOR('color'))
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
 vTcF = clamp((uFade.x - distance(cameraPosition, instanceMatrix[3].xyz)) / ${FADE_H}, 0.0, 1.0);
+TC_SNOWV((instanceMatrix * vec4(transformed, 1.0)).xyz, objectNormal.y)
+TC_BARE(gl_VertexID / 6)
 #else
+vTcS = 0.0;
 vTcF = 1.0;
 #endif` + windGlsl('aSway'));
-    sh.uniforms.uFade = uniforms.uFade;
+    sh.uniforms.uFade = uniforms.uFade; sh.uniforms.uNear = uniforms.uNear;
     // בלי היפוך הנורמל בצד האחורי (עלים דו־צדדיים מוארים כמו הצד הקדמי)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
@@ -137,25 +196,28 @@ vec2 tcUv = vec2(tcV1.w, tcV2.w);`;
 // אותו מראה כמו windMaterial (עלים, רוח, נורמל דו־צדדי); הצבע: צבע הקודקוד × צבע המופע
 function pullMaterial(uniforms, vtx, atlas) {
   const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide }, atlas ? { map: atlas, alphaTest: 0.5 } : {}));
-  m.customProgramCacheKey = () => 'tc-veg-pull-4';
+  m.customProgramCacheKey = () => 'tc-veg-pull-6';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.uniforms.uWind = uniforms.uWind;
-    sh.uniforms.uVtx = vtx;
-    sh.uniforms.uFade = uniforms.uFade;
+    sh.uniforms.uVtx = vtx; Object.assign(sh.uniforms, SEASON_U);
+    sh.uniforms.uFade = uniforms.uFade; sh.uniforms.uNear = uniforms.uNear;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + PULL_DECL + '\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;')
+      .replace('#include <common>', '#include <common>\n' + PULL_DECL + '\nuniform float uTime;\nuniform float uWind;\nuniform vec4 uFade;\nvarying float vTcF;' + SEA_VERT)
       .replace('#include <uv_vertex>', PULL_FETCH + '\n#ifdef USE_MAP\nvMapUv = tcUv;\n#endif')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= tcV2.rgb;')
+      .replace('#include <color_vertex>', SEA_COLOR('tcV2.rgb'))
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = tcV1.xyz;')
       .replace('#include <begin_vertex>', `vec3 transformed = tcV0.xyz;
 float tcCls = floor(tcV0.w * 0.5 + 0.001);
 float tcD = distance(cameraPosition, instanceMatrix[3].xyz);
-vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 1.0;
+vTcF = tcCls < 0.5 ? clamp((uFade.x - tcD) / ${FADE_H}, 0.0, 1.0) : 2.0;
+TC_SNOWV((instanceMatrix * vec4(transformed, 1.0)).xyz, objectNormal.y)
+if (tcCls < 0.5) { TC_BARE(tcRw * 19 + gl_VertexID / 6) }
+if (tcCls > 1.5) transformed.y *= 1.0 - 0.75 * smoothstep(0.2, 0.7, vTcS); // הדשא נקבר בשלג
 if (tcCls > 0.5) transformed *= clamp(((tcCls > 1.5 ? uFade.z : uFade.y * fract(aRow) * 2.5) - tcD) / (tcCls > 1.5 ? 8.0 : 12.0), 0.0, 1.0);` + windGlsl('(tcV0.w - 2.0 * tcCls)'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vTcF;')
-      .replace('#include <map_fragment>', `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_COL)
+      .replace('#include <common>', '#include <common>\nvarying float vTcF;\nuniform vec2 uNear;\nvarying float vTcS;')
+      .replace('#include <map_fragment>', NEAR_FADE + `if (vTcF < 1.0 && ${DITHER} >= vTcF) discard;\n` + LEAF_MAP).replace('#include <color_fragment>', LEAF_SEA)
       .replace('#include <lights_fragment_begin>', SOFT_SHADOW)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
@@ -180,11 +242,13 @@ function pullDepthMaterial(vtx, atlas) {
 // כמו הקרוב מאותו צד. הנורמל משתנה לרוחב ולגובה — צד מואר וצד מוצל, כמו צמרת אמיתית. נמס פנימה מול העץ הקרוב (uFade.x)
 function billboardMaterial(atlas, cols, rows, views, uniforms) {
   const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide });
-  m.customProgramCacheKey = () => 'tc-veg-bill-2';
+  m.customProgramCacheKey = () => 'tc-veg-bill-3';
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFade = uniforms.uFade;
+    sh.uniforms.uFade = uniforms.uFade; Object.assign(sh.uniforms, SEASON_U);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform vec4 uFade;\nvarying float vTcF;')
+      .replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform vec4 uFade;\nvarying float vTcF;\nvarying vec3 vTcQ;' + SEA_VERT)
+      // העץ כבר מצויר באטלס: הצבע של המופע עובר כמו שהוא, והעלים נצבעים בפיקסל (vTcQ: 0 או 1 + הנשירה, המקום בתא)
+      .replace('#include <color_vertex>', '{ tcQ = floor(instanceColor.b * 0.125 + 1e-4); vColor = vec4(instanceColor.rg, instanceColor.b - tcQ * 8.0, 1.0); if (tcQ < 0.5) vColor.rgb *= tcVegG; else vColor.rgb = tcPale(vColor.rgb); vTcQ = vec3(tcQ, uv); }')
       .replace('#include <uv_vertex>', '')
       .replace('#include <beginnormal_vertex>', `
 vec4 tcC = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -208,10 +272,22 @@ vec3 transformedNormal = (viewMatrix * vec4(normalize(vec3(0.0, 0.85, 0.0) + tcR
 vec3 tcWp = tcC.xyz + tcR * position.x * tcS + tcU * position.y * tcS + tcTo * 0.15 * tcS;
 vec4 mvPosition = viewMatrix * vec4(tcWp, 1.0);
 gl_Position = projectionMatrix * mvPosition;
-vTcF = clamp((uFade.w - length(tcEye)) / ${FADE_H} - 1.0, 0.0, 1.0);`);
+vTcF = clamp((uFade.w - length(tcEye)) / ${FADE_H} - 1.0, 0.0, 1.0);
+vTcS = tcSnow.z > 0.004 ? tcSnowK(tcC.xyz + vec3(0.0, 2.0, 0.0)) : 0.0;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vTcF;')
+      .replace('#include <common>', '#include <common>\nvarying float vTcF;\nvarying float vTcS;\nvarying vec3 vTcQ;')
       .replace('#include <map_fragment>', `if (vTcF > 0.0 && ${DITHER} < vTcF) discard;\n#include <map_fragment>`)
+      .replace('#include <color_fragment>', `
+{ vec3 tx = diffuseColor.rgb;
+  float gr = step(max(tx.r * 1.03, tx.b * 1.05), tx.g);
+  if (vTcQ.x > 0.5) {
+    // נשירה: גושי עלים (לא פיקסלים בודדים) נעלמים מהצמרת
+    float bare = (vTcQ.x - 1.0) / 7.0;
+    if (bare > 0.01 && gr > 0.5) { vec2 q = vTcQ.yz * 9.0; float b = 0.5 + 0.27 * sin(q.x * 3.1 + sin(q.y * 2.3) * 1.7) * sin(q.y * 3.7 + q.x) + 0.23 * sin(q.x * 9.1 + q.y * 4.0) * sin(q.y * 8.3 - q.x * 3.0); if (b < bare) discard; }
+    diffuseColor.rgb = mix(tx, vColor.rgb * dot(tx, vec3(0.3, 0.6, 0.1)), gr);
+  } else diffuseColor.rgb *= vColor.rgb;
+  if (vTcS > 0.0) { float l = dot(tx, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.76, 0.84) * (0.6 + 1.6 * min(l, 0.25)), smoothstep(0.36, 0.7, vTcS * (0.12 + 0.62 * vTcQ.z + min(l, 0.3) * 1.5))); }
+}`)
       .replace('#include <alphatest_fragment>', `
 #ifdef USE_MAP
 { vec2 tcSz = vec2(textureSize(map, 0)); vec2 dx = dFdx(vMapUv * tcSz), dy = dFdy(vMapUv * tcSz);
@@ -244,7 +320,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const group = new THREE.Group();
   group.name = 'world-vegetation';
   // uFade: x — המרחק שבו העץ הקרוב נעלם לגמרי (לפניו רצועת המסה), y — סוף טווח השיחים והתפאורה, z — סוף טווח הדשא, w — כמו x עבור ה-billboard (שלילי: בלי המסה)
-  const uniforms = { uTime: { value: 0 }, uWind: { value: 0.06 }, uFade: { value: new THREE.Vector4(-1e4, 1e4, 1e4, 0) } };
+  const uniforms = { uTime: { value: 0 }, uWind: { value: 0.06 }, uFade: { value: new THREE.Vector4(-1e4, 1e4, 1e4, 0) }, uNear: { value: new THREE.Vector2(0, 0) } };
   let Q = QUALITY[quality] || QUALITY.high;
 
   // ---------- העצים ----------
@@ -294,6 +370,49 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     cTmp.setRGB(tint[0] * br * (1 + warm), tint[1] * br * (1 + warm * 0.2), tint[2] * br * (1 - warm * 0.8));
     tCol[i * 3] = cTmp.r; tCol[i * 3 + 1] = cTmp.g; tCol[i * 3 + 2] = cTmp.b;
   }
+  // ---------- העונות (r8-seasons) ----------
+  // נשירים: דולב ואלון, ושקד — אחד מכל ארבעה זיתים. שליש מהדולבים והאלונים וכל השקדים פורחים באביב. השאר ירוקי־עד (גוון קל בשיידר).
+  // הצבע לכל עץ מחושב רק כשהעונה זזה (LOOK.rev, פעם בכ-45 שנ' בזמן מעבר); כל עץ מתחלף ברגע קצת אחר
+  const tCol0 = tCol.slice(), tLeaf = new Uint8Array(NT); // 0 ירוק־עד · 1 נשיר · 2 נשיר ופורח · 3 פיקוס/אקליפטוס: מצהיב מעט
+  const PLANE = TREE_TYPES.indexOf('plane'), OAK = TREE_TYPES.indexOf('oak'), OLIVE = TREE_TYPES.indexOf('olive');
+  for (let i = 0; i < NT; i++) {
+    const t = tType[i], r = hash(i, 131);
+    tLeaf[i] = t === PLANE || t === OAK ? (r < 0.34 ? 2 : 1) : t === OLIVE && r < 0.26 ? 2 : t === FICUS || t === EUCA ? 3 : 0;
+  }
+  // הגוון הממוצע של העלים בכל מין, מנורמל לבהירות (השיידר מכפיל בבהירות של הקודקוד)
+  const leafMean = TREE_TYPES.map((T) => {
+    const c = geos[T].lod0.attributes.color.array; let r = 0, g = 0, b = 0, n = 0;
+    for (let k = 0; k < c.length; k += 3) if (c[k + 1] >= Math.max(c[k] * 1.03, c[k + 2] * 1.05)) { r += c[k]; g += c[k + 1]; b += c[k + 2]; n++; }
+    const l = n ? (0.3 * r + 0.6 * g + 0.1 * b) : 1;
+    return n ? [r / l * 1.1, g / l * 0.88, b / l * 1.15, l / n] : [1, 1, 1, 0.2]; // r8-beauty: ירוק רגוע, כמו tcVegG לירוקי־העד
+  });
+  const linC = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
+  const FALL = ['#CF9A34', '#C27A34', '#A8542E', '#B98A3A', '#944032', '#C4A648'].map((h) => linC(h, 0.92)), BLOSSOM = ['#F6C9D8', '#FBE6EA', '#F2B4CB'].map((h) => linC(h, 1.05)), TWIG = linC('#8A7458'), YOUNG = linC('#8FAE55');
+  let treeRev = -1;
+  function paintTrees() {
+    if (treeRev === LOOK.rev) return false;
+    treeRev = LOOK.rev;
+    const w = LOOK.w;
+    for (let i = 0; i < NT; i++) {
+      const k = tLeaf[i]; if (!k) continue;
+      const o = i * 3, M = leafMean[tType[i]], h = hash(i, 137), late = h * 0.5, L = M[3];
+      const at = (v) => smooth(late, late + 0.5, v);
+      let r = M[0] * tCol0[o], g = M[1] * tCol0[o + 1], b = M[2] * tCol0[o + 2], bare = 0;
+      const mix = (c, a) => { if (a > 0) { const q = a / L; r += (c[0] * q - r * a); g += (c[1] * q - g * a); b += (c[2] * q - b * a); } };
+      const fall = at(w[2]), cold = at(w[3]), young = at(w[0]);
+      if (k === 3) { mix(FALL[5], fall * 0.42); } else {
+        const br = 0.85 + hash(i, 139) * 0.35, F = FALL[Math.floor(hash(i, 141) * FALL.length)];
+        mix(YOUNG, young * 0.5);
+        if (k === 2) mix(BLOSSOM[Math.floor(hash(i, 143) * 3)], young * 0.94);
+        mix([F[0] * br, F[1] * br, F[2] * br], fall * 0.95);
+        mix(TWIG, cold * 0.85);
+        bare = Math.max(cold * (0.52 + 0.2 * h), fall * (h > 0.55 ? 0.3 : 0.08));
+      }
+      tCol[o] = r; tCol[o + 1] = g; tCol[o + 2] = Math.min(7.9, b) + 8 * (1 + Math.round(bare * 7));
+    }
+    return true;
+  }
+  paintTrees();
   // עצים בשטח בלי צמחייה (masks.keptOut: שדה התעופה של city, מגרש הבית — סבב 4): נשארים בנתונים (count), אבל
   // המקום שלהם "רחוק מאוד" — אף פעם לא בטווח (בלי ענף נוסף בלולאות הרענון), וגם לא ב-treesNear
   let removed = 0;
@@ -491,7 +610,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     for (let j = 0; j < SB / STEP; j++) for (let i = 0; i < SB / STEP; i++) {
       const gi = bx * 64 + i, gj = bz * 64 + j;
       const x = bx * SB + (i + hash(gi, gj, 1)) * STEP, z = bz * SB + (j + hash(gi, gj, 2)) * STEP;
-      if (x < 2 || z < 2 || x > MAP - 2 || z > MAP - 2) continue;
+      if (offMap(x, z, 2)) continue;
       const r = hash(gi, gj, 3);
       if (r > 0.6) continue; // מקסימום
       if (!masks) continue;
@@ -501,7 +620,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       const dry = masks.dryness(x, z), riv = masks.river(x, z), st = masks.style(x, z);
       let p = 0, kind = 0, pal = C.maquis, size = 1, bloom = false;
       const h = heightAt(x, z);
-      if (riv > 0.25 && h < 2.6) { p = 0.55; kind = 1; pal = C.reed; size = 1.0; }
+      if (riv > 0.25 && h < (z < 0 ? 7.5 : 2.6)) { p = 0.55; kind = 1; pal = C.reed; size = 1.0; }
       else if (sand > 0.5 || (masks.coast(x, z) > 0.55 && h < 2.2)) { p = 0.06; kind = 1; pal = C.dune; size = 0.5; }
       else if (lawn > 0.5) { p = 0.08; bloom = hash(gi, gj, 9) < 0.35; pal = C.garden; size = 0.9; }
       else if (st[1] > 0.5) { p = 0.015; }
@@ -535,7 +654,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const gi = bx * 64 + i, gj = bz * 64 + j;
       const x = bx * GB + (i + hash(gi, gj, 11)) * STEP, z = bz * GB + (j + hash(gi, gj, 12)) * STEP;
-      if (!masks || x < 1 || z < 1 || x > MAP - 1 || z > MAP - 1) continue;
+      if (!masks || offMap(x, z, 1)) continue;
       const r = hash(gi, gj, 13);
       const lawn = masks.at(masks.lawn, x, z);
       const dry = masks.dryness(x, z), st = masks.style(x, z);
@@ -606,6 +725,28 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   const castKind = new Array(pullKinds.length).fill(false), rK2 = new Float32Array(pullKinds.length).fill(1), rFr = new Float32Array(pullKinds.length).fill(0.4);
   castKind[K_BUSH] = true;
   DECOR_KINDS.forEach((d, k) => { castKind[K_DECOR + k] = !!d.shadow; rK2[K_DECOR + k] = (d.r || 1) ** 2; rFr[K_DECOR + k] = 0.4 * Math.min(1, d.r || 1); });
+  // תפאורה לפי העונה: גודל (0 — לא מצויר) וגוון, לכל סוג: [אביב, קיץ, סתיו, חורף]
+  const kS = new Float32Array(pullKinds.length).fill(1), kC = new Float32Array(pullKinds.length * 3).fill(1);
+  const ONE = [1, 1, 1], WH_G = [0.3, 0.78, 0.55], BROWN = [0.75, 0.5, 0.42], FRESH = [0.5, 0.95, 0.62], RED = [2.6, 0.62, 0.5];
+  const SEA_KIND = {
+    anemone: [[1.3, 0, 0, 0.75]], daisy: [[1.35, 0, 0, 0]], lupin: [[1.35, 0, 0, 0]], lily: [[1.1, 0.8, 1.1, 0.8]],
+    gold: [[0.85, 1, 1, 0.7], [FRESH, ONE, ONE, [0.72, 0.9, 0.7]]], goldFar: [[0.85, 1, 1, 0.7], [FRESH, ONE, ONE, [0.72, 0.9, 0.7]]], cushion: [[1.1, 1, 0.95, 0.9]],
+    wheat: [[0.8, 1, 0, 0.42], [WH_G, ONE, ONE, WH_G]], crop: [[0.9, 1, 0.8, 0.6]], vine: [[0.95, 1, 1, 0.85], [ONE, ONE, RED, BROWN]], apple: [[1, 1, 1, 0.95], [ONE, ONE, [2, 0.8, 0.5], BROWN]],
+    bale: [[0, 1, 1, 0]], parasol: [[1, 1, 1, 0]], towel: [[1, 1, 0, 0]], oleander: [[1.08, 1, 0.95, 0.85]], bougain: [[1.08, 1, 0.95, 0.85]],
+  };
+  const kSea = pullKinds.map((g, k) => { const d = DECOR_KINDS[k - K_DECOR]; if (k < K_DECOR || !d) return null; const id = d.id.replace(/(M|F|W|A|B|\d)$/, ''); return SEA_KIND[id] || null; });
+  let kindRev = -1;
+  function paintKinds() {
+    if (kindRev === LOOK.rev) return;
+    kindRev = LOOK.rev;
+    const w = LOOK.w, dot = (a) => a[0] * w[0] + a[1] * w[1] + a[2] * w[2] + a[3] * w[3];
+    for (let k = 0; k < kSea.length; k++) {
+      const q = kSea[k]; if (!q) continue;
+      kS[k] = dot(q[0]);
+      if (q[1]) for (let e = 0; e < 3; e++) kC[k * 3 + e] = dot(q[1].map((c) => c[e]));
+    }
+  }
+  paintKinds();
   function fillAt(n0, list, cap, maxR2, cx, cz, pass = 0) {
     let n = n0;
     cap = Math.min(cap, PULL_CAP);
@@ -613,21 +754,22 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     for (let li = 0; li < list.length; li++) {
       const a = list[li];
       for (let k = 0; k < a.length; k += 9) {
-        const kd = a[k + 8] | 0, kn = kN[kd];
+        const kd = a[k + 8] | 0, kn = kN[kd], ks = kS[kd];
+        if (ks < 0.12) continue;
         if (n + kn > cap) return n;
         const dx = a[k] - cx, dz = a[k + 2] - cz;
         const d2 = dx * dx + dz * dz;
         if (d2 > maxR2 * rK2[kd] || (pass && (castKind[kd] && d2 < SHRUB_SHADOW * SHRUB_SHADOW) !== (pass === 1))) continue;
         // מאחורי המצלמה — לא מציירים (קרוב מ-12 מ׳ תמיד: פריט גדול)
         if (d2 > (pass === 1 ? 900 : 144) && dx * vx + dz * vz < cosH * Math.sqrt(d2)) continue;
-        const s = a[k + 3], ro = a[k + 4], c = Math.cos(ro) * s, sn = Math.sin(ro) * s;
+        const s = a[k + 3] * ks, ro = a[k + 4], c = Math.cos(ro) * s, sn = Math.sin(ro) * s;
         for (let ch = 0; ch < kn; ch++, n++) {
           const o = n * 16;
           arr[o] = c; arr[o + 1] = 0; arr[o + 2] = -sn; arr[o + 3] = 0;
           arr[o + 4] = 0; arr[o + 5] = s; arr[o + 6] = 0; arr[o + 7] = 0;
           arr[o + 8] = sn; arr[o + 9] = 0; arr[o + 10] = c; arr[o + 11] = 0;
           arr[o + 12] = a[k]; arr[o + 13] = a[k + 1]; arr[o + 14] = a[k + 2]; arr[o + 15] = 1;
-          carr[n * 3] = a[k + 5]; carr[n * 3 + 1] = a[k + 6]; carr[n * 3 + 2] = a[k + 7];
+          carr[n * 3] = a[k + 5] * kC[kd * 3]; carr[n * 3 + 1] = a[k + 6] * kC[kd * 3 + 1]; carr[n * 3 + 2] = a[k + 7] * kC[kd * 3 + 2];
           rw[n] = kRow[kd] + ch + rFr[kd]; // השבר = חלק הטווח של הסוג (לדעיכה בשיידר)
         }
       }
@@ -729,7 +871,9 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     const pending = stats.pendingShrub + stats.pendingGrass > 0;
     aimNext[3] = -2;
     const turned = aim(view);
-    if (moved < 6 && qk === lastQ && !pending && !turned) return false;
+    // r5-fly: בטיסה מהירה 6 מ' הם עשירית שנייה — ממיינים את 11 אלף העצים מחדש כל 6–26 מ' לפי הגובה (ברחוב: 6)
+    const sea = paintTrees(); if (sea) paintKinds();
+    if (moved < 6 + 20 * FV.k && qk === lastQ && !pending && !turned && !sea) return false;
     if (turned) { yaw = aimNext[0]; vx = aimNext[1]; vz = aimNext[2]; cosH = aimNext[3]; }
     lastQ = qk;
     last.set(cx, cy, cz);
@@ -757,16 +901,17 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // שיחים ותפאורה טבעית — בלוקים של 128 מ'
     const ground = heightAt(cx, cz);
     const above = cy - Math.max(0, ground);
-    const hi = Math.min(200, Math.max(0, above) * 0.6);
+    // r5-fly: מכלי טיס הטווח לא גדל עם הגובה (הוא נועד לתצפית עומדת), ומעל הטווח עצמו לא בונים בלוקי שיחים בכלל
+    const hi = Math.min(200, Math.max(0, above) * 0.6) * (1 - FV.k), under = FV.k >= 1 && above > Math.max(Q.shrubR, Q.decorR);
     const sR = Q.shrubR + hi, dR = Q.decorR + hi, bR = Math.max(sR, dR);
     uniforms.uFade.value.y = Math.min(sR, dR);
     bushL.length = 0; decorL.length = 0;
     const tEnd = boosting && !sync ? performance.now() + BOOST_MS : 0;
-    let budget = sync || boosting ? 1e9 : 2;
+    let budget = sync || boosting ? 1e9 : FV.fast ? 1 : 2;
     let pendS = 0;
     const b0 = Math.floor((cx - bR) / SB), b1 = Math.floor((cx + bR) / SB), c0 = Math.floor((cz - bR) / SB), c1 = Math.floor((cz + bR) / SB);
-    for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
-      if (bx < 0 || bz < 0 || bx * SB >= MAP || bz * SB >= MAP) continue;
+    if (!under) for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
+      if (bx < 0 || bx * SB >= MAP || bz * SB >= MAP || (bz < 0 && !northBlock(bx * SB, bz * SB, SB))) continue;
       const key = bx * 1000 + bz;
       let a = shrubBlocks.get(key), d = decorBlocks.get(key);
       if (!a) {
@@ -820,7 +965,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       let gb = sync || (boosting && performance.now() < tEnd) ? 1e9 : boosting ? 1 : 2;
       const g0 = Math.floor((cx - gR) / GB), g1 = Math.floor((cx + gR) / GB), h0 = Math.floor((cz - gR) / GB), h1 = Math.floor((cz + gR) / GB);
       for (let bz = h0; bz <= h1; bz++) for (let bx = g0; bx <= g1; bx++) {
-        if (bx < 0 || bz < 0 || bx * GB >= MAP || bz * GB >= MAP) continue;
+        if (bx < 0 || bx * GB >= MAP || bz * GB >= MAP || (bz < 0 && !northBlock(bx * GB, bz * GB, GB))) continue;
         const key = bx * 1000 + bz;
         let a = grassBlocks.get(key);
         if (!a) {
@@ -837,7 +982,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
       pn = fillAt(pn, gl, pn + Q.grassCap, (gR + 1) * (gR + 1), cx, cz);
       stats.grass = pn - n0;
       // ניקוי בלוקים רחוקים
-      if (grassBlocks.size > 400) for (const [k] of grassBlocks) { const bx = Math.floor(k / 1000), bz = k % 1000; if (Math.hypot(bx * GB - cx, bz * GB - cz) > gR * 3) grassBlocks.delete(k); }
+      if (grassBlocks.size > 400) for (const [k] of grassBlocks) { const bx = Math.round(k / 1000), bz = k - bx * 1000; if (Math.hypot(bx * GB - cx, bz * GB - cz) > gR * 3) grassBlocks.delete(k); }
     }
     stats.pendingGrass = pendG;
     if (!pendS && !pendG) boosting = false;
@@ -862,6 +1007,8 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
     // המסכות השתנו (הריצוף של העיר נוסף): בונים מחדש את הבלוקים ברענון הבא
     invalidate() { shrubBlocks.clear(); decorBlocks.clear(); grassBlocks.clear(); last.set(1e9, 0, 1e9); },
     setWind(w) { uniforms.uWind.value = w; },
+    // המרחק מהמצלמה אל השחקן; רחוק מ-NEAR_MAX (סצנה, תמונה, מבט-על) — רק מה שממש צמוד לעדשה נמס
+    setNear(d) { uniforms.uNear.value.set(d > NEAR_MAX ? 2.2 : Math.max(2.2, d - 1), d > NEAR_MAX ? 2.2 : 3.2); },
     // גזעים להתנגשות של הרכב של השחקן (vehicles): [{x, z, r, h, id}] לתוך out. רק עצים שמצוירים (keptOut — "רחוקים")
     // לפי תאים של 32 מ' (r5-cpu: קודם מעבר על כל אלפי העצים בכל 2 מ' של נסיעה); אותה תוצאה באותו סדר
     trunksNear(x, z, r, out) {

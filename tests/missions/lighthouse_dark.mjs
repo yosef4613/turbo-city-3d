@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
-const dist = (process.argv.find((a) => a.startsWith('--dist=')) || '--dist=dist').slice(7);
+const dist = (process.argv.find((a) => a.startsWith('--dist=')) || '--dist=' + (process.env.TC3D_DIST || 'dist')).slice(7);
 const srv = await serve(path.resolve(dist), 0);
 const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 320, height: 180 } });

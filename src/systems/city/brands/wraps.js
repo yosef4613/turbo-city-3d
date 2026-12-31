@@ -11,7 +11,7 @@ import { loadHQ } from './local.js';
 import { createAtlas } from './atlas.js';
 
 const MAX = 8, R_BIG = 160, R_TAXI = 90;
-const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap && BRANDS[id].type !== 'cinema');
+const WRAP = Object.keys(BRANDS).filter((id) => BRANDS[id].parts && BRANDS[id].parts.wrap && BRANDS[id].type !== 'cinema' && id !== 'sportscenter'); // בלי פרסומת ספורט ברחובות. TRUCK נבנית מכאן, ולכן גם לא על משאיות
 const TRUCK_PREF = ['depot', 'shibolet', 'market', 'post', 'tools', 'cellar', 'flowers', 'icecream', 'dept', 'mall', 'fuel', 'books', 'fishing', 'antenna'];
 const TRUCK = TRUCK_PREF.filter((id) => BRANDS[id] && BRANDS[id].parts && BRANDS[id].parts.side).concat(WRAP.filter((id) => !TRUCK_PREF.includes(id) && BRANDS[id].parts.side));
 // תאים: 14 גדולים 1024×256 (2×7), 10 קטנים 204×256 בשורה התחתונה
@@ -92,6 +92,7 @@ export function createWraps({ ctx }) {
     if (!grp) return false;
     const shell = grp.children.find((o) => o.isMesh && o.geometry && o.geometry.attributes.position);
     if (!shell) return false;
+    if (grp.userData.noWrap) return false; // (r5-careers) רכב עם מראה משלו — משאית האשפה של העירייה (careers/cityworks.js)
     if (!shell.geometry.boundingBox) shell.geometry.computeBoundingBox();
     const h = hash(Number(String(v.id).replace(/\D/g, '')) || String(v.id).length * 977);
     let big = null, small = null, brand = null;
@@ -130,7 +131,7 @@ export function createWraps({ ctx }) {
       }
       cand.sort((a, b) => a.d - b.d);
       const want = new Set(cand.slice(0, MAX).map((c) => c.v.id));
-      for (const vid of [...on.keys()]) { const o = on.get(vid); if (!want.has(vid) || !o.grp.parent) detach(vid); }
+      for (const vid of [...on.keys()]) { const o = on.get(vid); if (!want.has(vid) || !o.grp.parent || o.grp.userData.noWrap) detach(vid); }
       if (want.size && !init()) return;
       for (const c of cand.slice(0, MAX)) if (!on.has(c.v.id)) attach(c.v);
       stats = { buses: 0, trucks: 0, taxis: 0 };

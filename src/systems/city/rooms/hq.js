@@ -21,7 +21,7 @@ const MOD = { x: 0, z: -8.6, w: 4.6, y: 0.78 }, KM = MOD.w / 4000, MX = (x) => M
 const cityFloor = (W) => (g, w, h) => {
   const k = w / 4000; g.fillStyle = '#c9c3a6'; g.fillRect(0, 0, w, h); const poly = (P, f) => { if (!P || !P.length) return; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k))); g.closePath(); g.fillStyle = f; g.fill(); }, ringOf = (q) => q && (q.poly || q.ring || q.pts || (Array.isArray(q) && Array.isArray(q[0]) ? q : null));
   const w0 = W.water || {}; poly(ringOf(w0.sea), '#2b7f9c'); poly(ringOf(w0.island), '#b9bf8c'); poly(ringOf(w0.river), '#2f88a6'); for (const l of w0.lakes || []) poly(ringOf(l), '#2f88a6'); for (const q of W.areas || []) if (q.kind === 'park') poly(q.poly, '#7f9f62');
-  for (const e of (W.roads && W.roads.edges) || []) { g.strokeStyle = e.cls === 'highway' ? '#fff3cf' : '#efe7cf'; g.lineWidth = e.cls === 'highway' ? w / 300 : e.cls === 'avenue' ? w / 420 : w / 800; g.beginPath(); (e.pts || []).forEach((p, i) => (i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k))); g.stroke(); }
+  for (const e of (W.roads && W.roads.edges) || []) { if (e.north) continue; g.strokeStyle = e.cls === 'highway' ? '#fff3cf' : '#efe7cf'; g.lineWidth = e.cls === 'highway' ? w / 300 : e.cls === 'avenue' ? w / 420 : w / 800; g.beginPath(); (e.pts || []).forEach((p, i) => (i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k))); g.stroke(); }
 };
 // ---------- דיוקנאות (גברים) ----------
 const FACES = [['נחום גולד', 'משלוחים', { b: '#5a4634', h: 0, c: '#2f4a5a' }], ['אליהו פרץ', 'גרירה', { b: '#2a221c', h: 1, c: '#5a3a2a' }], ['זלמן כץ', 'מונית', { b: '#c9c4ba', h: 0, c: '#26282e', long: 1, gl: 1 }], ['דביר לוי', 'אמבולנס', { b: null, h: 1, c: '#8a2f2a', hair: '#3a2a1e' }], ['שמעון ארד', 'שירותי קרקע', { b: '#6e5a40', h: 1, c: '#3a5a4a', gl: 1 }], ['ברוך ימיני', 'מיון חבילות', { b: '#1e1916', h: 0, c: '#4a3a5a' }]];
@@ -44,6 +44,7 @@ const POST = [['דרושים נהגים', 'שיודעים גם לעצור', '#e0
 const poster = (q) => (g, w, h) => { g.fillStyle = q[2]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI; g.beginPath(); g.moveTo(w / 2, h * 0.42); g.lineTo(w / 2 + Math.cos(a) * w * 1.2, h * 0.42 + Math.sin(a) * w * 1.2); g.lineTo(w / 2 + Math.cos(a + 0.34) * w * 1.2, h * 0.42 + Math.sin(a + 0.34) * w * 1.2); g.fill(); } g.save(); g.translate(w / 2, h * 0.43); q[3](g, w / 100); g.restore(); g.fillStyle = INK; g.fillRect(0, h * 0.72, w, h * 0.28); txt(g, q[0], w / 2, h * 0.81, h * 0.12, CREAM, { w: 900, max: w * 0.94 }); txt(g, q[1], w / 2, h * 0.93, h * 0.07, q[2], { max: w * 0.92 }); };
 
 // הציור של כל עבודה בלוח (ui/shop/scenes.js)
+const JOB_CAR = { taxi: ['taxi'], delivery: ['lighttruck', '#d8743a'], tow: ['tow'], ambulance: ['ambulance'], ground: ['maint'], races: ['midengine', '#C8312B'], racing: ['midengine', '#C8312B'], police: ['police'], fire: ['firetruck'], bus: ['bus'], cargo: ['truck'] }, jobArt = (id) => { const c = JOB_CAR[id]; return c ? { car: { type: c[0], color: c[1] } } : { kind: JOB_ART[id] || 'person' }; }; // על הלוח: כלי הרכב של העבודה עצמה
 const JOB_ART = { taxi: 'taxicar', delivery: 'truck', cargo: 'container', tow: 'garage', ambulance: 'siren', racing: 'flag', stunt: 'flag', photo: 'newspage', fishing: 'fish', police: 'cop', fire: 'firestation', port: 'port', bus: 'truck' };
 export default (place) => {
   const W = place.world || { buildings: [] }; let L = [], refT = 0, pins = null, spin = 0, num = 40, sel = 0;
@@ -64,7 +65,7 @@ export default (place) => {
   }
   function boardMenu(R, page = 0) {
     refresh(R); if (!L.length) return 'הלוח מתעדכן. רגע.'; const S = L.slice().sort((a, b) => b.avail - a.avail), rows = S; void page;
-    R.menu('איזו עבודה?', rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, item: { name: j.name, note: j.avail ? `${J.payText(j)} · ${j.place}` : j.reason, verb: 'לפרטים', art: { kind: JOB_ART[j.id] || 'person' } }, run: () => { R.after(0.05, () => jobMenu(R, j)); } }))); return null;
+    R.menu('איזו עבודה?', rows.map((j) => ({ label: j.avail ? `${j.name} · ${J.payText(j)} · ${j.place}` : `${j.name} — ${j.reason}`, item: { name: j.name, note: j.avail ? `${J.payText(j)} · ${j.place}` : j.reason, verb: 'לפרטים', say: j.avail ? `${j.place}` : 'עוד לא נפתחה', art: jobArt(j.id) }, run: () => { R.after(0.05, () => jobMenu(R, j)); } }))); return null;
   }
   function adviser(R) {
     refresh(R); const A = J.advise(R, L); R.say('gutman', A.text, 6);

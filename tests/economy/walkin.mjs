@@ -28,7 +28,7 @@ try {
       const d = E.asset(b.id).door;
       P.teleport(d[0] + d[2] * 2.4, d[1] + d[3] * 2.4, Math.atan2(d[2], -d[3])); T.step(24);
       const f = T.state().ui.place, a = E.asset(b.id).walkin;
-      out.push({ how, id: b.id, mode: P.mode(), room: shops.has(b.id) || a === 'mall' || a === 'terminal' || rooms.has(a), f: f && /^biz:/.test(f) ? f : null, buy: E.canBuyHere(b.id) });
+      out.push({ how, id: b.id, mode: P.mode(), room: shops.has(b.id) || a === 'mall' || a === 'terminal' || a === 'farm' || rooms.has(a), f: f && /^biz:/.test(f) ? f : null, buy: E.canBuyHere(b.id) });
     } };
     visit('drive'); P.exit(); T.step(120); visit('foot');
     return out;

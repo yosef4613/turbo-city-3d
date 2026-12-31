@@ -16,6 +16,7 @@ const frame = () => new Promise((r) => { let d = false; const f = () => { if (!d
 const PIN = [
   // [id, תווית] — מקומות חדשים ומרכזיים בראש הרשימה (מופיעים רק אם קיימים בעולם)
   ['great_synagogue', 'בית הכנסת הגדול'],
+  ['market_shul', 'בית הכנסת בשוק'], ['old_shul', 'בית הכנסת הישן'], ['new_shul', 'בית הכנסת החדש'], ['yeshiva', 'הישיבה'],
   // אי הדקל והגשר האדום (r4-island) — ראשונים ברשימה
   ['palm_island', 'אי הדקל'],
   ['palm_marina', 'מרינת הדקל'],
@@ -25,8 +26,11 @@ const PIN = [
   ['sky_tower', 'מגדל הרקיע ואגם המזרקות'],
   ['twin_towers', 'מגדלי התאומים'],
   ['science_museum', 'מוזיאון המדע'],
+  ['funpark', 'פארק הטיילת — רכבת ההרים והגלגל'],
   ['beach_wheel', 'גלגל הטיילת'],
   ['sail_hotel', 'מלון המפרש'],
+  ['boat_shop', 'חנות הסירות'], // r5-boats
+  ['cruise_terminal', 'מסוף הנוסעים'], // r6-cruise
   ['garage_turbo', 'מוסך טורבו'],
   ['car_dealer', 'סוכנות הרכב'],
   ['turbo_branch', 'טורבו — תחנת החילוץ'],
@@ -82,7 +86,7 @@ export function attachWarp(U) {
     // מוסך טורבו גדל (growth): הפנים של כל מקום לפי השלב (המוסך הישן / הסניף / המתחם)
     try { const GI = U.api('growth', 'interior'); for (const pl of (GI && GI.places ? GI.places() : [])) top.push({ id: '@garage_in_' + pl.id, name: pl.name + ' מבפנים', sub: 'שלב ' + pl.stage + ' · קופצים לדלת ונכנסים', go: () => goInside('garage:' + pl.id) }); } catch { /* */ }
     // פנים המבנים של ערכת החדרים (city/rooms): קופצים אל מול הדלת, ונכנסים בהליכה
-    try { const RM = U.api('city', 'rooms'); for (const p of (RM && RM.places ? RM.places() : [])) { const d = p.doors.find((q) => !q.hidden); if (d) top.push({ id: '@room_' + p.id, name: p.name + ' — הכניסה', sub: 'מול הדלת, נכנסים בהליכה', go: () => goStation(RM.door(p.id, d.id)) }); } } catch { /* */ }
+    try { const RM = U.api('city', 'rooms'); for (const p of (RM && RM.places ? RM.places() : [])) { const d = !p.light && p.doors.find((q) => !q.hidden); if (d) top.push({ id: '@room_' + p.id, name: p.name + ' — הכניסה', sub: 'מול הדלת, נכנסים בהליכה', go: () => goStation(RM.door(p.id, d.id)) }); } } catch { /* */ }
     // הרכבל מההר לעיר (r3-cablecar): שתי התחנות — קופצים אל הכניסה ברגל (בלי להצמיד לכביש)
     const CC = U.api('city', 'cablecar');
     if (CC && CC.stations) {

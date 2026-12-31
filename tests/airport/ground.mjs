@@ -112,7 +112,7 @@ if (!NODE_ONLY) {
     const b = spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' });
     if (b.status !== 0) { console.error('הבנייה נכשלה'); process.exit(1); }
   }
-  const server = await serve(path.join(ROOT, 'dist'), 0);
+  const server = await serve(path.resolve(process.env.TC3D_DIST || path.join(ROOT, 'dist')), 0);
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const open = async (q) => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
@@ -200,6 +200,9 @@ if (!NODE_ONLY) {
       return r;
     });
     ok('תקציב ליד הרחבה: ≤ 7 קריאות, ≤ 75 אלף משולשים', budget.apron.calls <= 7 && budget.apron.tris <= 75000 && budget.depot.calls <= 7 && budget.depot.tris <= 75000, JSON.stringify({ apron: [budget.apron.calls, budget.apron.tris], depot: [budget.depot.calls, budget.depot.tris] }));
+    // r8-story-c: דגמים מפורטים באותה עלות — כל כלי 500+ משולשים, והכרטיס מעבד למופע לא יותר מקודם (792+964+708)
+    const det = await page.evaluate(() => window.__TC3D.api('render').scene().getObjectByName('airport-ground').userData.ground.detail());
+    ok('כל כלי: 500+ משולשים בדגם, ועיבוד למופע (3 ערכות) ≤ 2464', Object.keys(det.kinds).length === 8 && Object.values(det.kinds).every((n) => n >= 500) && det.per.vehS + det.per.vehL + det.per.big <= 2464, JSON.stringify(det));
     ok('רחוק מהרחבה: שירותי הקרקע מוסתרים', budget.far.visible === false, JSON.stringify(budget.far));
     ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();

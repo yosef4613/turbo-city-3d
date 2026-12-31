@@ -580,7 +580,7 @@ function stageSacks(k) {
     E.flash('הקיר נפרץ!', 1800, 'warn');
     N.gesture('yoni', 'brace', 2);
     mk.stand = W.at(U, 1.05);
-    hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'להחזיק את הקיר', onProgress: (q) => { if (!shut) { if (k.P.guide) k.P.guide({ x: mk.stand.x, z: mk.stand.z, heading: mk.stand.h }); k.cinema(true); face(0.12, -2.7, 1.95, 6, true); } shut = q; }, onDone: () => { open = false; jet.visible = false; for (const b of br) W.crate(b.i); saved(); } });
+    hold = k.holdF({ at: mk.stand, r: 2.6, sec: 4, pose: 'pull', label: 'החזק את הקיר', onProgress: (q) => { if (!shut) { if (k.P.guide) k.P.guide({ x: mk.stand.x, z: mk.stand.z, heading: mk.stand.h }); k.cinema(true); face(0.12, -2.7, 1.95, 6, true); } shut = q; }, onDone: () => { open = false; jet.visible = false; for (const b of br) W.crate(b.i); saved(); } });
     // מהצד של המים אל הפנים: המים פורצים בין הארגזים
     face(0.2, -3.6, 2.5, 2.4);
     // כולם רצים אל הפרצה
@@ -680,7 +680,7 @@ export function createER(E) {
     g.add(S.mesh());
     const back = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5).rotateY(Math.PI), mat('#cfe6ee', { r: 0.3, m: 0, e: 0xbfe0ea, ei: 0.75 })); back.position.set(0, 1.27, -0.13); back.userData.own = [back.geometry]; g.add(back);
     for (const q of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.5, 0.05), mat('#7f98a6', { r: 0.2, m: 0.4 })); d.userData.own = [d.geometry]; d.position.set(q * 0.63, 1.27, -0.2); g.add(d); doors.push(d); }
-    const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, cross: true }); sign.rotation.y = Math.PI; sign.position.set(0, 4.15, -4.3); g.add(sign);
+    const sign = textSign(['מיון', 'כניסת אמבולנסים'], { w: 3.6, h: 1.1, magen: true }); sign.rotation.y = Math.PI; sign.position.set(0, 4.15, -4.3); g.add(sign);
   }
   let k = 0, want = 0;
   return {
@@ -798,12 +798,14 @@ function stagePower(k) {
       spread(k, [
         () => person(k, 'yaakov', { ...a, h }),
         () => {
-          // הפנס שביד, וארגז עם פנס רוח מאחורי הגנרטור
-          const S = shapes(), y = k.ground(a.x, a.z), f = rel2({ ...a, h }, -0.24, 0.42), b = rel2(c, -1.25, -0.35), yb = k.ground(b.x, b.z);
-          S.cyl(0.035, 0.045, 0.24, 0x2b2f33, f.x, y + 1.02, f.z, Math.PI / 2, -h, 0); S.box(0.7, 0.5, 0.5, 0x8a6338, b.x, yb + 0.25, b.z, 0, -h + 0.2); S.box(0.16, 0.05, 0.16, 0x2b2f33, b.x, yb + 0.53, b.z); S.box(0.16, 0.04, 0.16, 0x2b2f33, b.x, yb + 0.8, b.z);
+          // הפנס שביד (תלוי למטה, זז איתו), וארגז עם פנס רוח מאחורי הגנרטור
+          const S = shapes(), y = k.ground(a.x, a.z), b = rel2(c, -1.25, -0.35), yb = k.ground(b.x, b.z);
+          S.box(0.7, 0.5, 0.5, 0x8a6338, b.x, yb + 0.25, b.z, 0, -h + 0.2); S.box(0.16, 0.05, 0.16, 0x2b2f33, b.x, yb + 0.53, b.z); S.box(0.16, 0.04, 0.16, 0x2b2f33, b.x, yb + 0.8, b.z);
           k.add(S.mesh());
-          const lamp = mat('#fff0c4', { r: 0.4, m: 0, e: 0xffe2a0, ei: 1.7 }), o1 = sphere(0.055, lamp), o2 = cyl(0.06, 0.2, lamp), t1 = rel2({ ...a, h }, -0.24, 0.55);
-          o1.position.set(t1.x, y + 1.02, t1.z); o2.position.set(b.x, yb + 0.67, b.z); k.add(o1); k.add(o2);
+          const lamp = mat('#fff0c4', { r: 0.4, m: 0, e: 0xffe2a0, ei: 1.7 }), o1 = new THREE.Group(), o2 = cyl(0.06, 0.2, lamp);
+          { const G = shapes(); G.cyl(0.05, 0.06, 0.04, 0x2b2f33, 0, -0.27, 0, 0, 0, 0, 10); G.cyl(0.055, 0.05, 0.035, 0x2b2f33, 0, -0.09, 0, 0, 0, 0, 10); G.box(0.012, 0.09, 0.012, 0x2b2f33, 0, -0.04, 0); const gl = cyl(0.045, 0.15, lamp); gl.position.y = -0.18; o1.name = 'm21-lamp'; o1.add(G.mesh(), gl); }
+          k.onFrame(() => { const m = k.get('yaakov'); o1.visible = !!m && m.visible !== false; if (!m) return; const q = rel2({ x: m.x, z: m.z, h: m.heading }, -0.29, 0.05); o1.position.set(q.x, (Number.isFinite(m.y) ? m.y : y) + 0.79, q.z); o1.rotation.y = -m.heading; });
+          o2.position.set(b.x, yb + 0.67, b.z); k.add(o1); k.add(o2);
           const l = rel2(c, 0, 0.7); k.add(lightPool(E, l.x, l.z, 5)); k.add(lightPool(E, b.x, b.z, 2.6));
         },
       ]);
@@ -820,11 +822,12 @@ function stagePower(k) {
       port1.talk = k.dialogue(s.meet.lines, { wide: { x: w.x, y: y + 1.9, z: w.z, lx: port1.c.x + 0.4 * Math.cos(port1.c.h), ly: y + 0.95, lz: port1.c.z + 0.4 * Math.sin(port1.c.h), fov: 48 }, shots: { [s.meet.lines[0].id]: 'wide' } });
     }
   }
+  const indoors = () => { const R = st.phase === 'place' && rooms(E); try { return !!R && R.building && R.building() === 'hospital'; } catch { return false; } }; // נכנס עם הגנרטור למיון: גם שם מחברים
   // מבפנים (מכונה 62, אם קיים): חשוך; נכנסים בהליכה בדלת המיון, ומחברים את הגנרטור במפרץ. בחוץ — אפשר תמיד, ליד הדלת
   function inside(R) {
     if (R.power) R.power(!!ph);
     if (ph || !R.addAction) return;
-    R.addAction({
+    k.roomAction(R, {
       id: 'm21_gen', room: 'bay', at: [24.5, -10.6], r: 1.8, text: 'לחבר את הגנרטור', when: () => !ph && st.rp && st.rp.list.some((q) => q.state === 'carry'),
       run: () => R.work(4, 'מחבר את הגנרטור…', () => {
         if (k.dead || ph) return;
@@ -899,7 +902,7 @@ function stagePower(k) {
       if (ph === 'bye' && t > 3.2) { k.cam(null); k.cinema(false); k.lock(false); k.note('שמואל קורא לך אליו'); k.after(2, () => N.wave('shmuel', false)); return true; }
       return false;
     },
-    objective: (b) => (ph === 'bye' ? 'האור חזר' : ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : b),
+    objective: (b) => (ph === 'bye' ? 'האור חזר' : ph === 'lights' ? 'האור חוזר, קומה אחרי קומה' : indoors() ? 'חבר את הגנרטור כאן, במיון — F ליד הסימון' : b),
     // בנסיעה לנמל הסמן על הכביש, לא על הגנרטור שליד הקיר
     target: () => (ph ? null : st.phase === 'go' && st.pick ? { x: st.pick.x, z: st.pick.z, radius: 11, label: 'יעקב והגנרטור' } : undefined),
     timeLeft: () => (ph ? null : undefined),
@@ -1283,12 +1286,13 @@ function stageCall3(k) {
       if (ph === 'drive') {
         k.look(DAD, p);
         if (stopped(k, C3.stop, 13)) {
-          go('wade'); doors(true); N.wave(DAD, false);
+          go('wade'); doors(true); N.wave(DAD, false); N.alight('shmuel', { stay: true });
+          N.gesture(DAD, 'hold', 120); // מחזיק את הילדה בשתי ידיים. קודם הידיים היו תלויות והשמיכה ריחפה לפניו
           // האבא יוצא מהסמטה אל המים, עד הדלתות האחוריות
           k.walk(DAD, [rear(-2.6, 1.2), rear(-0.35, 1.5)], { then: () => { ready = true; } }); k.after(11, () => { ready = true; });
           const a = pose(), c = rel2(a, 0, -a.L - 1.6); k.add(lightPool(E, c.x, c.z, 4.5, k.ground(c.x, c.z) + 0.24));
         }
-      } else if (ph === 'wade') { if (dist(p, C3.stop) > 90) { go('drive'); ready = false; } else k.look(DAD, p); }
+      } else if (ph === 'wade') { if (dist(p, C3.stop) > 90) { go('drive'); ready = false; const v = amb(k); if (v) { if (riding(k, 'shmuel')) unride(k, 'shmuel'); seatIn(k, 'shmuel', v.id, true); } } else k.look(DAD, p); }
       else if (ph === 'reach') {
         const o = riding(k, DAD);
         if (t > 3.4 && !o) { k.pose(null); seatIn(k, DAD, amb(k).id, false); }
@@ -1304,12 +1308,14 @@ function stageCall3(k) {
       const c = ph === 'wade' && rear(0.5, 1.5);
       if (!c || !ready || k.pos().vid || dist(k.pos(), c) > 2.8) return false;
       go('reach'); k.lock(true); k.cinema(true);
-      const m = rear(0.95, 0.6), n = rear(-0.35, 1.5), y = k.ground(n.x, n.z), cam = rear(-3.5, 1.75), l = rear(0.1, 1.15);
+      // המצלמה מאחורי האמבולנס: האבא והילדה בפרופיל, יוסף מולם, ושמואל ביניהם ליד התא המואר, עם הפנים אליה
+      const m = rear(0.95, 1.7), n = rear(-0.75, 1.75), y = k.ground(n.x, n.z), cam = rear(-0.35, 5.3), l = rear(0.05, 1.2), sm = rear(0.3, 0.75), hs = headingOf(n.x - sm.x, n.z - sm.z);
+      if (riding(k, 'shmuel')) unride(k, 'shmuel');
+      person(k, 'shmuel', { x: sm.x, z: sm.z, h: hs }, { keep: true }); k.look('shmuel', { x: n.x, z: n.z });
       if (k.P.guide) k.P.guide({ x: m.x, z: m.z, heading: headingOf(n.x - m.x, n.z - m.z) });
-      person(k, DAD, { x: n.x, z: n.z, h: wrap(pose().h - 0.45) }, { look: WHO[DAD], keep: true }); // בפרופיל למצלמה, השמיכה נראית
-      k.pose('give'); k.look(DAD, { x: m.x, z: m.z });
-      // מהצד, בתוך המים: האבא והשמיכה מקרוב, יוסף מושיט יד ליד התא המואר
-      k.cam({ x: cam.x, y: y + 1.75, z: cam.z, lx: l.x, ly: y + 1.15, lz: l.z, fov: 44, sec: 14, hold: true });
+      person(k, DAD, { x: n.x, z: n.z, h: wrap(pose().h + Math.PI / 2 - 0.25) }, { look: WHO[DAD], keep: true }); // בפרופיל למצלמה, השמיכה נראית
+      k.pose('give'); k.look(DAD, { x: m.x, z: m.z }); N.gesture(DAD, 'hold', 30);
+      k.cam({ x: cam.x, y: y + 1.75, z: cam.z, lx: l.x, ly: y + 1.2, lz: l.z, fov: 40, sec: 14, hold: true });
       w.rise(f, 0.4, 5); k.sound('splashBig');
       k.say(s.lines, 'scene');
       return true;
@@ -1363,7 +1369,7 @@ export function enterER(k, er, ids, o = {}) {
         const q = rel2(D, 0, 0.4), d = dist(G, q);
         if (d > 0.15) { const h = headingOf(q.x - G.x, q.z - G.z), m = Math.min(d, 1.45 * dt); G.h += wrap(h - G.h) * Math.min(1, dt * 4); G.x += fx(h) * m; G.z += fz(h) * m; place(); }
         if (d <= 0.15 || t > 9) this.inside();
-      } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 9)) this.end();
+      } else if (ph === 'hat' && t > 4.2 && (!k.busy() || t > 26)) this.end();
       else if (ph === 'wave' && t > 2.4 && (!k.busy() || t > 8)) { N.wave(waver, false); k.gone(waver); er.open(false); this.end(); }
     },
     // צילום 2: האלונקה, הרופא והדלת המוארת
