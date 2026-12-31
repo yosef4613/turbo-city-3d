@@ -17,6 +17,8 @@ for (const [name, dir0] of B) {
   await page.goto(`${srv.url}?test&realidle&nosave&nomenu&rq=${Q}&tod=12&seed=7${QS}${own ? '&' + own : ''}`); await page.waitForFunction(() => document.body.dataset.state === 'ready'); P.push({ name, page, errs });
 }
 const pct = (v, f) => v.slice().sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * f))], med = (v) => pct(v, 0.5);
+// --warm 360 — שניות משחק לפני המדידה, בנקודה הראשונה (תופס מה שמצטבר עם הזמן)
+const WARM = +arg('--warm', 0); if (WARM) await Promise.all(P.map((p) => p.page.evaluate(async ([at, sec]) => { const T = window.__TC3D; T.api('player').teleport(at[0], at[1], at[2]); for (let i = 0; i < sec; i++) { T.engine.loop.step(59, false); T.stepOnly(1); await new Promise((r) => setTimeout(r, 1)); } }, [AT[0].q, WARM])));
 for (const { name, q } of AT) {
   for (const p of P) p.info = await p.page.evaluate(async (at) => {
     const T = window.__TC3D, R = T.api('render'); T.input.clear(); T.api('player').teleport(at[0], at[1], at[2]); for (let i = 0; i < 700; i++) { T.stepOnly(2); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 0)); }

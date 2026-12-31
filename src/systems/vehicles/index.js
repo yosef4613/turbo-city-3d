@@ -556,10 +556,11 @@ export default function create() {
       waterKill: false, _rest: false, _coast: false, _sxOk: false,
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _fine: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
+      kin: null, lockWhy: null, keen: true, mud: 0.5, washed: false, splashT: 0.5, // mud: ‎-1 — עוד לא נמדד (כמו 1)
       hoist: 0, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
-    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.easyT = -1; v._ux = 0; v._uz = 0; v.cap = 0;
+    v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.easyT = -1; v._ux = 0; v._uz = 0; v.cap = 0; v.mud = -1; v.splashT = 0;
     return v;
   }
 
@@ -882,7 +883,7 @@ export default function create() {
     },
     // wash(vid) → bool: הלכלוך של הדרך יורד מהצבע (המכות נשארות), וחוזר לאט בנסיעה · dirt(vid) — 0 נקי, 1 רגיל, עד 1.35 (r9-depots)
     wash(id) { const v = list.get(id); if (!v || v.ph.boat) return false; v.mud = 0; v.washed = true; return true; },
-    dirt: (id) => { const v = list.get(id); return v ? v.mud ?? 1 : null; },
+    dirt: (id) => { const v = list.get(id); return v ? (v.mud < 0 ? 1 : v.mud) : null; },
     // saveState(vid) → {type,x,z,heading,damage,color,livery,plate}|null — כל מה שהשמירה צריכה כדי להקים את הרכב מחדש (player)
     saveState(id) {
       const v = list.get(id);
@@ -1505,7 +1506,7 @@ export default function create() {
       if (!v) continue;
       if (v.sleep || v.kin || v.tier === 'towed' || v._coast || v._rest || v.info.kind === 'air') continue;
       collideStatic(v, statics, E, staticExtra(v));
-      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else { hitTrains(v); if (v.speed) { const m = v.mud ?? 1; v.mud = Math.min(1.35, m + (Math.abs(v.speed) * dt) / (m < 1 ? 4000 : 20000)); } } }
+      if (v.driver === 'player') { if (v.ph.boat) hitShips(v); else { hitTrains(v); if (v.speed) { const m = v.mud < 0 ? 1 : v.mud; v.mud = Math.min(1.35, m + (Math.abs(v.speed) * dt) / (m < 1 ? 4000 : 20000)); } } }
       if (v.tier === 'full') v.heading = headingOfQ(v.q);
       else if (v._sk === 1) { readSlow(v, v._s1 || (v._s1 = new Float64Array(8))); showSlow(v, 1); }
     }
@@ -1844,7 +1845,7 @@ export default function create() {
       if (vis.paint.envMapIntensity !== eI) vis.paint.envMapIntensity = eI;
       const wear = Math.max(0, v.damage - 0.3) * (v.destroyed ? 2 : 1), uw = vis.paint.userData.U.uWear;
       if (uw.value !== wear) uw.value = wear;
-      if (v.mud != null) { const L = vis.paint.userData.U.uLook.value; if (L.w > 0 || v.washed) { const q = Math.round(v.mud * 40) / 40; if (L.w !== q) L.w = q; } }
+      if (v.mud >= 0) { const L = vis.paint.userData.U.uLook.value; if (L.w > 0 || v.washed) { const q = Math.round(v.mud * 40) / 40; if (L.w !== q) L.w = q; } }
       if (v.destroyed && !vis.burnt) { vis.paint.color.set('#2a2624'); vis.burnt = true; }
       // גלגלים — r6-cpu: רחוק מ-150 מ' (כמה פיקסלים על המסך) מספיק כל פריים שלישי
       if (vis.wheels && d < 260 && (d < 150 || (frameNo + numOf(v)) % 3 === 0) && (!cam || d < 15 || inView(vis.grp.position, v.info))) {
