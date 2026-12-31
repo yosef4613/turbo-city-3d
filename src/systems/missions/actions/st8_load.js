@@ -100,7 +100,7 @@ function base(k, begin) {
   X.arrive = () => {
     if (X.on) return true; const p = E.pos(), d = dist(p, YARD);
     if (d < 90 && !X.S) { noon(E); X.S = persist('m41-load', k, build); X.vid = truckAt(k, { ...rel(YARD, 0, 0), h: YARD.h }); X.C = cargoOn(E, X.vid); X.npc('yaakov', 2.9, 3.3, -2.2); X.npc('shabtai', 2.7, 1.7, -1.9); }
-    st.req = p.vid && d < 26 ? { foot: true } : null; if (!X.S || d > 14 || p.vid || k.busy()) return false; clearCars(k, rel(YARD, 5, -3), 8.5, { ...rel(YARD, 13, 9), h: YARD.h }, X.vid);
+    { const w = p.vid ? (d < 26 ? 'foot' : '') : d > 120 ? 'vehicle' : ''; if (w !== X.rq) { X.rq = w; st.req = w ? { [w]: true } : null; k.dirty(); } } if (!X.S || d > 14 || p.vid || k.busy()) return false; clearCars(k, rel(YARD, 5, -3), 8.5, { ...rel(YARD, 13, 9), h: YARD.h }, X.vid);
     X.on = true; st.req = undefined; begin(); k.dirty(); return true;
   };
   X.target = () => (X.on ? null : { x: near.x, z: near.z, radius: E.pos().vid ? 14 : 4, label: 'המשאית לצפון' });

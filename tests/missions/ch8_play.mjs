@@ -79,6 +79,10 @@ async function play(s, bad) {
     if (!d.at) { await run(40); return true; } if (d.near !== d.want) { await walk(d.at, 0.8); await run(4); return true; } await set({ action: true }); await run(d.want === 'log' ? 260 : 120); await set({}); await run(10); return true;
   }
   if (s.a.step === 'm41.s1' && d.open) { await ev(() => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[0]) b[0].click(); }); await run(30); return true; }
+  // אחרי האיסוף עומדים ליד הרכב, רחוק מהיעד: עולים עליו
+  if (/^m41\.s(1b|2)$/.test(s.a.step)) {
+    if (d.mode === 'go' && !s.vid && s.a.target && Math.hypot(s.p.x - s.a.target.x, s.p.z - s.a.target.z) > 90) { const v = await ev(() => { const T = window.__TC3D, p = T.api('player').position(), n = T.api('vehicles').nearest(p.x, p.z, 90, (o) => o.driver !== 'ai' && o.kind !== 'boat'); return n && (n.id || n); }); if (v) { await board(v); return true; } }
+  }
   // m41.s1b: בוחרים שניים (--fetch=hay,fish — ברירת מחדל: שני הראשונים), נוסעים, עושים, ונושאים אל הרכב. bad — מפספסים במנוף, ולוקחים חבילה לא נכונה
   if (s.a.step === 'm41.s1b') {
     if (d.open) { const id = FETCH.find((x) => !d.got.includes(x)); await ev((i) => { const b = [...document.querySelectorAll('.opts .btn')]; if (b[i]) b[i].click(); }, ['hay', 'fish', 'cups', 'parcel'].filter((x) => !d.got.includes(x)).indexOf(id)); await run(30); return true; }
@@ -87,7 +91,6 @@ async function play(s, bad) {
     if (d.mode === 'lift') { await walk(d.lift, 1.7); await tap('action'); await run(30); return true; }
     if (d.mode === 'carry') { if (s.a.target) await walk(s.a.target, 0.9); await tap('action'); await run(30); return true; }
     if (d.mode === 'fish') { await fishKeys(); return true; }
-    if (d.mode === 'go' && !s.vid && s.a.target && Math.hypot(s.p.x - s.a.target.x, s.p.z - s.a.target.z) > 90) { const v = await ev(() => { const T = window.__TC3D, p = T.api('player').position(), n = T.api('vehicles').nearest(p.x, p.z, 90, (o) => o.driver !== 'ai' && o.kind !== 'boat'); return n && (n.id || n); }); if (v) { await board(v); return true; } }
     if (d.mode === 'caught') { await tap('action'); await run(40); return true; }
   }
   if (s.a.step === 'm41.s2') {
