@@ -10,6 +10,8 @@ const span = (F, sx, B, T) => (u, v) => { const n = B.length - 1, q = Math.min(n
 const band = (F, sx, P, w) => { const n = P.length - 1, N = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], d1 = i ? [p[0] - a[0], p[1] - a[1]] : [b[0] - p[0], b[1] - p[1]], d2 = i < n ? [b[0] - p[0], b[1] - p[1]] : d1, l1 = Math.hypot(...d1), l2 = Math.hypot(...d2), m = [-(d1[1] / l1 + d2[1] / l2), d1[0] / l1 + d2[0] / l2], l = Math.hypot(...m), k = Math.min(1.6, 1 / Math.max(0.2, (m[1] * d1[0] - m[0] * d1[1]) / (l * l1))); return [(m[0] / l) * k, (m[1] / l) * k]; });
   return (u, v) => { const q = Math.min(n - 1e-6, u * n), i = Math.floor(q), t = q - i, s = (v - 0.5) * w; return F(sx * (lp(P[i][0], P[i + 1][0], t) + s * lp(N[i][0], N[i + 1][0], t)), lp(P[i][1], P[i + 1][1], t) + s * lp(N[i][1], N[i + 1][1], t)); }; };
 const S2 = [-1, 1];
+// פרט שיושב על הדלת הקדמית: נפתח איתה (רק בקרוב)
+const onDoor = (h, sx, fn) => { const D = h.B.detail, n = D.n; fn(); for (let i = n; i < D.n; i++) D._grp[i] += sx < 0 ? 100 : 200; };
 // רמה 1: הלוחית הקדמית מעל הסבכה (y — התחתית שלה)
 const plate1 = (h, y) => h.lod === 1 && h.patch(h.B.lights, (u, v) => h.F((u - 0.5) * 0.52, y + v * 0.11), 1, 1, 0.045, { c: [1, 1, 1], mr: [0, 0.38], g: h.LG.plateF }, h.FW, (u, v) => [1 - u, v]);
 // שפת זנב בצבע הרכב: מתחילה מאחורי קו המכסה (לא חוצה אותו), עולה, ונשברת חד אל הדופן האחורית. hw — חצי רוחב, y0 — הגובה על הדופן, up — העלייה
@@ -74,16 +76,17 @@ const rearsport = {
 // פנס עגול "עומד": גוף בצבע הרכב שבולט מהכנף, טבעת, קערה כהה, עדשה וארבע נקודות אור. c — המרכז, n — הכיוון, r — הרדיוס
 const frame = (n) => { const l = Math.hypot(...n), w = n.map((x) => x / l), a = Math.hypot(w[2], w[0]), u = [-w[2] / a, 0, w[0] / a], v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]]; return { w, u, v }; };
 const podLamp = (h, sx, c, n0, r, o = {}) => {
-  const { put, lod } = h, n = [n0[0] * sx, n0[1], n0[2]], { w, u, v } = frame(n), P = (q, t, e) => { const a = Math.cos(t) * q, b = Math.sin(t) * q; return [0, 1, 2].map((k) => c[k] * (k ? 1 : sx) + u[k] * a + v[k] * b + w[k] * e); }, TAU = Math.PI * 2, seg = lod ? 10 : 18;
+  const { put, lod } = h, n = [n0[0] * sx, n0[1], n0[2]], { w, u, v } = frame(n), P = (q, t, e) => { const a = Math.cos(t) * q, b = Math.sin(t) * q; return [0, 1, 2].map((k) => c[k] * (k ? 1 : sx) + u[k] * a + v[k] * b + w[k] * e); }, TAU = Math.PI * 2, seg = lod ? 10 : o.seg || 18;
   const ring = (m, q0, q1, e0, e1, off, nv = 1) => put(m, (s, t) => P(lp(q0, q1, t), s * TAU, lp(e0, e1, t)), seg, nv, off, w);
   if (o.pod !== 0) for (let k = 0; k < (lod ? 4 : 6); k++) { const K = lod ? 4 : 6, a0 = (k / K) * TAU, m = P(1, a0 + TAU / K / 2, 0), m0 = P(0, 0, 0), wn = m.map((x, i) => x - m0[i]); put('paint', (s, t) => P(r * lp(1.42, 1.09, Math.sqrt(t)), a0 + (s * TAU) / K, lp(-0.2, 0.004, t * t)), lod ? 1 : 3, lod ? 1 : 3, 0, wn); }
   if (lod) { h.disc('drl', P(0, 0, 0.03), w, r * 1.02, lod > 1 ? 6 : 10); return; }
   h.disc('gloss', P(0, 0, 0.004), w, r * 1.1, seg, r * 0.95);
   h.disc('housing', P(0, 0, 0.004), w, r * 0.97, seg);
-  h.disc('head', P(0, 0, 0.008), w, r * 0.42, 14); h.disc('chrome', P(0, 0, 0.007), w, r * 0.5, 14, r * 0.42);
-  for (let k = 0; k < 4; k++) h.disc('drl', P(r * 0.7, TAU * (k / 4 + 0.125), 0.009), w, r * 0.13, 8);
-  put(sx < 0 ? 'indL' : 'indR', (s, t) => P(r * lp(0.84, 0.92, t), TAU * (0.55 + s * 0.4), 0.008), 8, 1, 0, w);
-  h.patch(h.B.glass, (s, t) => P(r * 0.99 * lp(0.05, 1, t), s * TAU, 0.012 + 0.016 * (1 - t * t)), 14, 2, 0, { t: 0 }, w);
+  h.disc('head', P(0, 0, 0.008), w, r * 0.42, o.seg || 14); if (!(o.seg < 14)) h.disc('chrome', P(0, 0, 0.007), w, r * 0.5, 14, r * 0.42);
+  if (o.ring) { h.disc('drl', P(0, 0, 0.009), w, r * 0.94, seg, r * 0.8); h.disc('chrome', P(0, 0, 0.0065), w, r * 0.78, seg, r * 0.55); }
+  else for (let k = 0; k < 4; k++) h.disc('drl', P(r * 0.7, TAU * (k / 4 + 0.125), 0.009), w, r * 0.13, 8);
+  if (o.ind !== 0) put(sx < 0 ? 'indL' : 'indR', (s, t) => P(r * lp(0.84, 0.92, t), TAU * (0.55 + s * 0.4), 0.008), 8, 1, 0, w);
+  h.patch(h.B.glass, (s, t) => P(r * 0.99 * lp(0.05, 1, t), s * TAU, 0.012 + 0.016 * (1 - t * t)), o.seg || 14, o.seg < 14 ? 1 : 2, 0, { t: 0 }, w);
   h.flare(P(0, 0, 0.04), w, 0.42, h.LG.head, h.LIGHT_COLORS[0]);
 };
 const rearParts = (h) => {
@@ -106,10 +109,60 @@ const rearParts = (h) => {
     const p = R(sx * 0.7, 0.765); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
   }
 };
-export const LOOKS = { sport, rearsport };
+
+// ---- "שביט": קופה קטנה ורכה עם מנוע באמצע (Alpine A110): ארבעה פנסים עגולים, רכס ושתי שקערוריות במכסה, שמשה אחורית עוטפת ----
+const comet = {
+  t: { doors: [[1.8, 3.1, 0.16, 1.1]] },
+  d: { L: 4.42, W: 1.84, H: 1.144, wb: 2.56, of: 0.9, hood: 1.2, ws: 0.74, roof: 0.76, rw: 0.92, nose: 0.58, belt: 0.79, tail: 0.76, gc: 0.1, wd: 0.66 },
+  ds: {
+    tumble: 0.26, fl: 1.8, feat: ['centerExhaust'], rim: 'c1sun', hl: 'round', tl: 'line', noHead: 1, noTail: 1, lid: 1, qwin: 0,
+    nu: {
+      top: [[0, 0.47], [0.2, 0.585], [0.5, 0.665], [0.92, 0.712], [1.2, 0.775, 1], [1.58, 0.965], [1.94, 1.105], [2.2, 1.142], [2.7, 1.105], [3.15, 1.01], [3.62, 0.885], [4.05, 0.795], [4.42, 0.73]],
+      sh: [[0, 0.46], [0.2, 0.575], [0.5, 0.67], [0.92, 0.705], [1.2, 0.74], [1.9, 0.77], [2.6, 0.795], [3.1, 0.82], [3.55, 0.795], [4.05, 0.725], [4.42, 0.66]],
+      wid: [[0, 0.96], [0.92, 0.985], [1.6, 0.945], [2.5, 0.945], [3.48, 1], [4.42, 0.965]],
+      fr: [[0, 0.1], [0.2, 0.025], [0.42, 0], [0.65, 0.035], [0.85, 0.1], [1, 0.19]], bk: [[0, 0.14], [0.3, 0.03], [0.48, 0], [0.7, 0.03], [0.86, 0.07], [1, 0.15]],
+      zf: 0.66, pf: 2.35, zr: 0.56, pr: 2.5, liftF: 0.02, liftR: 0.12, tuck: 0.09, waist: 0.045, side: { lo: [0.26, 0.4], hi: [0.74, 0.8], a: 0.055, haunch: 0.08 }, rC: 0.09, crown: [0.01, 0.022, 0.03], lipL: 0.3,
+      bow: 0.2, bowR: 0.17, stx: [2.24], less: [8, 5, 1], sill: 0.09,
+    },
+    face: { g: { w: 0.25, y: [0.1, 0.38], pts: [[0, 0.88], [0.5, 1], [1, 0.9]], frame: 'none', fill: 'bars', bar: 'satin', n: 2, logo: 0 }, duct: { c: [[0.33, 0.14], [0.43, 0.18], [0.35, 0.4], [0.45, 0.46]] }, plate: 0.32 }, back: { bar: 'none', low: 0.2 }, lamp: { hc: [0.66], hy: 0.6, hr: 0.09, pr: 0.43 },
+  },
+};
+const cometParts = (h) => {
+  const { put, F, R, T, SD, lod, LP, S } = h;
+  for (const sx of S2) {
+    const p = F(sx * 0.665, 0.565), q = F(sx * 0.4, 0.545);
+    podLamp(h, sx, [0.665, 0.57, p[2] - 0.016], [0.16, 0.42, -1], 0.092, { ring: 1, pod: lod ? 0 : 1, seg: 16 });
+    podLamp(h, sx, [0.4, 0.548, q[2] - 0.014], [0.06, 0.42, -1], 0.06, { ring: 1, pod: 0, ind: 0, seg: 12 });
+  }
+  plate1(h, 0.254);
+  // רכס לאורך מכסה המנוע, בין שתי השקערוריות
+  if (lod < 2) put('paint', (u, v) => { const d = lp(0.3, 1.17, u), w = lp(0.05, 0.15, u), k = (v - 0.5) * 2, a = Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.02)), p = T(d, k * w); return [p[0], p[1] + 0.003 + 0.045 * Math.pow(Math.max(0, a), 0.6) * Math.pow(1 - k * k, 1.2), p[2]]; }, lod ? 4 : 7, lod ? 2 : 4, 0, h.UP);
+  // קו החלונות נגמר בחוד שחור מאחורי הדלת
+  if (lod < 2) for (const sx of S2) put('gloss', (u, v) => { const d = lp(lod ? 2.58 : 2.622, 3.04, u), P = S.section(d).pts; return SD(d, lp(lp(P[11][1] + 0.006, 0.862, u), lp(P[16][1] - 0.004, 0.872, Math.pow(u, 0.85)), v), sx); }, lod ? 2 : 5, 1, 0.005, [sx, 0, 0]);
+  if (!lod) for (const sx of S2) onDoor(h, sx, () => put('gloss', (u, v) => { const d = lp(2.585, 2.618, u), P = S.section(d).pts; return SD(d, lp(P[11][1], P[15][1] + 0.004, v), sx); }, 1, 2, 0.005, [sx, 0, 0]));
+  // אחור: שני פנסים דקים ואופקיים
+  const x1 = LP.wAtR(0.68) * (lod ? 0.88 : 0.94), B = [[0.36, 0.67], [0.6, 0.659], [x1, 0.664]], Tt = [[0.36, 0.692], [0.6, 0.692], [x1, 0.704]];
+  for (const sx of S2) {
+    if (lod) { put('tail', span(R, sx, B, Tt), lod > 1 ? 1 : 3, 1, 0.028, h.RW); continue; }
+    put('gloss', span(R, sx, B.map(([x, y], i) => [x + (i - 1) * 0.012, y - 0.01]), Tt.map(([x, y], i) => [x + (i - 1) * 0.012, y + 0.01])), 8, 1, 0.004, h.RW);
+    put('tailLed', span(R, sx, B, Tt), 8, 1, 0.009, h.RW);
+    put(sx < 0 ? 'indL' : 'indR', q4(R, sx, [[0.62, 0.632], [x1 * 0.97, 0.634], [0.62, 0.641], [x1 * 0.97, 0.643]]), 3, 1, 0.006, h.RW);
+    put('rev', q4(R, sx, [[0.46, 0.637], [0.58, 0.633], [0.46, 0.648], [0.58, 0.643]]), 2, 1, 0.006, h.RW);
+    const p = R(sx * 0.62, 0.68); h.flare([p[0], p[1], p[2] + 0.03], h.RW, 0.3, h.LG.tail, h.LIGHT_COLORS[1]);
+  }
+  if (lod) return;
+  // מפלט אליפטי אחד באמצע (מכסה את הצינורות), וסנפירים דקים בחלק הכהה
+  const yb = S.section(Math.max(h.L - 0.12, S.dB + (h.L - S.dB) * 0.7)).yb, ey = Math.max(S.gc + 0.11, yb + 0.075), ez = R(0.05, ey + 0.05)[2] + 0.05, E = (kx, ky, t, dz) => [Math.cos(t * Math.PI * 2) * kx, ey + Math.sin(t * Math.PI * 2) * ky, ez + dz];
+  put('chrome', (u, v) => E(lp(0.13, 0.144, v), lp(0.036, 0.049, v), u, 0), 16, 1, 0, h.RW);
+  put('black', (u, v) => E(0.131 * v + 0.001, 0.037 * v + 0.001, u, -0.008), 16, 1, 0, h.RW);
+  for (let k = 0; k < 4; k++) put('chrome', (u, v) => E(0.144, 0.049, (k + u) / 4, -v * 0.12), 4, 1, 0, [k === 0 || k === 3 ? 1 : -1, k < 2 ? 1 : -1, 0]);
+  for (const x of [-0.42, -0.26, 0.26, 0.42]) { const p = R(x, yb + 0.1); h.box('trim', x, yb + 0.085, p[2] - 0.045, 0.012, 0.13, 0.13); }
+};
+export const LOOKS = { sport, rearsport, comet };
 export const NEW = {};
-export const PARTS = { sport: sportParts, rearsport: rearParts };
+export const PARTS = { sport: sportParts, rearsport: rearParts, comet: cometParts };
 export const RIMS = (M, FIN) => ({
   c1ten: { ar: 0.74, lip: 0.88, tyre: 'sport', sp: { n: 10, kind: 'single', wH: 0.05, wL: 0.078, dep: 0.26, th: 0.034, st: 2, pw: 1.4 }, face: FIN.gun, side: FIN.gunD, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.84, lugs: 5, hub: 0.26 }, // עשרה חישורים דקים
   c1twin: { ar: 0.75, lip: 0.89, tyre: 'sport', sp: { n: 5, kind: 'twin', wH: 0.06, wL: 0.066, gap: 0.13, dep: 0.24, th: 0.036, st: 2, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.silver, ring: FIN.mach, disc: 0.88, lugs: 5, hub: 0.3 }, // חמישה זוגות
+  c1sun: { ar: 0.74, lip: 0.88, tyre: 'sport', sp: { n: 7, kind: 'y', wH: 0.06, wL: 0.045, gap: 0.13, dep: 0.22, th: 0.03, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.black, lipF: FIN.black, cap: FIN.black, ring: FIN.gunD, disc: 0.84, lugs: 5, hub: 0.24 }, // שבעה מזלגות
 });
