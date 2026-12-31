@@ -9,6 +9,10 @@ const NU5 = {
   zf: 0.62, pf: 2.6, zr: 0.42, pr: 3.0, liftF: 0.05, liftR: 0.09, tuck: 0.075, waist: 0.02, rC: 0.085, bow: 0.13, bowR: 0.1, ridge: 0.3, dlo: 4.02, hip: 0.02, fend: 0.015, sill: 0.13,
   side: { lo: [0.17, 0.2], hi: [0.74, 0.8], a: 0.026, haunch: 0.03 },
 };
+// הניידת: אותו גוף, מוקטן למידות שהיו לה (אורך, רוחב, גובה, סרנים, גלגלים) — קופסת ההתנגשות והנהיגה במרדפים לא זזות
+const KP = 4.9 / D5.L, KH = 1.47 / D5.H, sx = (P) => P.map(([x, y, c]) => [x * KP, y * KH, c]);
+const DP = { ...D5, L: 4.9, W: 1.86, H: 1.47, wb: 2.85, of: 0.96, hood: D5.hood * KP, ws: D5.ws * KP + 0.04, roof: D5.roof * KP - 0.01, rw: D5.rw * KP - 0.03, nose: D5.nose * KH, belt: D5.belt * KH, tail: D5.tail * KH, gc: 0.15, wd: 0.67 };
+const NUP = { ...NU5, top: sx(NU5.top), sh: sx(NU5.sh), fr: NU5.fr.map(([y, r]) => [y * KH, r]), rr: NU5.rr.map(([y, r]) => [y * KH, r]), dlo: NU5.dlo * KP + 0.01 };
 // הכליות: גריל כהה אחד עם למלות (face.g), פס אמצעי בצבע הרכב, ומסגרת סביב כל כליה. m — חומר המסגרת
 const GR5 = { w: 0.245, y: [0.44, 0.925], pts: [[0, 0.8], [0.3, 0.98], [0.75, 1.03], [1, 0.97]], frame: 'none', fill: 'vert', n: 14, t: 0.007, logo: 0 };
 const kidneys = (m) => {
@@ -52,8 +56,8 @@ export const CAB_A = {
   },
   // אותה סדרה 5 כניידת: מסגרת כהה, חישוקי שירות, מגן, זרקור וגשר אורות
   police: {
-    d: D5, ds: { tumble: 0.2, rim: 'a_police', feat: ['pushguard', 'beacon'], marks: { police: [2.83, 0.67] } }, nu: NU5, lamp: LAMP5, face: FACE5,
-    front: [...kidneys('gloss'), ...lamps5], side: side5(), back: { rib: 'gloss', low: 0.2 }, rear: REAR5, boot: { y: 0.522 }, draw: spot,
+    d: DP, ds: { tumble: 0.2, rim: 'a_police', feat: ['pushguard', 'beacon'], marks: { police: [2.83 * KP, 0.67] } }, nu: NUP, lamp: LAMP5, face: { ...FACE5, g: { ...GR5, n: 10 } },
+    front: [...kidneys('gloss'), ...lamps5], side: side5().map((q) => ({ ...q, lo: q.lo.map(([x, y]) => [x * KP, y * KH]), hi: q.hi.map(([x, y]) => [x * KP, y * KH]) })), back: { rib: 'gloss', low: 0.2 }, rear: REAR5, boot: { y: 0.522 }, draw: spot,
   },
   // סקודה סופרב (2024): ליפטבק ארוכה ורגועה, שישה חלונות, גריל אנכי במסגרת כרום, פנסים בשתי קומות ופנסי C אחוריים
   taxi: {
@@ -83,14 +87,14 @@ export const CAB_A = {
   },
   // טויוטה פריוס (2023): טריז קשתי אחד מהחרטום ועד הזנב, חזית "פטיש" עם פנסי C, ופס אור אחורי לכל הרוחב
   turbo_taxi: {
-    d: { L: 4.6, W: 1.78, H: 1.42, wb: 2.75, of: 0.93, hood: 1.0, ws: 1.25, roof: 0.85, rw: 1.2, nose: 0.7, belt: 0.94, tail: 1.06, gc: 0.14, wd: 0.68 },
+    d: { L: 4.6, W: 1.78, H: 1.42, wb: 2.75, of: 0.93, hood: 1.0, ws: 1.265, roof: 0.835, rw: 1.2, nose: 0.7, belt: 0.94, tail: 1.06, gc: 0.14, wd: 0.68 },
     ds: { tumble: 0.21, rim: 'a_turbotaxi', feat: ['taxiSign'], marks: { turbo: [1.83, 0.35], taxi: [2.79, 0.49] } },
     nu: {
       top: [[0, 0.64], [0.07, 0.72], [0.35, 0.82], [0.7, 0.915], [1.0, 0.985, 1], [1.5, 1.2], [2.0, 1.36], [2.5, 1.42], [2.85, 1.413], [3.3, 1.355], [3.8, 1.225], [4.3, 1.065, 1], [4.5, 1.055], [4.6, 0.99]],
       sh: [[0, 0.62], [0.35, 0.745], [0.93, 0.865], [1.4, 0.905], [2.4, 0.94], [3.4, 0.985], [4.2, 1.01], [4.5, 0.99], [4.6, 0.94]],
       fr: [[0.14, 0.09], [0.26, 0.015], [0.38, 0], [0.5, 0.025], [0.62, 0.08], [0.7, 0.15]],
       rr: [[0.2, 0.12], [0.4, 0.015], [0.52, 0], [0.64, 0.032, 1], [0.9, 0.0325], [0.99, 0.039], [1.06, 0.075]],
-      zf: 0.65, pf: 2.25, zr: 0.4, pr: 2.7, liftF: 0.05, liftR: 0.1, tuck: 0.08, waist: 0.03, rC: 0.09, bow: 0.18, bowR: 0.1, ridge: 0.2, dlo: 3.85, hip: 0.02, fend: 0.015,
+      zf: 0.65, pf: 2.25, zr: 0.4, pr: 2.7, liftF: 0.05, liftR: 0.1, tuck: 0.08, waist: 0.03, rC: 0.09, bow: 0.18, bowR: 0.1, ridge: 0.2, fit: 1, gap2: 0.17, dlo: 3.85, hip: 0.02, fend: 0.015,
       side: { lo: [0.16, 0.3], hi: [0.7, 0.84], a: 0.034, haunch: 0.03 },
     },
     lamp: { hT: [[0, 0.9], [0.5, 1.02], [1, 1.4]], hB: [[0, 0.4], [0.6, 0.45], [1, 0.95]], hh: 0.1, hx0: 0.26, hf: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0.3], [0.7, 0.2], [1, 0]], th: 0.075, tx0: 0.14, tf: 0.985, rib: 1, pr: 0.68 },
