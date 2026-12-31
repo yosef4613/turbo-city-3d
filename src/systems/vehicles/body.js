@@ -404,7 +404,7 @@ export function stations(S, lod, extra = []) {
   for (const e of extra) list.push(e);
   if (lod < 2) for (const e of S.corners || []) list.push(e);
   const out = [];
-  const minGap = lod === 2 ? (S.nu ? 0.13 : 0.06) : lod === 1 ? 0.045 : 0.014;
+  const minGap = lod === 2 ? (S.nu ? S.nu.gap2 || 0.13 : 0.06) : lod === 1 ? (S.nu && S.nu.gap1) || 0.045 : 0.014;
   // תחנות הקשת קודמות לתחנות האחידות (L0): שפת הקשת עגולה ונקייה
   const inArch = (d) => !lod && [S.dA, S.dB].some((da) => Math.abs(Math.abs(d - da) - S.ra) < S.ra * 0.35 || Math.abs(d - da) < S.ra);
   const keep = new Set(lod ? [] : [S.dA, S.dB].flatMap((da) => au.map((u) => da + u * S.ra)));

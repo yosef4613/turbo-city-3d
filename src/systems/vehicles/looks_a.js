@@ -11,6 +11,8 @@
 //          fr  [y, נסיגה]  פרופיל החזית מלמטה עד nose; 0 = הנקודה הכי בולטת. ממנה והלאה הנסיגה רק גדלה, לשני הכיוונים.
 //          rr  [y, נסיגה]  פרופיל הזנב, אותו כלל.
 //          mid 1 — הצללה נקייה בקו האמצע של קצה החרטום והזנב (body.js · loft).
+//          clad — רוחב חיפוי הפלסטיק סביב הקשתות (ברירת מחדל 0.07, רק עם cladding).
+//          gap1, gap2 — המרחק המזערי בין תחנות הלופט ברמות 1 ו-2 (0.045, 0.13): חוסך משולשים מרחוק.
 //          dlo         המרחק מהחרטום שבו נגמר החלון הצדדי האחרון.
 //  side / front / rear / top — צורות על הפח: { lo: [נקודות], hi: [נקודות], m, n: [לאורך, לגובה], off, lod, one }
 //          side: [d, y] במטרים · top: [x, d] במטרים · front / rear: [x חלק מהרוחב, y חלק מהגובה (0 תחתית, 1 שפת המכסה / קו הזנב)]
@@ -86,7 +88,7 @@ function bootLines(S, info, B, h, yR) {
   for (const s of [1, -1]) strip((u, v) => R(s * w + (v - 0.5) * 2 * e, y0 + (y1 - y0) * u), 4, RW);
   strip((u, v) => R((u - 0.5) * 2 * w, y0 + (v - 0.5) * 2 * e), 6, RW);
   if (q.gate) return;
-  let d1 = S.L - S.recR(S.topR) - 0.02; if (S.nu.mid) while (d1 > q.d && S.section(d1).pts[18][0] < w * 0.7) d1 -= 0.02; // לא נכנס אל קו האמצע בקצה הזנב
+  let d1 = S.L - S.recR(S.topR) - 0.02; if (S.nu.mid) while (d1 > q.d && S.section(d1).pts[18][0] < w * 0.92) d1 -= 0.02; if (S.nu.mid && S.k3 < S.L - 0.06) d1 = Math.min(d1, S.k3 - 0.02); // לא נכנס אל קו האמצע בקצה הזנב
   const xAt = (d) => Math.min(w * 1.04, S.section(d).pts[18][0] - 0.012);
   strip((u, v) => T(q.d + (v - 0.5) * 2 * e, (u - 0.5) * 2 * xAt(q.d)), 6, UP);
   if (d1 > q.d + 0.05) for (const s of [1, -1]) strip((u, v) => { const d = q.d + (d1 - q.d) * u; return T(d, s * xAt(d) + (v - 0.5) * 2 * e); }, 5, UP);

@@ -176,7 +176,7 @@ export function doorPlan(S, info) {
   if (cab) return (S._doors = cab);
   const fd = frontDoor(S, info);
   if (!fd) return (S._doors = null);
-  const dm = info.d, feat = new Set(info.ds.feat || []), lip = feat.has('cladding') ? 0.07 : 0.026, arch = S.dA + S.ra + lip + 0.014;
+  const dm = info.d, feat = new Set(info.ds.feat || []), lip = feat.has('cladding') ? (S.nu && S.nu.clad) || 0.07 : 0.026, arch = S.dA + S.ra + lip + 0.014;
   const y0 = dm.gc + Math.min(0.2, (dm.belt - dm.gc) * 0.22), hip = (fd[0] + fd[1]) / 2 + 0.12;
   const c0 = info.doors ? Math.max(fd[0], arch) : Math.max(S.k0 + 0.03, arch);
   let c1 = fd[1];
@@ -383,7 +383,8 @@ export function carTrim(S, info, B, glows, sf) {
       for (const sx of [-1, 1]) for (const [x, cy, rr] of HP.round) {
         const fn = (u, v) => F(sx * (x + (u - 0.5) * 0.03), cy + (v - 0.5) * 0.03);
         const p = F(sx * x, cy);
-        let n = nrmAt(fn, 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]];
+        let n = S.nu && S.nu.mid ? nrmAt((u, v) => F(sx * (x + (u - 0.5) * 1.6 * rr), cy + (v - 0.5) * 1.6 * rr), 0.1, 0.1, 0.8) : nrmAt(fn, 0.5, 0.5); if (n[2] > 0) n = [-n[0], -n[1], -n[2]]; // mid: הנטייה הממוצעת מתחת לכל הפנס, לא בנקודה אחת
+        (LP.head.at || (LP.head.at = [])).push([p, n, rr]);
         const lift = nuFace ? (round1 && ds.face.g ? 0.024 : 0.012) : 0; // דיסקה ישרה על פח מעוגל: מעט החוצה, שלא תיבלע
         const at = (o) => [p[0] + n[0] * (o + lift), p[1] + n[1] * (o + lift), p[2] + n[2] * (o + lift)];
         disc(B.detail, at(0.003), n, rr * 1.18, chromeRing ? A.chrome : A.gloss, sg, rr * 0.97); // טבעת (כרום / שחור)
@@ -987,7 +988,7 @@ function decals(S, info, B, sf, coarse) {
 // הדגמים) או חיפוי פלסטיק רחב (רכבי שטח). הגובה על הפח נדגם מחוץ לקשת, ולכן אין חורים ושברים בשפה.
 function archLips(S, info, B, sf) {
   const clad = new Set(info.ds.feat || []).has('cladding');
-  const w = clad ? 0.07 : 0.026, out = clad ? 0.02 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
+  const w = clad ? (S.nu && S.nu.clad) || 0.07 : 0.026, out = clad ? 0.02 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
   const a = clad ? { c: lin('#1a1c1f'), mr: [0, 0.72] } : paint;
   const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : 16;
   for (const da of [S.dA, S.dB]) for (const sx of [-1, 1]) {
@@ -1003,10 +1004,11 @@ function archLips(S, info, B, sf) {
       if (S.archN !== 2) { const c = Math.cos(th), n = 2 / S.archN; return [da - Math.sign(c) * Math.pow(Math.abs(c), n) * (ra + off), S.r + Math.pow(Math.max(0, Math.sin(th)), n) * (ra + off)]; }
       return [da - Math.cos(th) * (ra + off), S.r + Math.sin(th) * (ra + off)];
     };
-    const X = (u) => { const [d, y] = at(u, w + 0.012); return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; };
+    const X = (u, o = w + 0.012) => { const [d, y] = at(u, o); return sf.S(d, Math.min(y, S.ySh(d) - 0.015), sx)[0] * sx; }, wide = clad && S.nu && S.nu.clad; // wide: חיפוי רחב — השפה החיצונית נדגמת במקומה, והפח המעוגל לא פורץ דרכה
     patch(clad ? B.detail : B.shell, (u, v) => {
       const k = Math.round(v * 2), x = X(u);
       const [d, y] = at(u, k === 2 ? w : -0.006);
+      if (wide && k) { const q = X(u, w), m = Math.max(q, X(u, w * 0.5), X(u, 0.02)); return [sx * (k === 1 ? m + out * 0.7 : q + 0.004), y, d - S.L / 2]; }
       return [sx * (k === 0 ? x - 0.08 : k === 1 ? x + out : x + 0.0015), y, d - S.L / 2];
     }, nu, 2, 0, a, [sx, 0, 0]);
   }
@@ -1090,7 +1092,7 @@ export function lodTrim(S, info, B, glows, level) {
     else patch(B.lights, (u, v) => F(sx * lerp(HP.x0, HP.x1, u), headShape(HP, u, v)), round ? (info.ds.a ? 4 : 6) : n, 1, S.nu && S.nu.mid ? 0.045 : round ? 0.02 : 0.012, L_HEAD, FW, (u, v) => [u, v]); // חרטום עגול: בלי זה הפח בולט דרך הפנס
     if (!info.cabOnly) {
       if (TP.round) for (const [x, cy, r] of TP.round) patch(B.lights, (u, v) => R(sx * (x + (u - 0.5) * 1.7 * r), cy + (v - 0.5) * 1.7 * r), 1, 1, 0.008, L_TAIL, RW);
-      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? 0.035 : 0.012, L_TAIL, RW, (u, v) => [u, v]);
+      else patch(B.lights, (u, v) => R(sx * lerp(TP.x0, TP.x1, u), tailShape(TP, u, v)), n, 1, S.nu && S.nu.mid ? (level === 2 ? 0.06 : 0.035) : 0.012, L_TAIL, RW, (u, v) => [u, v]);
     }
     if (level === 1 && !info.cabOnly && info.kind !== 'bus') {
       const md = mirrorD(S, info), p = [sx * S.section(md).hw, dm.belt + 0.04, md - L / 2];
