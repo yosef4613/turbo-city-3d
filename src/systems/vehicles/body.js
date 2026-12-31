@@ -291,7 +291,7 @@ export function makeShape(dm, ds, kind) {
       const t = k / 3, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
       pts[15 + k] = [a * P0[0] + b * C[0] + c * P2[0], a * P0[1] + b * C[1] + c * P2[1]];
     }
-    if (nu && nu.winTop) { // ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
+    if (nu && nu.winTop && !(nu.lip && d < k0)) { // (lip: 1 — מכסה המנוע חלק עד השפה, בלי המדרגה של הקיר) ואן: קיר מעל החלון, ורק בראשו הפינה המעוגלת
       const xt = Math.max(0, xE - (yEr - yE) * tanA), yt2 = yEr + rC * 0.72;
       pts[16] = [xt, yEr]; pts[17] = [Math.max(0, xt - rC * 0.32), yEr + rC * 0.5]; P2[0] = Math.max(0, xt - rC); P2[1] = yt2; pts[18] = [P2[0], yt2];
     }
