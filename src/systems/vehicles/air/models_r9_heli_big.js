@@ -89,7 +89,9 @@ export function heliCargo() {
 }
 
 // ---- משטרה
-export const POLICE = { cam: [0, 0.4, -2.78], light: [0.52, 0.42, -1.95] };
+// המגלשיים גבוהים ב-UP מאלה של מסוק התיירות, שיהיה מקום לכדור המצלמה ולזרקור. rotor / tail — צירי הסיבוב (police/fx.js)
+const UP = 0.34;
+export const POLICE = { up: UP, cam: [0, 0.4 + UP, -2.72], light: [0.56, 0.36 + UP, -1.9], rotor: [0, 3.32 + UP, 0], tail: [0, 2.1 + UP, 6.66], nav: [[0, 0.45 + UP, 0.3], [0, 3.3 + UP, 7.44], [-1.36, 3.95 + UP, 6.84], [1.36, 3.95 + UP, 6.84]] };
 export function heliPolice() {
   const from = ['paint', 'r9pwhite', 'r9blue'];
   const m = heliTour({ from, paint(f) {
@@ -99,13 +101,26 @@ export function heliPolice() {
     text(f, 'משטרה', [1.88, 2.035], 0.33, 'r9pwhite', { gap: 0.18, slope: 0.12 }); text(f, '100', [3.72, 2.225], 0.17, 'r9pwhite'); f.cut([[-0.2, 0.4], [0.2, 0.4], [0.2, 0.86], [-0.2, 0.86]], FRONT, 'dark', { ok: (c) => c[2] < -2.2 }); // עמוד החרטום שעליו תלויה המצלמה
    
     for (let i = 0; i < 3; i++) f.cut([[-1.1 + i * 0.4, 0.66], [-0.9 + i * 0.4, 0.66], [-0.8 + i * 0.4, 0.8], [-1.0 + i * 0.4, 0.8]], SIDE, 'r9blue', { from: ['r9pwhite'] });
+  }, tail(H) { // זנב T: סנפיר זקוף מעל הטבעת ועליו מייצב רחב
+    const fin = wing([{ p: [0, 2.6, 6.02], c: 1.3, th: 0.15, up: [1, 0, 0] }, { p: [0, 2.9, 6.2], c: 1.16, th: 0.13, up: [1, 0, 0] }, { p: [0, 3.84, 6.52], c: 0.92, th: 0.13, up: [1, 0, 0] }], { n: 7, cam: 0, tipK: 0.1 });
+    fin.cut([[5.8, 3.5], [8, 3.5], [8, 4.2], [5.8, 4.2]], SIDE, 'r9blue'); fin.cut([[5.8, 3.42], [8, 3.42], [8, 3.5], [5.8, 3.5]], SIDE, 'r9pwhite'); fin.simplify(); H.add(fin);
+    const t = wing([{ p: [0, 3.9, 6.42], c: 1.05, th: 0.13 }, { p: [1.3, 3.94, 6.62], c: 0.66, th: 0.12 }], { n: 6, cam: -0.01 }); t.cut([[1.0, 5], [2, 5], [2, 9], [1.0, 9]], TOP, 'r9blue'); H.add(t.simplify().both());
+    return fin;
   } });
   for (const t of m.hull.t) if (t.tag === 'accent') t.tag = 'r9blue';
-  const H = m.hull, [cx, cy, cz] = POLICE.cam, [lx, ly, lz] = POLICE.light;
-  H.add(camBall(cx, cy, cz, 0.17)).add(searchlight(lx, ly, lz, 0.17)).add(tube([[0.3, 0.62, lz], [lx, ly + 0.2, lz]], 0.035, { seg: 6, tag: 'metal' }));
+  const H = m.hull, [cx, cy, cz] = [0, 0.4, -2.72], [lx, ly, lz] = [0.56, 0.36, -1.9];
+  H.add(camBall(cx, cy, cz, 0.23)).add(searchlight(lx, ly, lz, 0.2)).add(tube([[0.3, 0.62, lz], [lx, ly + 0.2, lz]], 0.035, { seg: 6, tag: 'metal' }));
   // מוט האנטנות על קורת הזנב, אנטנת שוט ולהב מתחת לבטן, ורמקול
   H.add(box(1.5, 0.045, 0.09, 0, 2.62, 2.95, 'dark')).add(box(0.06, 0.32, 0.12, 0, 2.48, 2.95, 'dark')); for (const x of [-0.72, -0.36, 0.36, 0.72]) H.add(tube([[x, 2.62, 2.95], [x, 3.0, 3.06]], [0.013, 0.006], { seg: 4, tag: 'dark' })).add(lathe([[0.03, 0], [0.03, 0.08], [0.001, 0.08]], { ax: 'y', at: [x, 2.63, 2.95], seg: 6, tag: 'metal' }));
   H.add(tube([[0, 2.36, 4.1], [0, 2.8, 4.35], [0, 3.1, 4.8]], [0.014, 0.01, 0.005], { seg: 4, tag: 'dark' })).add(wing([{ p: [0, 0.6, -0.6], c: 0.24, th: 0.14, up: [1, 0, 0] }, { p: [0, 0.34, -0.5], c: 0.13, th: 0.12, up: [1, 0, 0] }], { n: 3, cam: 0, tag: 'dark', tip: false }));
   H.add(box(0.3, 0.2, 0.34, -0.5, 0.5, -1.9, 'dark', { tw: 0.9 })).add(box(0.24, 0.14, 0.02, -0.5, 0.49, -2.08, 'metal'));
+  // חותך כבלים מעל השמשה
+  H.add(wing([{ p: [0, 2.44, -1.5], c: 0.34, th: 0.12, up: [1, 0, 0] }, { p: [0, 2.86, -1.72], c: 0.1, th: 0.2, up: [1, 0, 0] }], { n: 3, cam: 0, tag: 'dark', tip: false }));
+  // הרמה: הכול עולה ב-UP, והמגלשיים נמתחים כך שהמוט התחתון נשאר על הקרקע
+  const k = (v, sk) => [v[0], v[1] + UP * (sk ? Math.min(1, Math.max(0, (v[1] - 0.12) / 0.36)) : 1), ...v.slice(2)];
+  for (const t of H.t) { const sk = t.tag === 'skid' || t.tag === 'rubber'; t.a = k(t.a, sk); t.b = k(t.b, sk); t.c = k(t.c, sk); }
+  m.lamps = m.lamps.map(([x, y, z, q, t]) => (t === 'R' || t === 'L' ? [Math.sign(x) * 1.34, 3.95, 6.84, q, t] : t === 'B' ? [0, 4.02, 6.9, q, t] : t === 'T' ? [0, 3.3, 7.42, q, t] : [x, y, z, q, t])); m.logo = { z: 6.86, y: 3.16, w: 0.6, h: 0.36 };
+  m.blur = m.blur.move(0, UP, 0); m.fin = new Part().add(m.fin).move(0, UP, 0); m.logo.y += UP;
+  for (const q of m.rotors) q.at = [q.at[0], q.at[1] + UP, q.at[2]]; for (const l of m.lamps) l[1] += UP;
   return m;
 }
