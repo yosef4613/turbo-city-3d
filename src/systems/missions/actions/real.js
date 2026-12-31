@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { ACTIONS } from '../../../core/input.js';
 import { doorGap } from '../../../core/walkdoor.js';
-import { carSlotFor, trunkPointOf as rearPointOf, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
+import { carSlotFor, trunkPointOf as rearPointOf, stow, unstow, shutTrunk, markerMesh, curbSpot, wallSpot, groundY } from '../jobs/delivery.js';
 import { addFx, removeFx, LOOKS, beam, cyl, mat } from '../jobs/fx.js';
 import { makeProp } from './props.js';
 import { heb } from '../places.js';
@@ -96,7 +96,7 @@ function trunkPointOf(E, vid) {
   const gy = groundY(E, v.x, v.z);
   const h = v.heading, rx = Math.cos(h), rz = Math.sin(h);
   const sideD = sp.w / 2 + 0.85, backD = sp.len * 0.22;
-  const cands = [tp,
+  const cands = [tp, rearPointOf(E, vid, true),
     { x: v.x + rx * sideD - fwdX(h) * backD, z: v.z + rz * sideD - fwdZ(h) * backD, heading: wrap(h - Math.PI / 2), side: 'door' },
     { x: v.x - rx * sideD - fwdX(h) * backD, z: v.z - rz * sideD - fwdZ(h) * backD, heading: wrap(h + Math.PI / 2), side: 'door' },
     { x: v.x + fwdX(h) * (sp.len / 2 + 0.75), z: v.z + fwdZ(h) * (sp.len / 2 + 0.75), heading: wrap(h + Math.PI), side: 'front' }];
@@ -442,6 +442,12 @@ function propSpot(E, spec, i = 0, n = 1) {
 // st.real: { phase, props:[...], placed:0 } · השלבים: go → pick → load (×n) → drop (הנסיעה — המנוע של deliver) → unload → place (×n) → [install]
 function propOpts(P) { return { label: P.label, brand: P.brand, shape: P.shape, size: P.size, fragile: P.fragile, text: P.text, sub: P.sub, w: P.w, h: P.h, bg: P.bg, fg: P.fg, color: P.color, kind: P.paper }; }
 function carryPose(P, p) { return P.pose || (p && p.heavy) || P.heavy ? 'carryHeavy' : (p && p.size && Math.max(...p.size) < 0.3) || P.small ? 'carrySmall' : 'carry'; }
+// מהידיים אל העולם, באותו מקום — ומשם החפץ מחליק לתא המטען (stow)
+export function letGo(E, c, p) {
+  const g = p.group, at = g.parent && g.visible !== false ? g.getWorldPosition(new THREE.Vector3()) : null;
+  setPose(E, null, { prop: null }); g.removeFromParent();
+  if (at) { c.root.add(g); c.root.updateWorldMatrix(true, false); g.position.copy(c.root.worldToLocal(at)); }
+}
 function isBoat(E, vid) {
   try { const V = E.api('vehicles'); const v = V.get(vid); const sp = v && V.spec ? V.spec(v.type) : null; return !!(sp && sp.kind === 'boat'); } catch { return false; }
 }
@@ -610,9 +616,8 @@ export function withRealDeliver(base) {
       const obj = V.object3d ? V.object3d(vid) : null;
       const k = c.cargo.filter((q) => q.vid === vid).length;
       const sl = carSlotFor(E, vid, k, Math.max(2, st.rp.list.length), { size: p.size });
-      setPose(E, null, { prop: null });
-      p.group.removeFromParent();
-      if (obj) { obj.add(p.group); p.group.position.set(sl.x, sl.y, sl.z); p.group.rotation.set(0, k % 2 ? 0.12 : -0.08, 0); }
+      letGo(E, c, p);
+      if (obj) stow(p.group, obj, sl, k % 2 ? 0.12 : -0.08);
       else { c.root.add(p.group); p.group.visible = false; }
       p.state = 'car'; p.vid = vid; p.where = 'car';
       if (c.hand === p) c.hand = null;
@@ -622,6 +627,7 @@ export function withRealDeliver(base) {
     afterLoad(M, s, st, E) {
       const left = st.rp.list.filter((q) => q.state === 'shop').length;
       if (left) { R.go(M, st, E, 'pick'); return null; }
+      shutTrunk(E, st.vid);
       // הכול ברכב — יוצאים לדרך: השעון והמרחק מתחילים עכשיו (כמו האיסוף של deliver)
       st.t0 = M.t;
       st.d0 = Math.max(50, D(E.pos(), st.drop || E.pos()));
@@ -689,10 +695,13 @@ export function withRealDeliver(base) {
         const inCar = list.find((q) => q.state === 'car');
         const tp = inCar && trunkPointOf(E, inCar.vid);
         if (!inCar || !tp || !atCar(E, st, p, inCar.vid, tp, TRUNK_R + 0.4)) return false;
+        const from = inCar.group.getWorldPosition(new THREE.Vector3());
         inCar.state = 'carry';
         c.cargo = c.cargo.filter((q) => q !== inCar);
         c.hand = inCar;
         setPose(E, carryPose(inCar.P || s.prop, inCar), { prop: inCar.group });
+        unstow(inCar.group, from);
+        if (!list.some((q) => q.state === 'car')) shutTrunk(E, inCar.vid);
         act(M, s, E, 'unload', inCar);
         M.dirty = true;
         return true;
@@ -1416,13 +1425,13 @@ export function withRealCollect(base) {
       const obj = V.object3d ? V.object3d(vid) : null;
       const k = c.cargo.filter((q) => q.vid === vid).length;
       const sl = carSlotFor(E, vid, k, 4, { size: it.prop.size });
-      setPose(E, null, { prop: null });
-      it.prop.group.removeFromParent();
-      if (obj) { obj.add(it.prop.group); it.prop.group.position.set(sl.x, sl.y, sl.z); } else { c.root.add(it.prop.group); it.prop.group.visible = false; }
+      letGo(E, c, it.prop);
+      if (obj) stow(it.prop.group, obj, sl); else { c.root.add(it.prop.group); it.prop.group.visible = false; }
       it.prop.state = 'car'; it.prop.vid = vid;
       c.hand = null;
       c.cargo.push(it.prop);
       it.got = true;
+      if (!st.items.some((x) => x.prop.state === 'shop')) shutTrunk(E, vid);
       act(M, s, E, 'load', it.prop);
       if (it.say) E.say(M, it.say);
       const n = st.items.length, got = st.items.filter((x) => x.got).length;
@@ -1483,6 +1492,7 @@ export const REAL_TYPES = ['inspect', 'install'];
 export const REAL = {
   offWall,
   trip, tripTarget, tripText, tripReq, KEY, makeProp, roadNear, propSpot, cargoVid, trunkPointOf, groundY,
+  stow, unstow, shutTrunk, letGo,
   rt, cur: () => CUR, spawnProp, placeAt, dropProp, act, setMark, npcOf, player, setPose, showBar, holdStart, holdTick, holdEnd, holdObjective,
   isBoat, focusOf, // ch3/ch4
   sidewalkNear, spotBlocked, carryPose, propOpts, inRoom, lock, faceTo, clearCam, D, clamp, wrap, fwdX, fwdZ, headingOf,

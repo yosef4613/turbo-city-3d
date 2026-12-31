@@ -998,14 +998,17 @@ function boarding(k, ids) {
 }
 // הדלתות האחוריות של האמבולנס נפתחות: שתי כנפיים ותא מואר, צמודים לרכב. on(false) — נסגרות ונעלמות
 function rearDoors(k) {
-  let g = null, L = null, R = null, want = 0, q = 0, vid = null;
+  let g = null, L = null, R = null, want = 0, q = 0, vid = null, real = null;
+  const swing = (a) => { try { k.V.setDoor(real, 'trunk', a); } catch { /* */ } };
+  k.onDispose(() => { if (real && q > 0) swing(0); });
   k.onDispose(() => { if (g) { g.removeFromParent(); g.traverse((o) => { if (o.userData.own) for (const x of o.userData.own) x.dispose(); }); } });
-  k.onFrame((dt) => { if (!g) return; q = clamp(q + Math.sign(want - q) * dt * 1.9, 0, 1); const e = ease(q); g.visible = q > 0.01; L.rotation.y = -e * 1.95; R.rotation.y = e * 1.95; });
+  k.onFrame((dt) => { if (!g && !real) return; const q0 = q; q = want > q ? Math.min(1, q + dt * 1.9) : Math.max(0, q - dt * 1.9); const e = ease(q); if (real) { if (q !== q0) swing(e); return; } g.visible = q > 0.01; L.rotation.y = -e * 1.95; R.rotation.y = e * 1.95; });
   return (on) => {
     want = on ? 1 : 0;
     const v = amb(k), o = v && k.V.object3d(v.id);
     if (!on || !o || vid === v.id) return;
     vid = v.id;
+    if (k.V.trunkOf && k.V.trunkOf(v.id)) { real = v.id; return; } // הדלתות של הרכב עצמו (r8-trunk)
     const sp = k.V.spec(v.type) || { len: 6, w: 2.1, h: 2.6 }, z = sp.len / 2 + 0.03, w = sp.w * 0.4, y0 = 0.62, h = Math.min(1.75, (sp.h || 2.5) - y0 - 0.25);
     g = new THREE.Group();
     const wing = (sx) => { const S = shapes(); S.box(w, h, 0.05, 0xf4f4f1, -sx * w / 2, h / 2, 0); S.box(w * 0.7, h * 0.36, 0.06, 0x26323b, -sx * w / 2, h * 0.7, 0); S.box(w, 0.1, 0.06, 0xc8312b, -sx * w / 2, h * 0.36, 0); const n = new THREE.Group(); n.add(S.mesh()); n.position.set(sx * w, y0, z + 0.03); g.add(n); return n; };

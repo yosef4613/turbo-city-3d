@@ -199,45 +199,60 @@ vec3 tcCity( vec3 R, float rough, float fw, float k, float nf ) {
 // ---------- דלת נפתחת בשיידר: קודקודים עם aDoor (1/2 קדמית שמאל/ימין, 4/5 אחורית) מסתובבים סביב ציר אנכי בקצה הקדמי ----------
 // uDoor / uDoorR = (z הציר, |x| הציר, זווית שמאל, זווית ימין). ‏aDoor = 3 — הנהג (בגוף), לא מסתובב. ברשתות הפרטים והפנסים
 // הקוד של הדלת בתוך aGrp: ‏100·קוד + הקבוצה (mesh_doors.js).
-const DOOR_FN = `uniform vec4 uDoor;
+// תא המטען (trunk_plan.js): uTrunk = (z הציר, גובה הציר / חצי הרוחב, זווית או מטרים, סוג) — 0 סיבוב סביב ציר רוחב · 1 שתי כנפיים · 2 תריס
+const DOOR_FN = `uniform vec4 uTrunk;
+uniform vec4 uDoor;
 uniform vec4 uDoorR;
 vec4 tcDoor(float k) { // (cos, sin, x הציר, z הציר)
   if (k < 0.5 || abs(k - 3.0) < 0.5) return vec4(1.0, 0.0, 0.0, 0.0);
+  if (k > 5.5) {
+    if (k < 6.5) return vec4(1.0, 0.0, 0.0, 0.0);
+    float st = k < 7.5 ? -1.0 : 1.0;
+    return vec4(cos(uTrunk.z * st), sin(uTrunk.z * st), st * uTrunk.y, uTrunk.x);
+  }
   vec4 D = k > 3.5 ? uDoorR : uDoor; float sg = mod(k, 3.0) < 1.5 ? -1.0 : 1.0, a = (sg < 0.0 ? D.z : D.w) * sg;
   return vec4(cos(a), sin(a), sg * D.y, D.x);
 }
 `;
 const doorN = (k) => `#include <beginnormal_vertex>
   vec4 tcD = tcDoor(${k});
-  objectNormal = vec3(objectNormal.x * tcD.x + objectNormal.z * tcD.y, objectNormal.y, -objectNormal.x * tcD.y + objectNormal.z * tcD.x);`;
+  objectNormal = vec3(objectNormal.x * tcD.x + objectNormal.z * tcD.y, objectNormal.y, -objectNormal.x * tcD.y + objectNormal.z * tcD.x);
+  float tcT = abs(${k} - 6.0) < 0.5 ? uTrunk.z : 0.0, tcTc = cos(tcT), tcTs = sin(tcT);
+  if (tcT != 0.0 && uTrunk.w < 1.5) objectNormal = vec3(objectNormal.x, objectNormal.y * tcTc + objectNormal.z * tcTs, objectNormal.z * tcTc - objectNormal.y * tcTs);`;
 const DOOR_N = doorN('aDoor');
 const DOOR_P = `
-  if (tcD.y != 0.0) { vec2 dq = transformed.xz - tcD.zw; transformed.xz = tcD.zw + vec2(dq.x * tcD.x + dq.y * tcD.y, -dq.x * tcD.y + dq.y * tcD.x); }`;
+  if (tcD.y != 0.0) { vec2 dq = transformed.xz - tcD.zw; transformed.xz = tcD.zw + vec2(dq.x * tcD.x + dq.y * tcD.y, -dq.x * tcD.y + dq.y * tcD.x); }
+  if (tcT != 0.0) {
+    if (uTrunk.w > 1.5) { transformed.y += tcT; float over = transformed.y - uTrunk.y; if (over > 0.0) { transformed.y = uTrunk.y; transformed.z -= over; } }
+    else { vec2 tq = transformed.yz - uTrunk.yx; transformed.yz = uTrunk.yx + vec2(tq.x * tcTc + tq.y * tcTs, tq.y * tcTc - tq.x * tcTs); }
+  }`;
 const DOOR_DECL = 'attribute float aDoor;\n' + DOOR_FN;
-const newDoor = () => ({ uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uDoorR: { value: new THREE.Vector4(0, 0, 0, 0) } });
+const newDoor = () => ({ uDoor: { value: new THREE.Vector4(0, 0, 0, 0) }, uDoorR: { value: new THREE.Vector4(0, 0, 0, 0) }, uTrunk: { value: new THREE.Vector4(0, 0, 0, 0) } });
 const SHUT = newDoor();
 /** הצירים של הדגם (G.hinge מ-mesh_car.js) על החומרים של רכב אחד: הצבע, הזכוכית והפנסים חולקים אותם וקטורים */
 export function bindDoors(H, paint, glass, lights) {
   const U = paint.userData.U;
-  for (const m of [glass, lights]) for (const k of ['uDoor', 'uDoorR']) m.userData.U[k].value = U[k].value;
+  for (const m of [glass, lights]) for (const k of ['uDoor', 'uDoorR', 'uTrunk']) m.userData.U[k].value = U[k].value;
   if (H && H.f) U.uDoor.value.set(H.f.z, H.f.x, U.uDoor.value.z, U.uDoor.value.w);
   if (H && H.r) U.uDoorR.value.set(H.r.z, H.r.x, U.uDoorR.value.z, U.uDoorR.value.w);
+  if (H && H.t) { U.uTrunk.value.set(H.t.z, H.t.p, U.uTrunk.value.z, H.t.mode); paint.userData.trunkA = H.t.a; }
 }
 export const DOOR_MAX = 1.12, DOOR_MAX_R = 1.05; // רדיאנים
 /** a — {left, right, rearL, rearR} ‏0..1. הפרטים (דיפון, מראה) — חומר משותף לכל הרכבים: רכב שדלת שלו פתוחה שואל חומר משלו מהמאגר
  *  (אותה תוכנית שיידר), ומחזיר כשהיא נסגרת. detail — הרשת */
 const doorPool = [];
 export function moveDoors(paint, detail, a) {
-  const U = paint.userData.U, F = U.uDoor.value, R = U.uDoorR.value;
+  const U = paint.userData.U, F = U.uDoor.value, R = U.uDoorR.value, T = U.uTrunk.value;
   F.z = (a.left || 0) * DOOR_MAX; F.w = (a.right || 0) * DOOR_MAX; R.z = (a.rearL || 0) * DOOR_MAX_R; R.w = (a.rearR || 0) * DOOR_MAX_R;
+  T.z = (a.trunk || 0) * (paint.userData.trunkA || 0);
   if (!detail) return;
-  const open = F.z + F.w + R.z + R.w > 0; let m = paint.userData.doorMat;
+  const open = F.z + F.w + R.z + R.w > 0 || T.z !== 0; let m = paint.userData.doorMat;
   if (open && !m) {
     m = doorPool.pop();
     if (!m) { const D = newDoor(); m = makeDetail(detail.material.envMap, NO_CRANK, D); m.userData.door = D; m.envMapIntensity = _k; track(crankAll, m); }
     paint.userData.doorMat = m; detail.material = m;
   } else if (!open && m) { detail.material = detailMaterial(m.envMap); doorPool.push(m); paint.userData.doorMat = null; }
-  if (open) { m.userData.door.uDoor.value.copy(F); m.userData.door.uDoorR.value.copy(R); }
+  if (open) { m.userData.door.uDoor.value.copy(F); m.userData.door.uDoorR.value.copy(R); m.userData.door.uTrunk.value.copy(T); }
 }
 
 // ---------- צבע הרכב ----------
@@ -782,7 +797,7 @@ const DETAIL_ENV = /* glsl */`
 `;
 function makeDetail(env, crank, door = SHUT) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMap: env || null });
-  m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank, uDoor: door.uDoor, uDoorR: door.uDoorR }), (sh) => {
+  m.onBeforeCompile = edited('detail', (sh) => Object.assign(sh.uniforms, SH, { uCrank: crank, uDoor: door.uDoor, uDoorR: door.uDoorR, uTrunk: door.uTrunk }), (sh) => {
     sh.vertexShader = `#define TC_VQ ${VQ}\n` + DETAIL_VS_PARS + rep(rep(sh.vertexShader, '#include <beginnormal_vertex>', doorN(GRP_DOOR) + CRANK_N), '#include <begin_vertex>', '#include <begin_vertex>\n vMR = aMR; vGrp = ' + GRP_OF + ';' + DOOR_P + CRANK_P);
     let fs = sh.fragmentShader;
     fs = parsAt(fs, TC_DIRECT);

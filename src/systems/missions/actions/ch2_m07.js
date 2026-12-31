@@ -8,6 +8,7 @@ import { registerProps, makeProp } from './props.js';
 import { npcOf, player, carPoint, specOf, D, clamp, fwdX, fwdZ, openHood, headingOf } from './ch1_kit.js';
 import { addPerson, dropPerson } from './ch1_people.js';
 import { createDriver } from '../driver.js';
+import { trunkPointOf, shutTrunk } from '../jobs/delivery.js';
 import { runLengths, progressOn } from '../roadnet.js';
 
 const RIM = new THREE.TorusGeometry(0.27, 0.022, 6, 18), RIM2 = new THREE.TorusGeometry(0.08, 0.018, 5, 10);
@@ -67,6 +68,7 @@ const wheelchair = {
   },
   tick(M, s, st, E, dt) {
     st.t += dt;
+    if (st.ph === 'trunk' || (st.ph === 'board' && !st.fold)) trunkPointOf(E, st.vid); // תא המטען נפתח כשמתקרבים
     const N = npcOf(E), g = wheelchair.goal(s, st, E);
     if (g) { // הכיסא מסתובב אל יוסף, אז מגיעים אליו מלפנים: נמדד מהכיסא עצמו. לתא המטען — גם מהצד, כשהרכב חונה צמוד לקיר
       const p = E.pos(), v = st.ph === 'trunk' && E.vehicle(st.vid);
@@ -78,7 +80,7 @@ const wheelchair = {
       const r = N && N.riding(st.who);
       // שמואל ניגש אל הכיסא, מקפל אותו, ורק אז הכיסא בתא המטען ושמואל ברכב. קודם הכיסא נעלם אחרי חצי שנייה, כששמואל עוד ליד האמבולנס
       if (!st.fold) { const g2 = N && N.get('shmuel'), here = !g2 || !st.pose || D(g2, st.pose) < 1.9; /* אחרי טעינה הכיסא כבר מקופל ואין לו מקום */ if (((here && st.t > 1.2) || st.t > 4.2)) { st.ft = (st.ft || 0) + dt; if (g2 && !st.fg) { st.fg = true; try { N.lookAt('shmuel', st.pose.x, 0.6, st.pose.z); N.gesture('shmuel', 'work', 1.4); } catch { /* */ } } st.ch.fold(clamp(st.ft / 0.9, 0, 1)); } }
-      if (!st.fold && st.ft > 1.1) { st.fold = true; if (N && N.get('shmuel')) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); st.ch.fold(1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
+      if (!st.fold && st.ft > 1.1) { st.fold = true; if (N && N.get('shmuel')) N.board('shmuel', { vid: st.vid, seat: ['rearR', 'rearL', 'rearM'], priority: 2, speed: 1.9 }); st.ch.fold(1); shutTrunk(E, st.vid, 1); st.pose = { ...carPoint(E, st.vid, 0.1, -(specOf(E, st.vid).len || 4.8) / 2 + 0.1) }; st.pose.h = (E.vehicle(st.vid) || { heading: 0 }).heading + Math.PI / 2; }
       if (!N || (r && r.phase === 'in' && st.fold) || st.t > 9) { if (r && r.phase !== 'in') N.board(st.who, { vid: st.vid, seat: ['front', 'rearR'], priority: 2, instant: true }); return 'done'; }
     }
     if (st.ph === 'unfold') {
@@ -102,7 +104,7 @@ const wheelchair = {
       st.pose = { x: at.x, z: at.z, h: (E.vehicle(st.vid) || { heading: 0 }).heading }; st.g.visible = true;
       P.teleport(st.pose.x - fwdX(st.pose.h) * 0.72, st.pose.z - fwdZ(st.pose.h) * 0.72, st.pose.h);
       if (N && N.get('shmuel') && N.riding('shmuel')) N.alight('shmuel', { stay: true, despawn: false });
-      E.play('doorOpen'); wheelchair.set(M, st, 'unfold'); return true;
+      shutTrunk(E, st.vid, 1); wheelchair.set(M, st, 'unfold'); return true;
     }
     return false;
   },
