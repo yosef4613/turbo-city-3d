@@ -1,20 +1,22 @@
 // בית החולים העירוני מבפנים (r4-inside-kit). קומת כניסה: אולם ומודיעין, בית מרקחת, המתנה, מפרץ האמבולנסים, מיון, רנטגן, מעבדה.
-// קומה 1: אשפוז, תחנת האחים, מחלקת הילדים וחדר המשחקים, פיזיותרפיה, חדר ניתוח, חדר צוות. הגג: rooms/hospital_roof.deck.js.
+// קומה 1: אשפוז, תחנת האחים, מחלקת הילדים וחדר המשחקים, פיזיותרפיה, חדר ניתוח, חדר צוות. קומה 2: rooms/hospital_f2.js. הגג: rooms/hospital_roof.deck.js.
 // מהמשחק הקודם: בית המרקחת כנקודת אספקה (039 A2-PHARMACY), המיון ולולאת האמבולנסים (036 A2HOSP, 022 A2-ER-LANE), המנחת על הגג.
 // שרשרת לשחקן: פרחים באולם → לתת לחולה בקומה 1 · בדיקה במיון → מרשם → בית המרקחת · משמרת אמבולנס → הפצוע שהבאתם שוכב במיון.
 import { m } from './kit_mat.js';
 import { stretcherGeo } from './kit_furn.js';
+import { F2, furnish2, people2, actions2, start2, step2 } from './hospital_f2.js';
 
 const TEAL = '#5e9d99', TEALD = '#2f6f74', RED = '#c8372d', OAK = '#c79a63', WHITE = m('flat', '#f3f4f1', { gloss: 0.25 }), STEEL = m('metal', '#d3d9dd', { gloss: 0.7 }), DARK = m('flat', '#24292f');
 const KIDS = m('vinyl', '#e9c46a'), SKY = m('plaster', '#cfe6ef');
 const PI = Math.PI;
 const LIFT = { x: -26, z: -14 };
-const STOPS = [{ storey: 0, label: 'קומת כניסה — מודיעין, מיון, בית מרקחת', view: { room: 'lobby' } }, { storey: 1, label: 'קומה 1 — אשפוז וילדים', view: { room: 'kids' } }].map((s) => ({ ...s, at: { x: LIFT.x, z: LIFT.z, yaw: PI / 2 } }));
+const STOPS = [{ storey: 0, label: 'קומת כניסה — מודיעין, מיון, בית מרקחת', view: { room: 'lobby' } }, { storey: 1, label: 'קומה 1 — אשפוז וילדים', view: { room: 'kids' } }, { storey: 2, label: 'קומה 2 — קפיטריה, הדמיה, מרפאת ילדים', view: { room: 'cafe' } }].map((s) => ({ ...s, at: { x: LIFT.x, z: LIFT.z, yaw: PI / 2 } }));
 // הגג הוא הגג האמיתי שבעולם (rooms/hospital_roof.deck.js): יוצאים מהמבנה, ועומדים מול העיר עצמה
+const FLOORS = ['קומת כניסה', 'קומה 1', 'קומה 2'];
 const toRoof = (R) => { R.exit('main'); setTimeout(() => { const d = R.api('city').decks(); if (d) d.open('hospital_roof'); }, 60); };
 function liftMenu(R) {
   const d = R.api('city').decks(), L = d && d.def('hospital_roof') && d.def('hospital_roof').L, r = L && L.roof;
-  R.menu(`המעלית · עכשיו ב${['קומת כניסה', 'קומה 1'][R.storey()]}`, [
+  R.menu(`המעלית · עכשיו ב${FLOORS[R.storey()]}`, [
     ...STOPS.filter((q) => q.storey !== R.storey()).map((q) => ({ label: q.label, item: { art: { view: q.view } }, run: () => R.travel(q.at, q.storey, q.label) })),
     ...(L ? [{ label: 'הגג — תצפית על העיר ומנחת המסוק', item: { art: { city: { x: r.x0 + 14, y: r.y + 3.2, z: L.pad.z + 9, lx: r.x0 - 200, ly: r.y - 26, lz: L.pad.z + 110, fov: 58 } } }, run: () => toRoof(R) }] : []),
   ]);
@@ -25,7 +27,7 @@ function liftWall(K, floor) {
   for (const u of [1.7, 4.3]) {
     const p = K.wall('w', u, 0.02);
     K.put(p, 0, 0, 0, (g) => { g.box(0, 0, 0, 1.5, 2.35, 0.1, m('metal', '#8d979e', { gloss: 0.5 }), { ao: 1 }); for (const s of [-1, 1]) g.box(s * 0.31, 0.02, -0.04, 0.6, 2.12, 0.05, STEEL, { ao: 1 }); g.box(0, 2.42, -0.01, 0.62, 0.2, 0.06, DARK, { bottom: true, ao: 1 }); });
-    const f = K.pt(p, 0, -0.045); K.sign({ text: ['כניסה', '1'][floor], x: f.x, z: f.z, y: 2.44, w: 0.56, h: 0.16, yaw: p.yaw, bg: '#150f08', fg: '#ffb547', glow: 1 });
+    const f = K.pt(p, 0, -0.045); K.sign({ text: ['כניסה', '1', '2'][floor], x: f.x, z: f.z, y: 2.44, w: 0.56, h: 0.16, yaw: p.yaw, bg: '#150f08', fg: '#ffb547', glow: 1 });
   }
   const b = K.wall('w', 3, 0.02); K.put(b, 0, 0, 0, (g) => { g.box(0, 1.0, 0, 0.16, 0.34, 0.04, STEEL, { bottom: true, ao: 1 }); for (const y of [1.08, 1.2]) g.cyl(0, y, -0.03, 0.03, 0.03, 0.02, m('flat', '#ffd27a', { glow: 1 }), 8); });
   K.plant(K.wall('n', 0.7, 0.35), { s: 1.2 }); K.bench(K.wall('s', 3.6, 0.36), { n: 3, color: '#4a8f8b' });
@@ -34,8 +36,8 @@ function liftWall(K, floor) {
 }
 function directory(g, w, h) {
   g.fillStyle = '#17474f'; g.fillRect(0, 0, w, h); g.direction = 'rtl'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.font = `800 ${h * 0.12}px Rubik,Arial`; g.textAlign = 'center'; g.fillText('לאן הולכים?', w / 2, h * 0.11);
-  const L = [['גג', 'מנחת המסוק', '#c79a63'], ['1', 'אשפוז · ילדים · פיזיותרפיה', '#5e9d99'], ['כניסה', 'מודיעין · בית מרקחת · מיון', '#c8372d'], ['', 'רנטגן · מעבדה', '#c8372d']];
-  L.forEach(([a, b, c], i) => { const y = h * (0.3 + i * 0.18); if (a) { g.fillStyle = c; g.fillRect(w * 0.76, y - h * 0.07, w * 0.2, h * 0.14); g.fillStyle = '#fff'; g.font = `800 ${h * 0.085}px Rubik,Arial`; g.textAlign = 'center'; g.fillText(a, w * 0.86, y); } g.textAlign = 'right'; g.font = `600 ${h * 0.085}px Rubik,Arial`; g.fillStyle = '#e4f2f1'; g.fillText(b, w * 0.73, y); });
+  const L = [['גג', 'מנחת המסוק', '#c79a63'], ['2', 'קפיטריה · CT · מרפאת ילדים', '#a8642f'], ['1', 'אשפוז · ילדים · פיזיותרפיה', '#5e9d99'], ['כניסה', 'מודיעין · בית מרקחת · מיון', '#c8372d'], ['', 'רנטגן · מעבדה', '#c8372d']];
+  L.forEach(([a, b, c], i) => { const y = h * (0.28 + i * 0.155); if (a) { g.fillStyle = c; g.fillRect(w * 0.76, y - h * 0.062, w * 0.2, h * 0.124); g.fillStyle = '#fff'; g.font = `800 ${h * 0.085}px Rubik,Arial`; g.textAlign = 'center'; g.fillText(a, w * 0.86, y); } g.textAlign = 'right'; g.font = `600 ${h * 0.085}px Rubik,Arial`; g.fillStyle = '#e4f2f1'; g.fillText(b, w * 0.73, y); });
 }
 const poster = (title, sub, c, icon) => (g, w, h) => { g.fillStyle = '#fbfaf4'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(0, 0, w, h * 0.58); g.save(); g.translate(w / 2, h * 0.3); icon(g, w * 0.22); g.restore(); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#21303a'; let f = w * 0.13; g.font = `800 ${f}px Rubik,Arial`; const t = g.measureText(title).width; if (t > w * 0.9) g.font = `800 ${(f * w * 0.9) / t}px Rubik,Arial`; g.fillText(title, w / 2, h * 0.72); g.font = `600 ${w * 0.075}px Rubik,Arial`; g.fillStyle = '#5a6a74'; g.fillText(sub, w / 2, h * 0.87); };
 const IC = {
@@ -117,7 +119,7 @@ const see = (R) => { const V = { flowers: R.mem.flowers }; return V; };
 const talkTo = (R, id, sec = 3) => R.people.get(id) && R.people.talk(R.people.get(id), true, { x: R.st.x, z: R.st.z }) && sec;
 
 export default {
-  id: 'hospital', style: 'clinic', storeys: [G, F1], ambience: [{ id: 'crowd', volume: 0.045 }],
+  id: 'hospital', style: 'clinic', storeys: [G, F1, F2], ambience: [{ id: 'crowd', volume: 0.045 }],
   // עוגנים למשימות (R.anchor('שם') בפנים · RM.anchors('hospital') מבחוץ)
   keep: true, anchors: {
     lobby_desk: { room: 'lobby', x: 0, z: -7.1, yaw: 0 }, lobby_counter: { room: 'lobby', x: 0, y: 1.08, z: -8.3, yaw: PI }, pharm_counter: { room: 'pharmacy', x: -15.3, z: -6.4, yaw: 0 }, pharmacist: { room: 'pharmacy', x: -15.3, z: -8.3, yaw: PI },
@@ -252,7 +254,8 @@ export default {
       K.monitor([15.3, -23, 0.9], { v: 2 }); K.iv([18.2, -23.1, 0]); K.cart([18.8, -20.6, -1.2], { color: '#cfdde0' }); K.put([15.2, -20.8, 0], 0.9, 0.5, 0.95, (g) => { g.box(0, 0.88, 0, 0.85, 0.03, 0.48, STEEL, { bottom: true, bev: 0.01 }); for (const x of [-0.38, 0.38]) g.rod([x, 0, 0], [x, 0.88, 0], 0.018, STEEL, 5); g.flat(-0.4, -0.22, 0.4, 0.22, 0.915, m('fabric', '#4f9a92'), true); for (let i = 0; i < 7; i++) g.box(-0.32 + i * 0.1, 0.918, 0, 0.018, 0.01, 0.26 - (i % 3) * 0.05, STEEL); });
       K.shelf(K.wall('n', 3, 0.24), { kind: 'glass', w: 2.4, h: 2, fill: ['#e8edf0', '#8fc7dc', '#cfd8dc'] }); K.shelf(K.wall('n', 6.4, 0.24), { kind: 'glass', w: 2.4, h: 2, fill: ['#e8edf0', '#8fc7dc', '#cfd8dc'] }); K.sink(K.wall('w', 7.4, 0.24), { w: 1.4, mirror: false }); K.tv(K.wall('e', 5.4, 0.05), { w: 1.9, h: 1.1, y: 1.4, draw: (g, w, h, t) => { g.fillStyle = '#031017'; g.fillRect(0, 0, w, h); [['#4dff8a', 0.25, 3.2, '72'], ['#4cc9ff', 0.55, 1.4, '98'], ['#ffd84c', 0.82, 0.7, '16']].forEach(([c, y, f, n], k) => { g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); for (let x = 0; x < w * 0.74; x += 3) { const q = (x / w) * 4 * f + t * f, u = q % 1, v = k === 0 ? (u > 0.4 && u < 0.46 ? 1 : u > 0.46 && u < 0.5 ? -0.4 : 0) : Math.sin(q * 6.28) * 0.5; if (x) g.lineTo(x, h * y - v * h * 0.13); else g.moveTo(x, h * y - v * h * 0.13); } g.stroke(); g.fillStyle = c; g.font = `800 ${h * 0.2}px Arial`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(n, w * 0.97, h * y); }); }, fps: 6, px: 384 }); K.clock(K.wall('s', 2, 0.02));
     },
-    // ---------- הגג ----------
+    // ---------- קומה 2 ----------
+    lifts2(K) { liftWall(K, 2); }, ...furnish2({ post, sanitizer }),
   },
   people(R) {
     const f = (n) => { try { return R.api('missions').flag(n); } catch { return null; } }, L = [
@@ -273,10 +276,10 @@ export default {
       { id: 'st1', role: 'doctor', v: 1, room: 'staff', at: { x: 7.93, z: -23.61, yaw: PI, sit: true }, extra: true }, { id: 'st2', role: 'nurse', v: 1, room: 'staff', at: { x: 7.2, z: -22.14, yaw: 0, sit: true } }, { id: 'surg', role: 'doctor', v: 2, room: 'or', at: [16.1, -21.6, PI / 2], name: 'המנתח', lines: ['אנחנו רק מתאמנים. הבובה מרגישה מצוין.'] },
     ];
     if (f('shmuel_joined')) L.push({ id: 'shmuel', char: 'shmuel', room: 'kids', roam: [[-12.2, -21.4, 0], [-15.4, -21.6, 0.6], [-9.6, -20, -1]], wait: [5, 9], name: 'שמואל', lines: ['יוסף! הילדים שאלו עליך. אמרתי להם שאתה הנהג הכי רציני שמצחיק אותי.', 'האף האדום? לא קר לי. ככה נראה לב שיצא לטייל.'] }, { id: 'menashe', char: 'menashe', room: 'r102', at: { x: -10.94, z: -6, y: 0.56, yaw: PI / 2, lie: true }, name: 'מנשה', lines: ['שב, שב. הים לא בורח. גם אני לא.', 'פעם ניווטתי לפי כוכבים. היום אני מנווט לפי ארוחת הצהריים.'] });
-    return L;
+    return L.concat(people2());
   },
   actions(R) {
-    const M = R.mem, lift = (room, st) => ({ id: 'lift' + st, room, at: [-27, -14], r: 1.8, text: 'להזמין מעלית', sub: ['קומת כניסה', 'קומה 1'][st], run: (R) => liftMenu(R) }), wall = (room, st) => ({ id: 'dir' + st, room, at: [-25.3, -15.6], r: 1.2, text: 'לקרוא את השילוט', run: (R) => { R.shot({ x: -25.3, y: STY[st] + 1.7, z: -14.6 }, { x: -25.3, y: STY[st] + 1.65, z: -17 }, 3); } });
+    const M = R.mem, lift = (room, st) => ({ id: 'lift' + st, room, at: [-27, -14], r: 1.8, text: 'להזמין מעלית', sub: FLOORS[st], run: (R) => liftMenu(R) }), wall = (room, st) => ({ id: 'dir' + st, room, at: [-25.3, -15.6], r: 1.2, text: 'לקרוא את השילוט', run: (R) => { R.shot({ x: -25.3, y: STY[st] + 1.7, z: -14.6 }, { x: -25.3, y: STY[st] + 1.65, z: -17 }, 3); } });
     const buy = (price, name, sfx) => (R) => (R.pay(price, name) ? (R.sfx(sfx || 'pop'), true) : false);
     const sick = (id, text, fn) => (R) => { const P = R.people.get(id); if (P) R.say(P, text); if (fn) fn(R); };
     return [
@@ -313,11 +316,12 @@ export default {
       { id: 'train', room: 'play', at: [-1.2, -19.9], r: 1.5, text: () => (news.train ? 'לעצור את הרכבת' : 'להפעיל את הרכבת'), run: (R) => { news.train = !news.train; R.sfx(news.train ? 'trainHorn' : 'click', { volume: 0.12 }); } }, { id: 'blocks', room: 'play', at: [0.6, -17.3], r: 1.3, text: () => (M.tower ? 'להפיל את המגדל' : 'לבנות מגדל קוביות'), run: (R) => { M.tower = M.tower ? 0 : 1; for (let i = 0; i < 7; i++) { const o = R.props['block' + i]; R.after(i * (M.tower ? 0.28 : 0.03), () => R.slide(o, M.tower ? { x: 1.7, y: i * 0.281, z: -17, yaw: i * 0.2 } : { x: 1.3 + (i % 3) * 0.42, y: 0, z: -17.3 + Math.floor(i / 3) * 0.4, yaw: i * 0.7 }, M.tower ? 0.5 : 0.35, () => R.sfx('click', { volume: 0.2 }))); } } }, { id: 'draw', room: 'play', at: [2.1, -22.2], r: 1.4, text: 'לצייר על הלוח', run: (R) => R.work(1.8, 'מציירים…', () => { M.draw = ((M.draw || 1) % 3) + 1; R.redraw('draw'); R.toast(['', 'בית עם עשן. קלאסי', 'מכונית. הגלגלים כמעט עגולים', 'שמש, ים וסירה'][M.draw]); }) },
       { id: 'tea', room: 'staff', at: [4.3, -20.9], r: 1.3, text: 'להרתיח מים לתה', run: (R) => { const o = R.props.kettle; R.work(2.4, 'הקומקום חושב…', () => { R.sfx('whoosh', { volume: 0.2 }); R.toast('תה עם נענע. חצי הכוס נעלמה לפני שהתיישבת', 'shop'); }); R.slide(o, { x: 3.42, y: 0.95, z: -20.9 }, 0.8, () => R.slide(o, { x: 3.42, y: 0.92, z: -20.9 }, 0.3)); } }, { id: 'rest', room: 'staff', at: [5.6, -21.4], r: 1.4, text: 'לשבת עם הצוות', run: (R) => R.sit({ x: 6.47, z: -22.14, yaw: 0, outX: 5.6, outZ: -21.4 }) },
       { id: 'wash', room: 'or', at: [13, -18], r: 1.3, text: 'לשטוף ידיים כמו מנתח', run: (R) => R.work(2.6, 'עד המרפקים…', () => R.toast('ידיים למעלה, לא נוגעים בכלום. גם לא באף')) }, { id: 'lamp', room: 'or', at: [17, -19.9], r: 1.4, text: 'להדליק ולכבות את מנורת הניתוח', run: (R) => { R.power(!R.hasPower()); R.sfx('click'); if (!R.hasPower()) R.after(5, () => R.power(true)); return R.hasPower() ? 'אור' : 'גם שאר הקומה כבתה. נדלק תוך רגע'; } },
+      ...actions2(M, { lift, wall }),
     ];
   },
   async start(R) {
     R.root = R.people.list[0] ? R.people.list[0].holder.parent : null; R.groupOf = (si) => R.props[si === 1 ? 'linen' : 'wheelchair'].parent;
-    news.train = true; if (R.mem.flowers) { R.carry('bouquet'); R.props.bouquet.always = true; } R.props.parcel.hidden = true; R.props.coolbox.hidden = true;
+    news.train = true; if (R.mem.flowers) { R.carry('bouquet'); R.props.bouquet.always = true; } R.props.parcel.hidden = true; R.props.coolbox.hidden = true; start2(R);
     // המטופל האחרון שהבאתם באמבולנס — במיטה 6, עם רופא לידו
     if (R.mem.delivered && !R.call('missions', 'active')) R.after(0.2, () => { R.addPerson({ id: 'brought', role: 'visitor', v: 1, room: 'er', at: { x: 29.85, z: -27.47, y: 0.56, yaw: PI, lie: true }, name: 'המטופל שהבאת', lines: ['זה אתה! נהגת כמו רוח טובה. אפילו הקפה לא נשפך.'] }); });
   },
@@ -325,12 +329,13 @@ export default {
     const t = R.t(), P = R.props;
     // המוניטורים במיון ובחדר הניתוח — צפצוף שקט
     if (t > (news.beep || 0) && /^(er|or|r10)/.test(R.room() || '')) { news.beep = t + 1.15; R.sfx('countdown', { volume: 0.035 }); } else if (news.beep > t + 3) news.beep = 0;
+    step2(R, dt);
     if (R.storey() === 1) { if (news.train) news.tp = (news.tp || 0) + dt * 0.55; const tp = news.tp || 0; ['loco', 'wag1', 'wag2', 'wag3'].forEach((id, i) => { const a = tp - i * 0.21, r = 1.01, x = Math.cos(a) * r * 1.3, z = Math.sin(a) * r * 0.85, dx = -Math.sin(a) * 1.3, dz = Math.cos(a) * 0.85; P[id].position.set(-1.2 + x, 0.455, -21.6 + z); P[id].rotation.y = -Math.atan2(dx, -dz); }); }
     if (R.storey() === 0 && news.spin) { const k = news.spin - t; if (k > 0) P.spin.rotation.y += dt * 34 * Math.min(1, k, 6.2 - k); }
   },
   stop() { news.spin = 0; },
 };
-const STY = [0, 4.4], OAKM = m('veneer', OAK); void see; void talkTo;
+const STY = [0, 4.4, 8.8], OAKM = m('veneer', OAK); void see; void talkTo;
 
 // ---------- צורות ----------
 function wheelchair(g) { const b = m('leather', '#2b4a5e'); for (const s of [-1, 1]) { for (let i = 0; i < 16; i++) { const a = i * 0.3927, c = (i + 1) * 0.3927; g.rod([s * 0.3, 0.3 + Math.cos(a) * 0.29, 0.1 + Math.sin(a) * 0.29], [s * 0.3, 0.3 + Math.cos(c) * 0.29, 0.1 + Math.sin(c) * 0.29], 0.02, DARK, 5); } for (let i = 0; i < 4; i++) { const a = i * 0.785; g.rod([s * 0.3, 0.3 + Math.cos(a) * 0.28, 0.1 + Math.sin(a) * 0.28], [s * 0.3, 0.3 - Math.cos(a) * 0.28, 0.1 - Math.sin(a) * 0.28], 0.005, STEEL, 3); } g.cyl(s * 0.22, 0, -0.32, 0.06, 0.06, 0.05, DARK, 8); g.rod([s * 0.24, 0.05, -0.32], [s * 0.24, 0.48, -0.2], 0.014, STEEL, 5); g.rod([s * 0.24, 0.48, 0.24], [s * 0.24, 0.98, 0.3], 0.014, STEEL, 5); g.rod([s * 0.24, 0.98, 0.3], [s * 0.24, 0.98, 0.42], 0.018, DARK, 5); g.box(s * 0.26, 0.66, 0, 0.05, 0.04, 0.32, DARK, { bottom: true }); g.box(s * 0.12, 0.1, -0.46, 0.16, 0.02, 0.14, DARK, { bottom: true }); } g.box(0, 0.44, 0, 0.44, 0.06, 0.44, b, { bev: 0.02, bottom: true }); g.box(0, 0.5, 0.25, 0.44, 0.42, 0.05, b, { bev: 0.02, bottom: true }); }
