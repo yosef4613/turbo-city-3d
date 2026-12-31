@@ -1,4 +1,4 @@
-// ירידה מהסירה כשהמשימה הבאה ביבשה (h2, g4) · הדרגה בסוף כל פרק, והמוסך כנכס · "מוצאי שבת" בפינה.
+// ירידה מהסירה כשהמשימה הבאה ביבשה (h2, g4) · הדרגה בסוף כל פרק, והמוסך כנכס · היום בשבוע בפינה.
 // שימוש: node tests/missions/ashore.mjs --dist=<בנייה> [--shots=<תיקייה>]
 import fs from 'node:fs';
 import { chromium } from 'playwright';
@@ -19,13 +19,13 @@ const open = async () => {
 };
 try {
   let p = await open();
-  let r = await p.evaluate(() => { const T = window.__TC3D; T.api('core').setTime(20.5, 7); T.step(30); return document.body.innerText.includes('מוצאי שבת'); });
-  ok('שבת אחרי 19:30 — בפינה כתוב "מוצאי שבת"', r);
-  // אותו נוסח גם במסך הבית של הטלפון ובשם השמירה (קודם: "יום שבת"). דף נפרד, עם שמירה
+  let r = await p.evaluate(() => { const T = window.__TC3D; T.api('core').setTime(20.5, 5); T.step(30); return document.body.innerText.includes('יום חמישי'); });
+  ok('היום החמישי: בפינה כתוב "יום חמישי"', r);
+  // אותו נוסח גם במסך הבית של הטלפון ובשם השמירה . דף נפרד, עם שמירה
   { const q = await b.newPage({ viewport: { width: 960, height: 540 } }); await q.goto(s.url + '?test&persist&nomenu&quality=low&tod=12'); await q.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 180000 });
-    await q.evaluate(() => { const T = window.__TC3D; T.api('core').setTime(20.5, 7); T.step(30); T.api('ui').openPhone(); T.step(30); T.api('core').save('slot3'); T.step(10); }); await q.waitForTimeout(500);
-    const w = await q.evaluate(() => ({ d: (document.querySelector('.ph-hero .d') || {}).textContent || '', s: Object.keys(localStorage).map((k) => (/(מוצאי|יום) שבת · [^"]*/.exec(localStorage.getItem(k) || '') || [''])[0]).filter(Boolean) }));
-    ok('גם בטלפון ובשם השמירה — "מוצאי שבת"', /^מוצאי שבת/.test(w.d) && w.s.length > 0 && w.s.every((x) => /^מוצאי שבת/.test(x)), JSON.stringify(w)); await q.close(); }
+    await q.evaluate(() => { const T = window.__TC3D; T.api('core').setTime(20.5, 5); T.step(30); T.api('ui').openPhone(); T.step(30); T.api('core').save('slot3'); T.step(10); }); await q.waitForTimeout(500);
+    const w = await q.evaluate(() => ({ d: (document.querySelector('.ph-hero .d') || {}).textContent || '', s: Object.keys(localStorage).map((k) => (/יום [א-ת]+ · [^"]*/.exec(localStorage.getItem(k) || '') || [''])[0]).filter(Boolean) }));
+    ok('גם בטלפון ובשם השמירה — "יום חמישי"', /^יום חמישי/.test(w.d) && w.s.length > 0 && w.s.every((x) => /^יום חמישי/.test(x)), JSON.stringify(w)); await q.close(); }
   r = await p.evaluate(() => { const T = window.__TC3D, M = T.api('missions'), E = T.api('economy'), o = {}; const x = []; for (const n of [5, 10, 20, 30]) { window.__done(n); const c = E.career(); x.push([n, Math.round(c.xp), c.rank]); } o.x = x; T.step(120); o.hud = !document.body.innerText.includes('אין נכסים עדיין'); return o; });
   ok('סוף פרק 1 — דרגה 2, פרק 2 — דרגה 3, פרק 4 — דרגה 4, סוף הסיפור — 5', r.x.map((q) => q[2]).join() === '2,3,4,5', JSON.stringify(r.x));
   ok('המוסך של טורבו נספר כנכס', r.hud);

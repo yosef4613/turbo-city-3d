@@ -16,7 +16,6 @@
 //     shut(ctx) → '' | 'למה סגור עכשיו',                  // בלי — הכלל הכללי (gate)
 //     start(ctx, { fresh, mode }) → Promise<true | 'הסיבה'>, // fresh — להתחיל מההתחלה; אחרת ממשיכים מאיפה שעצרו
 //   };
-import { isShabbat } from '../../shared/shabbat.js';
 
 const DEFS = import.meta.glob('./*.def.js', { eager: true });
 export const ESCAPE_ROOMS = Object.values(DEFS).map((q) => q.default).filter(Boolean).sort((a, b) => (a.order || 9) - (b.order || 9));
@@ -29,8 +28,6 @@ const FREE = new Set(['talk', 'scene', 'home_scene', 'home_sleep', 'home_put', '
 
 /** הכלל לכל החדרים: '' — אפשר להיכנס עכשיו, אחרת הסיבה. משימה פעילה אף פעם לא נפגעת: החדר מחכה לה */
 export function gate(ctx) {
-  const c = ctx.clock; if (c && isShabbat(c.day, c.tod)) return 'שבת שלום. חדרי הבריחה פתוחים שוב במוצאי שבת.';
-  if (c && (((c.day - 1) % 7) + 7) % 7 === 5 && c.tod >= 15) return 'ערב שבת. חדרי הבריחה פתוחים שוב במוצאי שבת.';
   if (!roomsApi(ctx)) return 'העיר עוד נטענת. עוד רגע.';
   if ((call(ctx, 'police', 'wanted') || 0) > 0) return 'המשטרה מחפשת אותך. קודם מתרחקים ממנה.';
   const a = call(ctx, 'missions', 'active');

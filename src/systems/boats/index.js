@@ -94,7 +94,7 @@ export default function create() {
   const FL = [];
   function syncFleet(all) {
     const d = hyp(P0.x - 888, P0.z - 1050);
-    if (d > 1600 && !all) return;
+    if (d > 1000 && !all) return; // מצוירות רק עד 800 מ' (fleet.js · SHOWN)
     FL.length = 0;
     for (const u of units.values()) {
       if (u.kind === 'gone' || u.glide || u.out || (u.rec && u.rec.out)) { if (u.kind === 'gone') continue; }

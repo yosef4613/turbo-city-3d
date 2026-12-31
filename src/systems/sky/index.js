@@ -12,7 +12,7 @@ export default function create() {
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };
   /** טוען את main.js פעם אחת (המצנח, הלוח, השיידרים) */
   function load() {
-    if (!loading) loading = import('./main.js').then(async (m) => { const q = m.createMain({ ctx, store, call, holy: () => isShabbat(ctx.clock.day, ctx.clock.tod) || !!ctx.clock.gate }); await q.init(); main = q; return q; }).catch((e) => { loading = null; ctx.warn('השמיים: ' + (e && (e.stack || e.message))); return null; });
+    if (!loading) loading = import('./main.js').then(async (m) => { const q = m.createMain({ ctx, store, call, holy: () => isShabbat() }); await q.init(); main = q; return q; }).catch((e) => { loading = null; ctx.warn('השמיים: ' + (e && (e.stack || e.message))); return null; });
     return loading;
   }
   const api = {

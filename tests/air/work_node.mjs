@@ -26,5 +26,5 @@ const DT = 1 / 30; for (let t = 0; t < MIN * 60; t += DT) {
 ok('כולם יצאו וחזרו למשטח', ['medevac', 'rescue', 'cargo', 'fire'].every((k) => landed[k] > 0), JSON.stringify(landed));
 ok('אף מסוק לא עבר דרך בניין', !hits.length, JSON.stringify(hits.slice(0, 4))); ok('אף אחד לא נתקע', !stuck.length, JSON.stringify(stuck.slice(0, 4))); ok('עד שלושה באוויר, ובלי קפיצות', air <= 3 && !jump, `${air}, ${jump}`);
 ok('מסוק הכיבוי שאב והטיל עד שהאש כבתה', F.sprayed && F.hits > 50 && fireHeat <= 0.03, `${F.hits}, ${fireHeat.toFixed(2)}`);
-clock.day = 6; clock.tod = 19; const n0 = W.state().map((s) => s.n); W.reset(); for (let t = 0; t < 900; t += DT) W.update(DT); ok('בשבת אין טיסות', W.state().every((s, i) => s.n === n0[i])); void hosp;
+clock.day = 6; clock.tod = 19; const n0 = W.state().map((s) => s.n); W.reset(); for (let t = 0; t < 900; t += DT) W.update(DT); ok('גם ביום השישי בערב טסים', W.state().some((s, i) => s.n !== n0[i])); void hosp;
 process.exitCode = bad ? 1 : 0;

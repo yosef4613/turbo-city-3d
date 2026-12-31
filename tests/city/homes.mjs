@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// הבתים שקונים כדי לגור בהם (r9-homes): קנייה בלוח, שלט ואורות, שינה (גם מול שבת), הבית הראשי וטעינה, חנייה, מזח, מכירה, ושמירה ישנה.
+// הבתים שקונים כדי לגור בהם (r9-homes): קנייה בלוח, שלט ואורות, שינה (גם מהצהריים), הבית הראשי וטעינה, חנייה, מזח, מכירה, ושמירה ישנה.
 // TC3D_DIST=<בנייה> node tests/city/homes.mjs [--only core,cars,dock,deck,rooms]   — כל חלק בדפדפן משלו, ואפשר להריץ במקביל
 import path from 'node:path'; import { chromium } from 'playwright'; import { fileURLToPath } from 'node:url'; import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), i = process.argv.indexOf('--only'), only = i < 0 ? null : process.argv[i + 1].split(',');
@@ -35,7 +35,7 @@ await part('core', async () => {
   const s = await ev(async (id) => { const T = X.T; T.setTime(22); const a = await X.R().enter(id, { force: true }); T.stepOnly(30); X.R().run('sleep'); T.stepOnly(2); const m = X.R().menu(), c = X.R().choose(/בוקר/); for (let k = 0; k < 160; k++) T.stepOnly(1); const t = T.api('core').time(); return { a, m, c, tod: t.tod, day: t.day }; }, id);
   ok('ישנים וקמים ב-07:00', Math.abs(s.tod - 7) < 0.2, s);
   const sh = await ev(async () => { const T = X.T; T.api('core').setTime(16, 6); X.R().run('sleep'); T.stepOnly(2); X.R().choose(/8/); for (let k = 0; k < 160; k++) T.stepOnly(1); const t = T.api('core').time(); return { tod: t.tod, day: t.day }; });
-  ok('שינה מערב שבת לא נכנסת לשבת', sh.day === 7 ? sh.tod >= 18 : !(sh.day === 6 && sh.tod >= 18), sh);
+  ok('שינה של 8 שעות: בדיוק 8 שעות, בלי דילוג', Math.abs((sh.day - 6) * 24 + sh.tod - 24) < 0.3, sh);
   const w = await ev(async (id) => { X.H().setMain(id); X.R().exit('main'); X.T.stepOnly(30); await X.wait(80); X.P().teleport(1945, 1690, 0); X.T.stepOnly(20); X.T.save('t1'); X.H().setMain(null); X.E().homes().sell(id); X.T.load('t1'); const r = await X.until(() => X.R().inside()); return { r, b: X.R().building(), room: X.R().room(), main: X.H().main(), own: X.H().own(id) }; }, id);
   ok('בית ראשי: אחרי טעינה קמים בו, והבעלות נשמרה', w.r && w.b === id && w.main === id && w.own, w);
   const old = await ev(async (id) => { X.R().exit('main'); X.T.stepOnly(20); const js = JSON.stringify; let cut = 0; JSON.stringify = (o, ...a) => { if (o && o.systems && o.systems.economy) { o = JSON.parse(js(o)); cut += 'casa' in o.systems.economy && 'homes' in o.systems.city ? 1 : 0; delete o.systems.economy.casa; delete o.systems.city.homes; } return js(o, ...a); }; X.T.save('t2'); JSON.stringify = js; const r = X.T.load('t2'); await X.wait(300); X.T.stepOnly(120); return { r, own: X.H().list().filter((h) => h.owned).length, main: X.H().main(), inside: X.R().inside(), cut }; }, id);

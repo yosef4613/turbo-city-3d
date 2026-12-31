@@ -15,7 +15,7 @@ await page.evaluate(() => {
   const T = window.__TC3D, H = T.api('home'), L = T.engine.loop; if (T.api('player').mode() === 'drive') { T.api('player').exit(); T.step(120); }
   window.G = {
     T, H, life: () => H.life(), warn: [],
-    in(l, tod = 11, day = 2, e = l) { if (H.inside()) H.exit(); H.setLevels(e, l); L.step(2, false); T.setTime(tod, day, true); const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); L.step(4, false); H.enter(); L.step(3, false); return H.inside(); },
+    in(l, tod = 11, day = 2, e = l) { if (H.inside()) H.exit(); H.setLevels(e, l); L.step(2, false); T.setTime(tod, day); const f = H.info(); T.api('player').teleport(f.door.x, f.door.z, 0); L.step(4, false); H.enter(); L.step(3, false); return H.inside(); },
     at(k) { const a = H.interior().actions.find((q) => q.act === k || q.k === k); if (!a) return false; H.walkTo(a.x, a.z, 0, a.f); L.step(3, false); return true; },
     tap(a = 'action') { T.input.tap(a); L.step(2, false); },
     run(sec, until, tap) { for (let i = 0; i < sec * 30; i++) { if (tap && i % 18 === 9) T.input.tap('action'); L.step(2, false); if (i % 6 === 0 && H.inside()) H.viewSettle(0.04); if (until && until(H.life())) return +(i / 30).toFixed(1); } return -1; },
@@ -45,7 +45,7 @@ try {
   });
   ok('בלי מקשים הבישול מתקדם לבד', b.auto > 3 && b.auto < 20 && b.hold === 'salad', String(b.auto)); ok('יציאה עם מנה ביד — היא במקרר; יציאה באמצע — המצרכים חוזרים', b.saved === 1 && b.back && b.out && !b.act && !b.cut, JSON.stringify(b));
   const s = await E(() => { const o = {}; G.in(4, 11, 2); o.week = G.life().room; G.in(4, 12, 6); o.set = G.life().room; G.in(4, 17.3, 6); o.lit = G.life().room; G.in(4, 16.97, 6); o.pre = G.life().room.flames; G.T.engine.loop.step(260, false); o.post = G.life().room.flames; G.in(4, 20, 7); o.after = G.life().room; return o; });
-  ok('יום חול / שישי / סמוך לשקיעה / מוצאי שבת', s.week.stage === 'week' && s.set.stage === 'set' && !s.set.flames && s.lit.stage === 'lit' && s.lit.flames >= 2 && s.after.stage === 'week', JSON.stringify(Object.values(s))); ok('הנרות נדלקים גם כשנמצאים בפנים', s.pre === 0 && s.post >= 2);
+  ok('בכל יום ושעה — שולחן של יום חול', [s.week, s.set, s.lit, s.after].every((q) => q.stage === 'week' && !q.flames) && !s.pre && !s.post, JSON.stringify(Object.values(s)));
   const f = await E(() => { const { T } = G, P = G.H.pantry(); G.H.exit(); P.load(null); P.eat('family', 1); T.engine.loop.step(60, false); return { fed: P.fed() }; });
   ok('האנרגיה נשמרת ונספרת לפי השעון', f.fed && f.fed.left > 5);
   const g = await E(() => { const { T } = G, i = T.api('farm'); const P = G.H.pantry(); P.load({ ing: { pasta: 1 } }); return { no: P.can('pasta'), has: typeof i.useAtHome === 'function', n: i.useAtHome('tomato', 1) }; }); ok('החווה מחוברת למטבח', !g.no && g.has && g.n === 0);
@@ -64,7 +64,7 @@ try {
   ok('סידור הבית: בוחרים, הספה זזה, והבחירה נשמרת', d.menu >= 7 && d.sub.length === 3 && Math.hypot(d.a.x - d.b.x, d.a.z - d.b.z) > 0.6 && d.st.plan === 2 && d.kept && d.kept.wall && !d.cut, JSON.stringify([d.menu, d.sub])); ok('ערך לא חוקי נזרק', JSON.stringify(d.clean) === '{"wall":"#c3cba4"}', JSON.stringify(d.clean));
   // ---- גינה ובריכה ----
   const y = await E(() => { const { T, H } = G, L = T.engine.loop, P = T.api('player'), o = {}; const go = (k) => { const t = H.life().yard.targets.find((q) => q.kind === k && q.label); if (!t) return false; P.teleport(t.x, t.z + t.hd + 0.6, 0); L.step(12, false); return H.life().yard.key.startsWith(k); }; const use = (n) => { T.input.tap('action'); let i = 0; while (H.life().yard.busy && i++ < n) L.step(6, false); return !H.life().yard.busy; };
-    H.setLevels(5, 5); T.setTime(11, 2, true); L.step(6, false); o.w = go('water'); o.w2 = use(80); o.wet = H.life().yard.wet.filter(Boolean).length; o.s1 = H.life().yard.season;
+    H.setLevels(5, 5); T.setTime(11, 2); L.step(6, false); o.w = go('water'); o.w2 = use(80); o.wet = H.life().yard.wet.filter(Boolean).length; o.s1 = H.life().yard.season;
     const f0 = H.pantry().count('fruit'); o.p = go('pick'); o.p2 = use(80); o.f = H.pantry().count('fruit') - f0; o.again = H.life().yard.targets.filter((q) => q.kind === 'pick').length;
     o.pool = []; for (const lv of [5, 6, 7, 8]) { H.setLevels(lv, lv); L.step(6, false); const a = go('swim'), p0 = P.position(); T.input.tap('action'); let i = 0; for (; i < 260 && !(P.puppetPos() && P.action() === 'swim'); i++) L.step(6, false); L.step(150, false); T.input.hold('up'); L.step(300, false); T.input.release('up'); const q = P.puppetPos(), t = H.life().yard.targets.find((x) => x.kind === 'swim'), inn = Math.abs(q.x - t.x) < t.hw - 1.5 && Math.abs(q.z - t.z) < t.hd - 1.5; const out = use(260), p1 = P.position(); o.pool.push([a, i, inn, out, Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.5, P.controlEnabled(), !P.puppetOn()]); }
     o.cash = T.api('economy').money(); return o; });

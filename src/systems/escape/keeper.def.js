@@ -23,7 +23,7 @@ export default {
   state(ctx, saved) { this.text = open(ctx) ? FULL : HINT; const k = keeper(ctx), m = saved || (k && k.mem()) || {}, s = m.S, n = s ? Object.keys(s.solved || {}).length : 0; return { run: s && !s.done ? { label: `${NAMES[s.lv] || ''} · ${n} מתוך ${TOTAL} נפתרו`, k: n / TOTAL } : null, best: m.best || null, wins: m.wins || 0 }; },
   shut(ctx) {
     if (!open(ctx)) return 'ייפתח אחרי סוף הסיפור.';
-    const c = ctx.clock; if ((((c.day - 1) % 7) + 7) % 7 === 5) return 'ערב שבת. החדר הזה קורה בלילה, והוא פתוח שוב במוצאי שבת.'; return gate(ctx);
+    return gate(ctx);
   },
   async start(ctx, o = {}) { const why = this.shut(ctx); if (why) return why; const k = keeper(ctx); if (!k) return 'המגדלור עוד נטען. עוד רגע'; return (await k.start({ fresh: !!o.fresh, mode: o.mode })) || 'הלילה לא התחיל. אפשר לנסות שוב'; },
 };

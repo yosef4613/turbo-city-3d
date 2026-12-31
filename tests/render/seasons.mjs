@@ -66,7 +66,7 @@ ok('שלג בגבעות רק סביב החורף', year.filter((y) => y.snow > 0
 const f = await ev(() => { // התחזית מתקיימת: שואלים מראש, ואז מגיעים לשם
   const T = window.__TC3D, R = T.api('render'), C = T.api('core'); C.setTime(9, 17); T.stepOnly(4 * 60 * 0 + 4);
   const F = R.forecast(24), miss = [];
-  for (const q of F.slice(2)) { if ((q.day - 1) % 7 >= 5) continue; C.setTime(q.hour + 1, q.day); T.stepOnly(3); if (R.weather() !== q.kind) miss.push([q, R.weather()]); }
+  for (const q of F.slice(2)) { C.setTime(q.hour + 1, q.day); T.stepOnly(3); if (R.weather() !== q.kind) miss.push([q, R.weather()]); }
   return { n: F.length, miss };
 });
 ok('התחזית מתקיימת בפועל', f.n === 24 && f.miss.length === 0, JSON.stringify(f.miss.slice(0, 3)));
