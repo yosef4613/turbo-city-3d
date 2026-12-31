@@ -255,6 +255,6 @@
 .tcui .ph-hero .wx { cursor: pointer; }
 
 /* סוגי העסקים בלשונית "עסקים" (r9-shops) */
-.tcui .bz-kinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+.tcui .bz-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
 .tcui .bz-kind { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--ui-line, rgba(255,255,255,.16)); background: var(--ui-hi); color: var(--tc-ink); font-size: max(12px, var(--tc-min)); cursor: pointer; }
 .tcui .bz-kind.on { background: var(--tc-blue); border-color: var(--tc-blue); color: #fff; }
