@@ -43,7 +43,7 @@ function propAtlas() {
 // פנס קדמי ופנס אחורי של כלי חונה (parked_kinds.js · LAMP_CELL): u=1 — הקצה החיצוני של הרכב
 function lampCells(g) {
   const { y, h, head, tail } = LAMP_CELL; { const [x, w] = head, b = g.createLinearGradient(0, y, 0, y + h); b.addColorStop(0, '#15171b'); b.addColorStop(1, '#3a3e45'); g.fillStyle = b; g.fillRect(x, y, w, h);
-    for (const u of [0.3, 0.64]) { const cx = x + w * u, cy = y + h * 0.6, r = h * 0.3; g.save(); g.translate(cx, cy); g.scale(1.45, 1); for (const [k, c] of [[1.12, '#eef1f4'], [0.94, '#8d949c'], [0.66, '#10141a'], [0.3, '#c3cfdd']]) { g.fillStyle = c; g.beginPath(); g.arc(k < 0.5 ? -r * 0.2 : 0, k < 0.5 ? -r * 0.22 : 0, r * k, 0, 7); g.fill(); } g.restore(); }
+    for (const u of [0.3, 0.64]) { const cx = x + w * u, cy = y + h * 0.6, r = h * 0.3; g.save(); g.translate(cx, cy); g.scale(1.45, 1); for (const [k, c] of [[1.0, '#a9b0b8'], [0.84, '#343a42'], [0.6, '#0c0f13']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r * k, 0, 7); g.fill(); } g.restore(); }
     g.fillStyle = '#f2f5f8'; g.fillRect(x + 3, y + 3, w - 6, 3.4); g.fillRect(x + w - 8, y + 3, 5, h * 0.62); }
   { const [x, w] = tail, b = g.createLinearGradient(0, y, 0, y + h); b.addColorStop(0, '#6d0f0c'); b.addColorStop(1, '#3f0807'); g.fillStyle = b; g.fillRect(x, y, w, h); g.fillStyle = '#e0281d'; g.fillRect(x + 6, y + 6, w - 12, 5); g.fillRect(x + w - 14, y + 6, 7, h - 13); g.fillStyle = '#d9dde0'; g.fillRect(x + 12, y + h - 12, w * 0.24, 6); g.fillStyle = '#c96a12'; g.fillRect(x + w * 0.42, y + h - 12, w * 0.24, 6); }
 }

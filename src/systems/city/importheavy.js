@@ -10,24 +10,28 @@ import { SITE, SPINE, LOTS, HLANES, HBLOCKS, GATE_BUS, GATE_VAN, GATE_TRUCK, ROA
 const WHITE = col('#eceeed'), GREY = col('#a9afb3'), FRAME = col('#26292c'), WOOD = col('#a98452'), YEL = col('#f5b700');
 const VAN = { cargovan: 1, longvan: 1, citivan: 1, turbo_bus: 1 };
 /** הכלי במקום q: הפריט ברשת החונים, ומרחוק (מעבר לטווח הציור שלו) צורה פשוטה באריח, שמוסתרת בתוך הדגם מקרוב */
-export function heavyCar(q, list, { env, rect, C, PM, ASPH, quadOut }) {
+export function heavyCar(q, list, { env, softShade, C, PM, quadOut }) {
   const van = !!VAN[q.type] || q.type === 'workpickup', c = CARS[q.type]; if (!c) return; q.half = c.L / 2;
   list.push({ lot: true, near: van ? 5 : 4.5, cut: van ? 14 : 9, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
   if (!q.full) return;
   const f = Math.round(Math.sin(q.h)), g = env.geo(q.x, q.z, 'marks'), y = SITE.y, hex = col(q.hex), L = c.L / 2, W = c.W, H = c.H;
   const bx = (u0, u1, w, y0, y1, k, o) => g.box(q.x + (f * (u0 + u1)) / 2, y + y0, q.z, u1 - u0, w, y1 - y0, 0, k, PM, o), P = (u, w, h) => [q.x + f * u, y + h, q.z + f * w];
-  rect(g, q.x - L - 0.1, q.x + L + 0.1, q.z - W / 2 - 0.08, q.z + W / 2 + 0.2, y + 0.008, C.under, ASPH);
+  softShade(g, q.x, q.z, L, W / 2, y + 0.008);
+  // בכל הרמות: תחתית כהה עד קרוב לאספלט, וצמיגים קדמיים בצדדים — שהכלי לא ירחף מעל הצל. ומרחוק גם גריל ושני פנסים
+  bx(-L + 0.5, L - 0.42, W * 0.6, 0.1, 0.52, C.under, { noTop: true }); const zf = Math.abs(c.wh[0][2]); for (const s of [-1, 1]) g.box(q.x + f * zf, y + 0.01, q.z + s * (W / 2 - 0.2), c.r * 1.5, 0.22, c.r * 1.7, 0, C.tyre, PM, { noTop: true });
+  const face = (u, w0, w1, y0, y1, k) => quadOut(g, P(u, w0, y0), P(u, w1, y0), P(u, w1, y1), P(u, w0, y1), k, [q.x, y, q.z]), front = (u, y0, y1, gw) => { face(u, -gw, gw, y0, y1, C.black); for (const s of [-1, 1]) face(u, s * (gw + 0.08), s * (W / 2 - 0.26), y0 + 0.02, Math.min(y1, y0 + 0.24), C.lens); };
   // תא משופע: a0/a1 — הקצוות למטה, b0/b1 — למעלה
   const cab = (a0, a1, b0, b1, y0, y1, w0, w1, side) => { const lo = [P(a0, -w0, y0), P(a0, w0, y0), P(a1, w0, y0), P(a1, -w0, y0)], up = [P(b0, -w1, y1), P(b0, w1, y1), P(b1, w1, y1), P(b1, -w1, y1)], mid = P((a0 + a1) / 2, 0, y0); for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; quadOut(g, lo[k], lo[n], up[n], up[k], k === 0 ? C.black : side, mid); } quadOut(g, up[0], up[1], up[2], up[3], hex, mid); };
   // מהחתכים של הדגם (parked_data.js): מדבקת ברקוד על השמשה, או ניילון על המכסה
   { const T = c.sec, n = q.lane * 5 + q.ord * 3, zAt = (h) => { for (let i = 0; i + 1 < T.length && T[i][0] < 0; i++) if (T[i][4] <= h && T[i + 1][4] > h) return T[i][0] + ((T[i + 1][0] - T[i][0]) * (h - T[i][4])) / (T[i + 1][4] - T[i][4]); return null; };
     if (n % 7 < 3) { const h0 = H * 0.7, h1 = h0 + 0.24, za = zAt(h0), zb = zAt(h1); if (za != null && zb != null) { const s0 = q.ord % 2 ? 1 : -1, Q = (w0, w1, a, b, o, k) => { const u = (t) => -(za + (zb - za) * t) + o, y2 = (t) => h0 + (h1 - h0) * t + o * 0.6; g.quadAuto(P(u(a), s0 * w0, y2(a)), P(u(a), s0 * w1, y2(a)), P(u(b), s0 * w1, y2(b)), P(u(b), s0 * w0, y2(b)), k, PM); g.quadAuto(P(u(a), s0 * w0, y2(a)), P(u(b), s0 * w0, y2(b)), P(u(b), s0 * w1, y2(b)), P(u(a), s0 * w1, y2(a)), k, PM); }; Q(0.32, 0.66, 0, 1, 0.045, C.white); for (const w of [0.38, 0.46, 0.51, 0.58]) Q(w, w + 0.03, 0.35, 0.9, 0.055, C.black); } }
     else if (van && n % 7 < 5) { const hood = T.filter((k) => k[0] < 0 && k[4] < H * 0.62); let prev = null; for (let i = 1; i < hood.length; i++) { const k = hood[i]; if (k[0] < -L + 0.3) continue; const w = Math.min(k[7], W / 2) * 0.7, r = [P(-k[0], -w, k[4] + 0.05), P(-k[0], w, k[4] + 0.05)]; if (prev) { g.quadAuto(prev[0], r[0], r[1], prev[1], i % 2 ? C.film : C.filmD, PM); g.quadAuto(prev[1], r[1], r[0], prev[0], C.film, PM); } prev = r; } } }
-  if (/bus$/.test(q.type) && c.L > 9) { bx(-L + 0.25, L - 0.25, W - 0.3, 0.4, 1.08, hex, { noTop: true }); bx(-L + 0.3, L - 0.3, W - 0.28, 1.08, H - 0.3, C.black, { noTop: true }); bx(-L + 0.25, L - 0.4, W - 0.3, H - 0.3, H - 0.12, q.type === 'bus' ? WHITE : YEL); return; }
-  if (VAN[q.type]) { const y1 = H * 0.44, win = q.type === 'turbo_bus' ? C.black : hex; bx(-L + 0.25, L - 0.6, W - 0.4, 0.35, y1, hex); cab(L - c.L * 0.19, -L + 0.3, L - c.L * 0.19 - 0.8, -L + 0.36, y1, H * 0.93, W * 0.41, W * 0.35, win); return; }
-  if (q.type === 'workpickup') { bx(-L + 0.25, L - 0.25, W - 0.34, 0.35, H * 0.52, hex); cab(L * 0.42, -L * 0.18, L * 0.12, -L * 0.12, H * 0.52, H * 0.93, W * 0.4, W * 0.31, C.black); return; }
+  if (/bus$/.test(q.type) && c.L > 9) { bx(-L + 0.25, L - 0.25, W - 0.3, 0.4, 1.08, hex, { noTop: true }); bx(-L + 0.3, L - 0.3, W - 0.28, 1.08, H - 0.3, C.black, { noTop: true }); bx(-L + 0.25, L - 0.4, W - 0.3, H - 0.3, H - 0.12, q.type === 'bus' ? WHITE : YEL); front(L - 0.238, 0.5, 0.86, 0.5); return; }
+  if (VAN[q.type]) { const y1 = H * 0.44, win = q.type === 'turbo_bus' ? C.black : hex; bx(-L + 0.25, L - 0.6, W - 0.4, 0.35, y1, hex); cab(L - c.L * 0.19, -L + 0.3, L - c.L * 0.19 - 0.8, -L + 0.36, y1, H * 0.93, W * 0.41, W * 0.35, win); front(L - 0.588, 0.6, y1 - 0.05, 0.42); return; }
+  if (q.type === 'workpickup') { bx(-L + 0.25, L - 0.25, W - 0.34, 0.35, H * 0.52, hex); cab(L * 0.42, -L * 0.18, L * 0.12, -L * 0.12, H * 0.52, H * 0.93, W * 0.4, W * 0.31, C.black); front(L - 0.238, 0.52, H * 0.48, 0.42); return; }
   const semi = q.type === 'semi', win = c.sec.filter((k) => k[3] - k[2] > 0.14 && k[4] > H * 0.6), back = win.length ? -win[win.length - 1][0] : L - 1.75, lc = Math.max(1.4, Math.min(3, L - back + (semi ? 1 : 0.1))), hc = Math.min(H * 0.84, 2.6), zc = L - lc - 0.1; // הקבינה: גוף, פס שמשות וגג
   bx(zc, L - 0.12, W - 0.34, 0.55, hc * 0.58, hex, { noTop: true }); bx(zc + 0.1, L - 0.62, W - 0.42, hc * 0.58, hc * 0.86, C.black, { noTop: true }); bx(zc, L - 0.95, W - 0.46, hc * 0.86, semi ? H * 0.88 : hc * 0.97, hex); // השמשה משופעת: למעלה נסוגים, שלא יבצבץ מהדגם
+  front(L - 0.108, 0.72, 1.2, 0.55);
   if (q.type === 'truck') bx(-L + 0.1, zc - 0.35, W - 0.12, 1.02, H - 0.08, WHITE);
   else if (q.type === 'tanker') { bx(-L + 0.4, zc - 0.5, 1.5, 0.9, 2.78, WHITE); bx(-L + 0.4, zc - 0.5, 2.1, 1.25, 2.4, WHITE); }
   else { bx(-L + 0.12, zc, 0.85, 0.62, 0.94, FRAME); if (q.type === 'lighttruck') bx(-L + 0.1, zc - 0.3, W - 0.1, 1.0, 1.1, WOOD); else if (q.type === 'tow') bx(-L + 0.2, zc - 0.3, W - 0.2, 0.9, 1.06, GREY); else for (const u of semi ? [-L + 1.2] : [-L + 0.4, -L * 0.4, zc - 0.6]) bx(u - 0.12, u + 0.12, 2.3, 0.86, 1.0, FRAME); }

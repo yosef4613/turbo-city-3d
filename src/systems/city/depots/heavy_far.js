@@ -6,7 +6,7 @@ import { K } from '../materials.js';
 import { mkInfo } from '../../vehicles/specs.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0], g3 = (v) => [v, v, v], GL = [0.010, 0.013, 0.017], W1 = g3(1);
-const RUB = g3(0.014), HUB = g3(0.34), FR = g3(0.03), DARK = g3(0.016), HEAD = g3(0.72), TAIL = col('#A3130F'), WHITE = col('#eceeed'), GREY = col('#a9afb3'), NAVY = col('#1b3a66'), AMB = col('#e7a21a'), WOOD = col('#b98f58'), YEL = col('#f5b700');
+const RUB = g3(0.014), HUB = g3(0.34), FR = g3(0.03), DARK = g3(0.016), HEAD = g3(0.72), TAIL = col('#A3130F'), WHITE = col('#eceeed'), GREY = col('#a9afb3'), NAVY = col('#1b3a66'), AMB = col('#e7a21a'), WIN = [0.022, 0.027, 0.035], WOOD = col('#b98f58'), YEL = col('#f5b700');
 
 /** b — Fb · c — CARS[type] · S — החתכים הנקיים (parked_kinds.js sections) */
 /** cell(name) — [u0, v0, u1, v1] של כיתוב באטלס התפאורה */
@@ -31,8 +31,8 @@ export function heavyFar(b, type, c, S, cell) {
     b.q([-W2, yt, zs], [W2, yt, zs], [W2, yt, zB - 0.1], [-W2, yt, zB - 0.1], [0, 1, 0], rk, null, rp);
     if (turbo) logo('turbo', W2 + 0.014, -0.4, 1.2, 3.4, 1.3);
     // חזית: פגוש בצבע, שמשה גדולה, שלט הקו; אחור: חלון, פנסים
-    for (const s of [1, -1]) b.q([s * W2, y0, zs], [s * (W2 - 0.1), y0, zF], [s * (W2 - 0.1), yt - 0.2, zF + 0.12], [s * W2, yt, zs], [s, 0, -0.5], GL, null, GLASS);
-    end(-1, zF, W2 - 0.1, y0, 0.98, W1, PAINT); b.q([-W2 + 0.1, 0.98, zF], [W2 - 0.1, 0.98, zF], [W2 - 0.1, yt - 0.2, zF + 0.12], [-W2 + 0.1, yt - 0.2, zF + 0.12], [0, 0, -1], GL, null, GLASS); b.q([-W2 + 0.1, yt - 0.2, zF + 0.12], [W2 - 0.1, yt - 0.2, zF + 0.12], [W2, yt, zs], [-W2, yt, zs], [0, 0.6, -0.6], rk, null, rp);
+    for (const s of [1, -1]) b.q([s * W2, y0, zs], [s * (W2 - 0.1), y0, zF], [s * (W2 - 0.1), yt - 0.2, zF + 0.12], [s * W2, yt, zs], [s, 0, -0.5], WIN, null, PL);
+    end(-1, zF, W2 - 0.1, y0, 0.98, W1, PAINT); b.q([-W2 + 0.1, 0.98, zF], [W2 - 0.1, 0.98, zF], [W2 - 0.1, yt - 0.2, zF + 0.12], [-W2 + 0.1, yt - 0.2, zF + 0.12], [0, 0, -1], WIN, null, PL); b.q([-W2 + 0.1, yt - 0.2, zF + 0.12], [W2 - 0.1, yt - 0.2, zF + 0.12], [W2, yt, zs], [-W2, yt, zs], [0, 0.6, -0.6], rk, null, rp);
     for (const s of [1, -1]) { end(-1, zF - 0.015, s > 0 ? W2 - 0.14 : -W2 + 0.56, 0.6, 0.82, HEAD, PL, s > 0 ? W2 - 0.56 : -W2 + 0.14); end(1, zB - 0.085, s > 0 ? W2 - 0.08 : -W2 + 0.34, 0.85, 1.25, TAIL, PL, s > 0 ? W2 - 0.34 : -W2 + 0.08); }
     plate(-1, zF - 0.015, 0.46, 0.58); end(1, zB - 0.1, W2, y0, yb, W1, PAINT); end(1, zB - 0.1, W2, yb, yt, turbo ? DARK : WHITE); plate(1, zB - 0.085, 0.6, 0.72);
     return;
@@ -44,9 +44,9 @@ export function heavyFar(b, type, c, S, cell) {
     const p = C[i], q = C[i + 1], win = p.win && q.win;
     for (const s of [1, -1]) { b.q(v(s, p.x0, p.b, p.z), v(s, q.x0, q.b, q.z), v(s, q.x0, q.be, q.z), v(s, p.x0, p.be, p.z), [s, 0, 0], W1, null, PAINT); if (p.win || q.win) b.q(v(s, p.x0, p.be, p.z), v(s, q.x0, q.be, q.z), v(s, q.x1, q.w, q.z), v(s, p.x1, p.w, p.z), [s, 0.12, 0], win ? GL : W1, null, win ? GLASS : PAINT); if (p.t - p.w > 0.12 || q.t - q.w > 0.12) b.q(v(s, p.x1, p.w, p.z), v(s, q.x1, q.w, q.z), v(s, q.x2, q.t, q.z), v(s, p.x2, p.t, p.z), [s, 0.3, 0], W1, null, PAINT); }
     const lo = Math.min(p.t, q.t), hi = Math.max(p.t, q.t), sl = (q.t - p.t) / Math.max(0.05, q.z - p.z), ws = sl > 0.7 && lo > 1.4 && lo < 2.55; void hi;
-    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), ws ? [0, 0.3, -1] : [0, 1, -Math.max(0, sl)], ws ? GL : W1, null, ws ? GLASS : PAINT);
+    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), ws ? [0, 0.3, -1] : [0, 1, -Math.max(0, sl)], ws ? WIN : W1, null, ws ? PL : PAINT);
   }
-  const f = C[0], bk = C[C.length - 1]; end(-1, f.z, f.x0, f.b, f.t, W1, PAINT); end(-1, f.z - 0.012, f.x0, f.b, f.b + 0.3, DARK); end(1, bk.z, bk.x0, bk.b, bk.t, W1, PAINT); for (const s of [1, -1]) end(-1, f.z - 0.02, s > 0 ? f.x0 - 0.05 : -f.x0 + 0.42, 0.78, 0.98, HEAD, PL, s > 0 ? f.x0 - 0.42 : -f.x0 + 0.05); plate(-1, f.z - 0.02, 0.42, 0.54);
+  const f = C[0], bk = C[C.length - 1]; end(-1, f.z, f.x0, f.b, f.t, W1, PAINT); end(-1, f.z - 0.014, f.x0 * 0.5, 0.74, Math.min(1.3, f.t - 0.12), DARK); end(-1, f.z - 0.012, f.x0, f.b, f.b + 0.3, DARK); end(1, bk.z, bk.x0, bk.b, bk.t, W1, PAINT); for (const s of [1, -1]) end(-1, f.z - 0.02, s > 0 ? f.x0 - 0.05 : -f.x0 + 0.42, 0.78, 0.98, HEAD, PL, s > 0 ? f.x0 - 0.42 : -f.x0 + 0.05); plate(-1, f.z - 0.02, 0.42, 0.54);
   // ---------- מה שמאחורי הקבינה ----------
   const z0 = bk.z + 0.12, z1 = L2 - 0.03, zm = (z0 + z1) / 2, len = z1 - z0, tail = (y, z = z1) => { for (const s of [1, -1]) end(1, z + 0.015, s > 0 ? W2 - 0.12 : -W2 + 0.48, y, y + 0.16, TAIL, PL, s > 0 ? W2 - 0.48 : -W2 + 0.12); };
   const frame = (y) => { box(0, 0.55, zm, 1.1, y - 0.55, len, FR, 'blrt'); }, slab = (y, h, k, top) => box(0, y, zm, c.W, h, len, k, 'fblrt', { top });

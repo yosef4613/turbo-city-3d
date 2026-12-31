@@ -17,6 +17,7 @@ import { heavyFar } from '../depots/heavy_far.js';
 
 const PAINT = [K.CARPAINT, 0, 3, 0], GLASS = [K.CARGLASS, 0, 3, 0], PL = [K.PLAIN, 0, 3, 0];
 const g3 = (v) => [v, v, v];
+const WIN = [0.022, 0.027, 0.035]; // שמשה של הצללית הרחוקה: כהה תמיד (כזכוכית היא החזירה שמיים, והרכב נראה לוח לבן)
 const DARK = g3(0.012), RUB = g3(0.014), HUB = g3(0.34), PLATE = col('#F2C21B'), HEAD = g3(0.72), TAIL = col('#A3130F'), GL = [0.010, 0.013, 0.017];
 // (r8-bikes) הלוחיות והכיתובים באטלס של התפאורה (props.js propAtlas): לוחית 0, והמספר של כל מופע — ב-pull.js (aFac.x = PLF). decal — UV של
 // האטלס של vehicles (plates.js, משורת הכיתובים, DECAL_Y) → כאן
@@ -81,7 +82,7 @@ function car(b, type, near, wheels = false) {
     }
     // למעלה: מכסה / גג / שמשה (משטח משופע ליד החלונות)
     const sl = Math.abs(q.t - p.t) / Math.max(0.05, q.z - p.z), ws = sl > 0.3 && Math.max(p.t, q.t) > c.H * 0.7 && Math.min(p.t, q.t) > c.H * 0.5;
-    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), [0, 1, (p.t - q.t) * 0.6], ws ? GL : bx ? g3(0.8) : tone || W1, null, ws ? GLASS : tone || bx ? PL : PAINT);
+    b.q(v(-1, p.x2, p.t, p.z), v(1, p.x2, p.t, p.z), v(1, q.x2, q.t, q.z), v(-1, q.x2, q.t, q.z), [0, 1, (p.t - q.t) * 0.6], ws ? WIN : bx ? g3(0.8) : tone || W1, null, ws ? PL : tone || bx ? PL : PAINT);
   }
   // חזית ואחור: פגוש כהה, גוף, ופנסים
   for (const e of [-1, 1]) {
@@ -90,7 +91,8 @@ function car(b, type, near, wheels = false) {
     if (near) Q(-x, x, p.b, m, 0, g3(0.035));
     Q(-x, x, near ? m : p.b, p.t, 0, W1, PAINT);
     const tall = p.t > c.H * 0.7, yl = tall ? c.H * 0.42 : Math.max(m + 0.04, p.t - 0.26), yh = tall ? yl + 0.3 : Math.max(yl + 0.1, p.t - 0.08);
-    if (tall) Q(-x + 0.12, x - 0.12, c.H * 0.6, p.t - 0.14, 0.008, GL, GLASS); // דופן אחורית זקופה — חלון
+    if (tall) Q(-x + 0.12, x - 0.12, c.H * 0.6, p.t - 0.14, 0.008, WIN); // דופן אחורית זקופה — חלון
+    if (e < 0 && !near) Q(-x + 0.46, x - 0.46, yl + 0.01, yh + 0.02, 0.01, DARK); // הגריל
     for (const s of [1, -1]) Q(s * (x - 0.03), s * (x - 0.42), yl, yh, 0.012, W1, PL, e < 0 ? headCell : tailCell);
     if (near) { Q(-0.26, 0.26, Math.max(p.b + 0.05, m - 0.06), Math.max(p.b + 0.16, m + 0.05), 0.02, PLATE); if (e < 0) Q(-x + 0.5, x - 0.5, yl - 0.01, yh - 0.03, 0.01, DARK); }
   }
@@ -210,10 +212,16 @@ function model(b, type, near = HI.has(type)) {
     b._w();
   };
   const q = [0, 0, 0];
-  put(G.shell, PAINT, (A, i) => { const a = A.aAO ? A.aAO.getX(i) : 1, w = A.aPaint.getW(i) > 0.5; q[0] = (w ? 1 : A.aPaint.getX(i)) * a; q[1] = (w ? 1 : A.aPaint.getY(i)) * a; q[2] = (w ? 1 : A.aPaint.getZ(i)) * a; q.par = w ? PAINT : PL; return q; });
-  if (G.glass) put(G.glass, GLASS, () => { q[0] = GL[0]; q[1] = GL[1]; q[2] = GL[2]; q.par = GLASS; return q; });
+  // (r9-import-heavy) 'full' — מה שעומדים מולו במגרש היבוא: המטר הקדמי של הדגם שנוהגים בו (גוף, גריל, מגבים, פגוש, מסגרות, פנסים, מראות), והשאר מרמה 1
+  const G0 = near === 'full' ? buildCar(info, 0) : null, CUT = -L2 + 1;
+  const only = (geo, fn) => { const A = geo.attributes, P = A.position, I = geo.index, n = I ? I.count : P.count, keep = []; for (let k = 0; k < n; k += 3) { const v = [0, 1, 2].map((j) => (I ? I.getX(k + j) : k + j)); if (fn((P.getZ(v[0]) + P.getZ(v[1]) + P.getZ(v[2])) / 3, Math.abs(P.getX(v[0]) + P.getX(v[1]) + P.getX(v[2])) / 3, A, v[0])) keep.push(...v); } return { attributes: A, index: { count: keep.length, getX: (k) => keep[k] } }; };
+  const skin = (A, i) => { const a = A.aAO ? A.aAO.getX(i) : 1, w = A.aPaint.getW(i) > 0.5; q[0] = (w ? 1 : A.aPaint.getX(i)) * a; q[1] = (w ? 1 : A.aPaint.getY(i)) * a; q[2] = (w ? 1 : A.aPaint.getZ(i)) * a; q.par = w ? PAINT : PL; return q; };
+  if (G0) { put(only(G.shell, (z) => z > CUT), PAINT, skin); put(only(G0.shell, (z) => z <= CUT + 0.04), PAINT, skin); } else put(G.shell, PAINT, skin);
+  if (G.glass) put(G0 && G0.glass ? G0.glass : G.glass, GLASS, () => { q[0] = GL[0]; q[1] = GL[1]; q[2] = GL[2]; q.par = GLASS; return q; });
   const white = [1, 1, 1];
-  if (G.lights) put(G.lights, PL, (A, i, P, N) => {
+  if (G0 && G0.detail) put(only(G0.detail, (z, x, A, v) => Math.round(A.aGrp.getX(v)) % 100 === 0 && (z < CUT || (z < CUT + 1.6 && x > c.W / 2 - 0.12))), PL, (B, i) => { q[0] = B.color.getX(i); q[1] = B.color.getY(i); q[2] = B.color.getZ(i); q.par = PL; return q; });
+  const LT = G0 && G0.lights ? G0.lights : G.lights;
+  if (LT) put(LT, PL, (A, i, P, N) => {
     const k = Math.round(A.aGrp.getX(i)), pl = k === LG.plateF || k === LG.plateR, U = A.uv && (hi ? pl || k === 10 : k === 10 && (turbo || HEAVY.has(type))) ? A.uv : null; // הכבדים וצי טורבו: הכיתובים כבר ברמה הזאת
     q.pl = pl; q.uv = U ? (pl ? plateUV(U.getX(i), U.getY(i)) : (type === 'turbo_citybus' ? busDecal : decal)(U.getX(i), U.getY(i))) : pl ? plateUV(0.5, 0.04) : lampOf(A, i, k); // בלי כיתוב: צבע הלוחית מהאטלס, כדי שברכב יבוא היא תהיה ריקה
     const t = q.uv ? white : k === 10 ? (turbo ? DARK : g3(0.6)) : null;
@@ -241,7 +249,7 @@ export const SHOW = [['sport', '#C8312B'], ['luxury', '#23272C'], ['suv', '#F1F1
 export const RAW = new Map();
 export const CAR_TYPES = Object.keys(CARS);
 // near: true — מקרוב (לרכבי היוקרה רמה 1, לשאר רמה 2) · 'hi' — צמוד: רמה 1 של הדגם האמיתי, עם לוחית וכיתובים · 'wheels' · false — רחוק
-export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true || near === 'hi') model(b, type, near === 'hi' || HI.has(type)); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };
+export const carPart = (type, near, P) => { let b = null, i = 0; return [P((g) => { b = new Fb(g); if (near === true || near === 'hi' || near === 'full') model(b, type, near === 'full' ? near : near === 'hi' || HI.has(type)); else car(b, type, false, near === 'wheels'); b._w(); }, () => b.uv[i++])]; };
 // רכבי התצוגה שבאולם של סוכנות הרכב (shared/dealer.js: חלון הראווה והבמה), ארבע תצוגות. מה שכבר ברשימה של מגה־מוטורס — אותו דגם
 export const SHOW_DEALER = [...new Map([0, 1, 2, 3].flatMap((n) => lineup(n)).filter((s) => s.zone === 'window' || s.zone === 'hero').map((s) => [s.type + s.color, [s.type, s.color]])).values()].filter(([t, c]) => !SHOW.some((q) => q[0] === t && q[1] === c));
 

@@ -191,7 +191,7 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // בהעלאה חלקית (רק הטווח שלו), בלי בנייה מחדש.
 // (r4-gfx-streets) עם ריהוט הרחוב יש ~15 אלף פריטים: ה-refresh עובר רק על תאי הרשת (GC מ') שבטווח — לא על כל העיר; הפריטים
 // הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
-const GC = 64, VIP = 8;
+const GC = 64, VIP = 9, FULL = 5;
 const RCAP = [520, 320, 0, 0, 0, 260, 90, 200, 430]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
 // סוגים עם חלונות (תחנות אוטובוס, השרוולים בשדה — ~50 פריטים מתוך 15 אלף) — ברשת נפרדת (deep): חישוב החדרים שמאחורי הזכוכית הוא
 // 80% מהשיידר הרזה (facade_lean.js), וכך כל השאר לא מחכים לו. אותו חומר, אותם פריטים, עוד קריאת ציור אחת כשהם בטווח
@@ -204,7 +204,7 @@ export class PullSet {
     this.n = 0; this.kind = []; this.M = []; this.tint = []; this.cls = []; this.sh = []; this.x = []; this.z = []; this.slot = [];
     this.mesh = null; this.row = null; this.lay = null; this.cap = 0; this.PC = 0;
     this.cx = 1e9; this.cz = 1e9; this.dirty = true; this.count = 0; this.shadowCount = 0;
-    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.cut = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0; this.crowd = []; this.vip = new Set(); this._vi = new Int32Array(VIP); this._vd = new Float64Array(VIP); this.fx = 0; this.fz = 0; this.anyNear = false;
+    this.radii = [500, 300, 1500, 1500, 1500, 260, 90, 200, 430]; this.grid = null; this.gridN = -1; this.free = []; this.cand = []; this.placed = []; this.lod = []; this.act = []; this.lodR = []; this.off = []; this.near = []; this.cut = []; this.shadowR = 120; this.fine = []; this.watch = []; this.tick = 0; this.crowd = []; this.vip = new Map(); /* פריט ← 0 הדגם עם כל הפרטים, 1 הדגם המלא */ this._vi = new Int32Array(VIP); this._vd = new Float64Array(VIP); this.fx = 0; this.fz = 0; this.anyNear = false;
   }
   // סוג לפי מפתח: mk() → [part, ...] (partOf) — נבנה פעם אחת
   kindOf(key, mk) {
@@ -309,17 +309,17 @@ export class PullSet {
   setLod(kind, far, r = 90, fine = false) { this.lod[kind] = far; this.lodR[kind] = r * r; if (fine) this.fine[kind] = true; }
   // near[i] — פריט במגרש צפוף (עשרות רכבים צמודים, r9-import): הרמות המפורטות רק מקרוב יותר (המרחק בריבוע מוכפל), וגם טווח הציור קצר יותר
   // (r9-import-heavy) במגרש צפוף הדגם המלא — רק ל-VIP הרכבים הקרובים ביותר למצלמה (ומה שלפניה קודם), וכל השאר מתחילים מהרמה שאחריו
-  _tier(i, d2) { let k = this.kind[i]; if (this.near[i]) { const two = this.lod[k] != null && this.lod[this.lod[k]] != null; if (two && this.vip.has(i)) return k; if (two) k = this.lod[k]; d2 *= this.near[i]; } while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
+  _tier(i, d2) { let k = this.kind[i]; if (this.near[i]) { const a = this.lod[k], b = a != null ? this.lod[a] : null; if (b != null && this.lod[b] != null) { const r = this.vip.get(i); if (r === 0) return k; if (r === 1) return a; k = b; } else if (b != null) { if (this.vip.has(i)) return k; k = a; } d2 *= this.near[i]; } while (this.lod[k] != null && d2 > this.lodR[k]) k = this.lod[k]; return k; }
   _pickVip(cx, cz) {
     const C = this.crowd, V = this.vip, I = this._vi, D = this._vd; let n = 0;
     for (let q = 0; q < C.length; q++) {
-      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (d > 150 || this.off[i]) continue;
-      if (dx * this.fx + dz * this.fz < -1.5) continue; if (V.has(i)) d *= 0.8; // מאחורי המצלמה — לא; ומי שכבר נבחר נשאר, בלי הלוך ושוב
+      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (d > 256 || this.off[i]) continue;
+      if (dx * this.fx + dz * this.fz < -1.5) continue; if (V.has(i)) d *= V.get(i) ? 0.85 : 0.72; // מאחורי המצלמה — לא; ומי שכבר נבחר נשאר, בלי הלוך ושוב
       if (n === VIP && d >= D[n - 1]) continue;
       let k = n < VIP ? n++ : n - 1; while (k > 0 && D[k - 1] > d) { D[k] = D[k - 1]; I[k] = I[k - 1]; k--; } D[k] = d; I[k] = i;
     }
-    let same = n === V.size; for (let k = 0; same && k < n; k++) same = V.has(I[k]);
-    if (same) return false; V.clear(); for (let k = 0; k < n; k++) V.add(I[k]); return true;
+    let same = n === V.size; for (let k = 0; same && k < n; k++) same = V.get(I[k]) === (k < FULL ? 0 : 1);
+    if (same) return false; V.clear(); for (let k = 0; k < n; k++) V.set(I[k], k < FULL ? 0 : 1); return true;
   }
   // (r8-bikes) פעם ב-8 פריימים: כלי חונה קרוב שהרמה שלו כבר לא מתאימה למרחק (עם מרווח של ~6%) — הרשימה נבנית שוב (0.2–0.4 מ"ש)
   tiers(cx, cz) {
@@ -394,7 +394,7 @@ export class PullSet {
     let k = 0;
     for (let q = 0; q < L.length; q++) {
       const i = L[q];
-      if (!this.sh[i]) continue;
+      if (!this.sh[i] || this.vip.has(i)) continue; // הדגמים המלאים במגרש היבוא לא מצוירים שוב לצל: הצל הרך שמתחתם בקרקע
       const dx = this.x[i] - cx, dz = this.z[i] - cz;
       const d2 = dx * dx + dz * dz;
       if (d2 <= S2 && (this.sh[i] !== 2 || d2 < 196)) { k = this._put(i, k, d2); P.push(i); }
