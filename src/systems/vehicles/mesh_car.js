@@ -9,8 +9,6 @@ import * as THREE from 'three';
 import { GeoBuilder, lin, roundRectShape, LOOK, LG, LIGHT_COLORS, setLookProvider } from './geo.js';
 import { setL1Provider } from './look.js';
 import { makeShape, stations, loft, surf, meshField } from './body.js';
-import { measure } from './sticker_places.js';
-import { buildWheel, calipers } from './wheels_shop.js'; // r9-mygarage: החישוקים של המוסך, מעל mesh_wheel.js
 import { TYPES, mkInfo } from './specs.js';
 import { buildCabin } from './mesh_cabin.js';
 import { truckSigns, liveryBands, carTrim, truckBack, truckBackLod, lodTrim, doorLayout, doorPlan, nowAt, boxGaps, glassZones, frontDoor, patch, edgeOf } from './trim.js';
@@ -23,6 +21,8 @@ import { finishDoors, hingesOf } from './mesh_doors.js';
 import { finishTrunk } from './mesh_trunk.js';
 import { trunkInfo } from './trunk_plan.js';
 import { LAMP_LOOK } from './tune.js';
+import { measure } from './sticker_places.js';
+import { buildWheel, calipers } from './wheels_shop.js'; // r9-mygarage: החישוקים של המוסך, מעל mesh_wheel.js
 
 export { buildWheel, LG, LIGHT_COLORS, surf, roundRectShape, frontDoor };
 
