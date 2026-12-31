@@ -40,6 +40,9 @@ function escort(k, R, L) {
 const tod = (E, h) => { const q = E.tod(); if (q < h - 0.04 || q > h + 0.7) /* השעון לא חוזר אחורה מול העיניים */ { try { E.api('core').setTime(h); } catch { /* */ } } };
 
 // ================= העלייה =================
+// אחרי טעינה המשחק מעמיד את יוסף בחניה שלמטה: מחזירים אותו למקום שבו הפסיק
+function back(k, T, q, h) { const p = k.E.pos(); if (Math.hypot(p.x - q.x, p.z - q.z) < 45) return; T.fade(true, 1); if (p.vid) k.P.exit(true); k.P.teleport(q.x, q.z, h || 0, q.y); k.after(0.5, () => T.fade(false, 500)); }
+
 function climbStage(k) {
   const { E, st } = k, R = route(UPWAY), foot = UPWAY[0], end = at(-46.2, -11); let G = null, best = 0, mode = 'go', t = 0; const afar = () => best < 5 && dist(E.pos(), foot) > 45;
   return {
@@ -49,7 +52,7 @@ function climbStage(k) {
       G = escort(k, R, [{ id: 'yoni', off: 8 }, { id: 'elyakim', off: 5.5 }]); G.set(best); tod(E, 5.2 + 0.75 * best / R.len);
     },
     tick(dt) {
-      t += dt; const p = E.pos(), y = p.y ?? 0; st.req = p.vid && dist(p, foot) < 26 ? { foot: true } : null; const far = afar(); if (far !== k._far) { k._far = far; k.dirty(); } if (p.vid || far) return 'hold';
+      if (!t && best > 5) back(k, tools(k), R.pos(best), R.pos(best).heading); t += dt; const p = E.pos(), y = p.y ?? 0; st.req = p.vid && dist(p, foot) < 26 ? { foot: true } : null; const far = afar(); if (far !== k._far) { k._far = far; k.dirty(); } if (p.vid || far) return 'hold';
       G.tick(dt, p); const m = G.me(); if (m > best) best = m; if (mode === 'go' && best > 12) { mode = 'up'; k.dirty(); } if ((k._t = (k._t || 0) + dt) > 3) { k._t = 0; tod(E, 5.2 + 0.75 * best / R.len); } const ph = 'up' + Math.floor(best / 90); if (st.phase !== ph) st.phase = ph;
       return dist(p, end) < 6 && Math.abs(y - Y) < 2.5 ? 'done' : 'hold';
     },
@@ -105,7 +108,7 @@ function lightStage(k) {
     booted = true; build(); P = pic(k, 'm51'); tod(E, 6); const d = st.stgData; n = d ? clamp(d.n | 0, 0, 3) : 0; dark = 1;
     esc = escort(k, R, [{ id: 'yoni', off: 5, end: { ...at(1.0, -18.1, F), h: fortHeading(0.3, -1) } }, { id: 'elyakim', off: 3.6, end: { ...at(-0.4, -17.4, F), h: fortHeading(0.6, -1) } }, { id: ELK, off: -3, look: LOOK }]);
     if (n >= 3) { lit = 1; go('lit'); esc.set(R.len); return; }
-    if (d) { T.mark('mirrors'); esc.set(n ? R.near(E.pos(), n === 1 ? 6 : 40, 60) : 0); go('walk'); return; }
+    if (d) { T.mark('mirrors'); back(k, T, M[Math.max(0, n - 1)].stand, fortHeading(1, 0)); esc.set(n ? R.near(E.pos(), n === 1 ? 6 : 40, 60) : 0); go('walk'); return; }
     esc.set(0); T.stand({ ...at(-46.6, -12.6), h: fortHeading(-1, 0.3) }); k.N.follow('yoni', null); k.npc('yoni', { ...at(-45.6, -11.2), h: fortHeading(-0.7, 0.2) }, { keep: true }); k.N.follow('elyakim', null); k.npc('elyakim', { ...at(-46.6, -10.8), h: fortHeading(-0.6, -0.4) }, { keep: true }); k.N.follow(ELK, null); k.npc(ELK, { ...at(-48.3, -11.7), h: fortHeading(1, 0) }, { keep: true, look: LOOK });
     const a = at(-42.6, -7.4), b = at(-47, -11.8); k.dialogue(s.lines, { alias: { elkana: ELK }, wide: { x: a.x, y: Y + 2.4, z: a.z, lx: b.x, ly: Y + 1.2, lz: b.z, fov: 50 }, then: () => { esc.stop(); esc = escort(k, R, [{ id: 'yoni', off: 5, end: { ...at(1.0, -18.1, F), h: fortHeading(0.3, -1) } }, { id: 'elyakim', off: 3.6, end: { ...at(-0.4, -17.4, F), h: fortHeading(0.6, -1) } }, { id: ELK, off: -3, look: LOOK }]); T.say('mirrors'); go('walk'); } });
   }
