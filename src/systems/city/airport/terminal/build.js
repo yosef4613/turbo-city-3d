@@ -787,7 +787,7 @@ function buildTerminal(P, L, holes = []) {
   signs.push({ cell: 'board', x: 0, y: 9.25, z: 38.27, w: 12, h: 5.6, face: 's', glow: 1.4, dynamic: true });
   for (const e of [-5, 5]) B.beam([e, 12.2, 38.1], [e, 14.4, 38.1], 0.08, C.steel, S.metal);
   // עציצים בצד המטוסים
-  for (const x of [-99, 104.7, -175.2, 178.8]) planter(x, 34.62, 0.95); // צמוד לקיר, לא באמצע הטיילת
+  for (const x of [-99, 104.7, -175.2, 178.8]) planter(x, 34.24, 0.82); // צמוד לקיר, לא באמצע הטיילת
   // נוסעים שהולכים לאורך המעבר (מסלולים)
   for (let k = 0; k < 6; k++) spots.push({ kind: 'walk', x: -180 + k * 70, z: 35.6 + (k % 3) * 0.9, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walk' });
   for (let k = 0; k < 3; k++) spots.push({ kind: 'walk', x: -60 + k * 60, z: 9 + k * 2.5, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walkLand' });
