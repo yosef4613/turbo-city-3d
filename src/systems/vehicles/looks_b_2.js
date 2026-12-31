@@ -363,29 +363,31 @@ function g1bigBack(h, R) {
   }
   { const p = R(0, 0.585, 0), n = 12; for (let k = -n / 2; k < n / 2; k++) g1q4(DT, [[k, 0], [k, 1], [k + 0.6, 1], [k + 0.6, 0]].map(([a, b]) => [(a + 0.2) * 0.115, 0.591, p[2] + 0.005 + b * 0.05]), [0, 1, 0], G1X); }
 }
+// מראה מרחוק: פנים, גב וצד חיצוני בלבד ברמה 2
+function g1farMir(h, s, x, y, z, w, hh, dep, m) {
+  const T = h.B.shell; if (h.level === 1) { T.box(x, y, z, w, hh, dep, m); return; }
+  const a = w / 2, b = hh / 2, c = dep / 2;
+  for (const e of [-1, 1]) g1q4(T, [[x - a, y - b, z + e * c], [x + a, y - b, z + e * c], [x + a, y + b, z + e * c], [x - a, y + b, z + e * c]], [0, 0, e], m);
+  g1q4(T, [[x + s * a, y - b, z - c], [x + s * a, y - b, z + c], [x + s * a, y + b, z + c], [x + s * a, y + b, z - c]], [s, 0, 0], m);
+}
 function g1bigFar(h) {
-  const { B, level, sf } = h, { FF, RR, quad, slab } = g1farKit(h), o = level === 2 ? 0.05 : 0.03, K = { c: lin('#0b0c0e'), m: 0 }, P = { c: G1PL.c, m: 0 }, D = { c: [1, 1, 1], mr: [0, 0.3], g: LG.head };
-  slab(FF, -1, level === 2 ? [[0, 0], [0.76, 0.78], [1.0, 1.0]] : [[0, 0], [0.4, 0.4], [0.76, 0.78], [0.9, 0.9], [1.0, 1.0]], 0.32, 0.85, 0.02, P);
-  if (level === 1) slab(FF, -1, [[0, 0], [0.5, 0.5], [0.92, 0.92]], 1.13, 1.162, o * 0.7 + 0.03, { c: lin('#aeb4ba'), m: 0 }); // הפס הבהיר
-  slab(FF, -1, level === 2 ? [[0, 0], [0.46, 0.57]] : [[0, 0], [0.25, 0.3], [0.46, 0.57]], 0.9, 1.3, o * 0.7, K);
+  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, mid, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, lamp = (x, y, d) => 0.24 + 0.4 * (y - 1) - d, C = (y) => 0.735 + 0.633 * (y - 0.86);
+  cut(0.3, [0.5, 0.845], [L - 0.13, 0.585]); paint([
+    ...(H ? [[G1FS, [(x, y) => y - 1.134, (x, y) => 1.162 - y, (x) => 0.57 - x, (x, y, d) => 0.5 - d]]] : []), // הפס הבהיר
+    [G1W, [(x, y, d) => 0.4 - d, (x, y) => 1.162 - y, (x, y) => y - 0.86, (x, y) => x - C(y), (x, y) => C(y) + 0.055 - x]],
+    [G1FL, [(x, y) => y - 1.162, (x, y) => 1.302 - y, (x) => x - 0.57, lamp]],
+    [G1FK, [(x, y) => y - 0.86, (x, y) => 1.162 - y, (x, y) => x - C(y) - 0.055, lamp]],
+    [G1FK, [(x, y, d) => 0.5 - d, (x, y) => y - 0.9, (x, y) => 1.302 - y, (x) => 0.57 - x, (x, y) => 0.45 + 0.9 * (y - 0.9) - x]],
+    [G1FP, [(x, y, d) => 0.6 - d, (x, y) => y - 0.835, (x) => x - 0.735, (x, y, d) => 0.98 - 0.89 * (d - 0.26) - y]],
+    [G1T, [(x, y, d) => d - L + 0.3, (x) => x - 0.86, (x, y) => y - 0.8, (x, y) => 1.39 - y]],
+    ...(H ? [[G1FP, [(x, y, d) => d - L + 0.3, (x) => x - 0.8, (x, y) => 0.775 - y, (x, y) => y - 0.57]]] : []),
+  ]);
+  mid(0.905, 1.295); arch();
   for (const s of [-1, 1]) {
-    quad(B.lights, FF, [[s * 0.57, 1.16], [s * 0.93, 1.16], [s * 0.95, 1.3], [s * 0.57, 1.3]], o + 0.004, { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, 1, FW1, (u, v) => [u, v]);
-    quad(B.lights, FF, [[s * 0.74, 0.87], [s * 0.78, 0.87], [s * 0.94, 1.16], [s * 0.89, 1.16]], o + 0.004, D);
+    if (H) { quad(B.shell, side(s), [[1.95, 1.44], [2.36, 1.44], [2.36, 2.12], [2.2, 2.12]], 0.012, G1P, 1, [s, 0, 0]); if (s > 0) quad(B.shell, side(s), [[4.0, 1.28], [5.44, 1.28], [5.44, 1.34], [4.0, 1.34]], 0.012, K, 1, [s, 0, 0]); }
+    const p = sf.S(1.43, 1.55, s); g1farMir(h, s, p[0] + s * 0.17, 1.67, p[2] + 0.02, 0.2, 0.34, 0.15, P);
   }
-  for (const s of [-1, 1]) quad(B.lights, RR, [[s * 0.84, 0.82], [s * 0.96, 0.82], [s * 0.96, 1.39], [s * 0.84, 1.39]], o, G1T, 1, RW1, (u, v) => [u, v]);
-  slab(RR, 1, [[0, 0], [0.86, 0.86], [1.0, 1.0]], 0.33, 0.585, 0.04, P);
-  for (const s of [-1, 1]) quad(B.shell, (d, y, q) => { const p = sf.S(d, y, s); return [p[0] + s * q, p[1], p[2]]; }, [[1.5, 0.45], [4.03, 0.45], [4.03, 0.715], [1.8, 0.715]], level === 2 ? 0.03 : 0.014, P, 3 - level, [s, 0, 0]); // חיפוי הצד
-  if (level === 1) {
-    for (const s of [-1, 1]) {
-      const M = (d, y, q) => { const p = sf.S(d, y, s); return [p[0] + s * q, p[1], p[2]]; };
-      quad(B.shell, M, [[1.95, 1.44], [2.36, 1.44], [2.36, 2.12], [2.2, 2.12]], 0.012, G1P, 1, [s, 0, 0]);
-      if (s > 0) quad(B.shell, M, [[4.0, 1.28], [5.44, 1.28], [5.44, 1.34], [4.0, 1.34]], 0.012, K, 1, [s, 0, 0]);
-      const p = sf.S(1.43, 1.55, s); B.shell.box(p[0] + s * 0.17, 1.67, p[2] + 0.02, 0.2, 0.34, 0.15, P);
-    }
-    const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate; quad(B.lights, FF, [[-0.26, y], [0.26, y], [0.26, y + 0.11], [-0.26, y + 0.11]], o + 0.02, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, 1, FW1, (u, v) => [1 - u, v]);
-    for (const x of [0, -0.8, 0.8]) quad(B.shell, RR, [[x - 0.006, 0.6], [x + 0.006, 0.6], [x + 0.006, 2.24], [x - 0.006, 2.24]], 0.03, K, 1, RW1);
-    g1plateR(h, -0.41, 0.01);
-  } else for (const s of [-1, 1]) { const p = sf.S(1.43, 1.55, s); B.shell.box(p[0] + s * 0.17, 1.67, p[2] + 0.02, 0.2, 0.34, 0.15, P); }
+  if (H) { plate(); for (const x of [0, -0.8, 0.8]) quad(B.shell, RR, [[x - 0.006, 0.6], [x + 0.006, 0.6], [x + 0.006, 2.24], [x - 0.006, 2.24]], 0.03, K, 1, RW1); g1plateR(h, -0.41, 0.01); }
 }
 // ---- כלים משותפים לחזית ולסף (ארוך וקטן) ----
 // סף תחתון עמום בין הקשתות ומאחור, ולוח תחתית מתחת לפגוש. o { y — ראש הסף, b0, b1 — תחתית (בין הקשתות, מאחור), yf — תחתית הפגוש, X — נקודות לאורך ההיקף }
@@ -420,27 +422,43 @@ function g1rearGlass(h, at, rows) {
   g1sheet(h.B.shell, M, 2, n, (i, j) => { const r = rows[j], e = 0.016, s = Math.sign(r[2]), a = r[1] - s * e, b = r[2] + s * e; return [g1lerp(a, b, i / 2), r[0] + (j === 0 ? -e : j === n ? e : 0), 0.0045]; }, G1K);
   g1sheet(h.B.glass, M, 2, n, (i, j) => [g1lerp(rows[j][1], rows[j][2], i / 2), rows[j][0], 0.0095], { t: 2 });
 }
-// רמות 1–2: quad — מרובע על הפח, slab — לוחות זקופים לפני הנקודה הכי בולטת של הפח הגס בכל טור (X — [חצי רוחב למטה, למעלה]), כך שהפח לא פורץ
+// רמות 1–2: paint — עותק צמוד (1–3 ס"מ מהפח, לפי הסדר) של פאות הפח, חתוך בקווי הדגם. RG = [[חומר, [f(x, y, d)…]]…] — אזורים קמורים (חיובי — בפנים),
+// הראשון למעלה; חומר עם g — ברשת הפנסים. הפגושים ופס הצד — ds.bands בשיידר, בלי משולשים. quad — מרובע צמוד לפח, plate — לוחית, arch — גב כהה בקשתות (בלי חור מעל הגלגל)
 function g1farKit(h) {
-  const { B, L, sf } = h, FF = (x, y, o) => { const p = sf.F(x, y) || [x, y, -L / 2 + 0.1]; return [p[0], p[1], p[2] - o]; }, RR = (x, y, q) => { const p = sf.R(x, y) || [x, y, L / 2 - 0.1]; return [p[0], p[1], p[2] + q]; };
+  const { S, B, L, sf, level } = h, FF = (x, y, o) => { const p = sf.F(x, y) || [x, y, -L / 2 + 0.1]; return [p[0], p[1], p[2] - o]; }, RR = (x, y, q) => { const p = sf.R(x, y) || [x, y, L / 2 - 0.1]; return [p[0], p[1], p[2] + q]; };
   const quad = (T, F, c, off, m, nu = 1, w = FW1, uv = null) => patch(T, (u, v) => F(g1lerp(g1lerp(c[0][0], c[1][0], u), g1lerp(c[3][0], c[2][0], u), v), g1lerp(g1lerp(c[0][1], c[1][1], u), g1lerp(c[3][1], c[2][1], u), v), off), nu, 1, 0, m, w, uv);
-  const slab = (F, end, X, y0, y1, e, m) => {
-    const Z = X.map(([a, b]) => end * Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => end * (F(g1lerp(a, b, t), g1lerp(y0, y1, t), 0) || [0, 0, 0])[2])) + end * e);
-    for (let i = 1; i < X.length; i++) for (const s of [-1, 1]) g1q4(B.shell, [[s * X[i - 1][0], y0, Z[i - 1]], [s * X[i][0], y0, Z[i]], [s * X[i][1], y1, Z[i]], [s * X[i - 1][1], y1, Z[i - 1]]], [s * 0.15 * i, 0, end], m);
-  };
   const side = (s) => (d, y, q) => { const p = sf.S(d, y, s); return [p[0] + s * q, p[1], p[2]]; };
-  // wall — כמו slab, אבל גם אמצעי הטורים (הפח קמור ביניהם) והקצה מתכווץ אל רוחב הפח בגובה הזה
-  const wall = (F, end, X, y0, y1, e, m) => {
-    const raw = end < 0 ? sf.F : sf.R, T5 = [0, 0.25, 0.5, 0.75, 1], fit = ([a, b]) => { let k = 1; while (k > 0.7 && T5.some((t) => !raw(g1lerp(a, b, t) * k, g1lerp(y0, y1, t)))) k -= 0.02; return [a * k, b * k]; }, Q = X.map(fit);
-    const top = (a, b) => Math.max(...T5.map((t) => end * F(g1lerp(a, b, t), g1lerp(y0, y1, t), 0)[2])), Z = Q.map(([a, b]) => top(a, b)), add = Q.map(() => 0);
-    for (let i = 1; i < Q.length; i++) for (const u of [0.25, 0.5, 0.75]) { const d = top(g1lerp(Q[i - 1][0], Q[i][0], u), g1lerp(Q[i - 1][1], Q[i][1], u)) - g1lerp(Z[i - 1], Z[i], u); if (d > 0) { add[i - 1] = Math.max(add[i - 1], d); add[i] = Math.max(add[i], d); } }
-    const W = Z.map((z, i) => end * (z + (i && i === Z.length - 1 ? Math.min(0.015, add[i]) : add[i]) + e));
-    for (let i = 1; i < Q.length; i++) for (const s of [-1, 1]) g1q4(B.shell, [[s * Q[i - 1][0], y0, W[i - 1]], [s * Q[i][0], y0, W[i]], [s * Q[i][1], y1, W[i]], [s * Q[i - 1][1], y1, W[i - 1]]], [s * 0.3 * i, 0, end], { ...m, ao: 0.5 });
-    return W[0];
+  const plate = () => { const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate, Z = (v) => Math.min(...[0, 0.13, 0.26].map((x) => sf.F(x, v)[2])) - 0.016, a = Z(y), b = Z(y + 0.11); patch(B.lights, (u, v) => [(u - 0.5) * 0.52, y + v * 0.11, g1lerp(a, b, v)], 1, 1, 0, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW1, (u, v) => [1 - u, v]); };
+  // הפאות של הפח, כל זוג משולשים של הלופט כמרובע אחד
+  const faces = (T, n) => { const out = [], P = T._pos, same = (i, j) => Math.abs(P[i * 3] - P[j * 3]) + Math.abs(P[i * 3 + 1] - P[j * 3 + 1]) + Math.abs(P[i * 3 + 2] - P[j * 3 + 2]) < 1e-6; for (let i = 0; i < n; i += 3) { const far = i + 6 > n ? 0 : same(i + 1, i + 3) && same(i + 2, i + 5) ? 4 : same(i + 2, i + 4) && same(i + 1, i + 3) ? 5 : 0; if (far) { out.push([g1read(T, i), g1read(T, i + 1), g1read(T, i + far), g1read(T, i + 2)]); i += 3; } else out.push([g1read(T, i), g1read(T, i + 1), g1read(T, i + 2)]); } return out; };
+  const area = (P) => { let s = 0; for (let k = 1; k < P.length - 1; k++) s += Math.hypot(...g1x3(g1sub(P[k], P[0]), g1sub(P[k + 1], P[0]))); return s / 2; };
+  // cut — הפח שמתחת לגובה y יורד (לא נראה מרחוק); במקומו רצפה וסף שחור בין הקשתות. f, r — [עד איזה d, ראש הפגוש]: הפח עצמו נצבע מתחת לקו, מלפנים ומאחור
+  const cut = (y, f, r) => {
+    const T = B.shell, keep = [], add = (P, m) => { for (let k = 1; k < P.length - 1; k++) if (area([P[0], P[k], P[k + 1]]) > (level === 2 ? 5e-4 : 4e-5)) for (const v of [P[0], P[k], P[k + 1]]) { if (!m) { keep.push(v); continue; } const q = Float64Array.from(v); q.set(m.c, 8); q[11] = 0; q[15] = m.ao; keep.push(q); } };
+    for (const P0 of faces(T, T.n)) {
+      const [P] = g1split(P0, (v) => v[1] - y); if (!P) continue;
+      const d = P.reduce((s, v) => s + v[2], 0) / P.length + L / 2, e = d < f[0] ? f[1] : d > r[0] ? r[1] : 0;
+      if (!e) { add(P); continue; }
+      const [lo, hi] = g1split(P, (v) => e - v[1]); if (lo) add(lo, G1FP); if (hi) add(hi);
+    }
+    if (keep.length > T.cap) T._grow(keep.length);
+    keep.forEach((r, i) => g1write(T, i, r)); T.n = keep.length;
+    { const x = S.W / 2 - 0.12, a = h.z(0.25), b = h.z(L - 0.2); g1q4(T, [[-x, y + 0.01, a], [x, y + 0.01, a], [x, y + 0.01, b], [-x, y + 0.01, b]], [0, -1, 0], { c: lin('#08090a'), m: 0, ao: 0.4 }); }
+    for (const s of [-1, 1]) { const x = s * (S.W / 2 - 0.09), a = h.z(S.dA + S.ra), b = h.z(S.dB - S.ra); g1q4(T, [[x, y - 0.1, a], [x, y - 0.1, b], [x, y + 0.02, b], [x, y + 0.02, a]], [s, 0, 0], { c: lin('#08090a'), m: 0, ao: 0.4 }); }
   };
-  const plate = (z) => { const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate; patch(B.lights, (u, v) => [(u - 0.5) * 0.52, y + v * 0.11, z], 1, 1, 0, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, FW1, (u, v) => [1 - u, v]); }; // z — חזית הפגוש
-  return { FF, RR, quad, slab, wall, side, plate };
+  const paint = (RG) => {
+    const src = faces(B.shell, B.shell.n);
+    RG.forEach(([m, F0], k) => {
+      const F = F0.map((f) => (r) => f(Math.abs(r[0]), r[1], r[2] + L / 2)), T = m.g != null ? B.lights : B.shell, off = 0.008 + 0.0035 * (RG.length - 1 - k) * (level === 2 ? 1.2 : 0.8), a = { m: 0, ...m };
+      for (const P0 of src) { let P = P0; for (const f of F) { P = g1split(P, f)[0]; if (!P) break; } if (P && area(P) > (level === 2 ? 2e-3 : 5e-4)) for (let q = 1; q < P.length - 1; q++) if (area([P[0], P[q], P[q + 1]]) > (level === 2 ? 5e-4 : 1e-4)) for (const r of [P[0], P[q], P[q + 1]]) T.vert(r[0] + (Math.abs(r[0]) < 2e-3 ? 0 : r[3] * off), r[1] + r[4] * off, r[2] + r[5] * off, r[3], r[4], r[5], a); }
+    });
+  };
+  const mid = (y0, y1) => { const Z = (y) => sf.F(0.05, y)[2] - 0.03; g1q4(B.shell, [[-0.07, y0, Z(y0)], [0.07, y0, Z(y0)], [0.07, y1, Z(y1)], [-0.07, y1, Z(y1)]], FW1, { m: 0, ...G1FK }); }; // אמצע הסבכה: מכסה את התפר בין שני הצדדים
+  const arch = () => { for (const da of S.AX) for (const s of [-1, 1]) { const x = s * (S.W / 2 - 0.2), e = S.ra * 0.98, y = S.r + S.ra * 0.97; g1q4(B.shell, [[x, S.gc + 0.05, da - e - L / 2], [x, S.gc + 0.05, da + e - L / 2], [x, y, da + e * 0.6 - L / 2], [x, y, da - e * 0.6 - L / 2]], [s, 0, 0], { c: lin('#08090a'), m: 0, ao: 0.4 }); } };
+  return { FF, RR, quad, side, plate, paint, cut, mid, arch };
 }
+// חומרים לרמות הרחוקות: עדשה נקייה אחת, פלסטיק, שחור, פס בהיר
+const G1FL = { c: [0.93, 0.93, 0.92], mr: [0.2, 0.2], g: LG.head }, G1FP = { c: G1PL.c, ao: 0.6 }, G1FK = { c: lin('#0b0c0e'), ao: 0.6 }, G1FS = { c: lin('#9aa1a8') };
 const G1LF = { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, G1LED = { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail }, G1REV = { c: lin('#c9ced4'), mr: [0.2, 0.15], g: LG.rev }, G1REF = { c: lin('#b01218'), mr: [0.2, 0.25] };
 const g1brakeTop = (h, y, w) => { const M = (a, b, o) => [...h.sf.R(a, b).map((v, k) => (k === 2 ? v + (o || 0) : v)), 0, 0, 1]; g1sheet(h.B.detail, M, 2, 1, (i, j) => [(i - 1) * (w + 0.02), y - 0.008 + j * 0.045, 0.02], G1B, { th: 0.03 }); g1sheet(h.B.lights, M, 2, 1, (i, j) => [(i - 1) * w, y + j * 0.028, 0.0235], G1LED); };
 // צירים: גליל קצר וכנף לכל צד. m — צבע
@@ -541,22 +559,22 @@ function g1longBack(h, R) {
   for (const s of [-1, 1]) g1sheet(DT, R, 1, 1, (i, j) => [s * (i ? 0.76 : 0.56), 0.35 + j * 0.032, 0.064], G1REF);
 }
 function g1longFar(h) {
-  const { B, level } = h, { FF, RR, quad, wall, side, plate } = g1farKit(h), o = level === 2 ? 0.05 : 0.03, K = { c: lin('#0b0c0e'), m: 0 }, P = { c: G1PL.c, m: 0 }, H = level === 1;
-  const zB = wall(FF, -1, H ? [[0, 0], [0.45, 0.45], [0.75, 0.75], [0.92, 0.92], [1.0, 1.0]] : [[0, 0], [0.75, 0.75], [1.0, 1.0]], 0.3, 0.64, 0.02, P);
-  for (const s of [-1, 1]) quad(B.shell, FF, [[s * 0.57, 0.62], [s * 0.99, 0.62], [s * 0.99, 0.92], [s * 0.57, 0.86]], o, P, H ? 2 : 1);
-  wall(FF, -1, H ? [[0, 0], [0.24, 0.28], [0.42, 0.5]] : [[0, 0], [0.42, 0.5]], 0.69, 1.03, o * 0.6, K);
-  if (H) for (const y of [0.79, 0.91]) wall(FF, -1, [[0, 0], [0.46, 0.46]], y, y + 0.018, o * 0.6 + 0.035, { c: lin('#8d9399'), m: 0 });
+  const { B, L, level, sf } = h, { RR, quad, side, plate, paint, cut, mid, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, top = (x, y, d) => 1.045 + 0.16 * d - y;
+  const grille = [(x, y, d) => 0.5 - d, (x, y) => y - 0.69, top, (x) => 0.515 - x, (x, y) => 0.42 + 0.6 * (y - 0.69) - x];
+  cut(0.3, [0.64, 0.625], [L - 0.13, 0.445]); paint([
+    ...(H ? [0.79, 0.9].map((q) => [G1FS, [(x, y, d) => 0.5 - d, (x, y) => y - q, (x, y) => q + 0.02 - y, (x) => 0.47 - x]]) : []),
+    [G1FL, [(x, y, d) => 0.7 - d, (x) => x - 0.575, top, (x, y) => y - 0.865, (x, y, d) => y - 0.75 - 0.6 * d]],
+    [G1FK, grille],
+    [G1FP, [(x, y, d) => 0.9 - d, (x) => x - 0.565, (x, y) => y - 0.6, (x, y) => 0.956 - y, (x, y, d) => 0.93 - 0.59 * (d - 0.4) - y]],
+    [G1T, [(x, y, d) => d - L + 0.3, (x) => x - 0.88, (x, y) => y - 0.79, (x, y) => 1.42 - y]],
+    ...(H ? [[G1FP, [(x, y, d) => d - L + 0.24, (x) => x - 0.81, (x, y) => 0.79 - y, (x, y) => y - 0.43]]] : []),
+  ]);
+  mid(0.695, 1.05); arch();
   for (const s of [-1, 1]) {
-    quad(B.lights, FF, [[s * 0.58, 0.88], [s * 0.93, 0.88], [s * 0.97, 1.07], [s * 0.58, 1.04]], o + 0.004, G1LF, 1, FW1, (u, v) => [u, v]);
-    quad(B.lights, side(s), [[0.24, 0.93], [0.36, 0.99], [0.62, 1.12], [0.24, 1.07]], 0.02, G1LF, 1, [s, 0, 0], (u, v) => [u, v]);
-    quad(B.lights, RR, [[s * 0.86, 0.81], [s * 0.97, 0.81], [s * 0.97, 1.41], [s * 0.86, 1.41]], o, G1T, 1, RW1, (u, v) => [u, v]);
-    quad(B.shell, RR, [[s * 0.05, 1.44], [s * 0.64, 1.44], [s * 0.68, 2.19], [s * 0.05, 2.19]], H ? 0.02 : 0.03, K, 1, RW1);
-    for (const [a, b] of [[1.45, 4.72], [5.57, 6.28]]) quad(B.shell, side(s), [[a, 0.56], [b, 0.56], [b, 0.79], [a, 0.79]], H ? 0.014 : 0.03, P, H && b > 4 && a < 2 ? 2 : 1, [s, 0, 0]);
-    const p = h.sf.S(1.56, 1.52, s); B.shell.box(p[0] + s * 0.19, 1.65, p[2] + 0.02, 0.19, 0.38, 0.14, P);
+    quad(B.shell, RR, [[s * 0.05, 1.44], [s * 0.66, 1.44], [s * 0.69, 2.19], [s * 0.05, 2.19]], 0.025, K, 1, RW1); const p = sf.S(1.56, 1.52, s); g1farMir(h, s, p[0] + s * 0.19, 1.65, p[2] + 0.02, 0.19, 0.38, 0.14, P);
     if (H) { quad(B.shell, side(s), [[2.0, 1.4], [2.43, 1.4], [2.43, 2.15], [2.29, 2.15]], 0.012, G1P, 1, [s, 0, 0]); if (s > 0) quad(B.shell, side(s), [[3.97, 1.27], [6.0, 1.27], [6.0, 1.33], [3.97, 1.33]], 0.012, K, 1, [s, 0, 0]); }
   }
-  wall(RR, 1, [[0, 0], [0.45, 0.45], [0.86, 0.86], [1.0, 1.0]], 0.3, 0.44, 0.045, P);
-  if (H) { plate(zB - 0.012); quad(B.shell, RR, [[-0.006, 0.45], [0.006, 0.45], [0.006, 2.38], [-0.006, 2.38]], 0.03, K, 1, RW1); g1plateR(h, -0.42, 0.01); }
+  if (H) { plate(); quad(B.shell, RR, [[-0.006, 0.45], [0.006, 0.45], [0.006, 2.38], [-0.006, 2.38]], 0.03, K, 1, RW1); g1plateR(h, -0.42, 0.01); }
 }
 
 // ---- הוואן הקטן: כל החזית מפלסטיק כהה עד מכסה המנוע, פנסים שטוחים עם פס אור עליון, קו כרום בצורת קערה, חלון גדול, אחור נוטה ופנסי משושה ----
@@ -637,21 +655,19 @@ function g1cityBack(h, R) {
   g1sheet(DT, R, 8, 1, (i, j) => [g1lerp(-0.68, 0.68, i / 8), 0.3 + j * 0.02, 0.062], G1PD);
 }
 function g1cityFar(h) {
-  const { B, level } = h, { FF, RR, quad, wall, side, plate } = g1farKit(h), o = level === 2 ? 0.045 : 0.028, K = { c: lin('#0b0c0e'), m: 0 }, P = { c: G1PL.c, m: 0 }, H = level === 1;
-  const zB = wall(FF, -1, H ? [[0, 0], [0.4, 0.4], [0.68, 0.68], [0.84, 0.84], [0.92, 0.92]] : [[0, 0], [0.66, 0.66], [0.92, 0.92]], 0.27, 0.78, 0.012, P);
-  wall(FF, -1, H ? [[0, 0], [0.2, 0.28], [0.36, 0.54]] : [[0, 0], [0.36, 0.54]], 0.64, 0.92, H ? 0.05 : 0.09, K);
-  const Cq = { c: lin('#aeb4ba'), m: 0 }; if (H) { wall(FF, -1, [[0, 0], [0.36, 0.36]], 0.625, 0.65, 0.035, Cq); wall(FF, -1, [[0.12, 0.12], [0.52, 0.52]], 0.86, 0.885, 0.075, Cq); }
-  for (const s of [-1, 1]) {
-    quad(B.lights, FF, [[s * 0.56, 0.785], [s * 0.86, 0.785], [s * 0.885, 0.95], [s * 0.56, 0.925]], o + 0.004, G1LF, 1, FW1, (u, v) => [u, v]);
-    quad(B.lights, FF, [[s * 0.56, 0.915], [s * 0.885, 0.94], [s * 0.885, 0.962], [s * 0.56, 0.935]], o + 0.009, G1W);
-    quad(B.lights, side(s), [[0.17, 0.8], [0.32, 0.82], [0.45, 0.965], [0.17, 0.94]], 0.018, G1LF, 1, [s, 0, 0], (u, v) => [u, v]);
-    quad(B.lights, RR, [[s * 0.76, 0.82], [s * 0.86, 0.82], [s * 0.89, 1.1], [s * 0.76, 1.1]], o, G1T, 1, RW1); quad(B.lights, RR, [[s * 0.76, 1.1], [s * 0.89, 1.1], [s * 0.85, 1.36], [s * 0.76, 1.36]], o, G1T, 1, RW1);
-    const p = h.sf.S(1.44, 1.2, s); B.shell.box(p[0] + s * 0.15, 1.255, p[2] + 0.02, 0.19, 0.16, 0.12, P);
-    quad(B.shell, side(s), [[3.47, 1.06], [4.2, 1.06], [4.2, 1.12], [3.47, 1.12]], H ? 0.012 : 0.03, K, 1, [s, 0, 0]);
-  }
-  wall(RR, 1, [[0, 0], [0.74, 0.74], [0.9, 0.9]], 0.26, 0.462, 0.035, P); wall(RR, 1, [[0.74, 0.74], [0.9, 0.88]], 0.45, 0.8, 0.02, P);
-  quad(B.shell, RR, [[-0.6, 0.985], [0.6, 0.985], [0.6, 1.05], [-0.6, 1.05]], H ? 0.022 : 0.035, P, 2, RW1);
-  if (H) { plate(zB - 0.012); quad(B.shell, RR, [[0.134, 0.48], [0.146, 0.48], [0.146, 1.66], [0.134, 1.66]], 0.028, K, 1, RW1); g1plateR(h, -0.27, 0.01); }
+  const { B, level, sf } = h, { RR, quad, side, plate, paint, cut, mid, arch } = g1farKit(h), H = level === 1, P = { c: G1PL.c, m: 0 }, K = { c: lin('#0b0c0e'), m: 0 }, top = (x, y, d) => 0.93 + 0.11 * d - y, F5 = (x, y, d) => 0.55 - d;
+  cut(0.26, [0.5, 0.77], [h.L - 0.21, 0.465]); paint([
+    [G1W, [F5, (x) => x - 0.555, top, (x, y, d) => y - 0.898 - 0.11 * d, (x, y, d) => y - 0.352 - 1.3 * d]],
+    [G1FL, [F5, (x) => x - 0.555, top, (x, y) => y - 0.77, (x, y, d) => y - 0.352 - 1.3 * d]],
+    ...(H ? [[G1FS, [F5, (x, y) => y - 0.622, (x, y) => 0.645 - y, (x) => 0.37 - x]], [G1FS, [F5, (x, y) => y - 0.86, (x, y) => 0.88 - y, (x) => 0.53 - x, (x) => x - 0.13]]] : []),
+    [G1FK, [F5, (x, y) => y - 0.645, top, (x) => 0.55 - x, (x, y) => 0.37 + 1.2 * (y - 0.645) - x]],
+    [G1T, [(x) => x - 0.755, (x, y) => y - 0.81, (x, y) => 1.37 - y, (x, y, d) => d - 4.17 - 0.6 * (y - 1.1), (x, y, d) => d - 4.17 + 0.6 * (y - 1.1)]],
+    [G1FP, [(x, y, d) => d - 4.03, (x) => x - 0.73, (x, y) => 0.8 - y, (x, y) => y - 0.45, (x, y, d) => 0.62 + 0.58 * (d - 4.05) - y]],
+    [G1FP, [(x, y, d) => d - 4.2, (x) => 0.6 - x, (x, y) => y - 0.985, (x, y) => 1.05 - y]],
+  ]);
+  mid(0.65, 0.925); arch();
+  for (const s of [-1, 1]) { const p = sf.S(1.44, 1.2, s); g1farMir(h, s, p[0] + s * 0.15, 1.255, p[2] + 0.02, 0.19, 0.16, 0.12, P); quad(B.shell, side(s), [[3.47, 1.06], [4.2, 1.06], [4.2, 1.12], [3.47, 1.12]], H ? 0.012 : 0.03, K, 1, [s, 0, 0]); }
+  if (H) { plate(); quad(B.shell, RR, [[0.134, 0.48], [0.146, 0.48], [0.146, 1.66], [0.134, 1.66]], 0.028, K, 1, RW1); g1plateR(h, -0.27, 0.01); }
 }
 const X1 = {
   citivan: { car: g1city },
