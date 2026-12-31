@@ -14,6 +14,7 @@ export const FIX = {
   offroader: { spare: [1.15, 'rim'], pr: 0.6, tips: 1, cut: [[0.66, 1.1], [0.66, 0.53]], strip: [0.4, 0.5, 'satin'] },
   jeepopen: { spare: [1.17, 'rim'], pr: 0.6, tips: 1, cut: [[0.62, 1.16], [0.62, 0.55]], strip: [0.4, 0.5, 'satin'] },
   oldpickup: { tips: 1, old: { hood: 0.24, x: 0.52, y0: 0.62, y1: 0.98, n: 5, lamp: [0.72, 0.86, 0.125] } },
+  pickup_old: { sm: [5.1, 0.62, 1.12, 0.66], crease: [0.94, 0.045, 0.52, 0.012], cut: [[0.66, 1.15], [0.66, 0.64]], old: { x: 0.48, y0: 0.62, y1: 0.98, n: 5, lamp: [0.67, 0.86, 0.12] } }, // הטנדר של זאב: ds ב-specs.js (נבנה אחרי הטבלה)
   oldtaxi: { pr: 0.62, tips: 1, old: { hood: 0.24, x: 0.45, y0: 0.53, y1: 0.79, n: 5, lamp: [0.62, 0.7, 0.1] } },
   exec: { tips: 1, sm: [4.6, 0.3, 0.84, 0.7], deck: [4.52, 4.92, 0.66], crease: [0.755, 0.05, 0.74], cut: [[0.72, 0.84], [0.72, 0.61], [0.66, 0.59], [0, 0.585]], strip: [0.385, 0.74, 'chrome'] },
   sportsedan: { oval: 1, tips: 1, sm: [4.5, 0.36, 0.76, 0.7], deck: [4.4, 4.82, 0.62], crease: [0.66, 0.05, 0.68], cut: [[0.7, 0.74], [0.64, 0.6], [0.58, 0.585], [0, 0.58]], lip: [4.8, 0.2, 0.62, 0.026] },
@@ -37,9 +38,9 @@ export const FIX = {
 export function drawFix(h) {
   const o = FIX[h.info.id]; if (!o || !h.raw) return;
   const k = kit({ ...h.raw, S: h.S, info: h.info, B: h.B, lod: h.lod, F: h.F, R: h.R, SD: h.SD, T: h.T, onLid: h.onLid }), { rear, near, lod } = k, INK = '#050607';
+  if (o.old) (near ? oldFace : oldFar)(h, k, o.old);
   if (lod > 1) return;
   if (o.spare) spare(h, k, o.spare);
-  if (o.old) oldFace(h, k, o.old);
   if (near && o.sm) k.smoothRear({ d0: o.sm[0], y0: o.sm[1], y1: o.sm[2], x1: o.sm[3], n: [0.5, 0.12, 0.98] });
   if (near && o.smf) k.smoothFront({ d1: o.smf[0], y0: o.smf[1], y1: o.smf[2], x1: o.smf[3] });
   if (near && o.hood) k.smoothTop({ d0: o.hood[0], d1: o.hood[1], x1: o.hood[2], k: 0.12 });
@@ -63,6 +64,7 @@ function spare(h, k, [y, kind]) {
     // הדופן ההיקפית פונה החוצה: כל מקטע לפי הכיוון שלו
     const ring = (B, prof, at) => { for (let i = 0; i < prof.length - 1; i++) { const [r0, z0] = prof[i], [r1, z1] = prof[i + 1]; for (let q = 0; q < 4; q++) h.raw.patch(B, (u, v) => { const a = ((q + u) / 4) * TAU, R = r0 + (r1 - r0) * v; return [c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R, c[2] + z0 + (z1 - z0) * v]; }, seg / 4, 1, 0, at, (() => { const a = ((q + 0.5) / 4) * TAU, nr = z1 - z0, nz = r0 - r1; return [Math.cos(a) * nr, Math.sin(a) * nr, nz]; })()); } };
     ring(D, near ? tyre : [tyre[0], tyre[3], tyre[6]], A.rubber);
+    disc(D, c, [0, 0, -1], r * 0.81, A.rubber, near ? 16 : 8); // הגב: שלא יראו דרך הגלגל מלפנים
     const F = c[2] + w;
     if (kind === 'cover') { const S = h.B.shell; ring(S, [[r * 1.012, 0.05], [r * 1.012, w - 0.03], [r * 0.95, w + 0.012], [r * 0.8, w + 0.02]], paint); disc(S, [0, y, F + 0.02], [0, 0, 1], r * 0.81, paint, seg); if (near) { disc(D, [0, y, F + 0.0215], [0, 0, 1], r * 0.8, A.chrome, seg, r * 0.775); disc(D, [0, y, F + 0.0215], [0, 0, 1], r * 0.3, A.black, 20, r * 0.27); } return; }
     disc(D, [0, y, F - 0.075], [0, 0, 1], r * 0.7, A.gloss, seg); // עומק החישוק
@@ -75,7 +77,6 @@ function spare(h, k, [y, kind]) {
 }
 // חזית של רכב ישן: סורג כרום שטוח שבולט מהפח, ופנס עגול בתוך בית מעוגל
 function oldFace(h, k, { x, y0, y1, n, lamp }) {
-  if (!k.near) return;
   const { A, patch, disc } = h.raw, D = h.B.detail, FW = [0, 0, -1]; let zf = 1e9;
   for (const a of [0, 0.5, 1]) for (const b of [0, 0.5, 1]) { const q = h.F(a * x, y0 + (y1 - y0) * b); if (q) zf = Math.min(zf, q[2]); }
   const z0 = zf - 0.02, q4 = (m, xa, xb, ya, yb, z, B = D) => patch(B, (u, v) => [xa + (xb - xa) * u, ya + (yb - ya) * v, z], 1, 1, 0, m, FW), t = 0.022;
@@ -92,4 +93,13 @@ function oldFace(h, k, { x, y0, y1, n, lamp }) {
   for (const s of [-1, 1]) { let zz = 1e9; for (let i = 0; i < 8; i++) { const q = h.F(s * (lx + Math.cos((i / 8) * TAU) * r), ly + Math.sin((i / 8) * TAU) * r); if (q) zz = Math.min(zz, q[2]); } const c = [s * lx, ly, zz - 0.012]; let zb = zz; for (let i = 0; i < 8; i++) { const q = h.F(s * (lx + Math.cos((i / 8) * TAU) * r), ly + Math.sin((i / 8) * TAU) * r); if (q) zb = Math.max(zb, q[2]); }
     D.sweep([[c[0], ly, zb + 0.01], [c[0], ly, c[2]]], [[r, r, 2], [r, r, 2]], A.chrome, { seg: 20 });
     disc(D, c, FW, r, A.chrome, 24, r * 0.84); disc(D, [c[0], ly, c[2] + 0.004], FW, r * 0.86, A.black, 24, r * 0.78); disc(h.B.lights, [c[0], ly, c[2] + 0.002], FW, r * 0.8, L, 24); disc(D, [c[0], ly, c[2] - 0.001], FW, r * 0.3, A.silver, 14, r * 0.24); }
+}
+// אותה חזית מרחוק: סורג שחור במסגרת כרום, ושני פגושי כרום
+function oldFar(h, k, { x, y0, y1 }) {
+  const { patch, fixed } = h.raw, B = h.B.shell, FW = [0, 0, -1], CH = fixed('#c9ced3'), gc = h.info.d.gc, W = h.S.W; let zf = 1e9;
+  for (const a of [0, 1]) for (const b of [0, 0.5, 1]) { const q = h.F(a * x, y0 + (y1 - y0) * b); if (q) zf = Math.min(zf, q[2]); }
+  const q4 = (m, X, a, b, z) => patch(B, (u, v) => [(u - 0.5) * 2 * X, a + (b - a) * v, z], 1, 1, 0, m, FW);
+  q4(CH, x + 0.03, y0 - 0.03, y1 + 0.03, zf - 0.02); q4(fixed('#15171a'), x, y0, y1, zf - 0.035);
+  const f = h.F(0, gc + 0.3), r = h.R(0, gc + 0.35); B.box(0, gc + 0.3, f[2] - 0.05, W, 0.14, 0.12, CH); B.box(0, gc + 0.35, r[2] + 0.05, W, 0.14, 0.12, CH);
+  if (h.lod === 1) patch(h.B.lights, (u, v) => [(u - 0.5) * 0.52, gc + 0.245 + v * 0.11, f[2] - 0.125], 1, 1, 0, { c: [1, 1, 1], mr: [0, 0.38], g: h.LG.plateF }, FW, (u, v) => [1 - u, v]);
 }
