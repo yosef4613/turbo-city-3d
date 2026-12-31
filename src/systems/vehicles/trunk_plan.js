@@ -26,8 +26,8 @@ function make(S, info) {
   const q = { L, W, slant: null, yTop: null, ceil: null };
   if (b === 'van' || (S.boxy && S.big)) {
     const yFl = Math.max(0.6, dm.gc + 0.75);
-    q.kind = 'wings'; q.d0 = L - 0.13; q.yL = feat.has('vanBox') ? plate - 0.035 : yFl - 0.02; q.xb = W / 2 - 0.1;
-    q.yTop = S.ytop(L - 0.2) - 0.13; q.van = feat.has('vanBox');
+    q.kind = 'wings'; q.d0 = L - 0.13; q.yL = feat.has('vanBox') ? plate - 0.035 : yFl - 0.02; q.xb = W / 2 - 0.1; { const r = info.ds.rearDoors; if (r && r.cut) { q.xb = r.w + 0.008; q.d0 = L - 0.2; } } // cut — הפתח בדיוק בקו הצירים ובגובה הדלתות של הדגם (looks_b.js)
+    q.yTop = info.ds.rearDoors && info.ds.rearDoors.cut ? info.ds.rearDoors.y1 + 0.01 : S.ytop(L - 0.2) - 0.13; q.van = feat.has('vanBox');
     q.floor = q.yL - 0.012; q.dW = q.van ? null : L - 0.62; q.ceil = q.van ? q.yTop + 0.05 : null; if (!q.van) q.side = Math.max(dm.belt - 0.03, q.floor + 0.45);
     slant(S, q, dm.belt + 0.02, L - 0.3);
     q.ax = { z: L - Math.max(rTop, 0.02) - 0.004, p: q.xb - (q.van ? Math.max(0, q.xb - edgeX(q, q.yTop)) / 2 : 0), a: 108 * RAD, mode: 1 }; // דופן נוטה: הציר באמצע הנטייה

@@ -557,7 +557,7 @@ export default function create() {
       rpmT: 0.5, lastHitT: -9.5, lastHitDv: 0.5, flips: 0, _d2: -1.5, _num: 0, _gn: 0, _gx: 0.5, _gz: 0.5, _pitch: 0.5,
       _sxX: 0.5, _sxZ: 0.5, _restX: NaN, _restZ: NaN, _restY: NaN, _acc: 0.5, _skipDt: 0.5, easyT: 0.5, _slow: false, _fine: false, _sk: 0, _s0: null, _s1: null, _ux: 0.5, _uz: 0.5, _lh: 0.5, _lean: 0.5, _lt: 0.5,
       kin: null, lockWhy: null, keen: true, mud: 0.5, washed: false, splashT: 0.5, // mud: ‎-1 — עוד לא נמדד (כמו 1)
-      hoist: 0, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
+      hoist: 0, flashT: -1.5, _wind: 0, _up: 0.05, _upT: -1.5, _upX: 0.5, _upZ: 0.5, _upRev: 0, _cabEye: null, _cabEyeT: null,
     };
     v._lh = hd; v._lean = 0; v._lt = simT;
     v.rpmT = 0; v.lastHitT = -9; v.lastHitDv = 0; v._d2 = -1; v._gx = 0; v._gz = 0; v._pitch = 0; v._sxX = 0; v._sxZ = 0; v._acc = 0; v._skipDt = 0; v.easyT = -1; v._ux = 0; v._uz = 0; v.cap = 0; v.mud = -1; v.splashT = 0;
@@ -851,6 +851,9 @@ export default function create() {
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
     /** r9-trawler: הזרקור היחיד של המשחק, כשיוסף לא נוהג. o — אובייקט חי {k עוצמה, x, y, z, tx, ty, tz, angle}; null — מחזירים */
     lendSpot(o) { loan = o || null; },
+    flash(id, sec = 2) { const v = list.get(id); if (v) { v.flashT = realT + sec; } return !!v; }, // r9-mygarage: ארבעה איתותים יחד לכמה שניות (הרכב שהזמנת הגיע)
+    /** r9-mygarage: הדגם עם החלקים שלו מוכן לציור? אם לא — נבנה עכשיו ב-Worker (הזמנת רכב: שלא יגיע ברמה הרחוקה) */
+    prep(type, c) { const id = resolveType(type); if (!id || ctx.sync) return true; const t = c ? tuneOf(mkInfo(id), c) : null, a = nearReady(id), b = !t || !t.gkey || customReady(mkInfo(id), t); return a && b; },
     setWorkLights(id, on) { const v = list.get(id); if (v) v.work = !!on; return !!v; },
     // רק ב-?test (tests/player/unstuck.mjs): _testPose(vid, {dy, roll}) — הזזה אנכית (dy, מטרים) והיפוך סביב ציר האורך (roll, מעלות)
     _testPose(id, o = {}) {
@@ -1287,6 +1290,8 @@ export default function create() {
   const RAMP = 3.1, _tw = { p: new THREE.Vector3(), c: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
   // האורך הגדול ביותר שנכנס: רגיל — 6 מ'. גרר עם משטח ארוך (turbo_flatbed, ‏6.3 מ' מהכננת ועד הקצה) נושא גם אמבולנס, עד 6.6 מ'
+  // BED_NOSE — מהתחלת המשטח ועד חזית הרכב הטעון (לפי האורך הרשום). פגושים בולטים עד 15 ס"מ ממנו, ולכן נשאר רווח של 10 ס"מ לפחות מהכננת ומהארגזים
+  const BED_NOSE = 0.86;
   const bedMax = (t) => { const d = t.info.d, room = d.L - (d.hood + d.ws + d.roof + 0.1 + 0.62); return room >= 6.2 ? Math.min(6.6, room + 0.3) : 6; };
   const towEndZ = (t, v) => t.info.len / 2 + RAMP + v.info.wb / 2 + 0.25; // המרכז של הרכב כשהוא עוד כולו על הקרקע, מאחורי הרמפות
   // מלבן פנוי? hw, hl — חצי רוחב וחצי אורך. קירות, מעקות, עצים, רכבים אחרים, מים ומדרגה בקרקע
@@ -1311,7 +1316,7 @@ export default function create() {
   // כמה הגרר צריך להתקדם כדי שהרכב ירד על קרקע פנויה (api.towRoom). המשטח יוצא מתחת לרכב, ולכן לא יותר מאורך ההחלקה (ועוד מה שרכב ארוך בולט מאחור)
   function towRoom(t, v) {
     const o = originOf(t, new THREE.Vector3()), h = t.heading, fx = Math.sin(h), fz = -Math.cos(h), half = t.info.len / 2, d = t.info.d;
-    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
+    const end = towEndZ(t, v), tail = end + v.info.len / 2 + 0.3, zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2, max = end - zs + Math.max(0, zs + v.info.len / 2 - half - 0.5); // רכב ארוך בולט מהמשטח: הגרר מתקדם גם את הבליטה
     const back = (r) => { const m = (half + tail) / 2 - r; return boxFree(o.x - fx * m, o.z - fz * m, h, v.info.w / 2 + 0.15, (tail - half) / 2, o.y, t, v); };
     if (back(0)) return 0;
     for (let r = 0.5; r < max + 0.5; r += 0.5) {
@@ -1329,7 +1334,7 @@ export default function create() {
   }
   function stepTow(t, v) {
     const d = t.info.d, deckY = d.gc + 1.02, half = d.L / 2;
-    const zs = d.hood + d.ws + d.roof + 0.1 - half + 0.62 + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
+    const zs = d.hood + d.ws + d.roof + 0.1 - half + BED_NOSE + (d.bedNose || 0) + v.info.len / 2; // החזית — מאחורי מגן הראש והכננת
     const k = t.towK == null ? 1 : t.towK, wb = v.info.wb;
     let x = 0, y = deckY, z = zs, pitch = 0;
     if (k < 1) {
@@ -1883,7 +1888,7 @@ export default function create() {
       L[LG.tail] = v.destroyed ? 0 : brake ? 1.25 : on ? 0.4 : 0;
       L[LG.rev] = v.gear < 0 && !v.destroyed ? 1 : 0;
       const blink = (realT * 1.6) % 1 < 0.5 ? 1 : 0;
-      const hazard = v.damage >= 0.85 && !v.destroyed;
+      const hazard = (v.damage >= 0.85 || v.flashT > realT) && !v.destroyed;
       const st = v.controls.steer || 0;
       L[LG.indL] = (hazard || (v.driver === 'ai' && st < -0.35 && Math.abs(v.speed) < 9)) ? blink : 0;
       L[LG.indR] = (hazard || (v.driver === 'ai' && st > 0.35 && Math.abs(v.speed) < 9)) ? blink : 0;

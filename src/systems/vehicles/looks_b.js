@@ -30,16 +30,19 @@ const G1 = {
     back: { bar: 'none', low: 0.1, seam: -0.22 },
     lamp: { hT: [[0, 0.92], [0.5, 1.02], [1, 1.12]], hB: [[0, 0.5], [0.5, 0.42], [0.66, 0], [1, 0.12]], hh: 0.19, hx0: 0.53, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.5, tx0: 0.73, tx1: 0.805, tt: 1.42, pr: 0.62 },
   },
-  // ואן "אווירודינמי": החרטום והשמשה כמעט קו אחד, גג שמתעגל לפנים, חזית זקופה עם גריל שחור ענק ופנסי C אנכיים דקים
+  // ואן גדול: אף גבוה וזקוף, סבכת צלעות שחורה בשתי קומות עם פס בהיר, פנסי C בבית שקוע, פגוש אפור עמוק שמגיע עד הקשת, חיפוי אפור רחב בצדדים.
+  // החזית, הפגושים, הפנסים והצד — looks_b_2.js · g1big (הפח שמתחתיהם נחתך, השקעים אמיתיים)
   cargovan: {
-    top: { doors: g1c(5.7, [[1.42, 2.5, 0.4, 2.1]]) },
-    d: { L: 5.7, W: 2.08, H: 2.5, wb: 3.58, of: 0.98, hood: 0.74, ws: 1.06, roof: 3.9, rw: 0, nose: 1.14, belt: 1.38, tail: 1.3, gc: 0.15 },
-    ds: { xb: 'cargovan', tumble: 0.022, ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1aero', hl: 'slim', tl: 'vert', bands: [[0, 0.36, '#1c1e21', 0], [0, 0.47, '#1c1e21', 0, -9, -2.45]], door: { c1: 2.46, y0: 0.42 }, rearDoors: { kind: 'barn', x: 0, w: 0.8, y0: 0.55, y1: 2.24 } },
-    nu: { cab: 1, lip: 1, hp: 1.05, rE: 0.16, rake: 0.05, zf: 0.4, pf: 3.3, zr: 0.1, pr: 5, liftF: 0.03, liftR: 0.04, tuck: 0.05, waist: 0.01, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.014, haunch: 0 }, rC: 0.12, bow: 0.2, dome: 0, ridge: 0.12, winTop: 2.09,
-      bl: [[0.74, 1.3], [1.5, 1.32], [1.7, 1.42], [5.7, 1.42]], top: [[1.8, 2.198], [2.1, 2.325], [2.5, 2.43], [3.0, 2.49], [3.8, 2.5], [5.7, 2.45]], st: [2.15, 2.8, 1.97, 3.3, 5.46], st1: 2 },
-    face: { drl: [[0.375, 0.475, 0.462, 0.475, 0.375, 0.5, 0.462, 0.5]], g: { w: 0.355, y: [0.4, 0.93], pts: [[0, 0.88], [0.5, 1], [1, 1]], frame: 'none', fill: 'bars', bar: 'metalD', n: 4, t: 0.012, logo: 0.72 }, low: { y: [0.02, 0.31], w: [0.42, 0.445], n: 2, frame: 'none' }, plate: 0.29 },
+    top: { doors: g1c(5.7, [[1.14, 2.37, 0.4, 2.1]]) },
+    d: { L: 5.7, W: 2.08, H: 2.5, wb: 3.58, of: 0.9, hood: 0.855, ws: 0.955, roof: 3.89, rw: 0, nose: 1.33, belt: 1.455, tail: 1.36, gc: 0.2 },
+    ds: { xb: 'cargovan', tumble: 0.03, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { handle: 1, plate: 1 }, rim: 'g1aero', hl: 'slim', tl: 'vert',
+      bands: [[0, 0.36, '#1c1e21', 0], [0, 0.78, '#44474b', 0, -9, -2.42], [0.45, 0.735, '#44474b', 0, 2.27, 2.74]], door: { c1: 2.37, y0: 0.42 }, rearDoors: { kind: 'barn', cut: 1, x: 0, w: 0.79, y0: 0.6, y1: 2.24 } },
+    nu: { cab: 1, lip: 1, hp: 1.35, bumpF: 0.36, zf: 0.46, pf: 3.3, zr: 0.13, pr: 4.2, liftF: 0.08, liftR: 0.13, tuck: 0.014, waist: 0.004, ledge: 0.006, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.004, haunch: 0 }, crease: 0.3, rC: 0.11, bow: 0.18, dome: 0, ridge: 0.3, backK: 0.06, hoodCut: 0.05, winTop: 2.12, lipL: 0.4,
+      fr: [[0, 0.3], [0.09, 0.09], [0.19, 0.008], [0.36, 0], [0.55, 0.004], [0.6, 0.03], [0.8, 0.045], [0.93, 0.07], [1, 0.12]],
+      bl: [[0.855, 1.455], [5.7, 1.455]], top: [[1.81, 2.32], [2.1, 2.435], [2.4, 2.485], [3.0, 2.5], [5.1, 2.5], [5.7, 2.455]], backN: 3, less: [4, 0, 0], st: [0.22, 0.31, 0.41, 1.66, 2.1, 5.46], st1: 0 },
+    face: { logo: 0, plate: 0.315 },
     back: { bar: 'none' },
-    lamp: { hT: [[0, 0.94], [1, 1.02]], hB: [[0, 0.04], [1, 0.06]], hh: 0.46, ht: 1.09, hx0: 0.8, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.66, tx0: 0.83, tx1: 0.905, tt: 1.78, pr: 0.62 },
+    lamp: { ht: 1.3, hh: 0.14, hx0: 0.57, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.58, tx0: 0.85, tx1: 0.96, tt: 1.39, pr: 0.64 },
   },
   // ואן ארוך: מכסה מנוע מובלט ונפרד, "מצח" של גג גבוה מעל השמשה, גריל טרפז עם שני פסים, פנסי טיפה, קו שקוע בדופן
   longvan: {
@@ -69,6 +72,12 @@ const G1 = {
 // ==================================================================================================================
 // ---- קבוצה 2: ואנים ונוסעים — servicevan, turbo_van, turbo_bus, camper ----
 // ==================================================================================================================
+const G2BUS = {
+  xb: 'g2bus', tumble: -0.005, zf: 0.03, pf: 2.6, zr: 0.02, pr: 2.6, rim: 'g2city', door: { c0: 0.36, c1: 1.34 },
+  win: { l: [[0.44, 1.27, 1.08, 2.5], [1.44, 2.68, 1.27, 2.64, 1], [2.78, 4.06, 1.27, 2.64, 1], [4.16, 5.44, 1.1, 2.64], [5.54, 6.82, 1.1, 2.64, 1], [6.92, 8.2, 1.27, 2.64], [8.3, 9.58, 1.27, 2.64, 1], [9.68, 10.96, 1.1, 2.64]],
+    r: [[1.6, 2.68, 1.27, 2.64], [2.78, 3.92, 1.27, 2.64, 1], [4.02, 5.06, 1.1, 2.64], [6.54, 7.68, 1.1, 2.64, 1], [7.78, 9.06, 1.27, 2.64, 1], [10.54, 11.36, 1.1, 2.64]] },
+  seams: [[3.42, 0.48, 3.42, 1.0], [4.3, 0.48, 4.3, 1.0], [5.14, 0.48, 5.14, 1.0], [6.46, 0.48, 6.46, 1.0], [7.25, 0.48, 7.25, 1.0], [7.92, 0.48, 7.92, 1.0], [9.62, 0.48, 9.62, 1.0], [11.32, 0.48, 11.32, 1.0], [3.32, 0.48, 5.18, 0.48], [6.42, 0.48, 7.98, 0.48], [1.52, 0.48, 1.52, 1.0], [2.0, 0.48, 2.0, 1.0]],
+};
 const G2 = {
   // ואן בינוני נמוך, מכסה מנוע ברור, קו חלונות ישר, פס אור דק בין הפנסים ופתח רחב בפגוש
   servicevan: {
@@ -104,9 +113,10 @@ const G2 = {
     face: { g: { w: 0.43, y: [0.68, 0.92], pts: [[0, 0.72], [0.5, 0.95], [1, 1]], frame: 'none', fill: 'solid', logo: 0.32 }, low: { y: [0.1, 0.3], w: [0.3, 0.33], n: 2 }, drl: [[0.28, 0.44, 0.41, 0.44, 0.285, 0.475, 0.415, 0.478], [0.415, 0.44, 0.44, 0.44, 0.447, 0.81, 0.469, 0.81]], plate: 0.32 },
     lamp: { hT: [[0, 0.7], [1, 1]], hB: [[0, 0.2], [1, 0.1]], hh: 0.15, hx0: 0.66, ht: 0.865, hx1: 0.9, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], tt: 1.32, th: 0.6, tx0: 0.86, pr: 0.56 },
   },
-  // האוטובוסים העירוניים: הצורה מ-specs.js; כאן רק הגב (looks_b_2.js · g2busBack)
-  bus: { ds: { xb: 'g2busBack' } },
-  turbo_citybus: { ds: { xb: 'g2busBack' } },
+  // אוטובוס עירוני נמוך־רצפה: גוף משלו (looks_b_2.js · g2busHull). win — החלונות [d0, d1, y תחתון, y עליון, כנף עליונה נפתחת], seams — תפרי לוחות בצד,
+  // hull: lamp [x0, x1, y0, y1] · pods — יחידות הגג [d0, d1, רוחב, גובה] · logo [צד, d0, d1, y]
+  bus: { ds: { ...G2BUS, hull: { lamp: [0.64, 1.07, 0.675, 0.805], pods: [[2.5, 5.0, 1.72, 0.23], [6.6, 9.4, 1.5, 0.17]] }, bands: [] } },
+  turbo_citybus: { ds: { ...G2BUS, hull: { lamp: [0.6, 1.07, 0.76, 0.9], pods: [[1.9, 6.2, 1.8, 0.21]], logo: [[1, 2.62, 5.14, 1.6], [-1, 4.0, 8.0, 1.22]] }, bands: [[0.1, 0.46, '#15171b'], [0.92, 1.3, '#15171b', 0, -5.64, 5.56]] } },
   // שני גוונים וקו V בחזית, בליטה קדמית קצרה, שמשה רחבה, פס אור, חישוקי טורבינה, גג נפתח וסוכך
   camper: {
     new: true, add: ['twoTone'],
@@ -129,8 +139,8 @@ const G2 = {
 // ---- קבוצה 3: משאיות קלות — lighttruck, turbo_light, turbo_flatbed, tow, turbo_tow ----
 // ==================================================================================================================
 const g3cab = (x) => ({ cab: 2, hp: 1.3, rE: 0.05, rake: 0.02, liftF: 0.04, waist: 0, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.012, haunch: 0 }, kick: 0, arcF: 0.03, arcFt: 0.3, bow: 0.15, bowL: 0.26, ...x });
-// lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed / turbo_tow — הדור החדש
-// של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — הדור הקודם: פנסים מרובעים זקופים ופס כרום. own — מה שנבנה ב-looks_b_2.js
+// lighttruck / turbo_light — משאית עירונית חשמלית: חזית זקופה, פס שחור עם פנסי LED צרים, פינות רכות, קו חלון שיורד לפנים · turbo_flatbed — הדור החדש
+// של הקבינה היפנית: גריל "חיוך" ופנסים אלכסוניים בשתי קומות · tow — גרר קל על שלדת ואן. own — מה שנבנה ב-looks_b_2.js
 const G3 = {
   lighttruck: {
     top: { tyre: 0.27 },
@@ -153,21 +163,24 @@ const G3 = {
     face: { g: { w: 0.3, y: [0.42, 0.66], pts: [[0, 0.72], [0.5, 1], [1, 0.96]], frame: 'chrome', fill: 'bars', bar: 'metalD', n: 3, logo: 0.6 }, low: { y: [0.1, 0.24], w: [0.3, 0.33], n: 2 }, plate: 0.28 },
     lamp: { hT: [[0, 0.62], [0.5, 0.86], [1, 1.12]], hB: [[0, 0.1], [0.4, 0], [1, 0.34]], ht: 1.08, hh: 0.32, hx0: 0.76 },
   },
+  // גרר קל: שלדה של ואן מסחרי — מכסה מנוע קצר, שמשה משופעת, פגוש פלסטיק אפור וקבינה צרה מהמשטח; מאחור משטח חילוץ נמוך שמתחדד אל הזנב
   tow: {
-    top: { tyre: 0.27 },
-    d: { L: 6.8, W: 2.2, H: 2.72, cabH: 2.4, cabWin: 1.22, wb: 3.85, of: 1.12, hood: 0.18, ws: 0.24, roof: 1.18, rw: 0.02, nose: 1.5, belt: 1.64, tail: 1.06, gc: 0.25, wd: 0.88, seat: 0.98 },
-    ds: { cab: null, rim: 'g3steel', dual: true, hl: 'rect', tumble: 0.03, xb: 'g3tow', own: { mirror: 1, sign: 1, beacon: 1 }, door: { c0: 0.22, c1: 1.29, y0: 1.0 }, bands: [] },
-    nu: g3cab({ zf: 0.18, pf: 4, tuck: 0.03, bl: [[0.18, 1.62], [1.8, 1.64]], winTop: 2.12, rC: 0.07, arcF: 0.02, bow: 0.06, bowL: 0.12 }),
-    face: { g: { w: 0.31, y: [0.57, 0.655], pts: [[0, 1], [1, 1]], frame: 'chrome', fill: 'bars', bar: 'silver', n: 1, logo: 0 }, plate: 0.35 },
-    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 1.1, hh: 0.3, hx0: 0.72 },
+    top: { tyre: 0.24 },
+    d: { L: 7.34, W: 2.12, H: 2.54, cabH: 2.3, cabWin: 2.09, wb: 4.12, of: 0.94, hood: 0.74, ws: 0.66, roof: 0.8, rw: 0.02, nose: 1.12, belt: 1.39, tail: 1.06, gc: 0.25, wd: 0.79, seat: 1.7 },
+    ds: { cab: null, rim: 'g3tow', dual: true, sit: 0.2, noHead: 1, hl: 'rect', tumble: 0.035, xb: 'g3tow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1, wipers: 1 }, door: { c0: 1.41, c1: 2.15, y0: 0.52 }, bands: [[0, 0.44, '#1b1d20', 0]] },
+    nu: { cab: 1, lip: 1, smooth: 1, hp: 1.5, fr: [[0, 0.05], [0.2, 0.012], [0.42, 0], [0.55, 0.02], [0.8, 0.05], [0.93, 0.085], [1, 0.15]], zf: 0.5, pf: 2.7, liftF: 0.02, tuck: 0.05, waist: 0, side: { lo: [0.36, 0.36], hi: [0.82, 0.82], a: 0.022, haunch: 0 }, kick: 0, rC: 0.1, bow: 0.13, bowL: 0.4, dome: 0, lipL: 0.5, ridge: 0.2, arcF: 0.03, arcFt: 0.4,
+      bl: [[0.74, 1.35], [1.4, 1.39], [2.3, 1.4]], winTop: 2.02 },
+    face: { g: { w: 0.29, y: [0.58, 0.87], pts: [[0, 0.84], [1, 1]], frame: 'gloss', fill: 'solid', logo: 0 }, plate: 0.235 },
+    lamp: { hT: [[0, 0.78], [0.5, 0.94], [1, 1.12]], hB: [[0, 0.1], [0.45, 0], [1, 0.22]], ht: 1.06, hh: 0.32, hx0: 0.63, hx1: 0.91 },
   },
+  // הגרר של טורבו: קבינה מעל המנוע — חזית זקופה, פנסי פינה בשתי קומות, גריל מחורץ בצבע הקבינה, קו חלון שיורד לפנים, שער אורות
   turbo_tow: {
     like: 'turbo_flatbed',
-    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.38, cabWin: 1.2, wb: 3.95, of: 1.12, roof: 1.1, ws: 0.26, gc: 0.25, wd: 0.86, seat: 0.98, nose: 1.36, belt: 1.6 },
-    ds: { rim: 'g3van', xb: 'g3ttow', door: { c0: 0.32, c1: 1.27, y0: 0.99 }, bands: [[0, 0.55, '#15171b', 0, -99, -1.7]] },
-    nu: g3cab({ zf: 0.36, pf: 3, rake: 0.05, tuck: 0.05, bl: [[0.28, 1.46], [0.42, 1.47], [0.66, 1.57], [1.25, 1.6], [1.8, 1.6]], st: [0.42, 0.66], winTop: 2.065, rC: 0.09, arcF: 0.04, bow: 0.14 }),
-    face: { g: { w: 0.33, y: [0.5, 0.7], pts: [[0, 0.9], [0.5, 1], [1, 0.97]], frame: 'none', fill: 'mesh', logo: 0.55 }, plate: 0.3 },
-    lamp: { hT: [[0, 0.88], [1, 1.1]], hB: [[0, 0.05], [0.5, 0], [1, 0.2]], ht: 1.04, hh: 0.27, hx0: 0.74 },
+    d: { L: 7.0, W: 2.14, H: 2.8, cabH: 2.36, cabWin: 1.15, wb: 3.95, of: 1.1, hood: 0.16, ws: 0.3, roof: 1.12, gc: 0.25, wd: 0.84, seat: 0.96, nose: 1.4, belt: 1.53 },
+    ds: { rim: 'g3van', noHead: 1, xb: 'g3ttow', own: { mirror: 1, handle: 1, sign: 1, beacon: 1, wipers: 1 }, door: { c0: 0.3, c1: 1.22, y0: 0.98 }, bands: [[0, 0.36, '#15171b', 0]] },
+    nu: g3cab({ smooth: 1, hp: 1, rE: 0.03, rake: 0.05, zf: 0.3, pf: 3.2, tuck: 0.05, side: { lo: [0.34, 0.34], hi: [0.8, 0.8], a: 0.016, haunch: 0 }, bl: [[0.16, 1.4], [0.44, 1.41], [0.74, 1.58], [1.2, 1.6], [1.8, 1.6]], st: [0.44, 0.74], winTop: 2.05, rC: 0.09, arcF: 0.03, bow: 0.12, bowL: 0.14 }),
+    face: { g: { w: 0.32, y: [0.33, 0.59], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 }, plate: 0.117 },
+    lamp: { hT: [[0, 1], [1, 1]], hB: [[0, 0], [1, 0]], ht: 0.86, hh: 0.24, hx0: 0.735, hx1: 0.965 },
   },
 };
 
@@ -179,7 +192,7 @@ const FLATS = { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.012, haunch: 0 };
 const G4 = {
   // גרר כבד: קבינה גבוהה וזוויתית, שמשה זקופה, גריל "שיניים", פנסים נמוכים בפגוש פלדה בשלושה חלקים
   heavytow: {
-    d: { H: 2.96, cabH: 2.96, hood: 0.2, ws: 0.24, roof: 2.04, nose: 1.64, belt: 1.76, cabWin: 1.4 },
+    d: { H: 2.96, cabH: 2.96, hood: 0.2, ws: 0.24, roof: 2.04, nose: 1.64, belt: 1.76, cabWin: 1.4, bedNose: 0.24 },
     ds: { xb: 'arocs', rim: 'g4aro', dual: 1, cab: { own: 1 }, door: { c0: 0.31, c1: 1.43, y0: 1.08, yt: 2.56 } },
     nu: { hp: 2, rE: 0.05, rake: 0.03, zf: 0.2, pf: 3.4, liftF: 0.02, fewB: 1, tuck: 0.02, waist: 0, side: FLATS, kick: 0, rC: 0.075, bow: 0.03, winTop: 2.42, sill: 0.02, bl: [[0, 1.65], [0.26, 1.66], [0.5, 1.72], [1.4, 1.74], [2.58, 1.74]], top: [[0.44, 2.86], [0.62, 2.95], [1.6, 2.96], [2.58, 2.93]] },
     face: { g: { w: 0.37, y: [0.5, 0.93], pts: [[0, 0.86], [0.5, 1], [1, 1]], frame: 'gloss', fw: 0.02, fill: 'solid', logo: 0 }, plate: 0.1 },
@@ -188,7 +201,7 @@ const G4 = {
   // גרר כבד טורבו — אותה משפחה, קבינת גג גבוה עם תא שינה: חרטום גג משופע, פנסים אנכיים גבוהים, גריל עם ארבעה להבי כרום ומגן צינורות עם פנסי עזר
   turbo_heavytow: {
     drop: ['beaconAmber'], // גשר האורות שלו — על ראש הגג (looks_b_2.js)
-    d: { H: 3.34, cabH: 3.34, hood: 0.2, ws: 0.26, roof: 2.02, nose: 1.58, belt: 1.76, cabWin: 1.36 },
+    d: { H: 3.34, cabH: 3.34, hood: 0.2, ws: 0.26, roof: 2.02, nose: 1.58, belt: 1.76, cabWin: 1.36, bedNose: 0.24 },
     ds: { xb: 'arocsT', rim: 'g4act', dual: 1, cab: { own: 1 }, door: { c0: 0.31, c1: 1.39, y0: 1.08, yt: 2.5 }, bands: [[0.1, 0.6, '#15171b'], [2.62, 2.8, '#15171b', 0, -99, 99], [2.84, 2.875, '#f1f1ee', 0, -99, 99]] },
     nu: { fewB: 1, hp: 2, rE: 0.07, rake: 0.04, zf: 0.34, pf: 2.8, liftF: 0.02, tuck: 0.03, waist: 0, side: { lo: [0.34, 0.34], hi: [0.8, 0.8], a: 0.016, haunch: 0 }, kick: 0, rC: 0.13, bow: 0.05, winTop: 2.36, sill: 0.02, bl: [[0, 1.6], [0.26, 1.61], [0.75, 1.63], [0.95, 1.75], [2.58, 1.75]], top: [[0.46, 2.72], [0.62, 2.95], [0.95, 3.2], [1.35, 3.32], [2.0, 3.34], [2.58, 3.28]], st: [0.62, 1.35] },
     face: { g: { w: 0.3, y: [0.3, 0.9], pts: [[0, 0.8], [0.4, 1], [1, 0.94]], frame: 'gloss', fill: 'solid', logo: 0 }, drl: [[0.36, 0.43, 0.385, 0.4, 0.4, 0.86, 0.425, 0.88]], plate: 0.12 },
@@ -340,7 +353,7 @@ const G6 = {
 export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   // קבוצה 1
   g1city: { ar: 0.66, lip: 0.78, tyre: 'road', sp: { n: 6, kind: 'single', wH: 0.22, wL: 0.34, dep: 0.14, th: 0.034, st: 1, pw: 1.3 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.graph, cap: FIN.black, ring: FIN.silverD, disc: 0.76, lugs: 5, hub: 0.36 }, // כיסוי פלסטיק כסוף עם שישה חלונות
-  g1aero: { ar: 0.63, lip: 0.72, tyre: 'road', cover: 'van', paint: FIN.graph, lipF: FIN.graph, lugs: 5 }, // פלדה אפורה כהה
+  g1aero: { ar: 0.63, lip: 0.72, tyre: 'road', cover: 'van', paint: FIN.silver, lipF: FIN.silver, lugs: 5 }, // פלדה כסופה עם חלונות עגולים
   g1star: { ar: 0.67, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.085, wL: 0.1, gap: 0.2, dep: 0.2, th: 0.04, st: 1, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.78, lugs: 6, hub: 0.36 }, // סגסוגת: חמישה זוגות
   g1disc: { ar: 0.66, lip: 0.76, tyre: 'road', cover: 'aero', lipF: FIN.aeroL, lugs: 5 }, // כיסוי אוויר של חשמלי
 
@@ -348,6 +361,7 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   g2ten: { ar: 0.68, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.09, wL: 0.1, gap: 0.2, dep: 0.1, th: 0.04, st: 1, pw: 1.2 }, face: FIN.silver, side: FIN.graphD, lipF: FIN.silver, cap: FIN.silverD, ring: FIN.silver, disc: 0.8, lugs: 5, hub: 0.36 }, // ואן: חמישה זוגות שטוחים, כסף
   g2y5: { ar: 0.72, lip: 0.84, tyre: 'road', sp: { n: 5, kind: 'y', wH: 0.13, wL: 0.07, gap: 0.2, dep: 0.2, th: 0.04, st: 1, pw: 1.3 }, face: FIN.black, side: FIN.black, bev: FIN.mach, lipF: FIN.gun, cap: FIN.black, ring: FIN.gun, disc: 0.82, lugs: 5, hub: 0.32 }, // Y שחור ספורטיבי
   g2bus: { ar: 0.6, lip: 0.68, tyre: 'truck', cover: 'bus', lipF: FIN.gun, lugs: 8 }, // כיסוי אטום של אוטובוס
+  g2city: { ar: 0.64, lip: 0.72, tyre: 'truck', cover: 'truck', lipF: FIN.chrome, paint: FIN.mach, lugs: 10 }, // פלדה כסופה, עשרה אומים וטבור בולט
   g2turbine: { ar: 0.78, lip: 0.86, tyre: 'road', sp: { n: 9, kind: 'swirl', wH: 0.11, wL: 0.24, dep: 0.1, th: 0.03, st: 2, pw: 1.2 }, face: FIN.aeroL, side: FIN.black, lipF: FIN.mach, cap: FIN.black, ring: FIN.black, disc: 0.7, lugs: 5, hub: 0.28, hubF: FIN.black }, // טורבינה
 
   // קבוצה 3
@@ -355,6 +369,7 @@ export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   g3ring: { ar: 0.66, lip: 0.7, tyre: 'truck', sp: { n: 10, kind: 'single', wH: 0.1, wL: 0.14, dep: 0.12, th: 0.04, st: 1, pw: 1 }, face: FIN.black, side: FIN.black, lipF: FIN.gold, cap: FIN.black, ring: FIN.gold, disc: 0.7, lugs: 6, hub: 0.4 },
   g3bus: { ar: 0.64, lip: 0.66, tyre: 'truck', cover: 'bus', lipF: FIN.steel, paint: FIN.silver, lugs: 8 },
   g3steel: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.graph, paint: FIN.gunD, lugs: 6 },
+  g3tow: { ar: 0.62, lip: 0.72, tyre: 'truck', cover: 'van', lipF: FIN.silver, paint: FIN.silver, lugs: 6 },
   g3van: { ar: 0.64, lip: 0.7, tyre: 'truck', cover: 'van', lipF: FIN.white, paint: FIN.white, lugs: 6 },
   // קבוצה 4
   g4aro: { ar: 0.62, lip: 0.66, tyre: 'truck', cover: 'truck', lipF: FIN.gun, paint: FIN.gun, lugs: 10 },
