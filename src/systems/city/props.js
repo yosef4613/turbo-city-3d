@@ -336,7 +336,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
   const ownerSigns = registerOwnerSigns(board, env.H);
 
   // ---------- שלטי החנויות ----------
-  let signAtlas = null;
+  let signAtlas = null, artCell = null; // artCell — התא של שלטי החנויות בגיליון (brands/art.js)
   const signs = env.signs;
   if (signs.length) {
     const ids = [...new Set(signs.map((s) => s.brand))];
@@ -378,7 +378,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     fixWinding(geo);
-    const cell = atlasCell(signAtlas);
+    const cell = artCell = atlasCell(signAtlas);
     board.cells[cell].keep = true;
     board.add(cell, geo, 0, 0, 0, 0, [0, 0.95]);
   }
@@ -583,7 +583,7 @@ export function buildProps(world, net, signalHeads, env, mats) {
     setLampQuality(slots, far) { lampSlots = Math.max(0, Math.min(LAMP_SLOTS, slots | 0)); U.uLampGrid.value.w = far || 0; lastNight = -1; },
     lampField: () => ({ cells: lampField.cells, overflow: lampField.overflow, entries: lampEntries.length }),
     group, breakProp, step, hits, solidsNear, frame, near, view, parked, bikeRacks,
-    breakables, signalHeads, bbAtlas, signAtlas, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
+    breakables, signalHeads, bbAtlas, signAtlas, artCell, signBoard: board, material: propMat, paintSigns, signTex: () => board.tex,
     furniture, doorMoves, tuckProp, propStands: (id) => { const b = breakablesById.get(id); return !b || !b.broken; },
     count: () => ({ lamps: lamps.length, signals: nH, billboards: bbs.length, signs: signs.length, breakables: breakables.length, broken: breakables.filter((b) => b.broken).length }),
     pull: () => ({ PC: set.PC, kinds: set.kinds.length, rows: set.rows, items: set.n, cap: set.cap, count: set.count, shadow: set.shadowCount }),

@@ -88,6 +88,7 @@ export function createShopScreen(el, U) {
   // הלוגו של העסק, מהמותגים של העיר; בלי לוגו — רק השם
   function logo() {
     const b = th.brand, box = E.logo, me = gen; if (!b) return; import('../../city/brands.js').then(async (B) => {
+      if (B.loadArt) await B.loadArt(b).catch(() => 0);
       if (B.hasPart(b, 'logo')) { const c = h('canvas', { width: 420, height: 150 }), draw = () => { const g = c.getContext('2d'); g.clearRect(0, 0, 420, 150); return B.drawBrandBitmap(g, b, 'logo', 0, 0, 420, 150); }; const p = B.brandBitmap(b, 'logo', 420, 150); if (p) await p; if (me === gen && draw()) { box.append(c); box.classList.add('on'); } }
       else if (B.hasExtra(b)) { const c = h('canvas', { width: 150, height: 150 }); if (B.drawExtraLogo(c.getContext('2d'), b, 0, 0, 150) !== false && me === gen) { box.append(c); box.classList.add('on'); } }
     }).catch(() => {});

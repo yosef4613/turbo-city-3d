@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // לוגו שמגיע כתמונה → שכבות של מסלולים (הפורמט של quarry/brands/data/city_*.js), בלי קובץ תמונה במשחק (r9-shops).
-//   node tools/logo_encode.mjs <תיקייה עם <מזהה>.png|jpg|webp> [--out quarry/brands/data] [--k 24] [--eps 1.3] [--speck 60] [--dry]
-// כותב art_1.js, art_2.js… (כל קובץ עד 1.2 מ"ב). brands.js מוצא אותם לבד, ו-drawBrand(<מזהה>, 'logo') מצייר אותם; מותג בלי קובץ כזה נשאר עם הסימן הפשוט (marks.js).
+//   node tools/logo_encode.mjs <תיקייה> [--out quarry/brands/data] [--k 24] [--eps 1.3] [--speck 60] [--preview <תיקייה>] [--dry]
+// שם קובץ: <מזהה>.png — לוגו אחד. <מזהה>,<מזהה>,<מזהה>,<מזהה>.png — ארבעה בתמונה (2×2): למעלה משמאל, למעלה מימין, למטה משמאל, למטה מימין; נחתכים לפי הרווח הלבן.
+// כותב art_<מזהה>.js לכל לוגו. brands.js מוצא אותם לבד, ו-brands/art.js טוען אותם לפי הסביבה; מותג בלי קובץ כזה נשאר עם הסימן הפשוט (marks.js).
 // הרצה חוזרת עם לוגו מתוקן מחליפה רק אותו. הצעדים: 768×512 → ניקוי רעש → צבעים (k-means ב-Lab) → איחוד כתמים → קווי מתאר → פישוט → קידוד הפרשים.
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
-import { ALPH2 } from '../quarry/brands/meta.js';
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { ALPH2 } from '../quarry/brands/meta.js'; import { MORE } from '../src/systems/city/shops_more.js'; import { EXTRA } from '../src/systems/city/marks.js'; import { BRANDS } from '../quarry/brands/meta.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const SRC = process.argv[2], OUT = path.resolve(arg('out', path.join(ROOT, 'quarry/brands/data'))), K = +arg('k', 24), EPS = +arg('eps', 1.3), DRY = process.argv.includes('--dry'), W = 768, H = 512, MAX = 1.2e6, SPECK = +arg('speck', 60);
+const SRC = process.argv[2], OUT = path.resolve(arg('out', path.join(ROOT, 'quarry/brands/data'))), K = +arg('k', 24), EPS = +arg('eps', 1.3), DRY = process.argv.includes('--dry'), W = 768, H = 512, SPECK = +arg('speck', 60);
 if (!SRC || !fs.existsSync(SRC)) { console.error('חסרה תיקייה עם תמונות: node tools/logo_encode.mjs <תיקייה>'); process.exit(1); }
 const num = (v) => (v >= -43 && v <= 43 ? ALPH2[v + 43] : ALPH2[87] + ALPH2[Math.floor((v + 4000) / 91)] + ALPH2[(v + 4000) % 91]);
 const lin = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }, f3 = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
@@ -37,13 +39,32 @@ export function encode(rgb) {
     let x = 0, y = 0; const s = loops(M).map(simplify).filter(Boolean).map((P) => { let q = ''; for (const [a, b] of P) { q += num(a - x) + num(b - y); x = a; y = b; } return q; }).join(ALPH2[88]); if (s) out.push([hex(ord[i]), s + ALPH2[88]]); }
   return { w: W, h: H, L: out };
 }
-const { chromium } = await import('playwright'), br = await chromium.launch(), pg = await br.newPage(), done = {};
+/** המלבנים של התאים: מורידים שוליים לבנים, ואם יש כמה מזהים — חותכים ברצועה הלבנה הקרובה לאמצע */
+function tiles(d, w, h, n) {
+  const white = (x, y) => { const i = (y * w + x) * 4; return d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238; };
+  const row = (y, x0, x1) => { let c = 0; for (let x = x0; x < x1; x += 2) if (white(x, y)) c++; return c * 2 / (x1 - x0) > 0.97; }, col = (x, y0, y1) => { let c = 0; for (let y = y0; y < y1; y += 2) if (white(x, y)) c++; return c * 2 / (y1 - y0) > 0.97; };
+  const trim = ([x0, y0, x1, y1]) => { while (y1 - y0 > 8 && row(y0, x0, x1)) y0++; while (y1 - y0 > 8 && row(y1 - 1, x0, x1)) y1--; while (x1 - x0 > 8 && col(x0, y0, y1)) x0++; while (x1 - x0 > 8 && col(x1 - 1, y0, y1)) x1--; return [x0 + 1, y0 + 1, x1 - 1, y1 - 1]; };
+  const gap = (len, test) => { const m = len >> 1; for (let k = 0; k < len * 0.12; k++) for (const q of [m + k, m - k]) if (test(q)) { let a = q, b = q; while (test(a - 1)) a--; while (test(b + 1)) b++; return [a, b + 1]; } return null; };
+  if (n === 1) return [trim([0, 0, w, h])]; const gx = gap(w, (x) => col(x, 0, h)), gy = gap(h, (y) => row(y, 0, w)); if (!gx || !gy) throw new Error('לא נמצא רווח לבן בין התאים');
+  return [[0, 0, gx[0], gy[0]], [gx[1], 0, w, gy[0]], [0, gy[1], gx[0], h], [gx[1], gy[1], w, h]].slice(0, n).map(trim);
+}
+const { chromium } = await import('playwright'), br = await chromium.launch(), pg = await br.newPage(), PV = arg('preview'), names = [], rows = [];
 for (const f of fs.readdirSync(SRC).filter((q) => /\.(png|jpe?g|webp)$/i.test(q)).sort()) {
-  const id = f.replace(/\.\w+$/, ''), mime = /png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg', b64 = await pg.evaluate(async ([u, W, H]) => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; const s = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s); const d = g.getImageData(0, 0, W, H).data; let t = ''; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(t); }, [`data:image/${mime};base64,${fs.readFileSync(path.join(SRC, f)).toString('base64')}`, W, H]);
-  const d = Buffer.from(b64, 'base64'), rgb = new Uint8Array(W * H * 3); for (let i = 0; i < W * H; i++) { rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2]; }
-  const t = Date.now(), P = encode(rgb), j = JSON.stringify(P); done[id + '/logo'] = P; console.log(`${id}: ${(Buffer.byteLength(j) / 1024).toFixed(1)} ק"ב, דחוס ${(zlib.gzipSync(j).length / 1024).toFixed(1)} ק"ב, ${P.L.length} שכבות, ${Date.now() - t} מ"ש`);
+  const ids = f.replace(/\.\w+$/, '').split(',').map((q) => q.trim()), mime = /png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg', url = `data:image/${mime};base64,${fs.readFileSync(path.join(SRC, f)).toString('base64')}`;
+  const bad = ids.filter((id) => !MORE[id] && !EXTRA[id] && !BRANDS[id] && !/^turbo/.test(id)); if (bad.length || (ids.length !== 1 && ids.length !== 4)) { console.log(`✗ ${f}: ${bad.length ? 'מזהה לא מוכר — ' + bad : 'צריך מזהה אחד או ארבעה'}`); process.exitCode = 1; continue; }
+  const [w, h, b0] = await pg.evaluate(async (u) => { const im = (window.im = new Image()); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let t = ''; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode(...d.subarray(i, i + 8192)); return [im.width, im.height, btoa(t)]; }, url);
+  const T = tiles(Buffer.from(b0, 'base64'), w, h, ids.length);
+  for (const [n, id] of ids.entries()) {
+    const b64 = await pg.evaluate(([R, W, H]) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; const rw = R[2] - R[0], rh = R[3] - R[1], s = Math.max(W / rw, H / rh), sw = W / s, sh = H / s; g.drawImage(window.im, R[0] + (rw - sw) / 2, R[1] + (rh - sh) / 2, sw, sh, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data; let t = ''; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(t); }, [T[n], W, H]);
+    const d = Buffer.from(b64, 'base64'), rgb = new Uint8Array(W * H * 3); for (let i = 0; i < W * H; i++) { rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2]; }
+    const P = encode(rgb), js = '/* נוצר ב-tools/logo_encode.mjs — לא לערוך ביד. "מזהה/logo" → {w, h, L: [[צבע, נתיב ALPH2], ...]} */\nexport default ' + JSON.stringify({ [id + '/logo']: P }) + ';\n';
+    if (!DRY) { const o = path.join(OUT, `art_${id}.js`); fs.writeFileSync(o, js); names.push(o); } rows.push({ id, kb: Buffer.byteLength(js) / 1024, gz: zlib.gzipSync(js).length / 1024, tile: T[n].join() });
+    if (PV) { fs.mkdirSync(PV, { recursive: true }); await pg.evaluate(async ([P, W, H, B]) => { const IX = {}; [...B].forEach((c, i) => { IX[c] = i; }); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); P.L.forEach(([col, s], n) => { g.fillStyle = col; if (!n) { g.fillRect(0, 0, W, H); return; } const p = new Path2D(); let x = 0, y = 0, cur = [], i = 0, half = 0, vx = 0; const fin = () => { const m = cur.length; if (m > 2) { const z = cur[m - 1]; p.moveTo((z[0] + cur[0][0]) / 2, (z[1] + cur[0][1]) / 2); for (let j = 0; j < m; j++) { const q = cur[(j + 1) % m]; p.quadraticCurveTo(cur[j][0], cur[j][1], (cur[j][0] + q[0]) / 2, (cur[j][1] + q[1]) / 2); } p.closePath(); } cur = []; }; while (i < s.length) { const k = IX[s[i++]]; let v; if (k === 88) { fin(); continue; } if (k === 87) { v = IX[s[i]] * 91 + IX[s[i + 1]] - 4000; i += 2; } else v = k - 43; if (!half) { vx = v; half = 1; } else { x += vx; y += v; cur.push([x, y]); half = 0; } } fin(); g.fill(p, 'evenodd'); }); document.body.replaceChildren(c); c.id = 'c'; }, [P, W, H, ALPH2]); await pg.setViewportSize({ width: W + 40, height: H + 40 }); await pg.locator('#c').screenshot({ path: path.join(PV, id + '.jpg'), type: 'jpeg', quality: 88 }); }
+  }
 }
 await br.close();
-if (!DRY) { const all = {}; for (const f of fs.readdirSync(OUT).filter((q) => /^art_\d+\.js$/.test(q))) { Object.assign(all, (await import(path.join(OUT, f))).default); fs.unlinkSync(path.join(OUT, f)); } Object.assign(all, done); let n = 1, cur = {}, size = 0; const put = () => { fs.writeFileSync(path.join(OUT, `art_${n}.js`), '/* נוצר ב-tools/logo_encode.mjs — לא לערוך ביד. "מזהה/logo" → {w, h, L: [[צבע, נתיב ALPH2], ...]} */\nexport default ' + JSON.stringify(cur) + ';\n'); console.log(`art_${n}.js: ${Object.keys(cur).length} לוגואים, ${(size / 1024).toFixed(0)} ק"ב`); n++; cur = {}; size = 0; };
-  for (const k of Object.keys(all).sort()) { const b = Buffer.byteLength(JSON.stringify(all[k])) + k.length + 4; if (size && size + b > MAX) put(); cur[k] = all[k]; size += b; } if (size) put(); }
-process.exit(0);
+/** ציון הסינון של כל קובץ — אותו כלי של check_build (קובץ קטן נמדד לפי חלקו בחתיכה של 160 ק"ב) */
+const score = (f) => { const j = path.join(os.tmpdir(), 'nf_art.json'), r = spawnSync('python3', [path.join(ROOT, 'tools/nf_score.py'), f, '--kb', '160', '--json', j], { encoding: 'utf8', env: { ...process.env, PYTHONPATH: path.join(ROOT, 'tools') } }); try { const q = JSON.parse(fs.readFileSync(j, 'utf8')); fs.unlinkSync(j); return Math.max(...q.build.map((b) => b[2] * Math.min(1, b[1] / 160000))).toFixed(1); } catch { return 'שגיאה ' + (r.stderr || '').slice(-60); } };
+rows.forEach((r, i) => console.log(`${r.id}: ${r.kb.toFixed(1)} ק"ב, דחוס ${r.gz.toFixed(1)} ק"ב, תא ${r.tile}${DRY ? '' : ', ציון ' + score(names[i])}`));
+console.log(`סה"כ ${rows.length} לוגואים, ${rows.reduce((a, r) => a + r.kb, 0).toFixed(0)} ק"ב, דחוס ${rows.reduce((a, r) => a + r.gz, 0).toFixed(0)} ק"ב`);
+process.exit();

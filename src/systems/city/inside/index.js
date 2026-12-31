@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { chainRow, buyMenu, manageMenu, standSub } from './chain.js';
 import { compose, insideMats } from './compose.js';
-import { setBrands, loadLogos, deep, accent, brandMeta, shopSign, menuBoard, text } from './labels.js';
+import { setBrands, loadLogos, loadArt, deep, accent, brandMeta, shopSign, menuBoard, text } from './labels.js';
 import { shell } from './shell.js';
 import { levelDef, extras } from './upgrade.js';
 import { CATALOG, entryOf, restItems, loadMore, needsMore, hasRoom, roomOf } from './catalog.js';
@@ -174,7 +174,7 @@ export function createInside({ env, ctx, shops }) {
   // הבנייה בצעדים (yield — נשימה). תלויה רק במותג, לא בסניף
   function* build(S, id, level = 0, hired = false) {
     if (needsMore(id)) { yield loadMore(); }
-    const E = entryOf(id), def = levelDef(roomOf(id), level), name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = loadLogos();
+    const E = entryOf(id), def = levelDef(roomOf(id), level), name = E.name || (brandMeta(id) || {}).name || id, tA = performance.now(), logos = Promise.all([loadLogos(), loadArt(id)]);
     yield S.CLOSE; yield logos; S.label('חדר');
     const C = yield* compose({ bounds: { x0: -def.W / 2 - 0.4, x1: def.W / 2 + 0.4, z0: -0.4, z1: def.D + 0.4 }, px: 0.045, labels: [1024, level ? 1536 : 1024], cap: 26000 }, (K) => {
       K.label('brand', 768, 144, (g, w, h) => shopSign(g, id, w, h, name)); K.label('menu', 512, 440, (g, w, h) => menuBoard(g, w, h, E.items, { title: 'מחירון', ac: accent(id) }));

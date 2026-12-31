@@ -26,7 +26,7 @@ export function loadLogos(onReady) {
   return loading;
 }
 async function cityBrands() {
-  try { const m = await import('../../city/brands.js'); await m.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'street.js', 'art']); CITY = m; } catch { CITY = null; }
+  try { const m = await import('../../city/brands.js'); await m.loadFiles(['city_0.js', 'city_1.js', 'city_2.js', 'street.js']); CITY = m; } catch { CITY = null; }
 }
 export const logosReady = () => !!DATA;
 
