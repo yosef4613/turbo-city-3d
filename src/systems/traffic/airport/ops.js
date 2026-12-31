@@ -183,10 +183,11 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- תזמון ----------
   // התזמון לפי הזמן על המסלול: כל 2–3.5 דקות תנועה, לסירוגין נחיתה/המראה. כל תנועה מתחילה מוקדם ככמה שהיא צריכה
-  // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה והסעה ≈ 240 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
-  const LEAD = { arr: 125, dep: 240 };
+  // (גישה מ-9 ק"מ ≈ 125 שנ׳; המראה: שרוול, דחיפה, הנעה, הסעה ותאוצה ≈ 275 שנ׳). אי־התאמות קטנות — ההמתנה לפני המסלול פותרת.
+  const LEAD = { arr: 125, dep: 275 };
   // שירותי הקרקע (ground/): מטוס יוצא רק כשהסבב בעמדה גמור; הגורר נשלח ~150 שנ׳ לפני (כדי שיגיע ויתחבר בזמן)
-  const TUG_LEAD = 150;
+  // r9-planes: הגורר ליוצא הבא נשלח עוד לפני שהנחיתה שלפניו מתחילה (TUG_EARLY). קודם חיכו לו אחריה כ-100 שנ׳, והמסלול עמד ריק מעל 4 דקות
+  const TUG_LEAD = 150, TUG_EARLY = 60;
   let preCand = null;
   // (השחקן בעבודת שירותי קרקע עם הגורר על מטוס — הוא הבא בתור)
   const pref = (q) => (ground && ground.job && ground.job.prefer(q) ? 1 : 0);
@@ -202,7 +203,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (nextKind === 'dep') { nextKind = 'arr'; nextSlot = Math.max(nextSlot, simT + LEAD.arr) + 120 + rand() * 90; planNext(); }
       return;
     }
-    if (ground && nextKind === 'dep' && !preCand && simT >= nextSlot - LEAD.dep - TUG_LEAD) {
+    if (ground && !preCand && simT >= nextSlot - (nextKind === 'dep' ? LEAD.dep + TUG_LEAD : LEAD.arr + TUG_EARLY)) {
       const c = pickDep(); if (c) { preCand = c; ground.requestPush(c); }
     }
     if (simT < nextSlot - LEAD[nextKind]) return;
@@ -325,6 +326,18 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   const _q = {};
   function noseFromMains(p) { p.nx = p.x + Math.sin(p.heading) * p.info.mainZ; p.nz = p.z - Math.cos(p.heading) * p.info.mainZ; }
 
+  // r9-planes: אישור דחיפה כמו במגדל — רק כשאף מטוס לא נדחף, מונע או עומד לעבור על הציר שמאחורי העמדה
+  function laneFree(p) {
+    for (const q of planes) {
+      if (q === p) continue;
+      const d = Math.abs(q.nx - p.x), side = (p.info.span + q.info.span) / 2 + 25;
+      if ((q.phase === 'pushback' || q.phase === 'start') && d < side + 40) return false;
+      const to = q.phase === 'taxi_in' ? (q.stand ? q.stand.x : p.x) : q.phase === 'taxi_out' && q.nz < holdZ - 20 ? T.x0 : null;
+      if (to != null && d < 420 && p.x > Math.min(q.nx, to) - side && p.x < Math.max(q.nx, to) + side) return false;
+    }
+    return true;
+  }
+
   // ---------- צעד ----------
   function step(p, dt) {
     p.t += dt;
@@ -342,7 +355,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       case 'undock': {
         p.lights.nav = true; p.lights.beacon = p.t > 8;
-        if (p.t > (p.stand && p.stand.bridge && !p.atc ? 18 : 6)) { p.phase = 'pushback'; p.t = 0; p.path = pushPath(p); p.s = 0; p.v = 0; }
+        if (p.t > (p.stand && p.stand.bridge && !p.atc ? 18 : 6) && (p.atc || laneFree(p))) { p.phase = 'pushback'; p.t = 0; p.path = pushPath(p); p.s = 0; p.v = 0; }
         break;
       }
       case 'pushback': {

@@ -142,6 +142,8 @@ export function createGroundSim({ layout, rng, emit }) {
     for (const v of vehicles) {
       if (v.state === 'gone' || v.state === 'work' || v.state === 'hooked') continue;
       if (v.kind === 'push' && v.ta && v.ta.plane === p) continue;
+      // r9-planes: כלי שנסוג עד תחילת הדרך שלו ועומד מול קצה הכנף (המלבן רחב מהזנב) — המטוס ממשיך ראשון. בלי זה שניהם מחכים זה לזה לנצח
+      if (v.state === 'drive' && v.s < 0.5 && v.blocked > 20 && Math.abs((v.x - p.nx) * Math.cos(p.heading) + (v.z - p.nz) * Math.sin(p.heading)) > shapeOf(p.type).H * 0.7) continue;
       if (inPlaneBox(p, v.x, v.z, 1.5)) return false;
     }
     return true;
