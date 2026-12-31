@@ -90,7 +90,7 @@ export function buildShop(info, look = {}) {
   const D = data(info.id), group = new THREE.Group(), own = [], keep = (o) => { own.push(o); return o; };
   const paint = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.12 }));
   const detailM = keep(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.42, metalness: 0.18 }));
-  const glassM = keep(new THREE.MeshStandardMaterial({ color: '#0f1c24', roughness: 0.06, metalness: 0.35, transparent: true, opacity: info.id === 'heli_tour' ? 0.55 : 0.72 }));
+  const glassM = keep(new THREE.MeshStandardMaterial({ color: '#0f1c24', roughness: 0.06, metalness: 0.35, transparent: true, opacity: (R9[info.id] || {}).glass ?? (info.id === 'heli_tour' ? 0.55 : 0.72) }));
   const mesh = (d, m, name, cast, p = group) => { const o = new THREE.Mesh(keep(geom(d)), m); o.name = name; o.castShadow = cast; o.receiveShadow = name !== 'glass'; p.add(o); return o; };
   mesh(D.paint, paint, 'paint', true); const detail = mesh(D.detail, detailM, 'detail', true), glass = mesh(D.glass, glassM, 'glass', false); glass.renderOrder = 2;
   const rot = D.rotors.map((r, i) => { const o = mesh(r.geo, detailM, 'rotor' + i, true); o.position.set(...r.at); if (r.off) o.rotation[r.ax] = r.off; return o; });
