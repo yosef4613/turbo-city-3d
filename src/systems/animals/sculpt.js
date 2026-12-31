@@ -55,3 +55,24 @@ export function sculpt(m, parts, o = {}) {
 export function remap(T, old, J) {
   return T.map((s) => { let i = 0; while (i < old.length - 2 && s[1] < old[i + 1][1]) i++; const t = clamp((old[i][1] - s[1]) / (old[i][1] - old[i + 1][1] || 1)); return [J[i][0] + (J[i + 1][0] - J[i][0]) * t, J[i][1] + (J[i + 1][1] - J[i][1]) * t, s[2], s[3], s[4] || 0]; });
 }
+
+/**
+ * לוח שריון (צב): מצולע [[x, z], …] על המשטח H(x, z) → y, מורם מעט מעליו, עם שוליים שיורדים אל החריץ שבין הלוחות.
+ * מחזיר { P: [[x, y, z, e]…], I } — e: ‏0 במרכז … 1 בשפה. lift — כמה הוא בולט, gap — הרווח מהשכן (מ')
+ */
+export function scute(poly, H, lift, gap, k = 2) {
+  const L = [], n = poly.length, cx = poly.reduce((a, p) => a + p[0], 0) / n, cz = poly.reduce((a, p) => a + p[1], 0) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = poly[i], b = poly[(i + 1) % n], t = j / k, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, d = Math.hypot(x - cx, z - cz) || 1, f = (d - gap) / d; L.push([cx + (x - cx) * f, cz + (z - cz) * f]); }
+  const N = L.length, P = [[cx, H(cx, cz) + lift * 1.15, cz, 0]], I = [];
+  for (const [t, q] of [[0.55, 1], [0.88, 0.8], [1, -0.25]]) for (const [x, z] of L) { const X = cx + (x - cx) * t, Z = cz + (z - cz) * t; P.push([X, H(X, Z) + lift * q, Z, t]); }
+  for (let j = 0; j < N; j++) { const b = (j + 1) % N; I.push(0, 1 + b, 1 + j); for (let r = 0; r < 2; r++) { const o = 1 + r * N; I.push(o + j, o + b, o + N + j, o + b, o + N + b, o + N + j); } }
+  const area = L.reduce((a, p, i) => a + p[0] * L[(i + 1) % N][1] - L[(i + 1) % N][0] * p[1], 0); if (area < 0) for (let i = 0; i < I.length; i += 3) { const q = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = q; } // תמיד כלפי מעלה
+  return { P, I };
+}
+/** 13 הלוחות של שריון צב: zs — הגבולות של שורת האמצע (6), zc — של שורות הצד (5), w(z) — חצי רוחב שורת האמצע, W(z) — חצי רוחב השריון */
+export function carapace(zs, zc, w, W) {
+  const L = [];
+  for (let i = 0; i < 5; i++) { const a = zs[i], b = zs[i + 1], m = (a + b) / 2, k = 1.16; L.push([[-w(a), a], [w(a), a], [w(m) * k, m], [w(b), b], [-w(b), b], [-w(m) * k, m]]); }
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const a = zc[i], b = zc[i + 1], m = zs[i + 1], q = (z) => W(z) * 0.93; L.push([[s * w((zs[i] + zs[i + 1]) / 2) * 1.16, Math.min(a, (zs[i] + zs[i + 1]) / 2)], [s * q(a), a], [s * q((a + b) / 2), (a + b) / 2], [s * q(b), b], [s * w((zs[i + 1] + zs[i + 2]) / 2) * 1.16, Math.max(b, (zs[i + 1] + zs[i + 2]) / 2)], [s * w(m), m]]); }
+  return L;
+}

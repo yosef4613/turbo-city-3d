@@ -112,6 +112,11 @@ export class Body {
 
   scale(k) { for (const l of [this.a, this.b]) for (let i = 0; i < l.length; i++) l[i] *= k; for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
 
+  /** (r8-herd) משולשים מוכנים: P ‏[[x, y, z, …]], I; col(נקודה, i) → צבע; בלי תנועה, זהה בשתי התנוחות */
+  mesh(P, I, col) {
+    const b = this.n; P.forEach((p, i) => { this.a.push(p[0], p[1], p[2]); this.b.push(p[0], p[1], p[2]); const c = col(p, i); this.c.push(c[0], c[1], c[2], c[3] ?? FIX); this.r.push(0, 0, 0, 0); this.p.push(0, 0, 0, 0); }); for (const q of I) this.i.push(b + q); return this;
+  }
+
   /** (r8-herd) כמה קודקודים יש עד עכשיו */
   get n() { return this.a.length / 3; }
 
