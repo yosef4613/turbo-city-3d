@@ -705,7 +705,7 @@ function gripRing(B, r, rimR, h, g, seg) {
   lathe(B, [[r1, h * 0.985 + 0.004], [r0, h + 0.005]], seg, [a]);
 }
 function makeCar(B, r, tw, sty, lv) {
-  const st = specOf(sty), T = TY[st.tyre];
+  const st = specOf(sty), T = st.text == null ? TY[st.tyre] : { ...TY[st.tyre], text: st.text }; // text — בלי כיתוב על הצמיג (ברירת המחדל: של סוג הצמיג)
   const r1 = r; if (st.rk && lv === 0) r *= st.rk; // rk — הצמיג נמוך יותר, וגושים גבוהים מגיעים עד הרדיוס (st.add)
   const h = tw / 2;
   const rimR = r * st.ar;
