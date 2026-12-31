@@ -10,9 +10,10 @@ export function fly(H, to, dt, env) {
   let dir = Math.atan2(dx, -dz);
   // מבט קדימה פעם ברבע שנייה: בניין בדרך — עוקפים לצד הפנוי, ואם אין — עולים
   if ((H.look -= dt) <= 0 && d > 25) {
-    H.look = 0.25; H.top = env.top ? Math.max(env.top(H.x, H.z), env.top(H.x + H.vx * 1.6, H.z + H.vz * 1.6)) : -1e9; const far = Math.min(d, 60 + Math.hypot(H.vx, H.vz) * 3), test = (a) => env.ray({ x: H.x, y: H.y + 1.5, z: H.z }, { x: Math.sin(a), y: 0, z: -Math.cos(a) }, far);
+    H.look = 0.25; H.top = env.top ? Math.max(env.top(H.x, H.z), env.top(H.x + H.vx * 1.6, H.z + H.vz * 1.6), env.top(H.x + H.vx * 3.2, H.z + H.vz * 3.2)) : -1e9; const far = Math.min(d, 60 + Math.hypot(H.vx, H.vz) * 3), test = (a) => env.ray({ x: H.x, y: H.y + 1.5, z: H.z }, { x: Math.sin(a), y: 0, z: -Math.cos(a) }, far);
     if (test(dir) < far) { let best = null; for (const a of [0.35, -0.35, 0.7, -0.7, 1.1, -1.1]) if (test(dir + a) >= far) { best = a; break; } if (best != null) { H.dodge = best; H.dodgeT = 1.4; } if (best == null || near) H.up = 2; }
   }
+  if (H.top + 5 > H.y && d > 25) want = Math.min(want, 5); // גג לפנינו: קודם מתרוממים
   if (H.dodgeT > 0) { H.dodgeT -= dt; dir += H.dodge; want = Math.min(want, 26); } if (H.up > 0) { H.up -= dt; want = Math.min(want, 8); }
   const ax = Math.sin(dir) * want - H.vx, az = -Math.cos(dir) * want - H.vz, al = Math.hypot(ax, az) || 1, k = Math.min(al, acc * dt) / al; H.vx += ax * k; H.vz += az * k; H.v = Math.hypot(H.vx, H.vz);
   // גובה: שיוט, ואל היעד יורדים בשיפוע של כ-35 מעלות. לא נמוך מ-28 מ' מעל הקרקע בדרך
