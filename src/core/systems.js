@@ -170,7 +170,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
   // weights — משקל לכל מערכת בפס ההתקדמות (זמן הטעינה שלה בפעם הקודמת, מ"ש); בלי — משקל שווה.
   // בין מערכת למערכת — הפסקה קצרה לציור (רק אחרי מערכת שלקחה זמן), כדי שהפס באמת יזוז על המסך.
   async function initAll(onProgress, weights = null) {
-    const W = (id) => Math.max(20, (weights && weights[id]) || 200);
+    const W = (id) => Math.max(20, (weights && weights[id]) || 30);
     const total = order.reduce((a, d) => a + W(d.id), 0);
     let done = 0, tYield = now();
     for (const d of order) {
@@ -186,7 +186,7 @@ export function createSystems({ registry, bus, makeCtx, params }) {
       const tInit = now();
       // הזיכרון שהמערכת מחזיקה אחרי האתחול (בערך — כולל זבל שעוד לא נאסף; עם gc חשוף (‎--expose-gc) — מדויק יותר)
       const heap0 = heapNow();
-      onProgress && onProgress(done / total, d);
+      onProgress && onProgress(done / total, d, (done + W(d.id)) / total, W(d.id));
       if (forceFb.has('all') || forceFb.has(d.id)) {
         e.status = 'ok';
         await toFallback(e, 'forced', new Error('גיבוי בכוח (?fallback)'));

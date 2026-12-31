@@ -179,8 +179,9 @@ async function boot() {
 
   // פס ההתקדמות לפי הזמנים האמיתיים של הטעינה הקודמת (storage 'loadprof': נתונים, כל מערכת, הכנה, התייצבות) —
   // כך שהפס זז בקצב אחיד ולא "נתקע" על מערכת כבדה. בפעם הראשונה — הערכה קבועה.
-  const prof = storage.get('loadprof', null) || { data: 400, sys: null, prewarm: 1500, settle: 600 };
-  const sysW = prof.sys || {};
+  const prof = storage.get('loadprof', null) || { data: 200, sys: null, prewarm: 3000, settle: 600 };
+  // בפעם הראשונה — היחס שנמדד בין המערכות (tests/perf/load_ab.mjs --sys); השאר — systems.initAll
+  const sysW = prof.sys || (prof.sys = { city: 4200, world: 1850, traffic: 1100, render: 290, missions: 200, peds: 100, home: 100 });
   const sysTotal = Object.values(sysW).reduce((a, b) => a + b, 0) || 3000;
   const T_ALL = prof.data + sysTotal + prof.prewarm + prof.settle;
   const P1 = prof.data / T_ALL, P2 = (prof.data + sysTotal) / T_ALL, P3 = (prof.data + sysTotal + prof.prewarm) / T_ALL;
@@ -198,7 +199,7 @@ async function boot() {
   engine.startAt = willLoad ? saves.where('auto') : null;
   for (const f of BOOT_CODE) f(fresh).catch(() => {});
   const dataMs = performance.now() - tData;
-  await systems.initAll((p, d) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…'), prof.sys);
+  await systems.initAll((p, d, to, ms) => loading.set(P1 + p * (P2 - P1), d ? `טוען: ${d.name}…` : 'כמעט מוכן…', d ? P1 + to * (P2 - P1) : 0, ms), prof.sys);
 
   if (willLoad) saves.load('auto');
   engine.startAt = null;
@@ -211,7 +212,7 @@ async function boot() {
 
   // הכנה לפני שמסך הטעינה נעלם: נכסים של המערכות (במקביל) ואז קומפילציית כל השיידרים מראש (render) — בלי "קפיצות"
   // באמצע נסיעה
-  loading.set(P2, 'מכין את הציור…');
+  loading.set(P2, 'מכין את הציור…', P3, prof.files ? prof.prewarm : 8000); // פתיחה ראשונה: בכרטיס חלש ההידור ארוך, אז הפס זז לאט
   const tPre = performance.now();
   // הפס זז לפי מספר השיידרים שהתקמפלו. בכרטיס חלש בפעם הראשונה (המטמון של הדפדפן ריק) זה ארוך — אומרים את זה לשחקן
   const prewarm = await systems.prewarmAll((p) => loading.set(P2 + p * (P3 - P2),

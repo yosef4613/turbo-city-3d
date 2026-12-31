@@ -24,7 +24,7 @@ for (let run = 0; run <= +arg('--warm', 2); run++) {
     const P = WebGL2RenderingContext.prototype; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) P[k] = function () {};
     if (s && !localStorage.getItem('__seed')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('__seed', '1'); }
     window.__LT = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__LT.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
-    window.__BAR = []; const t = setInterval(() => { const b = document.querySelector('.ld-bar i'); if (!b) return; const w = b.style.width || b.style.transform, L = window.__BAR; if (!L.length || L[L.length - 1][1] !== w) L.push([performance.now(), w, document.querySelector('.ld-msg')?.textContent]); if (document.body.dataset.state === 'ready') { window.__READY = performance.now(); clearInterval(t); } }, 16);
+    window.__BAR = []; const t = setInterval(() => { const b = document.querySelector('.ld-bar i'); if (!b) return; const w = (new DOMMatrix(getComputedStyle(b).transform).a).toFixed(2), L = window.__BAR; if (!L.length || L[L.length - 1][1] !== w) L.push([performance.now(), w, document.querySelector('.ld-msg')?.textContent]); if (document.body.dataset.state === 'ready') { window.__READY = performance.now(); clearInterval(t); } }, 16);
   }, save);
   if (+arg('--rate', 1) > 1) { const c = await br.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: +arg('--rate', 1) }); }
   sent = 0; await page.goto(URL0, { waitUntil: 'commit' });
