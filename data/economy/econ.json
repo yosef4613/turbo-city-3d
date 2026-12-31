@@ -325,6 +325,15 @@
     "desc": "125 סמ״ק — הכי זול להתנייד בסמטאות"
    },
    {
+    "id": "tuk",
+    "q": "TB-TK-01",
+    "name": "טוק־טוק \"טוקטורבו\"",
+    "price": 1400,
+    "chapter": 1,
+    "class": "city",
+    "desc": "חשמלי, שלושה גלגלים וספסל לשני נוסעים"
+   },
+   {
     "id": "micro",
     "q": "VH-HB-05",
     "name": "מיקרו",
@@ -629,6 +638,15 @@
     "chapter": 2,
     "class": "offroad",
     "desc": "גדול ויציב, גם בגשם"
+   },
+   {
+    "id": "camper",
+    "q": "VH-MV-05",
+    "name": "קמפר חשמלי",
+    "price": 6100,
+    "chapter": 2,
+    "class": "city",
+    "desc": "שני צבעים, גג נפתח וסוכך לטיול"
    },
    {
     "id": "offpickup",
@@ -1706,6 +1724,15 @@
     "path": false
    },
    {
+    "key": "car:tuk",
+    "kind": "vehicle",
+    "name": "טוק־טוק \"טוקטורבו\"",
+    "price": 1400,
+    "min": 44,
+    "chapter": 2,
+    "path": false
+   },
+   {
     "key": "car:micro",
     "kind": "vehicle",
     "name": "מיקרו",
@@ -2126,6 +2153,15 @@
     "kind": "vehicle",
     "name": "רכב שטח",
     "price": 5800,
+    "min": 88,
+    "chapter": 3,
+    "path": false
+   },
+   {
+    "key": "car:camper",
+    "kind": "vehicle",
+    "name": "קמפר חשמלי",
+    "price": 6100,
     "min": 88,
     "chapter": 3,
     "path": false

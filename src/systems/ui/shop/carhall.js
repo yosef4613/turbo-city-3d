@@ -30,7 +30,7 @@ const SMALL = new Set(['micro', 'polo', 'hatch', 'compact', 'evhatch', 'hothatch
 export function carCat(v) {
   if (v.cat) return v.cat;
   const t = String(v.type || v.id);
-  if (/^(bicycle|scooter|motorbike)$/.test(t)) return 'bike';
+  if (/^(bicycle|scooter|motorbike|tuk)$/.test(t)) return 'bike';
   if (v.class === 'sport' || v.class === 'super') return 'sport';
   if (v.class === 'luxury') return 'lux';
   if (v.class === 'offroad') return 'off';

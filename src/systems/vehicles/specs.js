@@ -5,8 +5,11 @@
 
 import { luxTypes } from './specs_lux.js';
 
-import { applyBodies } from './specs_body.js';
+import { applyBodies, applyFleet } from './specs_body.js';
 import { applyLooksC } from './looks_c.js';
+import { applyA } from './looks_a.js';
+import { applyB } from './looks_b.js';
+import { TUK } from './looks_a_mpv.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -551,6 +554,10 @@ applyLooksC(T); // r9-cars-c: ספורט, יוקרה ומיוחדים — דגם
     carrier_turbo: mk('carrier', 'TB-TR-05', 'מוביל רכבים טורבו', 'heavy'),
   });
 }
+applyFleet(T); // r9-cars: הקבינות ודגמי הצי
+Object.assign(T, TUK); // טוק־טוק (r9-cars-a): form 'tuk', הגאומטריה — looks_a_tuk.js
+applyA(T); // r9-cars-a: פרטיים, משפחתיים, טנדרים ומוניות — כל דגם לפי רכב אחד (looks_a.js)
+applyB(T); // r9-cars-b: מסחריות, משאיות, גררים, אמבולנסים וכבאיות — כל דגם לפי רכב אמיתי אחד
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
@@ -670,7 +677,7 @@ function shapeKeys() {
   KEYS = [...k]; DKEYS = [...dk];
 }
 // המושב הקדמי במשאית: מטרים מהחרטום. האמבולנס עם התיבה — מכסה מנוע של 1 מ', ולכן המושב רחוק יותר (קודם הנהג ישב בתוך השמשה)
-export const cabSeatD = (info) => { const t = info.base || info.id; return t === 'tow' ? 1.5 : t === 'boxamb' ? 1.95 : 1.0; };
+export const cabSeatD = (info) => { if (info.d && info.d.seat) return info.d.seat; const t = info.base || info.id; return t === 'tow' ? 1.5 : t === 'boxamb' ? 1.95 : 1.0; };
 export function mkInfo(type) {
   const id = resolveType(type);
   if (!id) return null;

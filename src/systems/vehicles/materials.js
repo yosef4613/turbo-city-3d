@@ -388,7 +388,7 @@ const PAINT_BASE = /* glsl */`
 			vec4 b = uLivB[ i ], c = uLivC[ i ];
 			if ( c.w < 0.0 ) break;
 			float hh = ( b.y - b.x ) * 0.5, ll = ( b.w - b.z ) * 0.5;
-			float k = tcLine( abs( vOP.y - b.x - hh ), hh, tcPx ) * tcLine( abs( vOP.z - b.z - ll ), ll, tcPx ) * sd;
+			float k = tcLine( abs( vOP.y - b.x - hh ), hh, tcPx ) * tcLine( abs( vOP.z - b.z - ll ), ll, tcPx ) * ( c.w > 0.2 && c.w < 0.3 ? 1.0 : sd ); // 0.25 — פס שמקיף גם את החזית והאחור
 			vec3 bc = c.rgb;
 			if ( c.w > 2.5 ) k = tcWrap( b, c.w, vOP, sd, tcPx, diffuseColor.rgb, bc ); // עטיפות של המוסך (tune.js · wrapBands)
 			else if ( c.w > 0.5 ) {
@@ -397,7 +397,7 @@ const PAINT_BASE = /* glsl */`
 				float aa = clamp( tcPx / hh, 0.02, 1.0 );
 				vec2 t = clamp( ( abs( fract( q * 0.5 ) - 0.5 ) - 0.25 ) * 4.0 / aa, - 1.0, 1.0 );
 				float ck = 0.5 - 0.5 * t.x * ( c.w < 1.5 ? t.y : 1.0 );
-				bc = mix( bc, vec3( 0.008, 0.009, 0.01 ), ck );
+				bc = mix( bc, c.w > 1.1 && c.w < 1.5 ? vec3( 0.72, 0.79, 0.02 ) : vec3( 0.008, 0.009, 0.01 ), ck ); // 1.25 — משבצות עם צהוב זוהר (אמבולנס)
 			}
 			diffuseColor.rgb = mix( diffuseColor.rgb, bc, k );
 		}
@@ -692,7 +692,7 @@ const GLASS_OUT = /* glsl */`
 		// חלונות כהים של המוסך: הצדדים והאחור, לא השמשה הקדמית. מבפנים (הפאה האחורית) — רגיל, כדי שהנהג יראה
 		if ( uTint > 0.0 && gl_FrontFacing ) Tw *= 1.0 - uTint * ( n0.z < 0.0 ? 1.0 - smoothstep( 0.3, 0.6, - n0.z ) : 1.0 );
 		float win = step( 0.5, vTint ) * step( vTint, 1.5 );
-		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : 0.0 );
+		float T = vTint < 0.5 ? 0.94 : ( vTint < 1.5 ? Tw : ( gl_FrontFacing ? 0.0 : 0.34 ) ); // שמשה אטומה (קופסות): מבפנים שקופה כמו השאר
 		float a = clamp( 1.0 - T * ( 1.0 - F ), 0.03, 1.0 );
 		// חלון: ההחזרה מעט חזקה מהפיזיקלי (ריאליזם מסוגנן — השמיים והעיר "יושבים" על הזכוכית הכהה)
 		outgoingLight = min( outgoingLight * ( 1.0 + 0.3 * win ) / a, vec3( 6.0e4 ) );

@@ -233,8 +233,8 @@ export default defineConfig({
   publicDir: false,
   plugins: [dataPlugin(), brandPartPlugin(), scrubPlugin(), threeAllocPlugin(), hlsScrubPlugin()],
   // ה-Worker של הפנים (core/interior_worker.js) טוען כל מקום בנפרד (import דינמי) — רק מודול ES מתפצל לקבצים
-  // three בקובץ נפרד גם ב-Workers: geo_worker (כל הדגמים) עבר 1.3 מ"ב
-  worker: { format: 'es', plugins: () => [hlsScrubPlugin()], rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'three_worker', test: /node_modules[\\/]three[\\/]/, priority: 20 }] } } } },
+  // ה-Worker של דגמי הרכב (r9-cars) עבר את 1.3 מ"ב: three בקובץ משלו גם שם (רק כשהוא גדול — workers קטנים נשארים קובץ אחד)
+  worker: { format: 'es', plugins: () => [hlsScrubPlugin()], rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'three-worker', test: /node_modules[\\/]three[\\/]/, minSize: 200_000, priority: 20 }] } } } },
   server: { port: 5173, strictPort: false },
   build: {
     outDir: 'dist',

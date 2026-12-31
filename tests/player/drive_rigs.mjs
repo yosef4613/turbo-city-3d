@@ -16,6 +16,8 @@ fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(D, 'node_modules'));
 fs.writeFileSync(path.join(D, 'package.json'), '{"type":"module"}');
 const mf = path.join(D, 'src/systems/vehicles/mesh_moto.js');
 fs.writeFileSync(mf, fs.readFileSync(mf, 'utf8').replace(/rider\((B\.shell|P), \{/g, "rider($1, globalThis.__R = {"));
+const tf = path.join(D, 'src/systems/vehicles/looks_a_tuk.js'); // הטוק־טוק — בקובץ משלו
+fs.writeFileSync(tf, fs.readFileSync(tf, 'utf8').replace('const who = {', 'const who = globalThis.__R = {'));
 // גובה הגג מעל כל נקודה בתא (sp.roof, פנימי) — לבדיקת הראש
 const cf = path.join(D, 'src/systems/vehicles/mesh_cabin.js');
 fs.writeFileSync(cf, fs.readFileSync(cf, 'utf8').replace('CABIN_RIG.set(info.id, {', 'CABIN_RIG.set(info.id, { roof: sp.roof, open, Lc: L, driverTop: rig.sh[1] + CROWN, driverD: rig.sh[2] + L / 2 - 0.02,'));
@@ -44,7 +46,7 @@ for (const t of TYPES) {
   const d = G.door ? (G.door[0] + G.door[1]) / 2 + 0.1 : info.kind === 'car' ? info.d.hood + info.d.ws * 0.6 + 0.5 : cabSeatD(info);
   const big = info.kind !== 'car' || info.h > 2.2, y = big ? Math.max(0.6, info.d.gc + 0.75) : info.d.gc + 0.1, z = d - info.len / 2, x = -info.w * 0.22;
   // משאית / גרר: הקבינה נבנית לבד ומוזזת לחזית הרכב (mesh_car.js, offZ)
-  const oz = info.kind === 'truck' ? (info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L) / 2 : 0;
+  const oz = info.kind === 'truck' ? (info.d.hood + info.d.ws + info.d.roof + 0.1 - info.d.L) / 2 + (info.d.pad || 0) : 0;
   cab[t] = { roof: c.roof, open: c.open, x, y, z, oz, L: c.Lc, dTop: c.driverTop, dD: c.driverD };
   rows[t] = { car: [r3(c.hip[1] - y), r3(c.hip[2] + oz - z), r3(c.rec), r3(c.wheel[0] - x), r3(c.wheel[1] - y), r3(c.wheel[2] + oz - z), r3(c.wheelR), r3(c.wheelTilt)] };
 }

@@ -200,8 +200,8 @@ function makeRig(S, info, sp) {
   const bus = info.kind === 'bus';
   const ySeat = big ? Math.max(0.6, dm.gc + 0.75) : dm.gc + 0.1; // הרצפה מתחת לנהג (כמו index.js)
   const dS = seatStation(S, info);
-  const xs = -dm.W * 0.22;
-  let hipY = ySeat + 0.42, rec = big ? 0.14 : 0.36;
+  const xs = -(dm.cabW ? info.w : dm.W) * 0.22; // קבינה צרה מהמרכב: המושב כמו seat() ב-index.js
+  let hipY = ySeat + (info.ds.sit || 0.42), rec = big ? 0.14 : 0.36;
   const hipD = dS + 0.02;
   const minHip = ySeat + (big ? 0.34 : 0.08);
   // המשענת לא עוברת את הקיר האחורי של התא (טנדר: הספסל צמוד לגב הקבינה) — תקרה להטיה
@@ -780,7 +780,7 @@ function lining(K, opt) {
   // מבפנים רואים דרכו את הכביש כמו דרך השמשה
   const POST = S.big ? 0.075 : 0.06;
   const rl = []; // תחנות [d, הנקודה הפנימית]
-  const dc0 = S.k1 - 0.025, dc1 = S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
+  const dc0 = S.k1 - 0.025, dc1 = S.gap ? S.k2 - 0.01 : S.boxy ? dEnd + 0.02 : Math.min(S.k2 + 0.03, dEnd);
   const nW = S.big ? 3 : 2;
   for (const k of S.big ? [0, 0.25, 0.62, 1] : [0, 0.62, 1]) { const d = S.k0 + 0.01 + (dc0 - S.k0 - 0.01) * k, o = ry(d, 15), q = ry(d, 19), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k1 = Math.min(1, POST / l); rl.push([d, [o[0] + (q[0] - o[0]) * k1, o[1] + (q[1] - o[1]) * k1]]); }
   if (!open) {
@@ -827,11 +827,11 @@ function lining(K, opt) {
   let yb = opt.backTop != null ? opt.backTop : dm.belt;
   const xb = Math.max(0.2, Math.min(inX(dEnd, Math.min(yb, dm.belt) - 0.1), inX(dEnd, yb), inX(dEnd, yFl + 0.1)) + 0.03);
   if (K.wall || K.full) {
-    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), q = (x, y1) => [x, y1, z(dEnd)];
+    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), kT = info.ds.ownRear ? (pt(dEnd, 18)[0] - 0.12) / xt : 0.93, q = (x, y1) => [x, y1, z(dEnd)];
     const xl = Math.abs(flo[1][st.length - 1][0]) + 0.01;
     quad(B, q(-xl, yFl), q(xl, yFl), q(W0, dm.belt), q(-W0, dm.belt), Tr, [0, 0, -1]);
     quad(B, q(-W0, dm.belt), q(W0, dm.belt), q(xt, y), q(-xt, y), Tr, [0, 0, -1]);
-    quad(B, q(-xt, y), q(xt, y), q(xt * 0.93, yb + 0.02), q(-xt * 0.93, yb + 0.02), Tr, [0, 0, -1]);
+    quad(B, q(-xt, y), q(xt, y), q(xt * kT, yb + 0.02), q(-xt * kT, yb + 0.02), Tr, [0, 0, -1]);
   } else quad(B, [-xb, yFl, z(dEnd)], [xb, yFl, z(dEnd)], [xb, yb, z(dEnd)], [-xb, yb, z(dEnd)], Tr, [0, 0, -1]);
   if (!S.boxy && !open && S.k3 - S.k2 < 0.2) {
     // חלון אחורי זקוף (טנדר): לוח מתחתיו ופס מעליו
@@ -1097,7 +1097,7 @@ export function buildCabin(S, info, B) {
   const K = {
     B: D, G: B.lights, sp, S, info, pal, rig, L, z: (d) => d - L / 2, yFl, dEnd, wall, open, ev: !!info.ev, lite: id === 'wagon' || id === 'comet' || id === 'micro' || id === 'luxury', taxi: feat.has('taxiSign'), zones: glassZones(S, info), occ: [], noAO: [], gain: open ? 1.3 : GAIN, gainIn: open ? 2 : GAIN_IN, warm: !open,
     id, dFire: Math.max(0.06, S.k0 - 0.02), yGlass: (d, x) => Math.min(sp.sf.topY(d, 0), sp.sf.topY(d, x)),
-    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05), dm.H - 0.12), rear: null,
+    yEye: Math.min(rig.ySeat + (rig.big ? 1.2 : 1.05) + Math.max(0, (info.ds.sit || 0.42) - 0.42), dm.H - 0.12), rear: null,
   };
   // השורה הקדמית: הנהג והנוסע (בטנדר הישן — ספסל ויניל אחד לכל הרוחב, בלי משענות ראש)
   if (id === 'oldpickup') bench(K, rig.hipD, rig.hipY, rig.rec, sp.side(rig.hipD, dm.belt - 0.1) - 0.08, 0);
@@ -1111,7 +1111,7 @@ export function buildCabin(S, info, B) {
   if (!bus && id !== 'oldpickup' && !truckish) consoleC(K, dash);
   // שורות אחוריות (מכוניות עם יותר משני מושבים)
   let backTop = dm.belt;
-  if (!bus && !truckish && (info.seats || 4) > 2) {
+  if (!bus && !truckish && (info.seats || 4) > 2 && !info.ds.ownRear) { // ownRear: ואן מטען (looks_b.js) — בלי ספסל בתא המטען
     // מקום הספסל: 88 ס"מ מאחורי הנהג, או קדימה יותר (ופחות נטוי) כדי שהגב ומשענות הראש לא יעברו את הקיר האחורי
     let recR = 0.42, dR = rig.hipD + 0.88;
     for (let k = 0; k < 12 && backRear(dR, recR) > dEnd - 0.03; k++) {

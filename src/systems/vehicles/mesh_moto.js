@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, lin, LG, LIGHT_COLORS } from './geo.js';
 import { tuneMoto } from './mesh_tune.js';
+import { tuk, tukWheels } from './looks_a_tuk.js'; // טוק־טוק
 
 const paint = { c: [1, 1, 1], m: 1 };
 const paintLo = { c: [1, 1, 1], m: 1, ao: 0.5 }; // צבע מוצל (חלק תחתון) — הסתרה אפויה
@@ -171,9 +172,14 @@ function rider(B, o, lod) {
     ell(B, [0, hd[1] - 0.02, hd[2]], 0.082, 0.115, 0.1, skin, n1, lod ? 6 : 8);
     ell(B, [0, hd[1] - 0.074, hd[2] - 0.016], 0.07, 0.056, 0.084, R('#7d5a40'), n1, 6);
     if (!lod) { ell(B, [0, hd[1] - 0.022, hd[2] - 0.1], 0.014, 0.022, 0.018, skin, 6, 4); for (const s of SX) ell(B, [s * 0.032, hd[1] + 0.004, hd[2] - 0.09], 0.012, 0.008, 0.01, visor, 5, 4); }
+    if (o.cap) { // בלי קסדה (טוק־טוק): שיער וכיפה
+      ell(B, [0, hd[1] + 0.012, hd[2] + 0.014], 0.09, 0.092, 0.1, R('#3a2a1c'), n2, lod ? 4 : 6, 0.45, [0, Math.PI * 2, 0, Math.PI * 0.5]);
+      ell(B, [0, hd[1] + 0.05, hd[2] + 0.022], 0.081, 0.064, 0.086, helmet, n2, lod ? 3 : 5, 0.3, [0, Math.PI * 2, 0, Math.PI * 0.5]);
+    } else {
     ell(B, [0, hd[1] + 0.018, hd[2] + 0.012], 0.112, 0.108, 0.145, helmet, n2, lod ? 5 : 8, -0.12, [0, Math.PI * 2, 0, Math.PI * 0.5]);
     ell(B, [0, hd[1] + 0.018, hd[2] + 0.012], 0.108, 0.02, 0.141, visor, n2, 4, -0.12, [0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5]);
     if (!lod) for (const x of [-0.055, 0, 0.055]) B.sweep([[x, hd[1] + 0.09 - Math.abs(x) * 0.35, hd[2] - 0.085], [x, hd[1] + 0.128 - Math.abs(x) * 0.3, hd[2] - 0.01], [x, hd[1] + 0.112 - Math.abs(x) * 0.35, hd[2] + 0.085]], [[0.008, 0.004], [0.012, 0.006], [0.008, 0.004]], visor, { seg: 5, cap0: true, cap1: true });
+    }
   } else {
     // קסדה מלאה: כיפה, סנטר בולט, משקף כהה עוטף ופס צבע
     ell(B, [0, hd[1] + 0.012, hd[2] + 0.008], 0.126, 0.137, 0.15, helmet, n2, lod ? 7 : 11);
@@ -221,8 +227,8 @@ export function buildMoto(info, level = 0) {
   if (bk === 'atv') {
     const wx = W / 2 - info.tw / 2;
     for (const [z, front] of [[zF, true], [zR, false]]) for (const sx of SX) wheels.push({ x: sx * wx, y: r, z, r, front, left: sx < 0 });
-  } else for (const [z, front] of [[zF, true], [zR, false]]) wheels.push({ x: 0, y: r, z, r, front, left: false });
-  const seat = bk === 'scooter' ? scooter(X) : bk === 'bicycle' ? bicycle(X) : bk === 'atv' ? atv(X) : bk === 'horse' ? horse(X) : motorcycle(X); // [y, z] — הישבן של הרוכב
+  } else if (bk === 'tuk') wheels.push(...tukWheels(info)); else for (const [z, front] of [[zF, true], [zR, false]]) wheels.push({ x: 0, y: r, z, r, front, left: false });
+  const seat = bk === 'scooter' ? scooter(X) : bk === 'bicycle' ? bicycle(X) : bk === 'atv' ? atv(X) : bk === 'tuk' ? tuk(X) : bk === 'horse' ? horse(X) : motorcycle(X); // [y, z] — הישבן של הרוכב
   if (info.tune && !lod && bk !== 'horse') tuneMoto(X, seat, { sheet, tube });
   return {
     shell: B.shell.build('paint'), glass: B.glass.build('plain'), detail: B.detail.build('detail'), lights: lightsOf(B.lights),

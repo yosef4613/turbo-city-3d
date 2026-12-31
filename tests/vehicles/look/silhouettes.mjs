@@ -8,16 +8,16 @@ import { chromium } from 'playwright';
 import { mkInfo } from '../../../src/systems/vehicles/specs.js';
 import { buildCar } from '../../../src/systems/vehicles/mesh_car.js';
 const argv = process.argv.slice(2), arg = (k, d) => (argv.includes('--' + k) ? argv[argv.indexOf('--' + k) + 1] : d);
-const M = arg('m', 'suv,crossover').split(','), OUT = path.resolve(arg('out', '/tmp/tc3d-look/sil.jpg')), MAX = +arg('max', 0.95), COLS = +arg('cols', 5);
+const M = arg('m', 'suv,crossover').split(','), OUT = path.resolve(arg('out', '/tmp/tc3d-look/sil.jpg')), MAX = +arg('max', 0.95), COLS = +arg('cols', 5), FRONT = argv.includes('--front'); // --front — מבט מלפנים
 const cars = M.map((m) => {
   const i = mkInfo(m), G = buildCar(i, 0), T = [];
-  for (const k of ['shell', 'glass', 'detail', 'lights']) { const p = G[k].attributes.position.array; for (let q = 0; q < p.length; q += 9) T.push(p[q + 2], p[q + 1], p[q + 5], p[q + 4], p[q + 8], p[q + 7]); }
-  return { m, T: T.map((v) => Math.round(v * 1000) / 1000), W: G.wheels.map((w) => [w.z, w.y, w.r]), mid: (i.zF + i.zR) / 2, y0: i.d.belt * 0.55 };
+  for (const k of ['shell', 'glass', 'detail', 'lights']) { const p = G[k].attributes.position.array; for (let q = 0; q < p.length; q += 9) { const o = FRONT ? 0 : 2; T.push(p[q + o], p[q + 1], p[q + 3 + o], p[q + 4], p[q + 6 + o], p[q + 7]); } }
+  return { m, T: T.map((v) => Math.round(v * 1000) / 1000), W: FRONT ? [] : G.wheels.map((w) => [w.z, w.y, w.r]), mid: FRONT ? 0 : (i.zF + i.zR) / 2, y0: i.d.belt * 0.55 };
 });
 const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: COLS * 380, height: Math.ceil(M.length / COLS) * 170 } });
 await pg.setContent(`<body style="margin:0;background:#fff;display:grid;grid-template-columns:repeat(${COLS},380px)"></body>`);
 const R = await pg.evaluate((cars) => {
-  const S = 66, masks = [];
+  const S = Math.min(66, 180 / Math.max(...cars.map((c) => c.T.reduce((m, v, k) => (k % 2 ? m : Math.max(m, Math.abs(v - c.mid))), 0))), 150 / Math.max(...cars.map((c) => c.T.reduce((m, v, k) => (k % 2 ? Math.max(m, v) : m), 0)))), masks = [];
   for (const c of cars) {
     const d = document.createElement('div'); d.style.cssText = 'height:170px;position:relative;font:700 16px sans-serif'; d.innerHTML = `<span style="position:absolute;left:8px;top:2px">${c.m}</span>`;
     const cv = document.createElement('canvas'); cv.width = 380; cv.height = 170; d.appendChild(cv); document.body.appendChild(d);
@@ -35,6 +35,6 @@ const R = await pg.evaluate((cars) => {
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 await pg.screenshot({ path: OUT, type: 'jpeg', quality: 80 }); await b.close();
 const bad = R.filter((r) => r[2] > MAX);
-console.log('הכי דומים: ' + R.slice(0, 8).map(([a, c, v]) => `${a}/${c} ${(v * 100).toFixed(1)}%`).join(' · '));
+console.log('הכי דומים: ' + R.slice(0, +arg("top", 8)).map(([a, c, v]) => `${a}/${c} ${(v * 100).toFixed(1)}%`).join(' · '));
 console.log(bad.length ? `✗ ${bad.length} זוגות מעל ${MAX * 100}%` : `✓ אין שני דגמים עם צללית דומה מ-${MAX * 100}%`);
 process.exit(bad.length ? 1 : 0);
