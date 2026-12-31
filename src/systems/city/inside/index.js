@@ -265,8 +265,9 @@ export function createInside({ env, ctx, shops }) {
   function ownRefresh(first = false) {
     const b = bizOf(T.d), S0 = T.set; T.biz = b; const mine = T.mine = !!(b && call('economy', 'own', b.id, d0(b))); T.flag.on = mine; if (T.flag.on) for (const p of T.crowd.people) if (p.role === 'seller' && !p.spot) p.late = false; // העובד של הבעלים מתחיל מיד
     if (!b || !S0.places) { S0.show(null); T.crates = 0; return; }
-    const q = stockOf(OWN[ownKey(T.d)], absH()), one = mine ? null : call('economy', 'branchDeal', b.id, d0(b)) || {}, crates = mine ? (shelving > 0 ? Math.min(q.crates, Math.ceil(shelving * 2)) : q.crates) : 0;
+    const q = stockOf(OWN[ownKey(T.d)], absH()), one = mine ? null : call('economy', 'branchDeal', b.id, d0(b)) || call('economy', 'branchDeal', b.id, 'all') || {}, crates = mine ? (shelving > 0 ? Math.min(q.crates, Math.ceil(shelving * 2)) : q.crates) : 0;
     if (mine && !first && crates > T.crates && !shelving) toast('הגיעה סחורה לחנות!', 'shop');
+    if (!mine && !Number.isFinite(one.price)) { S0.show(null); T.crates = 0; return; } // בלי מחיר אין שלט
     T.crates = crates; S0.show({ owned: mine, price: mine ? 0 : one.price, income: mine ? b.income : one.add, back: mine ? 0 : one.back, reason: mine ? null : one.reason || null, have: b.have, total: b.total, earned: (b.earned || 0) + (b.till || 0), lv: b.level || 1, level: Math.round((b.stock != null ? b.stock : q.level) * 20) / 20, crates, staff: b.worker ? (call('economy', 'worker', b.id) || {}).name || null : null });
   }
   function ownerActions() {
@@ -383,6 +384,7 @@ export function createInside({ env, ctx, shops }) {
       pos: () => (T ? { x: T.walker.st.x, z: T.walker.st.z, yaw: T.walker.st.yaw, seated: T.walker.st.seated } : null),
       walkTo(x, z, yaw, pitch) { if (!T) return false; T.walker.place(x, z, Number.isFinite(yaw) ? yaw : T.walker.st.yaw); if (Number.isFinite(pitch)) T.walker.st.pitch = pitch; return true; },
       blocked: (x, z) => (T ? T.walker.blocked(x, z) : null),
+      dims: () => (T ? { W: T.def.W, D: T.def.D, H: T.def.H, doorX: T.def.doorX || 0 } : null), // לצילומי הגלריה
       actions: () => (T ? acts().map((a) => ({ id: a.id, x: a.x, z: a.z, r: a.r, text: a.text })) : []),
       nearAction: () => { if (!T) return null; const a = nearest(T.walker.st.x, T.walker.st.z); return a ? a.id : null; },
       menu: () => (menu ? { title: menu.title, options: menu.opts.map((o) => o.label) } : null),
