@@ -54,7 +54,7 @@ function chaseStage(k) {
   function start() { mode = 'chase'; st.phase = 'run' + Math.floor(cp / 90); st.req = null; k.after(5, () => T.say('see')); try { E.api('ui').closeBrief(); } catch { /* */ } k.dirty(); }
   function runaway(dt, p) {
     const me = sNear(p), gap = s - me, d = dist(B, p), top = easy(k) ? 8.6 : 10.4; let want;
-    if (mode === 'go') want = 0; else if (gap > 74) want = 0; else want = clamp(lerpK(gap), 3.6, top); if (s >= TOTAL - 1) want = 0;
+    if (mode === 'go') want = 0; else if (gap > (me > 20 && !easy(k) ? 112 : 74)) want = 0; /* בתחילת הדרך, ואחרי שני כישלונות, הוא מחכה */ else want = clamp(lerpK(gap), 3.6, top); if (s >= TOTAL - 1) want = 0;
     B.eat = want === 0 && d > 40 ? 1 : 0; B.look = want === 0 ? wrap(headingOf(p.x - B.x, p.z - B.z) - B.h) * 0.6 : 0; s = Math.min(TOTAL, s + B.v * dt); const q = at(s + 3), e = B.go(q.x + Math.cos(q.h) * Math.sin(s * 0.05) * 2.2, q.z + Math.sin(q.h) * Math.sin(s * 0.05) * 2.2, want, dt, 3.2); void e;
     const F = FENCES.find((g) => s > g.s - 4 && s < g.s + 1 && fk < g.j); if (F && B.v > 3) { fk = F.j; hopT = 0; k.sound('whoosh'); } if (hopT >= 0) { hopT += dt / 0.95; B.hop = Math.sin(clamp(hopT) * Math.PI) * 1.55; B.tilt = Math.cos(clamp(hopT) * Math.PI) * 0.35; if (hopT >= 1) { hopT = -1; B.hop = 0; dust.burst(B.x, B.y + 0.1, B.z, 10, 0.8); } }
     if (B.v > 5 && B.hop < 0.1 && ++tick % 7 === 0) dust.burst(B.x - fx(B.h), (B.y || 0) + 0.12, B.z - fz(B.h), 2, 0.5); return { me, gap, d };
@@ -64,7 +64,7 @@ function chaseStage(k) {
     reopen: true,
     tick(dt) {
       if (!booted) boot(); t += dt; dust.tick(dt); const p = E.pos(), r = runaway(dt, p), hv = horseOf(k);
-      if (mode === 'go') { const q = steed(k); ride = q; if (hv) start(); return 'hold'; }
+      if (mode === 'go') { const q = steed(k); ride = q; if (hv) { start(); if (dist(p, at(0)) > 5) k.after(0.9, () => { const v = horseOf(k); if (v) T.blink(() => { const c = at(15), q = at(s = Math.max(s, 40)); V.teleport(v, { x: c.x, z: c.z, heading: c.h }); Object.assign(B, { x: q.x, z: q.z, h: q.h, y: null }); }); }); } return 'hold'; } // מהחצר — ישר אל מחוץ לשער, כשפחם לפניך
       if (!hv) { off += dt; meter(null); if (off > 20 && r.d > 200) { off = 0; T.blink(() => mount(at(Math.max(0, r.me)), true)); } return 'hold'; } off = 0;
       const v = V.get(hv), kmh = Math.abs(v.speed || 0) * 3.6; if (kmh > 26 && ++tick % 9 === 0) dust.burst(p.x - fx(p.heading), k.ground(p.x, p.z) + 0.12, p.z - fz(p.heading), 1, 0.4);
       const nx = FENCES.find((g) => g.s > r.me - 2 && g.s - r.me < 26); if (nx && !k['f' + nx.j]) { k['f' + nx.j] = 1; }
@@ -86,7 +86,7 @@ function chaseStage(k) {
 
 // ================= התפוח =================
 function calmStage(k) {
-  const { E, s, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'off', t = 0, trust = 0, wary = 0, up = 0, gz = 3.2, ph = 'eat', shied = 0, run = null, apple = null, last = null, sp = 0, w0 = 0, end = false, lead = null;
+  const { E, s, st, V, P } = k, T = tools(k); let booted = false, B = null, mode = 'off', t = 0, trust = 0, wary = 0, up = 0, gz = 3.2, ph = 'eat', shied = 0, run = null, apple = null, last = null, sp = 0, w0 = 0, end = false, lead = null, press = 0;
   const spots = [LAKE9, { x: 1628, z: -326 }, { x: 1664, z: -320 }, { x: 1640, z: -325 }];
   function boot() {
     booted = true; const d = st.stgData; readFails(k, d); day(E); noYoni(E, k.M); const q = spots[0]; B = beast(k, BLACK, { x: q.x, z: q.z, h: headingOf(1640 - q.x, -440 - q.z), k: 0.96 }); trust = 0; const p = E.pos(); if (dist(p, q) > 90 || (d && d.on)) { if (p.vid) P.exit(true); P.teleport(1674, -290, headingOf(q.x - 1674, q.z + 290)); } mode = E.pos().vid ? 'off' : 'near'; st.phase = mode; apple = new THREE.Group(); const a = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat('#c8321f', { r: 0.45, m: 0 })); a.userData.free = false; const l = cyl(0.006, 0.04, mat('#5a3b20', { r: 0.9, m: 0 })); l.position.y = 0.06; apple.add(a, l); apple.visible = false; k.add(apple);
@@ -109,7 +109,7 @@ function calmStage(k) {
       sp += ((last ? Math.hypot(p.x - last.x, p.z - last.z) / Math.max(dt, 1e-3) : 0) - sp) * Math.min(1, dt * 7); last = { x: p.x, z: p.z };
       if (p.vid) { mode = 'off'; if (d < 60) T.say('lake'); if (d < 15 && ph !== 'run') shy('spook'); B.eat = ph === 'run' ? 0 : 1; move(dt); meter(null); return 'hold'; }
       if (mode === 'off') { mode = 'near'; st.phase = 'near'; T.say('lake'); k.dirty(); }
-      if (ph === 'run') { move(dt); meter({ label: 'הוא התרחק קצת', k: shied / (ez ? 8 : 4), color: '#f2b33a', hint: 'לאט יותר. הוא לא ממהר' }); if (shied >= (ez ? 8 : 4)) return lose(k, 'shy'); return 'hold'; }
+      if (ph === 'run') { move(dt); press = d < 7 && sp > 3.1 ? press + dt : Math.max(0, press - dt); if (press > 1.6) { press = 0; shy('ran'); if (shied < (ez ? 8 : 4)) return 'hold'; } /* ממשיכים לרדוף אחריו — הוא מתרחק שוב */ meter({ label: 'הוא התרחק קצת', k: shied / (ez ? 8 : 4), color: '#f2b33a', hint: 'לאט יותר. הוא לא ממהר' }); if (shied >= (ez ? 8 : 4)) return lose(k, 'shy'); return 'hold'; }
       const close = d < 17; gz -= dt;
       if (ph === 'eat') { B.eat = 1; B.look = 0; B.halt(dt); if (gz <= 0 && close) { ph = 'alert'; gz = 1.7 + 0.8 * Math.abs(Math.sin(t * 3)); if (d < 9) T.say('calm'); k.sound('ding'); k.dirty(); } } else { B.eat = 0; B.look = wrap(headingOf(p.x - B.x, p.z - B.z) - B.h); if (gz <= 0 && wary < 0.5) { ph = 'eat'; gz = (ez ? 5 : 2.8) + 1.6 * Math.abs(Math.sin(t * 1.7)); k.dirty(); } }
       // ראש למטה — מותר ללכת, לא לרוץ. ראש למעלה — לעמוד
@@ -124,7 +124,7 @@ function calmStage(k) {
     exit() { meter(null); k.pose(null); if (k.N && k.N.get('elyakim') && lead) { k.N.follow('elyakim', null); } },
     debug: () => ({ mode, ph, wary: +wary.toFixed(2), d: B ? +dist(E.pos(), B).toFixed(1) : 0, b: B && { x: B.x, z: B.z }, shied, sp: +sp.toFixed(1), easy: easy(k) }),
   };
-  function move(dt) { if (!run) return; const d = B.go(run.x, run.z, d0(run) > 6 ? 6.5 : 2.5, dt, 3); B.eat = 0; B.look = 0; if (lakeEdge(B.x, B.z) < 3) { B.x += 0; B.z += 3 * dt; } if (d < 1.4) { run = null; ph = 'eat'; gz = 3; B.v = 0; k.dirty(); } }
+  function move(dt) { if (!run) return; const d = B.go(run.x, run.z, d0(run) > 6 ? 6.5 : 2.5, dt, 3); B.eat = 0; B.look = 0; if (lakeEdge(B.x, B.z) < 3) { B.x += 0; B.z += 3 * dt; } if (d < 2) { run = null; ph = 'eat'; gz = 3; B.v = 0; k.dirty(); } }
   function d0(q) { return Math.hypot(q.x - B.x, q.z - B.z); }
 }
 export const STAGES = { m48_chase: seen(chaseStage), m48_calm: seen(calmStage) };

@@ -38,7 +38,7 @@ async function mission(id) {
     }
     const mode = (s.d && s.d.mode) || '', key = `${s.a.step}|${mode}`;
     if (key !== last) { console.log('   ', key, `"${s.a.obj}"`, JSON.stringify(s.d || {}).slice(0, 170), `${((Date.now() - t0) / 1000) | 0}s`); last = key; same = 0; seen.add(key); }
-    if (Date.now() - tick0 > 12000 && (tick0 = Date.now())) console.log('      …', JSON.stringify({ o: s.a.obj, p: [s.p.x | 0, s.p.z | 0], k: s.p.kmh | 0, sim: s.sim | 0 }), JSON.stringify(s.d).slice(0, 240)); if (++same > 1500) { console.log('   תקוע', JSON.stringify(s).slice(0, 700)); await io.set({}); await shot(id + '_STUCK'); break; }
+    if (Date.now() - tick0 > 12000 && (tick0 = Date.now())) console.log('      …', JSON.stringify({ o: s.a.obj, vid: s.vid, p: [s.p.x | 0, s.p.z | 0], k: s.p.kmh | 0, sim: s.sim | 0 }), JSON.stringify(s.d).slice(0, 240)); if (++same > 1500) { console.log('   תקוע', JSON.stringify(s).slice(0, 700)); await io.set({}); await shot(id + '_STUCK'); break; }
     if (same === 3 && !shots.has(key)) { shots.add(key); await shot(`${s.a.step}_${mode}`); }
     if (has('resume') && !s.a.intro && same === 8 && !loads.some((l) => l[0] === key) && !/leap|tie|talk|rise|end|done|cut/.test(mode)) { await io.set({}); await ev(async () => { const T = window.__TC3D; await T.save('c9'); await T.load('c9'); T.stepOnly(120); if (!T.api('missions').active()) T.stepOnly(240); }); const b = await st(); loads.push([key, b.a ? `${b.a.step}|${b.d && b.d.mode}` : 'אין משימה']); console.log('      טעינה:', key, '→', loads[loads.length - 1][1]); last = ''; continue; }
     io.bad = has('bad') && failsN < 2; if (s.d && s.d.easy) eased = true;
