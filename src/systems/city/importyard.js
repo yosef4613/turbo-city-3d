@@ -46,6 +46,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   for (const b of BLOCKS) {
     const L2 = LANES.filter((q) => q.block === b.id), { x0, x1 } = L2[0], za = L2[0].z - b.step / 2, zb = L2[L2.length - 1].z + b.step / 2, e = b.side === 'A' ? x1 : x0, o = b.side === 'A' ? 1 : -1;
     for (const q of L2) mark(x0, x1, q.z - b.step / 2 - 0.04, q.z - b.step / 2 + 0.04); mark(x0, x1, zb - 0.04, zb + 0.04);
+    if (b.walk) { const z = L2[b.walk].z - b.step; for (const f of [-1, 1]) mark(x0, x1, z + f * 1.12 - 0.05, z + f * 1.12 + 0.05, C.yellow); for (let x = x0 + 1; x < x1 - 1; x += 2.4) mark(x, x + 1.2, z - 0.22, z + 0.22); } // מעבר ההליכה: שני קווים צהובים ופסים
     for (const q of L2) if (q.lane === 0 || q.lane % 5 === 4) digits(q.lane + 1, e + o * 0.75, q.z, 1.0);
     if (board) { const g = new THREE.PlaneGeometry(2.6, 2.6); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI); board.add(letters.get(b.id), g, (x0 + x1) / 2 + o * 4.6, my + 0.05, za - 2.1, 0, [0.3, 0.5]); }
     const px = e - o * 0.7, pz = za - 0.55, g = env.geo(px, pz, 'walls'); g.cyl(px, Y - 0.05, pz, 0.07, 0.07, 3.1, 6, C.steel, PM, { noTop: true }); g.box(px, Y + 3.0, pz, 1.2, 0.08, 1.2, 0, C.navy, PM, { bottom: true });
@@ -110,10 +111,10 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   const list = env.showCars = env.showCars || [], y = Y + 0.01;
   YARD.slots = SLOTS.map((q) => ({ ...q, y, on: q.full, item: -1, box: null })); YARD.movers = new Map(); YARD.set = null;
   // קירות: שורות מלאות ורצופות — קיר אחד לכל הגוש. בגוש שממנו מעמיסים — קיר לכל רכב
-  for (const b of BLOCKS) { const L2 = LANES.filter((q) => q.block === b.id); for (let i = 0, j; i < L2.length; i = j) { j = i + 1; if (!L2[i].full) continue; while (j < L2.length && L2[j].full) j++; solid(L2[i].x0, L2[i].x1, L2[i].z - 0.95, L2[j - 1].z + 0.95, 1.5, 'cars' + b.z + b.side + i); } }
+  for (const b of BLOCKS) { const L2 = LANES.filter((q) => q.block === b.id); for (let i = 0, j; i < L2.length; i = j) { j = i + 1; if (!L2[i].full) continue; while (j < L2.length && L2[j].full && L2[j].z - L2[j - 1].z < b.step * 1.3) j++; /* מעבר ההליכה נשאר פתוח */ solid(L2[i].x0, L2[i].x1, L2[i].z - 0.95, L2[j - 1].z + 0.95, 1.5, 'cars' + b.z + b.side + i); } }
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
   for (const q of YARD.slots) {
-    list.push({ lot: true, near: 5, cut: 9, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    list.push({ lot: true, near: q.block ? 5 : 1, cut: q.block ? 9 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z
