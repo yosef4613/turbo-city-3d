@@ -27,7 +27,7 @@ registerProps({
 });
 
 // ---------- חלון הראווה: האולם של גדעון, מאחורי הגב שלו ----------
-// "תסתכל סביבך. שלושים מכונאים, מכוניות חדשות, שיש על הרצפה" — אולם שיש מואר, שורה של מכוניות ומכונאים בלבן.
+// "תסתכל סביבך. שלושים מכונאים, מכוניות חדשות, שיש על הרצפה" — אולם שיש מואר, ושורות של מכוניות.
 const SW = 13, SH = 4.6;
 // הרכבים: הדגמים האמיתיים של העיר, כמעט מהצד, עם השתקפות בשיש. [x, y (קו הגלגלים), גודל, צבע, כיוון, דגם]
 const CARS = [[120, 232, 0.56, '#e2b53a', 1, 'midengine'], [330, 232, 0.56, '#2b6fb8', -1, 'gt'], [700, 232, 0.56, '#b9c0c6', 1, 'luxsuv'], [905, 232, 0.56, '#2f8f5b', -1, 'cabrio'],
@@ -46,13 +46,6 @@ function hallCars(tex) {
   let i = 0; const step = () => { if (!HALL) return PIC.clear(); if (i < CARS.length) { PIC.set(CARS[i], carPic(CARS[i])); i++; setTimeout(step, 50); return; } const c = tex.image; drawHall(c.getContext('2d'), c.width, c.height); tex.needsUpdate = true; PIC.clear(); };
   setTimeout(step, 50);
 }
-function man(g, x, y, k) { // מכונאי בסרבל לבן
-  g.save(); g.translate(x, y); g.scale(k, k);
-  g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(0, 2, 20, 4, 0, 0, 7); g.fill();
-  g.fillStyle = '#eef1f3'; g.fillRect(-11, -84, 22, 46); g.fillRect(-10, -40, 9, 40); g.fillRect(1, -40, 9, 40); g.fillRect(-18, -82, 7, 36); g.fillRect(11, -82, 7, 36);
-  g.fillStyle = '#C8312B'; g.fillRect(-11, -62, 22, 4); g.fillStyle = '#c79672'; g.beginPath(); g.arc(0, -95, 10, 0, 7); g.fill(); g.fillStyle = '#1d1a18'; g.beginPath(); g.arc(0, -98, 10, Math.PI, 0); g.fill();
-  g.restore();
-}
 function drawHall(g, w, h) {
     const Y = 176; // קו הקיר האחורי והרצפה
     let q = g.createLinearGradient(0, 0, 0, Y); q.addColorStop(0, '#cfd6dc'); q.addColorStop(1, '#f7f8f8'); g.fillStyle = q; g.fillRect(0, 0, w, Y);
@@ -63,9 +56,7 @@ function drawHall(g, w, h) {
     for (let i = -14; i <= 14; i++) { g.beginPath(); g.moveTo(w / 2 + i * 46, Y); g.lineTo(w / 2 + i * 150, h); g.stroke(); }
     for (const y of [Y + 14, Y + 36, Y + 70, Y + 122]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.strokeStyle = 'rgba(150,140,124,.4)'; for (let i = 0; i < 16; i++) { g.beginPath(); const x = (i * 197) % w, y = Y + 20 + ((i * 53) % 160); g.moveTo(x, y); g.bezierCurveTo(x + 40, y + 12, x + 70, y - 14, x + 130, y + 9); g.stroke(); }
-    for (let i = 0; i < 15; i++) man(g, 34 + i * 69, Y + 18, 0.62 + (i % 3) * 0.02);
     for (const q of CARS) { if (q[2] > 0.9) { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(q[0], h - 34, 168, 15, 0, 0, 7); g.fill(); } car(g, q); }
-    for (const x of [20, 372, 664, 1000]) man(g, x, h - 36, 1.16);
     q = g.createLinearGradient(0, 0, w, h); q.addColorStop(0, 'rgba(255,255,255,.0)'); q.addColorStop(0.46, 'rgba(255,255,255,.0)'); q.addColorStop(0.5, 'rgba(255,255,255,.16)'); q.addColorStop(0.58, 'rgba(255,255,255,.03)'); g.fillStyle = q; g.fillRect(0, 0, w, h); // ברק הזגוגית
 }
 let HALL = null; // { root, x, z }
