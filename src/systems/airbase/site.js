@@ -1,7 +1,7 @@
 // בסיס הגבעה — האתר: נבנה כשמתקרבים (core/far_region.js), בחומרים הקיימים של העיר ושל אטלס השלטים. קריאות ציור: מבנים (+פרטים מקרוב),
 // קרקע, שלטים, מחסום וצלחת המכ"ם, ופנים (רק ליד ההאנגרים וחדר האוכל).
 import * as THREE from 'three';
-import { BASE, GATE, HANGARS, MESS, RADAR } from '../../shared/airbase.js';
+import { BASE, GATE, HANGARS, HQ, MESS, RADAR } from '../../shared/airbase.js';
 import { PADS } from '../../shared/pads.js';
 import { addVolume, createVolume, removeVolume } from '../../shared/volumes.js';
 import { makeMaterials } from '../city/materials.js';
@@ -15,7 +15,7 @@ export const FR = { id: 'airbase', W: (u, v) => [u, v], a: 0, x: 0, z: 0, ca: 1,
 let MATS = null;
 const gap = (q, x, z) => Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - z, 0, z - q[3]));
 const FULL = [BASE.x0, BASE.z0, 2112, BASE.z1], CORE = [BASE.x0, BASE.z0, BASE.x1, BASE.z1], STRIP = [BASE.x1, BASE.z0, 2112, 4];
-const INN = [[HANGARS[0].x - 21, 74, HANGARS[2].x + 21, 110], [MESS.x - 15, MESS.z - 9, MESS.x + 15, MESS.z + 9]];
+const INN = [[HANGARS[0].x - 14, 74, HANGARS[2].x + 14, 110], [MESS.x - 15, MESS.z - 9, MESS.x + 15, MESS.z + 9], [HQ.x - 15, HQ.z - 9, HQ.x + 15, HQ.z + 9]];
 
 export function createSite(ctx) {
   const A = (id) => { try { return ctx.api(id); } catch { return null; } };
@@ -32,7 +32,7 @@ export function createSite(ctx) {
     for (const [n, g, m] of [['main', k.walls, MATS.facade], ['ground', k.ground, MATS.ground], ['inner', k.inner, MATS.facade]]) { stepMark.at = 'geo ' + n; const bs = g.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } if (n !== 'main') info[n] = g.count / 3; const M = mesh(q.value, m, n, n === 'main'); if (n === 'main') { main = { m: M, n: M.geometry.attributes.position.count, w: nW, near: true }; M.onBeforeShadow = () => M.geometry.setDrawRange(0, main.w); M.onAfterShadow = () => M.geometry.setDrawRange(0, main.near ? main.n : main.w); } if (n === 'inner') { inner = M; M.visible = false; } yield; }
     { const g = new Geo(4096); k.g = g; B.radarDish(k); dish = mesh(g.build(), MATS.facade, 'dish', true); dish.matrixAutoUpdate = true; dish.position.set(RADAR.x, BASE.y + RADAR.h + 0.2, RADAR.z - 1); }
     { const g = new Geo(1024); k.g = g; B.arm(k, 4.9); const G0 = g.build(); armM = arms.map((a, i) => { const m = mesh(G0, MATS.facade, 'arm' + i, false); m.matrixAutoUpdate = true; m.position.set(a.x, a.y, a.z); m.rotation.set(0, a.s > 0 ? -Math.PI / 2 : Math.PI / 2, 0); return { m, a, open: 0, to: 0, solid: null, on: null }; }); } yield;
-    { const fr = { cx: 0, cz: 0, r: [1, 0], f: [0, 1], p: (u, v) => [u, v] }; for (const [u0, v0, u1, v1, l] of [[1082, 12, 1414, 74, 0.055], [1056, 124, 1196, 220, 0.055], [1290, 138, 1366, 206, 0.055], [1050, 227, 1484, 237, 0.055], [MESS.x - 15, MESS.z - 9, MESS.x + 15, MESS.z + 9, 0.1], ...HANGARS.map((h) => [h.x - 19, 74, h.x + 19, 107, 0.075])]) { const p = { fr, u0, v0, u1, v1, nu: Math.round((u1 - u0) / 4), nv: Math.round((v1 - v0) / 4), lift: l }; PADS.add(p); pads.push(p); } }
+    { const fr = { cx: 0, cz: 0, r: [1, 0], f: [0, 1], p: (u, v) => [u, v] }; for (const [u0, v0, u1, v1, l] of [[1082, 12, 1414, 74, 0.055], [1056, 124, 1196, 220, 0.055], [1290, 138, 1366, 206, 0.055], [1050, 227, 1484, 237, 0.055], [MESS.x - 15, MESS.z - 9, MESS.x + 15, MESS.z + 9, 0.1], [HQ.x - 15, HQ.z - 9, HQ.x + 15, HQ.z + 9, 0.1], ...HANGARS.map((h) => [h.x - h.w / 2 + 0.6, 74, h.x + h.w / 2 - 0.6, 107, 0.075])]) { const p = { fr, u0, v0, u1, v1, nu: Math.round((u1 - u0) / 4), nv: Math.round((v1 - v0) / 4), lift: l }; PADS.add(p); pads.push(p); } }
     { const R = A('render'); for (const m of group.children) if (/-(main|ground|inner|signs)$/.test(m.name)) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (R && R.keepGeometry) R.keepGeometry(m.geometry); } } board.items.length = 0;
     statics.push(...k.statics); k.walls = k.ground = k.inner = k.g = null;
     stepMark.at = 'volume'; const v = createVolume('airbase', { x: 0, z: 0, ax: 1, az: 0 }); let n = 0;

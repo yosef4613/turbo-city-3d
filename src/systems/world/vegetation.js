@@ -417,7 +417,7 @@ export function createVegetation({ world, masks, renderer, quality = 'high' }) {
   // המקום שלהם "רחוק מאוד" — אף פעם לא בטווח (בלי ענף נוסף בלולאות הרענון), וגם לא ב-treesNear
   let removed = 0;
   if (masks && masks.keptOut) for (let i = 0; i < NT; i++) {
-    if (!masks.keptOut(tPos[i * 3], tPos[i * 3 + 2], 2.5)) continue;
+    if (trees[i][3] === 'planted' || !masks.keptOut(tPos[i * 3], tPos[i * 3 + 2], 2.5)) continue; // planted — נשתל בכוונה (r9-base)
     tPos[i * 3] = 1e7; tPos[i * 3 + 2] = 1e7;
     removed++;
   }

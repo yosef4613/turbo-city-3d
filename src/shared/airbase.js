@@ -10,7 +10,7 @@ export const FLOORS = { // סלול (בטון / אספלט): [מזהה, x0, z0, 
   runway: [1070, -50, 2090, -20], linkW: [1086, -20, 1104, 12], linkE: [1392, -20, 1410, 12], apron: [1082, 12, 1414, 76.4],
   street: [1050, 227, 1484, 237], north: [1238, 74, 1248, 227], west: [1196, 74, 1204, 227], east: [1440, 74, 1450, 227], cross: [1204, 118, 1440, 126], square: [1290, 138, 1366, 206], motor: [1056, 124, 1196, 220], heli: [1300, 14, 1412, 72],
 };
-export const HANGARS = [1118, 1164, 1210].map((x, i) => ({ id: 'hangar' + (i + 1), n: i + 1, x, z: 92, w: 40, d: 32, h: 11.5 })); // החזית צפונה (z = 76), אל הרחבה
+export const HANGARS = [1118, 1164, 1210].map((x, i) => ({ id: 'hangar' + (i + 1), n: i + 1, x, z: 92, w: 27, d: 32, h: 9.4 })); // החזית צפונה (z = 76), אל הרחבה
 export const TOWER = { x: 1428, z: 92, h: 23 };
 export const HELI = { x: 1326, z: 42, r: 10, shelter: { x: 1366, z: 88, w: 30, d: 22, h: 8 } };
 export const RADAR = { x: 1466, z: 30, h: 9 };
@@ -66,7 +66,14 @@ export function applyBase(world) {
     world.areas.push({ id: 'hill_base', kind: 'infield', name: BASE.name, poly: box(BASE.x0 - 6, 0.5, BASE.x1, BASE.z1) }, { id: 'hill_gate', kind: 'infield', name: BASE.name, poly: box(BASE.x1, GATE.z - 16, GATE.road - 3, GATE.z + 16) });
     for (const k in FLOORS) { const q = FLOORS[k]; world.areas.push({ id: 'hill_' + k, kind: 'hill', name: BASE.name, poly: box(q[0], q[1], q[2], q[3]) }); }
   }
+  if (Array.isArray(p.trees)) for (const t of baseTrees()) p.trees.push(t);
   world.base = { id: BASE.id }; return world;
+}
+/** עצים בתוך הבסיס (במופעים של עצי העיר): שדרה לאורך הרחוב, שורה מול דרך החורש, ופינות צל בין המבנים */
+export function baseTrees() {
+  const T = [], K = ['cypress', 'oak', 'olive', 'cypress', 'pine']; let i = 0; const row = (x0, z0, x1, z1, gap, ks = K) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / gap); for (let j = 0; j <= n; j++) { const t = n ? j / n : 0, w = ((i * 37) % 11) / 11 - 0.5; T.push([+(x0 + (x1 - x0) * t + w * 1.4).toFixed(1), +(z0 + (z1 - z0) * t - w * 1.4).toFixed(1), ks[i++ % ks.length], 'planted']); } };
+  row(1477, 108, 1477, 212, 9); row(1477, 258, 1477, 420, 11, ['cypress', 'cypress', 'olive']); row(1270, 220.5, 1428, 220.5, 15, ['cypress', 'olive']); row(1040, 40, 1040, 212, 12); for (const z of [143, 161, 183, 201]) row(1427, z, 1429, z, 9, ['cypress']);
+  for (const x of [1141, 1187]) row(x, 86, x, 104, 9, ['cypress']); for (const z of [159, 185]) row(1262, z, 1276, z, 14, ['olive']); row(1216, 134, 1216, 214, 16, ['oak', 'olive']); for (const z of [142, 163, 181, 203]) row(1383, z, 1385, z, 9, [z % 2 ? 'olive' : 'cypress']); return T;
 }
 /** GPS: הכביש שליד השער, השער, הרחוב הראשי, היעד. null — היעד מחוץ לבסיס */
 export function baseWay(p, t) {

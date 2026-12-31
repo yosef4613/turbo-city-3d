@@ -34,7 +34,7 @@ export function dressJet(api, X, { group, detailM, keep, D }) {
   const glass = mk(X.glass, glassM, 'canopy-glass', false); glass.renderOrder = 2; mk(X.frame, detailM, 'canopy-frame', true); group.add(pivot);
   const fg = keep(new THREE.BufferGeometry()); fg.setAttribute('position', new THREE.BufferAttribute(X.flame.pos, 3)); fg.setAttribute('aT', new THREE.BufferAttribute(X.flame.aT, 1)); fg.setAttribute('aL', new THREE.BufferAttribute(X.flame.aL, 1)); fg.setIndex(new THREE.BufferAttribute(X.flame.idx, 1)); fg.computeBoundingSphere();
   const flame = new THREE.Mesh(fg, glassM); flame.position.set(...X.nozzle); flame.name = 'blur'; flame.userData.blur = true; flame.visible = false; flame.renderOrder = 5; group.add(flame);
-  api.paint.roughness = 0.56; api.paint.metalness = 0.3; // צבע מט של מטוס קרב
+  api.paint.roughness = 0.72; api.paint.metalness = 0.08; // צבע מט של מטוס קרב
   let open = 0, set = false, burn = 0, num = '07';
   const pose = () => { pivot.rotation.x = -open * 0.72; };
   const anim0 = api.anim, cock0 = api.cockpit, look0 = api.setLook, disp0 = api.dispose; let logo = null; group.traverse((o) => { if (o.userData.logo) logo = o; });

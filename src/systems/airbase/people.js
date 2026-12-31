@@ -18,6 +18,7 @@ add(GATE.x - 3.6, GATE.z + 7.8, E, 'g'); add(1155.2, 36.4, 0.9, 'p'); add(1143, 
 for (const [i, h] of HANGARS.entries()) { add(h.x - 6, h.z + 9, Math.PI, 'm', { pose: POSE.ARRANGE }); add(h.x + 8, h.z + 2, -E, 'm', { pose: i ? POSE.KNEEL : POSE.POINT }); }
 for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) add(SQUARE.x - 10 + j * 4.6, SQUARE.z - 6 + i * 4, 0, 's', { drill: true, from: 7.5, to: 18 }); add(SQUARE.x, SQUARE.z - 17, Math.PI, 'c', { pose: POSE.TALK, from: 7.5, to: 18 });
 for (const [i, j, s] of [[0, 0, 1], [0, 0, -1], [1, 1, 1], [2, 0, -1], [2, 1, 1], [3, 0, 1]]) add(MESS.x - 9 + i * 4.6 + s * 0.85, MESS.z - 3.6 + j * 7.2 + (i % 2 ? 1 : -1), -s * E, i % 3 ? 's' : 'p', { sit: true, y: BASE.y + 0.12, pose: POSE.SITTALK });
+for (const [i, sd] of [[0, 1], [1, 1], [2, -1]]) add(HQ.x - 6 - 2.4 + i * 1.6, HQ.z - 4.6 + sd * 1.35, sd > 0 ? 0 : Math.PI, i === 1 ? 'p' : 's', { sit: true, y: BASE.y + 0.12, pose: POSE.SITTALK }); add(HQ.x - 7, HQ.z + 6.3, 0, 's', { sit: true, y: BASE.y + 0.12, pose: POSE.SITTALK }); // במפקדה: ישיבה ופקיד הקבלה
 for (const w of [[[1242, 80], [1242, 226]], [[1300, 230.5], [1470, 230.5]], [[1062, 226], [1190, 226]], [[1200, 80], [1200, 222]], [[1446, 90], [1446, 222]], [[1284, 140], [1284, 208], [1372, 208], [1372, 140]], [[1100, 70], [1390, 70]]]) add(w[0][0], w[0][1], 0, P.length % 3 ? 's' : 'p', { walk: w, v: 1.25, at: P.length * 7 % 60, bag: P.length % 2 === 0 });
 export const COUNT = P.length;
 
