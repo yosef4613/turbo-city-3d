@@ -168,10 +168,10 @@ export function createHud(U) {
   }
   const inMission = () => { const a = U.api('missions', 'active'); return !!(a && a.id); }, notifUp = () => notif.classList.contains('on');
   function pumpToasts() {
-    if ((U.cine && U.cine()) || (U.calm && U.calm())) return; // באמצע סצנה (ובדברי הסיום) — ההודעות מחכות לסופה (setHudMode קורא שוב)
+    if (U.cine && U.cine()) return; const calm = U.calm && U.calm(); if (calm) { const i = S.toastQ.findIndex((q) => q.kind === 'warn'); if (i < 0) return; const [w] = S.toastQ.splice(i, 1); S.toastQ.unshift(w); } // באמצע סצנה (ובדברי הסיום) — ההודעות מחכות לסופה (setHudMode קורא שוב)
     if (inMission() && notifUp()) { if (!S.pumpT) S.pumpT = setTimeout(() => { S.pumpT = 0; pumpToasts(); }, 400); return; }
     const max = (U.busy && U.busy()) || inMission() ? 1 : 3; // במשימה — אחת בכל פעם, והודעת הטלפון לא מעליה
-    while (S.toastLive.length < max && S.toastQ.length) {
+    while (S.toastLive.length < max && S.toastQ.length && (!calm || S.toastQ[0].kind === 'warn')) {
       const t = S.toastQ.shift();
       const col = t.kind === 'ok' ? tok['tc-ok'] : t.kind === 'warn' ? tok['tc-warn'] : tok['tc-blue'];
       const span = h('span', { text: t.text });
