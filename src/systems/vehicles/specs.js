@@ -6,6 +6,7 @@
 import { luxTypes } from './specs_lux.js';
 
 import { applyBodies } from './specs_body.js';
+import { applyA } from './looks_a.js';
 import { AIR, AIR_ALIAS } from './air/types.js';
 export const PALETTE = {
   red: '#C8312B', blue: '#2F7FD1', pearl: '#F1F1EE', black: '#15181C', silver: '#AEB4BA', yellow: '#F5B700',
@@ -549,6 +550,7 @@ applyBodies(T); // r9-cars: הגוף, החזית והאחור החדשים — �
     carrier_turbo: mk('carrier', 'TB-TR-05', 'מוביל רכבים טורבו', 'heavy'),
   });
 }
+applyA(T); // r9-cars-a: פרטיים, משפחתיים, טנדרים ומוניות — כל דגם לפי רכב אחד (looks_a.js)
 export const FLEET = Object.keys(T).filter((k) => T[k].livery === 'turbo');
 
 // ---- הפנסים לפי הדגם (r7-cars2): חריגים מהכלל של lamps.js, במטרים — מהרכב האמיתי שהוא הייחוס ומהנתונים המדויקים של המשחק
