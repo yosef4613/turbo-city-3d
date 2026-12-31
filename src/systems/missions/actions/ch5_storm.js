@@ -948,8 +948,9 @@ function backIn(k, id, vid, instant) {
   const used = new Set([...BACK.values()].filter((q) => q.id !== id && k.N.get(q.id)).map((q) => q.slot));
   const o = { id, vid, slot: used.has(0) ? 1 : 0, phase: instant ? 'in' : 'walk', t: 0, x: n.x, z: n.z, y: n.y, h: n.heading };
   BACK.set(id, o);
-  const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, seat = V.seat(vid, 'passenger'), fl = clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
-  const lx = o.slot ? -0.5 : 0.5, lz = L - 1.5, sitting = { vid, lx, ly: fl, lz, lh: o.slot ? Math.PI / 2 : -Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : id === 'm22_driver' ? 2.4 : 1.6;
+  const sp = V.spec(v0.type) || { len: 6, w: 2.1 }, L = sp.len / 2, T = V.trunkOf && V.trunkOf(vid), seat = V.seat(vid, 'passenger'), fl = T ? T.floor : clamp(seat ? seat.y - 0.05 : 0.7, 0.35, 1) + 0.03;
+  // שניהם על ספסל הצד (mesh_ambulance.js), זה ליד זה, והפנים לאמצע
+  const lx = -0.66, lz = L - (o.slot ? 1.95 : 1.2), sitting = { vid, lx, ly: fl, lz, lh: Math.PI / 2, state: 'sit', belt: false }, spd = id === 'm22_elder' ? 1.1 : id === 'm22_driver' ? 2.4 : 1.6;
   let way = null;
   k.N.follow(id, () => {
     const v = V.get(vid);
@@ -965,10 +966,10 @@ function backIn(k, id, vid, instant) {
       return { x: o.x, z: o.z, heading: o.h, state: 'walk', speed: spd };
     }
     // עולים / יורדים מאחור
-    const out = o.phase === 'out', e = smooth(o.t / 1.1), m = out ? 1 - e : e, c = rel2(at, lx * m, -L - 0.75 + (0.75 + 1.5) * m), gy = k.ground(c.x, c.z);
+    const out = o.phase === 'out', e = smooth(o.t / 1.1), m = out ? 1 - e : e, c = rel2(at, lx * m, -L - 0.75 + (0.75 + L - lz) * m), gy = k.ground(c.x, c.z);
     o.x = c.x; o.z = c.z; o.h = out ? wrap(v.heading + Math.PI) : v.heading;
     if (e >= 1) { if (out) { o.phase = 'stood'; return { x: c.x, z: c.z, heading: o.h, state: 'stand' }; } if (o.phase === 'step') { o.phase = 'in'; return sitting; } }
-    return { x: c.x, y: gy + smooth(m * 1.6) * 0.62, z: c.z, heading: o.h, state: 'walk', speed: 1 };
+    return { x: c.x, y: gy + smooth(m * 1.6) * fl, z: c.z, heading: o.h, state: 'walk', speed: 1 };
   });
 }
 function backOut(k, id) { const o = BACK.get(id); if (o && o.phase === 'in') { o.phase = 'out'; o.t = 0; } }

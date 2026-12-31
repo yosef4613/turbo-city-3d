@@ -834,7 +834,7 @@ const LIGHT_COLOR = /* glsl */`
 	vec2 tcPIn = vec2( 4.0 / 256.0, 4.0 / 64.0 );
 	vec3 tcPt = texture2D( uPlateTex, uPlate.xy + ( tcPIn + clamp( vPUv, 0.0, 1.0 ) * ( 1.0 - 2.0 * tcPIn ) ) * uPlate.zw ).rgb;
 	vec3 tcSg = texture2D( uAtlas, vPUv + ( vGrp > 10.5 ? uBrand : vec2( 0.0 ) ) ).rgb; // קבוצה 10 — כיתוב (UV מוחלט), 11 — שלט העסק של הרכב הזה (plates.js · brandShift)
-	if ( vGrp > 9.5 ) tcPt = tcSg;
+	if ( vGrp > 9.5 ) tcPt = vGrp > 11.5 ? vec3( 0.95 ) : tcSg; // 12 — נורת התקרה בתא האמבולנס (mesh_ambulance.js)
 	int tcGi = int( vGrp + 0.5 );
 	// גודל הפיקסל במטרים, והמידות של הפנס מה-UV (אם יש: u לרוחב, v לגובה, 0..1) — מהנגזרות
 	vec3 tcDpx = dFdx( vOP ), tcDpy = dFdy( vOP );
@@ -950,7 +950,8 @@ const LIGHT_EMIT = /* glsl */`
 		vec3 lc = uLC[ tcGi ] * ( I * mix( tcElemLo < 0.0 ? tcElem : tcElemLo, tcElem, smoothstep( 0.3, 0.9, I ) ) );
 		// ליבה כמעט לבנה (bloom) והצבע סביבה; כבוי — רק העדשה
 		totalEmissiveRadiance += lc + vec3( max( lc.r, max( lc.g, lc.b ) ) ) * ( ( tcGi == 1 ? 0.07 : 0.24 ) * smoothstep( 0.6, 1.2, I ) ); // בלם — נשאר אדום, לא "נשרף" ללבן
-	} else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
+	} else if ( tcGi == 12 ) totalEmissiveRadiance += vec3( 1.5, 1.46, 1.36 );
+	else if ( tcGi >= 9 ) totalEmissiveRadiance += diffuseColor.rgb * ( 0.55 * smoothstep( 0.5, 1.0, uL[ 0 ] ) );
 `;
 const LIGHT_ENV = /* glsl */`
 	#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )

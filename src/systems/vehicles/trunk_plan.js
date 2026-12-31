@@ -84,6 +84,8 @@ function truck(info, feat) {
   }
   return null;
 }
+/** לאמבולנס טורבו אין livery משלו — הוא בצבעי הצי */
+export const isAmbulance = (info) => info.livery === 'ambulance' || info.id === 'turbo_ambulance';
 export const edgeX = (q, y) => (q.slant ? Math.min(q.xb, q.xb + (y - q.slant.y) * q.slant.m) : q.xb);
 
 /** מה שהמשחק צריך (עובר עם hinge מה-Worker): הציר, איפה מניחים, כמה בולט בפתיחה. z — מקומי, אחורה מהמרכז */
@@ -96,7 +98,7 @@ export function trunkInfo(S, info, h = S.L / 2) {
   const rim = Math.max(q.yL, q.yTop != null ? q.yTop : q.kind === 'down' ? info.d.tail : q.yL);
   return {
     kind: q.kind, z: q.ax.z - h, p: q.ax.p, a: q.ax.a, mode: q.ax.mode, floor: q.floor, lip: q.yL, top, z0: front - h, z1: back - h,
-    hw: Math.min(q.xb, q.hump && q.floor < q.hump.y ? Math.max(q.xb - 0.25, q.hump.x) : q.xb) - 0.03, L: q.L,
+    hw: Math.min(q.xb, q.hump && q.floor < q.hump.y ? Math.max(q.xb - 0.25, q.hump.x) : q.xb) - 0.03, L: q.L, ...(isAmbulance(info) && { aisle: [-0.38, 0.6] }), // הרצפה הפנויה בין הספסל לארון (mesh_ambulance.js)
     pts: q.kind === 'roll' ? [] : q.kind === 'wings' ? [[q.xb, 0]] : q.kind === 'down' ? [[0, rim - q.yL]] : [[q.L - q.d0, q.yL - q.ax.p], [q.L - S.recTopR - q.d0, Math.min(info.d.tail, S.topR) - q.ax.p]],
   };
 }
