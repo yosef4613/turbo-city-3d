@@ -123,7 +123,7 @@ export function buildImportYard({ env, board, flat, rect, arrow, top, lift, M })
   const whole = new Set(LANES.filter((q) => q.full).map((q) => q.block + q.lane));
   for (const q of YARD.slots) {
     if (q.lot) { heavyCar(q, list, { env, rect, C, PM, ASPH, quadOut }); continue; }
-    list.push({ lot: true, near: q.block ? 4.5 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
+    list.push({ lot: true, near: q.block ? 6 : 1, cut: q.block ? 15 : 2, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; YARD.set = set; } });
     if (!q.full) continue;
     const c = CARS[q.type]; if (!c) continue;
     const fx = Math.round(Math.sin(q.h)), fz = -Math.round(Math.cos(q.h)), dx = fx ? c.L : c.W, dz = fx ? c.W : c.L; // החזית; והרוחב לאורך x ו-z

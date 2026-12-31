@@ -12,7 +12,7 @@ const VAN = { cargovan: 1, longvan: 1, citivan: 1, turbo_bus: 1 };
 /** הכלי במקום q: הפריט ברשת החונים, ומרחוק (מעבר לטווח הציור שלו) צורה פשוטה באריח, שמוסתרת בתוך הדגם מקרוב */
 export function heavyCar(q, list, { env, rect, C, PM, ASPH, quadOut }) {
   const van = !!VAN[q.type] || q.type === 'workpickup', c = CARS[q.type]; if (!c) return; q.half = c.L / 2;
-  list.push({ lot: true, near: van ? 3.4 : 3.2, cut: van ? 9 : 5, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
+  list.push({ lot: true, near: van ? 5 : 4.5, cut: van ? 14 : 9, off: !q.full, type: q.type, hex: q.hex, x: q.x, y: q.y, z: q.z, h: q.h, got: (it, set) => { q.item = it; q.set = set; } });
   if (!q.full) return;
   const f = Math.round(Math.sin(q.h)), g = env.geo(q.x, q.z, 'marks'), y = SITE.y, hex = col(q.hex), L = c.L / 2, W = c.W, H = c.H;
   const bx = (u0, u1, w, y0, y1, k, o) => g.box(q.x + (f * (u0 + u1)) / 2, y + y0, q.z, u1 - u0, w, y1 - y0, 0, k, PM, o), P = (u, w, h) => [q.x + f * u, y + h, q.z + f * w];

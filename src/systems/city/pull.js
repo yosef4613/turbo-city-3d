@@ -191,7 +191,7 @@ const _white = (() => { let t = null; return () => { if (!t) { t = new THREE.Dat
 // בהעלאה חלקית (רק הטווח שלו), בלי בנייה מחדש.
 // (r4-gfx-streets) עם ריהוט הרחוב יש ~15 אלף פריטים: ה-refresh עובר רק על תאי הרשת (GC מ') שבטווח — לא על כל העיר; הפריטים
 // הנעים (מחלקות 2–4: עגורנים, שרוולים) — ברשימה נפרדת. הקיבולת של הרשת — החסם העליון של מה שיכול להיות בטווח, לא הסכום.
-const GC = 64, VIP = 12;
+const GC = 64, VIP = 10;
 const RCAP = [520, 320, 0, 0, 0, 260, 90, 200, 430]; // הרדיוס הגדול ביותר של כל מחלקה (props.js frame, איכות high); 0 — תמיד ברשימה
 // סוגים עם חלונות (תחנות אוטובוס, השרוולים בשדה — ~50 פריטים מתוך 15 אלף) — ברשת נפרדת (deep): חישוב החדרים שמאחורי הזכוכית הוא
 // 80% מהשיידר הרזה (facade_lean.js), וכך כל השאר לא מחכים לו. אותו חומר, אותם פריטים, עוד קריאת ציור אחת כשהם בטווח
@@ -313,7 +313,7 @@ export class PullSet {
   _pickVip(cx, cz) {
     const C = this.crowd, V = this.vip, I = this._vi, D = this._vd; let n = 0;
     for (let q = 0; q < C.length; q++) {
-      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (d > 676 || this.off[i]) continue;
+      const i = C[q], dx = this.x[i] - cx, dz = this.z[i] - cz; let d = dx * dx + dz * dz; if (d > 324 || this.off[i]) continue;
       if (dx * this.fx + dz * this.fz < -2) d *= 4; if (V.has(i)) d *= 0.8; // מאחורי המצלמה — אחרונים; ומי שכבר נבחר נשאר, בלי הלוך ושוב
       if (n === VIP && d >= D[n - 1]) continue;
       let k = n < VIP ? n++ : n - 1; while (k > 0 && D[k - 1] > d) { D[k] = D[k - 1]; I[k] = I[k - 1]; k--; } D[k] = d; I[k] = i;
