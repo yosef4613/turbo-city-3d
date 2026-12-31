@@ -827,11 +827,11 @@ function lining(K, opt) {
   let yb = opt.backTop != null ? opt.backTop : dm.belt;
   const xb = Math.max(0.2, Math.min(inX(dEnd, Math.min(yb, dm.belt) - 0.1), inX(dEnd, yb), inX(dEnd, yFl + 0.1)) + 0.03);
   if (K.wall || K.full) {
-    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), q = (x, y1) => [x, y1, z(dEnd)];
+    const p = pt(dEnd, 15), xt = p[0] - 0.02, y = p[1] - 0.01, W0 = Math.max(xb, pt(dEnd, 11)[0] - 0.02), kT = info.ds.ownRear ? (pt(dEnd, 18)[0] - 0.12) / xt : 0.93, q = (x, y1) => [x, y1, z(dEnd)];
     const xl = Math.abs(flo[1][st.length - 1][0]) + 0.01;
     quad(B, q(-xl, yFl), q(xl, yFl), q(W0, dm.belt), q(-W0, dm.belt), Tr, [0, 0, -1]);
     quad(B, q(-W0, dm.belt), q(W0, dm.belt), q(xt, y), q(-xt, y), Tr, [0, 0, -1]);
-    quad(B, q(-xt, y), q(xt, y), q(xt * 0.93, yb + 0.02), q(-xt * 0.93, yb + 0.02), Tr, [0, 0, -1]);
+    quad(B, q(-xt, y), q(xt, y), q(xt * kT, yb + 0.02), q(-xt * kT, yb + 0.02), Tr, [0, 0, -1]);
   } else quad(B, [-xb, yFl, z(dEnd)], [xb, yFl, z(dEnd)], [xb, yb, z(dEnd)], [-xb, yb, z(dEnd)], Tr, [0, 0, -1]);
   if (!S.boxy && !open && S.k3 - S.k2 < 0.2) {
     // חלון אחורי זקוף (טנדר): לוח מתחתיו ופס מעליו
@@ -1111,7 +1111,7 @@ export function buildCabin(S, info, B) {
   if (!bus && id !== 'oldpickup' && !truckish) consoleC(K, dash);
   // שורות אחוריות (מכוניות עם יותר משני מושבים)
   let backTop = dm.belt;
-  if (!bus && !truckish && (info.seats || 4) > 2) {
+  if (!bus && !truckish && (info.seats || 4) > 2 && !info.ds.ownRear) { // ownRear: ואן מטען (looks_b.js) — בלי ספסל בתא המטען
     // מקום הספסל: 88 ס"מ מאחורי הנהג, או קדימה יותר (ופחות נטוי) כדי שהגב ומשענות הראש לא יעברו את הקיר האחורי
     let recR = 0.42, dR = rig.hipD + 0.88;
     for (let k = 0; k < 12 && backRear(dR, recR) > dEnd - 0.03; k++) {
