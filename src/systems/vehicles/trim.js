@@ -654,7 +654,7 @@ export function carTrim(S, info, B, glows, sf) {
         B.detail.box(0.18, gy0 + 0.03, p[2] + 0.02, 0.4, 0.012, 0.012, A.black, 0, 0, 0.35);
       }
     }
-    if (feat.has('vanBox')) {
+    if (feat.has('vanBox') && !ds.ownRear) { // ownRear (looks_b.js): הדלתות האחוריות של הדגם — looks_b_2.js
       // דלתות אחוריות: קו אמצעי וחלונות קטנים
       const gy0 = belt + 0.15, gy1 = dm.H - 0.35;
       rear(-0.006, 0.006, gc + 0.35, dm.H - 0.12, 0.004, A.black, 1, 4);
@@ -669,7 +669,7 @@ export function carTrim(S, info, B, glows, sf) {
     const md = mirrorD(S, info), onDoor = doorPlan(S, info);
     for (const sx of [-1, 1]) {
       const from = nowAt(B);
-      if (S.nu) { faceMirror({ S, info, B, SD, md, A, paint, amberL, patch }, sx); if (onDoor) markDoor(B, from, sx < 0 ? 1 : 2); continue; }
+      if (S.nu) { if (!ds.ownMirror) faceMirror({ S, info, B, SD, md, A, paint, amberL, patch }, sx); if (onDoor) markDoor(B, from, sx < 0 ? 1 : 2); continue; }
       const yb0 = belt + (big ? 0.25 : 0.02);
       const p = SD(md, yb0, sx);
       const mw = big ? 0.13 : 0.2, mh = big ? 0.3 : 0.105, mz = big ? 0.09 : 0.075;
