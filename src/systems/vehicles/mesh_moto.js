@@ -418,7 +418,7 @@ const KEEL = {
   chin: thru([[0, -0.175, -0.24], [0.115, -0.16, -0.17], [0.22, -0.13, -0.04]]),
 };
 function keelFairing(X, hl, head) {
-  const { B, flare, lod } = X, P = B.shell, D = B.detail, K = KEEL, L = B.lights, nx = lod ? 2 : 6, nz = lod ? 5 : 10, nv = lod ? 1 : 2;
+  const { B, flare, lod } = X, P = B.shell, D = B.detail, K = KEEL, L = B.lights, nx = lod ? 2 : 6, nz = lod ? 5 : 10;
   const add = (p, x, y, z) => [p[0] + x, p[1] + y, p[2] + z];
   for (const sx of SX) {
     const at = (p) => [sx * p[0], hl[1] + p[1], hl[2] + p[2]], S = (T, f, nu, n, a, want, two) => sheet(T, (u, v) => at(f(u, v)), nu, n, a, [sx * want[0], want[1], want[2]], two);
@@ -428,11 +428,11 @@ function keelFairing(X, hl, head) {
       return q.map((t, i) => t + u * (e[i] - s[i]) + (i === 1 ? h : 0));
     }, nx, lod ? 2 : 4, paint, [0, 1, -0.6]);
     // הדופן: מעל הקפל, מתחתיו, והלוח התחתון שיורד אל המנוע
-    S(P, (u, v) => mix3(K.rim(u), K.fold(u), v), nz, nv, paint, [1, 0.3, 0], M.black);
+    S(P, (u, v) => mix3(K.rim(u), K.fold(u), v), nz, 1, paint, [1, 0.3, 0], M.black);
     S(P, (u, v) => mix3(K.fold(u), K.mid(u), v), nz, 1, paint, [1, -0.2, 0], M.black);
     S(P, (u, v) => mix3(K.mid(u), K.low(u), v), nz, 1, paint, [1, 0, 0], M.black);
     // הסנטר והאף שבין שני חלקי הפנס
-    S(P, (u, v) => mix3(u < 1e-6 ? [0, -0.128, -0.338] : K.bot(u), K.chin(u), v), nx, 2, paintLo, [0.2, -0.6, -1], M.black);
+    S(P, (u, v) => mix3(u < 1e-6 ? [0, -0.128, -0.338] : K.bot(u), K.chin(u), v), nx, 1, paintLo, [0.2, -0.6, -1], M.black);
     S(P, (u, v) => (u < 0.5 ? mix3([0, -0.036, -0.334], [0, -0.128, -0.338], v) : mix3(K.top(0), K.bot(0), v)), 1, 1, paint, [0.3, 0, -1]);
     // הפנס: שקע כהה, שני תאי עדשה אלכסוניים, פס יום למעלה ובקצה החיצוני, וכיסוי שקוף
     const deep = lod === 2 ? 0 : 0.034, back = (u, v) => add(mix3(K.top(u), K.bot(u), 0.08 + 0.84 * v), -0.004, 0, deep);
