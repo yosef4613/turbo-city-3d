@@ -654,7 +654,7 @@ export function carTrim(S, info, B, glows, sf) {
         B.detail.box(0.18, gy0 + 0.03, p[2] + 0.02, 0.4, 0.012, 0.012, A.black, 0, 0, 0.35);
       }
     }
-    if (feat.has('vanBox')) {
+    if (feat.has('vanBox') && !ds.ownBack) { // ownBack — הדלתות ב-looks_b_2.js
       // דלתות אחוריות: קו אמצעי וחלונות קטנים
       const gy0 = belt + 0.15, gy1 = dm.H - 0.35;
       rear(-0.006, 0.006, gc + 0.35, dm.H - 0.12, 0.004, A.black, 1, 4);
@@ -1125,6 +1125,7 @@ export function lodTrim(S, info, B, glows, level) {
 // שלטי טורבו על התיבה של המשאית (צדדים ואחור) / על דלתות הגרר — באטלס הלוחיות
 export function truckSigns(info, B, level) {
   const lv = info.livery;
+  if (info.ds.noSigns) return; // השלטים ב-looks_b_2.js
   if (lv === 'fire' || (lv === 'ambulance' && info.kind === 'truck')) {
     const { z0, z1, W, fb, top } = truckPlan(info), zm = (z0 + z1) / 2, B2 = B.shell;
     const sign = (name, zc, y0, w, h) => { for (const sx of [-1, 1]) patch(B.lights, (u, v) => [sx * (W / 2 + 0.012), y0 + v * h, zc + (u - 0.5) * w], 1, 1, 0.001, { c: [1, 1, 1], mr: [0, 0.4], g: 10 }, [sx, 0, 0], (u, v) => decalUV(name, sx > 0 ? 1 - u : u, v)); };
