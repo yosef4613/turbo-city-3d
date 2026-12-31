@@ -1,5 +1,5 @@
 // r9-cars-a: סדאן הנהלה, ניידת, ומוניות (הפורמט — looks_a.js)
-import { fine } from './looks_a_kit.js';
+import { fine, wrapper } from './looks_a_kit.js';
 // ---- סדאן הנהלה: הבסיס של הניידת ----
 const D5 = { L: 5.03, W: 1.9, H: 1.51, wb: 2.946, of: 0.87, hood: 1.45, ws: 0.87, roof: 1.2, rw: 0.8, nose: 0.8, belt: 1.0, tail: 1.13, gc: 0.14, wd: 0.71 };
 const NU5 = {
@@ -121,6 +121,45 @@ function lift(h) {
   }
   if (h.lod === 1) farSign(h);
 }
+// מונית הטריז: פנסי "פטיש" דקים שנמתחים על הכנף, פה תחתון כהה מקצה לקצה, ופס אור אחורי אחד שמתרחב בקצוות
+function wedge(h) {
+  const K = fine(h), { near, lin, S, B } = K, one = 1, at = 'R', FW = wrapper(K), RW = wrapper(K, 'R'), nF = () => K.nF, nR = () => K.nR, span = (P, y, n = 6) => Array.from({ length: n + 1 }, (_, i) => [-P + (2 * P * i) / n, y]);
+  const HOUSE = { c: lin('#0c0d0f'), mr: [0.35, 0.12] }, SAT = near ? { c: lin('#a4aab0'), mr: [0.8, 0.28] } : '#a4aab0', DK = { c: lin('#2c3035'), mr: [0.4, 0.4] };
+  // ---- חזית: פס שחור דק בין הפנסים, ולהב פנס שעולה על הכנף ----
+  K.ruled('gloss', span(0.45, 0.578), span(0.45, 0.612), { one, n: [10, 1], off: 0.007, far: 1, want: nF });
+  if (near) K.lip('gloss', span(0.45, 0.576), [0.005, 0.01], { one, off: 0.006, seg: 4, want: nF });
+  const hLo = [[0.43, 0.562], [0.6, 0.566], [0.74, 0.578], [null, 0.595, 0.2], [null, 0.64, 0.38], [null, 0.7, 0.56], [null, 0.735, 0.66]], hHi = [[0.43, 0.618], [0.6, 0.622], [0.74, 0.625], [null, 0.64, 0.2], [null, 0.705, 0.38], [null, 0.77, 0.6], [null, 0.797, 0.74]]; // תמיד מתחת לקו הכתף
+  K.headlamp(hLo, hHi, { n: [12, 2], cover: 0, lift: 0.007, house: HOUSE, eyes: [[[0.55, 0.606], 0.021], [[0.625, 0.615], 0.021]],
+    drl: [[[[0.46, 0.576], [0.6, 0.58], [0.74, 0.592], [null, 0.61, 0.2], [null, 0.655, 0.38], [null, 0.716, 0.57]], 0.011], [[[null, 0.69, 0.32], [null, 0.752, 0.6]], 0.007]], amber: [[[null, 0.69, 0.42], [null, 0.728, 0.58]], [[null, 0.7, 0.42], [null, 0.738, 0.58]]] });
+  // הפגוש התחתון: כהה מקצה לקצה (הפס בשיידר — ds.bands), ובתוכו פתח עם למלות ולהב כסוף
+  K.mouth([[-0.5, 0.212], [0, 0.206], [0.5, 0.212]], [[-0.43, 0.3], [0, 0.303], [0.43, 0.3]], { one, n: [10, 2], off: 0.008, slats: near ? 3 : 0, st: 0.009, sm: DK, rim: 0.012, out: 0.014, rimM: 'gloss', far: 1, want: nF });
+  K.line(SAT, FW(0, 0.44, 0.188, 0.235, 8), 0.016, { off: 0.016, n: 16, far: 1 });
+  if (near) for (const s of K.SX) { const Q = [[0, 0.22], [0.2, 0.223], [0.35, 0.235], [0.47, 0.258], [0.57, 0.3], [0.64, 0.365], [0.69, 0.47], [0.72, 0.62], [0.725, 0.94]]; for (let i = 1; i < Q.length; i++) { const [a, b] = [Q[i - 1], Q[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); h.patch(B.shell, (u, v) => K.T(K.lerp(a[1], b[1], u) + ((v - 0.5) * 0.007 * (b[0] - a[0])) / l, s * (K.lerp(a[0], b[0], u) - ((v - 0.5) * 0.007 * (b[1] - a[1])) / l)), Math.max(1, Math.round(l / 0.15)), 1, 0.0045, h.fixed('#141618'), K.UP); } } // קו המכסה
+  K.plateWell('F', 0.375, { e: 0.02 });
+  // ---- צד: קו כתף דק מעל הפס, מסגרת חלונות, ידיות ומראות שחורות ----
+  K.fold([[null, 0.795, 1.27], [null, 0.832, 2.2], [null, 0.872, 3.2], [null, 0.905, 4.15]], 0.03, 0.03, { out: 0.011, n: 8 });
+  const e = S.nu.dlo, ys = (d) => S.ySh(d) + 0.004, yt = (d) => S.section(d).pts[16][1] - 0.008;
+  K.line('gloss', [1.36, 1.8, 2.4, 3.0, 3.5, e - 0.02].map((d) => [null, ys(d), d]), 0.015, { off: 0.008, n: 12, want: K.side });
+  K.line(SAT, [2.0, 2.3, 2.7, 3.1, 3.5, e - 0.03].map((d) => [null, yt(d), d]), 0.011, { off: 0.009, n: 14, want: K.side });
+  K.handles(0.085, { w: 0.17, m: 'satin' }); K.mirror(1.47, 0.915, { m: 'gloss', gap: 0.045, w: 0.17, h: 0.062, seg: 8 });
+  // ---- אחור ----
+  const tLo = [[0, 0.915], [0.42, 0.912], [0.6, 0.884], [0.74, 0.868], [0.8, 0.868], [null, 0.88, 4.42], [null, 0.918, 4.22]], tHi = [[0, 0.958], [0.42, 0.957], [0.6, 0.956], [0.74, 0.954], [0.8, 0.953], [null, 0.95, 4.42], [null, 0.94, 4.22]];
+  K.taillamp(tLo, tHi, { lift: 0.006, cover: 0, n: [12, 1], led: [[[[0.01, 0.938], [0.42, 0.937], [0.74, 0.936], [0.8, 0.935], [null, 0.935, 4.42], [null, 0.931, 4.26]], 0.013], [[[0.64, 0.892], [0.74, 0.882], [0.8, 0.882], [null, 0.892, 4.42]], 0.01]], rev: [[[0.5, 0.908], [0.6, 0.894]], [[0.5, 0.92], [0.6, 0.918]]], amber: [[[0.64, 0.902], [0.79, 0.896]], [[0.64, 0.914], [0.79, 0.912]]] });
+  K.plateWell('R', 0.7, { e: 0.022 });
+  if (near) { K.line('#141618', [[0.7, 0.86], [0.72, 0.72], [0.715, 0.545]], 0.008, { at, off: 0.01, n: 6, want: nR }); K.line('#141618', span(0.715, 0.545), 0.009, { at, one, off: 0.014, n: 16, want: nR }); }
+  if (near) { K.ruled('gloss', span(0.05, 0.912, 1), span(0.05, 0.961, 1), { at, one, n: [2, 1], off: 0.017, want: nR }); K.line('led', span(0.06, 0.938, 2), 0.013, { at, one, off: 0.027, n: 2, want: nR }); }
+  K.fold(span(0.7, 1.0), 0.03, 0.018, { at, one, out: 0.018, n: 12, f0: 5, f1: 5, far: 1, want: nR });
+  K.fold(span(0.76, 0.5), 0.03, 0.06, { at, one, out: 0.013, n: 10, f0: 4, f1: 4, want: nR });
+  // פגוש: תחתית כהה עוטפת, מפזר עם סנפירים, להב כסוף ומחזירי אור
+  if (near) {
+    K.lip('trim', RW(0, 4.1, 0.352, 0.338, 8), [0.008, 0.012], { at, off: 0.002, seg: 4, cap: 0 });
+    K.mouth(span(0.36, 0.215), span(0.42, 0.315), { at, one, m: 'black', off: 0.008, n: [8, 1], rim: 0.012, out: 0.012, rimM: 'gloss', want: nR });
+    for (const x of [-0.24, -0.08, 0.08, 0.24]) { const p = K.R(x, 0.265); B.detail.box(x, 0.262, p[2] + 0.014, 0.012, 0.09, 0.035, h.A.black); }
+    K.line(SAT, RW(0.45, 4.2, 0.235, 0.262, 6), 0.013, { at, off: 0.012, n: 10 });
+    K.ruled('gloss', [[0.6, 0.405], [0.78, 0.415]], [[0.6, 0.432], [0.785, 0.445]], { at, n: [4, 1], off: 0.006 }); K.ruled({ c: lin('#c3202a'), mr: [0, 0.2] }, [[0.61, 0.41], [0.77, 0.419]], [[0.61, 0.426], [0.775, 0.438]], { at, n: [4, 1], off: 0.01 });
+  }
+  farSign(h);
+}
 
 // הניידת: אותו כיוון (סבכה כפולה כהה, "בומרנגים" בפנסים, פנסי L מאחור), עם עומק: מגן מחובר, מסגרות חלונות, פגוש מחולק ומפזר
 function cruiser(h) {
@@ -204,22 +243,19 @@ export const CAB_A = {
   // טריז קשתי אחד מהחרטום ועד הזנב, חזית "פטיש" עם פנסי C, ופס אור אחורי לכל הרוחב
   turbo_taxi: {
     d: { L: 4.6, W: 1.78, H: 1.42, wb: 2.75, of: 0.93, hood: 1.0, ws: 1.265, roof: 0.835, rw: 1.2, nose: 0.7, belt: 0.94, tail: 1.06, gc: 0.14, wd: 0.68 },
-    ds: { tailgate: 1, tumble: 0.21, rim: 'a_turbotaxi', feat: ['taxiSign'], marks: { turbo: [1.83, 0.35], taxi: [2.79, 0.49] } },
+    ds: { tailgate: 1, hatch: { y: 0.545, x: 0.715 }, bands: [[0.04, 0.34, '#15171b', 0.25], [0.81, 0.91, '#15171b'], [0.77, 0.79, '#f1f1ee']], tumble: 0.21, rim: 'a_turbotaxi', feat: ['taxiSign'], noHead: 1, noTail: 1, noPipe: 1, ownMirror: 1, mir: 0, own: { flange: 1, handle: 1, back: 1, lip: 1, seams: 1 }, marks: { turbo: [1.83, 0.35], taxi: [2.79, 0.49] } },
     nu: {
       top: [[0, 0.64], [0.07, 0.72], [0.35, 0.82], [0.7, 0.915], [1.0, 0.985, 1], [1.5, 1.2], [2.0, 1.36], [2.5, 1.42], [2.85, 1.413], [3.3, 1.355], [3.8, 1.225], [4.3, 1.065, 1], [4.5, 1.055], [4.6, 0.99]],
       sh: [[0, 0.62], [0.35, 0.745], [0.93, 0.865], [1.4, 0.905], [2.4, 0.94], [3.4, 0.985], [4.2, 1.01], [4.5, 0.99], [4.6, 0.94]],
       fr: [[0.14, 0.09], [0.26, 0.015], [0.38, 0], [0.5, 0.025], [0.62, 0.08], [0.7, 0.15]],
       rr: [[0.2, 0.12], [0.4, 0.015], [0.52, 0], [0.64, 0.032, 1], [0.9, 0.0325], [0.99, 0.039], [1.06, 0.075]],
-      zf: 0.65, pf: 2.25, zr: 0.4, pr: 2.7, liftF: 0.05, liftR: 0.1, tuck: 0.08, waist: 0.03, rC: 0.09, bow: 0.18, bowR: 0.1, ridge: 0.2, fit: 1, gap2: 0.17, dlo: 3.85, hip: 0.02, fend: 0.015,
+      crease: 0.4, gap0: 0.05, less: [30, 0, 0], gap1: 0.06, zf: 0.65, pf: 2.25, zr: 0.4, pr: 2.7, liftF: 0.05, liftR: 0.1, tuck: 0.08, waist: 0.03, rC: 0.09, bow: 0.18, bowR: 0.1, ridge: 0.2, fit: 1, gap2: 0.17, dlo: 3.85, hip: 0.02, fend: 0.015,
       side: { lo: [0.16, 0.3], hi: [0.7, 0.84], a: 0.034, haunch: 0.03 },
     },
-    lamp: { hT: [[0, 0.9], [0.5, 1.02], [1, 1.4]], hB: [[0, 0.4], [0.6, 0.45], [1, 0.95]], hh: 0.1, hx0: 0.26, hf: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0.3], [0.7, 0.2], [1, 0]], th: 0.075, tx0: 0.14, tf: 0.985, rib: 1, pr: 0.68 },
+    lamp: { hT: [[0, 0.9], [0.5, 1.02], [1, 1.4]], hB: [[0, 0.4], [0.6, 0.45], [1, 0.95]], hh: 0.1, hx0: 0.26, hf: 0.93, tT: [[0, 1], [1, 1]], tB: [[0, 0.3], [0.7, 0.2], [1, 0]], th: 0.075, tx0: 0.14, tf: 0.985, rib: 1, pr: 0.7 },
     tl: 'line',
-    face: {
-      g: { w: 0.42, y: [0.82, 0.86], pts: [[0, 1], [1, 1]], frame: 'none', fill: 'solid', logo: 0 },
-      low: { y: [0.12, 0.42], w: [0.33, 0.25], n: 0 }, plate: 0.36, drl: [[0.424, 0.6, 0.44, 0.62, 0.408, 0.86, 0.43, 0.88], [0.345, 0.555, 0.424, 0.57, 0.345, 0.585, 0.436, 0.612]],
-    },
-    back: { rib: 'none', low: 0.2 }, boot: { y: 0.589 }, draw: farSign,
+    face: { logo: 0, plate: 0.42 },
+    back: { rib: 'none', low: 0.02 }, boot: { y: 0.5, y1: 0.86, w: 0.36 }, draw: wedge,
   },
 };
 // חישוקים: אותם שדות כמו ST ב-mesh_wheel.js, FIN — הגימורים שם. השם: a_<דגם>
@@ -227,5 +263,5 @@ export const CAB_RIMS = (FIN) => ({
   a_sedan3: { ar: 0.76, lip: 0.88, tyre: 'sport', sp: { n: 7, kind: 'y', wH: 0.07, wL: 0.045, gap: 0.2, dep: 0.24, th: 0.036, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.black, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.84, lugs: 5, hub: 0.3, hubF: FIN.black },
 a_police: { ar: 0.72, lip: 0.85, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.1, wL: 0.12, gap: 0.16, dep: 0.2, th: 0.04, st: 1, pw: 1.2 }, face: FIN.gun, side: FIN.black, lipF: FIN.mach, cap: FIN.silver, ring: FIN.gun, disc: 0.82, lugs: 5, hub: 0.34 },
 a_taxi: { ar: 0.76, lip: 0.88, tyre: 'road', sp: { n: 8, kind: 'twin', wH: 0.05, wL: 0.06, gap: 0.13, dep: 0.2, th: 0.034, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.black, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.28 },
-  a_turbotaxi: { ar: 0.8, lip: 0.9, tyre: 'road', sp: { n: 5, kind: 'y', wH: 0.075, wL: 0.04, gap: 0.27, dep: 0.16, th: 0.028, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.black, lipF: FIN.black, cap: FIN.black, ring: FIN.mach, disc: 0.78, lugs: 5, hub: 0.26, hubF: FIN.black },
+  a_turbotaxi: { ar: 0.8, lip: 0.9, tyre: 'road', sp: { n: 5, kind: 'y', wH: 0.075, wL: 0.04, gap: 0.27, dep: 0.16, th: 0.028, st: 1, pw: 1.3 }, face: FIN.mach, side: FIN.black, lipF: FIN.mach, cap: FIN.black, ring: FIN.gun, disc: 0.7, lugs: 5, hub: 0.26, hubF: FIN.black },
 });
