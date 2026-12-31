@@ -30,16 +30,19 @@ const G1 = {
     back: { bar: 'none', low: 0.1, seam: -0.22 },
     lamp: { hT: [[0, 0.92], [0.5, 1.02], [1, 1.12]], hB: [[0, 0.5], [0.5, 0.42], [0.66, 0], [1, 0.12]], hh: 0.19, hx0: 0.53, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.5, tx0: 0.73, tx1: 0.805, tt: 1.42, pr: 0.62 },
   },
-  // ואן "אווירודינמי": החרטום והשמשה כמעט קו אחד, גג שמתעגל לפנים, חזית זקופה עם גריל שחור ענק ופנסי C אנכיים דקים
+  // ואן גדול: אף גבוה וזקוף, סבכת צלעות שחורה בשתי קומות עם פס בהיר, פנסי C בבית שקוע, פגוש אפור עמוק שמגיע עד הקשת, חיפוי אפור רחב בצדדים.
+  // החזית, הפגושים, הפנסים והצד — looks_b_2.js · g1big (הפח שמתחתיהם נחתך, השקעים אמיתיים)
   cargovan: {
-    top: { doors: g1c(5.7, [[1.42, 2.5, 0.4, 2.1]]) },
-    d: { L: 5.7, W: 2.08, H: 2.5, wb: 3.58, of: 0.98, hood: 0.74, ws: 1.06, roof: 3.9, rw: 0, nose: 1.14, belt: 1.38, tail: 1.3, gc: 0.15 },
-    ds: { xb: 'cargovan', tumble: 0.022, ownBack: 1, ownRear: 1, ownMirror: 1, rim: 'g1aero', hl: 'slim', tl: 'vert', bands: [[0, 0.36, '#1c1e21', 0], [0, 0.47, '#1c1e21', 0, -9, -2.45]], door: { c1: 2.46, y0: 0.42 }, rearDoors: { kind: 'barn', x: 0, w: 0.8, y0: 0.55, y1: 2.24 } },
-    nu: { cab: 1, lip: 1, hp: 1.05, rE: 0.16, rake: 0.05, zf: 0.4, pf: 3.3, zr: 0.1, pr: 5, liftF: 0.03, liftR: 0.04, tuck: 0.05, waist: 0.01, side: { lo: [0.3, 0.3], hi: [0.84, 0.84], a: 0.014, haunch: 0 }, rC: 0.12, bow: 0.2, dome: 0, ridge: 0.12, winTop: 2.09,
-      bl: [[0.74, 1.3], [1.5, 1.32], [1.7, 1.42], [5.7, 1.42]], top: [[1.8, 2.198], [2.1, 2.325], [2.5, 2.43], [3.0, 2.49], [3.8, 2.5], [5.7, 2.45]], st: [2.15, 2.8, 1.97, 3.3, 5.46], st1: 2 },
-    face: { drl: [[0.375, 0.475, 0.462, 0.475, 0.375, 0.5, 0.462, 0.5]], g: { w: 0.355, y: [0.4, 0.93], pts: [[0, 0.88], [0.5, 1], [1, 1]], frame: 'none', fill: 'bars', bar: 'metalD', n: 4, t: 0.012, logo: 0.72 }, low: { y: [0.02, 0.31], w: [0.42, 0.445], n: 2, frame: 'none' }, plate: 0.29 },
+    top: { doors: g1c(5.7, [[1.14, 2.37, 0.4, 2.1]]) },
+    d: { L: 5.7, W: 2.08, H: 2.5, wb: 3.58, of: 0.9, hood: 0.855, ws: 0.955, roof: 3.89, rw: 0, nose: 1.33, belt: 1.455, tail: 1.36, gc: 0.2 },
+    ds: { xb: 'cargovan', tumble: 0.03, ownBack: 1, ownRear: 1, ownMirror: 1, noHead: 1, noTail: 1, mir: 0, own: { handle: 1, plate: 1 }, rim: 'g1aero', hl: 'slim', tl: 'vert',
+      bands: [[0, 0.36, '#1c1e21', 0], [0, 0.78, '#44474b', 0, -9, -2.42], [0.45, 0.735, '#44474b', 0, 2.27, 2.74]], door: { c1: 2.37, y0: 0.42 }, rearDoors: { kind: 'barn', cut: 1, x: 0, w: 0.79, y0: 0.6, y1: 2.24 } },
+    nu: { cab: 1, lip: 1, hp: 1.35, bumpF: 0.36, zf: 0.46, pf: 3.3, zr: 0.13, pr: 4.2, liftF: 0.08, liftR: 0.13, tuck: 0.014, waist: 0.004, ledge: 0.006, side: { lo: [0.3, 0.3], hi: [0.86, 0.86], a: 0.004, haunch: 0 }, crease: 0.3, rC: 0.11, bow: 0.18, dome: 0, ridge: 0.3, backK: 0.06, hoodCut: 0.05, winTop: 2.12, lipL: 0.4,
+      fr: [[0, 0.3], [0.09, 0.09], [0.19, 0.008], [0.36, 0], [0.55, 0.004], [0.6, 0.03], [0.8, 0.045], [0.93, 0.07], [1, 0.12]],
+      bl: [[0.855, 1.455], [5.7, 1.455]], top: [[1.81, 2.32], [2.1, 2.435], [2.4, 2.485], [3.0, 2.5], [5.1, 2.5], [5.7, 2.455]], backN: 3, less: [4, 0, 0], st: [0.22, 0.31, 0.41, 1.66, 2.1, 5.46], st1: 0 },
+    face: { logo: 0, plate: 0.315 },
     back: { bar: 'none' },
-    lamp: { hT: [[0, 0.94], [1, 1.02]], hB: [[0, 0.04], [1, 0.06]], hh: 0.46, ht: 1.09, hx0: 0.8, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.66, tx0: 0.83, tx1: 0.905, tt: 1.78, pr: 0.62 },
+    lamp: { ht: 1.3, hh: 0.14, hx0: 0.57, tT: [[0, 1], [1, 1]], tB: [[0, 0], [1, 0]], th: 0.58, tx0: 0.85, tx1: 0.96, tt: 1.39, pr: 0.64 },
   },
   // ואן ארוך: מכסה מנוע מובלט ונפרד, "מצח" של גג גבוה מעל השמשה, גריל טרפז עם שני פסים, פנסי טיפה, קו שקוע בדופן
   longvan: {
@@ -340,7 +343,7 @@ const G6 = {
 export const rimsB = (FIN) => ({ // eslint-disable-line no-unused-vars
   // קבוצה 1
   g1city: { ar: 0.66, lip: 0.78, tyre: 'road', sp: { n: 6, kind: 'single', wH: 0.22, wL: 0.34, dep: 0.14, th: 0.034, st: 1, pw: 1.3 }, face: FIN.graph, side: FIN.graphD, lipF: FIN.graph, cap: FIN.black, ring: FIN.silverD, disc: 0.76, lugs: 5, hub: 0.36 }, // כיסוי פלסטיק כסוף עם שישה חלונות
-  g1aero: { ar: 0.63, lip: 0.72, tyre: 'road', cover: 'van', paint: FIN.graph, lipF: FIN.graph, lugs: 5 }, // פלדה אפורה כהה
+  g1aero: { ar: 0.63, lip: 0.72, tyre: 'road', cover: 'van', paint: FIN.silver, lipF: FIN.silver, lugs: 5 }, // פלדה כסופה עם חלונות עגולים
   g1star: { ar: 0.67, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'twin', wH: 0.085, wL: 0.1, gap: 0.2, dep: 0.2, th: 0.04, st: 1, pw: 1.3 }, face: FIN.silver, side: FIN.silverD, lipF: FIN.mach, cap: FIN.black, ring: FIN.mach, disc: 0.78, lugs: 6, hub: 0.36 }, // סגסוגת: חמישה זוגות
   g1disc: { ar: 0.66, lip: 0.76, tyre: 'road', cover: 'aero', lipF: FIN.aeroL, lugs: 5 }, // כיסוי אוויר של חשמלי
 

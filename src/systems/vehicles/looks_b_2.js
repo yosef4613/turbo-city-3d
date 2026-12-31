@@ -5,6 +5,7 @@
 //   EXTRA[xb].body(h) — תוספת למרכב הרגיל, במערכת של הרכב השלם
 // h = { S, info, B, glows, sf, level, z, dm, W, L }. level 0 — קרוב, 1 — ביניים, 2 — רחוק. ברמות 1–2 הכול ב-B.shell / B.lights / B.glass (לא ב-B.detail).
 import { onTrunk } from './mesh_trunk.js';
+import { read as g1read, write as g1write, split as g1split } from './mesh_doors.js';
 import { surf } from './body.js';
 import { lin, LG, lin as g4lin, LG as G4LG, LIGHT_COLORS, lin as g5lin, LG as g5LG, LIGHT_COLORS as g5LC, lin as g6lin, LG as g6LG, LIGHT_COLORS as g6LC } from './geo.js';
 import { patch, doorPlan, nowAt, markDoor, patch as g4patch, truckPlan, truckChassis, sideQuad, backQuad, TK, SIDES, edgeOf, patch as g5patch, edgeOf as g5edge, truckPlan as g5plan, truckChassis as g5chassis, TK as g5TK } from './trim.js';
@@ -49,7 +50,7 @@ function g1doors(h, D) {
     patch(B.shell, (u, v) => sf.R(b + s * (v * 0.014 - 0.002), g1lerp(D.y0, D.y1, u)), 5, 1, 0.003, G1K, RW1);
     for (const y of D.hinges) { const p = sf.R(b, y), z1 = P0(b, y)[2] + 0.014; B.detail.box(b + s * 0.004, y, (p[2] + z1) / 2, 0.055, 0.07, z1 - p[2] + 0.006, G1D); }
   }
-  for (const y of [D.y0 - 0.006, D.y1 + 0.006]) patch(B.shell, (u, v) => sf.R(g1lerp(-D.x1 - 0.012, D.x1 + 0.012, u), y + (v - 0.5) * 0.014), 6, 1, 0.003, G1K, RW1);
+  for (const y of [D.y0 - 0.006, D.y1 + 0.006]) patch(B.shell, (u, v) => sf.R(g1lerp(-D.x1 - 0.012, D.x1 + 0.012, u), y + (v - 0.5) * 0.014), D.sn || 6, 1, 0.003, G1K, RW1);
   for (let i = 1; i < M; i++) patch(B.shell, (u, v) => P0(D.x + (u - 0.5) * 0.012, g1lerp(rows[i], rows[i + 1], v)), 1, 1, 0.004, G1K, RW1);
   return at;
 }
@@ -99,6 +100,303 @@ function g1oval(h, sx, xc, yc, rx, ry) {
   const p = at(Math.PI / 2, 0.12, 0.004), rr = 0.034; // המקרן
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = ((i + 1) / 12) * Math.PI * 2, q = (t) => [p[0] + Math.cos(t) * rr, p[1] + Math.sin(t) * rr, p[2] + gx / rx * Math.cos(t) * rr + gy / ry * Math.sin(t) * rr]; tri(B.detail, p, q(a), q(b), { c: lin('#343b44'), mr: [0.7, 0.12] }, [nx, ny, nz], nr(a, 0.3), nr(b, 0.3)); }
 }
+// ---- ערכת הוואנים: משטח → לוח / סרט / שקע. M(a, b, off) → [x, y, z, nx, ny, nz] — נקודה על הפח, במרחק off ממנו, והנורמל
+//   g1wrap(h, -1 | 1)  — מתאר הפגוש (מלפנים / מאחור): a — מרחק לאורך ההיקף מהאמצע (שלילי — שמאל), b — גובה. sD(d, y), sX(x, y) — a של נקודה
+//   g1flank(h, sx)     — הצד: a — d, b — y
+//   g1sheet(T, M, nu, nv, at, mat, o) — רשת; at(i, j) → [a, b, off]; o.hole(i, j) — תא פתוח; o.th — עומק הדפנות סביב הפתחים והשפות (o.open: 'lrbt' — בלי)
+//   g1ribbon(T, M, pts, w, off, mat, o) — סרט לאורך קו (o.th — דפנות, o.closed) · g1dent — שקע רך: רק נורמלים שנוטים פנימה (o.k — חוזק, שלילי — בליטה)
+//   g1clip(h, R)       — מוחק מהפח את מה שבתוך האזורים הקמורים R = [[f(x, y, d)…]…] (חיובי — בפנים); רק ברמה 0
+//   (yb — הקו הקדמי מתחיל מכאן: מתחתיו קו הדלת כבר מצויר)
+//   g1slide / g1strip / g1handleS / g1window — דלת הזזה, חיפוי צד, ידית שחורה, חלון עם פינות מעוגלות
+const G1PL = { c: lin('#44474b'), mr: [0, 0.78] }, G1PD = { c: lin('#25272a'), mr: [0, 0.8] }, G1X = { c: lin('#060708'), mr: [0, 0.75] }, G1R = { c: lin('#1b1d20'), mr: [0.1, 0.42] };
+const g1n3 = (v) => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const g1x3 = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+const g1sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+// מרובע a, b, c, d (סביב) עם נורמל לכל פינה (או אחד לכולן)
+function g1q4(T, P, N, mat) {
+  const c = g1x3(g1sub(P[2], P[0]), g1sub(P[3], P[1])), n0 = N.length === 4 ? N : [N, N, N, N], f = c[0] * n0[0][0] + c[1] * n0[0][1] + c[2] * n0[0][2] >= 0;
+  for (const i of f ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) T.vert(P[i][0], P[i][1], P[i][2], n0[i][0], n0[i][1], n0[i][2], mat);
+}
+function g1wrap(h, end) {
+  const { S, L } = h, fr = end < 0, ref = S.section(fr ? S.dA - S.ra - 0.03 : L - Math.min(0.5, L - S.dB - S.ra - 0.03)).pts, rec = fr ? S.recF : S.recR, K = fr ? S.dA : L - S.dB, C = new Map(), D = (k) => (fr ? k : L - k);
+  const X0 = (y) => { for (let i = 4; i < 18; i++) if (y <= ref[i + 1][1]) return y <= ref[i][1] ? ref[i][0] : g1lerp(ref[i][0], ref[i + 1][0], (y - ref[i][1]) / (ref[i + 1][1] - ref[i][1])); return ref[18][0]; };
+  const line = (y) => {
+    const key = Math.round(y * 2000); let P = C.get(key); if (P) return P;
+    const k0 = rec(y), w = X0(y); P = [[0, k0, 0]];
+    for (let i = 1; i <= 46; i++) { const k = k0 + (K - k0) * (i / 46) ** 2.2, x = w * S.taperY(D(k), y), q = P[P.length - 1]; P.push([x, k, q[2] + Math.hypot(x - q[0], k - q[1])]); }
+    C.set(key, P); return P;
+  };
+  const find = (P, c, v) => { let i = 1; while (i < P.length - 1 && P[i][c] < v) i++; const a = P[i - 1], b = P[i], t = Math.max(0, Math.min(1.5, (v - a[c]) / (b[c] - a[c] || 1e-9))); return [0, 1, 2].map((k) => g1lerp(a[k], b[k], t)); };
+  const pt = (s, y) => { const q = find(line(y), 2, Math.abs(s)); return [s < 0 ? -q[0] : q[0], y, end * (L / 2 - q[1])]; };
+  const M = (s, y, off = 0) => {
+    const p = pt(s, y), n = g1n3(g1x3(g1sub(pt(s + 0.02, y), pt(s - 0.02, y)), g1sub(pt(s, y + 0.012), pt(s, y - 0.012)))), f = n[2] * end + n[0] * Math.sign(s) * 0.5 < 0 ? -1 : 1;
+    return [p[0] + n[0] * f * off, p[1] + n[1] * f * off, p[2] + n[2] * f * off, n[0] * f, n[1] * f, n[2] * f];
+  };
+  M.sD = (d, y) => find(line(y), 1, fr ? d : L - d)[2]; M.sX = (x, y) => find(line(y), 0, x)[2]; M.dS = (s, y) => D(find(line(y), 2, s)[1]);
+  M.arch = (y, e = 0.004) => { const r = S.ra + e, v = r * r - (y - S.r) ** 2, q = v > 0 ? Math.sqrt(v) : 0; return M.sD(fr ? S.dA - q : S.dB + q, y); }; // a של שפת הקשת בגובה y
+  return M;
+}
+const g1flank = (h, sx) => (d, y, off = 0) => {
+  const S0 = h.sf.S, p = S0(d, y, sx), a = S0(d - 0.06, y, sx), b = S0(d + 0.06, y, sx), c = S0(d, y - 0.05, sx), e = S0(d, y + 0.05, sx);
+  const ny = -(e[0] - c[0]) * sx / 0.1, nz = -(b[0] - a[0]) * sx / 0.12, n = Math.hypot(ny, nz) > 0.8 ? [sx, 0, 0] : g1n3([sx, ny, nz]);
+  return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off, ...n];
+};
+function g1sheet(T, M, nu, nv, at, mat, o = {}) {
+  const V = [], ok = (i, j) => i >= 0 && j >= 0 && i < nu && j < nv && !(o.hole && o.hole(i, j)), th = o.th || 0, wm = o.wall || mat;
+  for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const q = at(i, j); r.push(M(q[0], q[1], q[2] || 0)); } V.push(r); }
+  const P = (v) => v.slice(0, 3), N = (v) => v.slice(3), back = (v) => [0, 1, 2].map((k) => v[k] - v[k + 3] * th);
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    if (!ok(i, j)) continue;
+    const Q = [V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]], c = [0, 1, 2].map((k) => (Q[0][k] + Q[1][k] + Q[2][k] + Q[3][k]) / 4);
+    g1q4(T, Q.map(P), o.flat ? N(Q[0]) : Q.map(N), mat);
+    if (!th) continue;
+    for (const [di, dj, a, b, k] of [[-1, 0, 0, 3, 'l'], [1, 0, 1, 2, 'r'], [0, -1, 0, 1, 'b'], [0, 1, 3, 2, 't']]) {
+      if (ok(i + di, j + dj)) continue;
+      const edge = i + di < 0 || i + di >= nu || j + dj < 0 || j + dj >= nv; if (edge && (o.open || '').includes(k)) continue;
+      const A = Q[a], E = Q[b], m = [0, 1, 2].map((q) => (A[q] + E[q]) / 2 - c[q]), W = [P(A), P(E), back(E), back(A)]; let n = g1n3(g1x3(g1sub(W[1], W[0]), g1sub(W[3], W[0])));
+      if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) n = n.map((x) => -x);
+      g1q4(T, W, n, wm);
+    }
+  }
+}
+// נקודות הקו עם הכיוון החוצה (שמאלה) בכל פינה
+function g1offs(pts, closed) {
+  const n = pts.length, dir = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [-y / l, x / l]; };
+  return pts.map((p, i) => { const a = i ? dir(pts[i - 1], p) : closed ? dir(pts[n - 1], p) : null, b = i < n - 1 ? dir(p, pts[i + 1]) : closed ? dir(p, pts[0]) : null; if (!a) return b; if (!b) return a; const m = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...m) || 1, c = Math.max(0.45, (m[0] * a[0] + m[1] * a[1]) / l); return [m[0] / l / c, m[1] / l / c]; });
+}
+const g1loop = (pts, closed) => (closed ? [...pts, pts[0]] : pts);
+function g1ribbon(T, M, pts, w, off, mat, o = {}) {
+  const Q = g1offs(pts, o.closed), P = g1loop(pts, o.closed), O = g1loop(Q, o.closed), W = (i) => (Array.isArray(w) ? w[i % w.length] : w);
+  g1sheet(T, M, P.length - 1, 1, (i, j) => [P[i][0] + O[i][0] * W(i) * (j - 0.5), P[i][1] + O[i][1] * W(i) * (j - 0.5), off], mat, { th: o.th, open: o.closed ? 'lr' : o.open, wall: o.wall });
+}
+function g1dent(T, M, pts, w, o = {}) {
+  const k = o.k != null ? o.k : 0.32, P = g1loop(pts, o.closed), O = g1loop(g1offs(pts, o.closed), o.closed), mat = o.mat || G1P, off = o.off || 0.0035;
+  const R = P.map((p, i) => [-1, 0, 1].map((e) => M(p[0] + O[i][0] * w * e / 2, p[1] + O[i][1] * w * e / 2, off)));
+  R.forEach((r, m) => { const t = g1n3(g1sub(r[2], r[0])), f = k * (o.fade && (!m || m === R.length - 1) ? o.fade[m ? 1 : 0] : 1); r[1] = [...r[1].slice(0, 3), ...g1n3([3, 4, 5].map((q, i) => r[1][q] + t[i] * f))]; }); // fade: [התחלה, סוף] 0 — נמוג
+  for (let i = 1; i < R.length; i++) for (const j of [0, 1]) { const Q = [R[i - 1][j], R[i][j], R[i][j + 1], R[i - 1][j + 1]]; g1q4(T, Q.map((v) => v.slice(0, 3)), Q.map((v) => v.slice(3)), mat); }
+}
+// מצולע [a, b, רדיוס] → פינות מעוגלות וקטעים קצרים. הסדר נגד השעון — הסרט / השקע פונים פנימה
+function g1round(V, seg = 3, max = 0.42, open = 0) {
+  const out = [], n = V.length;
+  V.forEach((p, i) => { const a = V[(i + n - 1) % n], b = V[(i + 1) % n], r = p[2] || 0; if (!r) { out.push([p[0], p[1]]); return; } const u = (q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) / l * r, p[1] + (q[1] - p[1]) / l * r]; }, A = u(a), E = u(b); for (let k = 0; k <= seg; k++) { const t = k / seg, m = (1 - t) * (1 - t), c = 2 * t * (1 - t), e = t * t; out.push([m * A[0] + c * p[0] + e * E[0], m * A[1] + c * p[1] + e * E[1]]); } });
+  const res = []; out.forEach((p, i) => { res.push(p); if (open && i === out.length - 1) return; const q = out[(i + 1) % out.length], m = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / max); for (let k = 1; k < m; k++) res.push([g1lerp(p[0], q[0], k / m), g1lerp(p[1], q[1], k / m)]); });
+  return res;
+}
+function g1clip(h, regions, B = h.B.shell) {
+  const keep = [], n0 = B.n, half = h.L / 2, F = regions.map((R) => R.map((f) => (r) => f(Math.abs(r[0]), r[1], r[2] + half)));
+  for (let i = 0; i < n0; i += 3) {
+    let L0 = [[g1read(B, i), g1read(B, i + 1), g1read(B, i + 2)]];
+    for (const R of F) { const next = []; for (const P0 of L0) { let P = P0; const outs = []; for (const f of R) { const [a, b] = g1split(P, f); if (b) outs.push(b); P = a; if (!P) break; } if (P) next.push(...outs); else next.push(P0); } L0 = next; }
+    for (const P of L0) for (let k = 1; k < P.length - 1; k++) keep.push(P[0], P[k], P[k + 1]);
+  }
+  if (keep.length > B.cap) B._grow(keep.length);
+  keep.forEach((r, i) => g1write(B, i, r)); B.n = keep.length;
+}
+// תחתית שטוחה: שני משולשים בין הקשתות במקום רצועה בכל תחנה
+function g1under(h) {
+  const B = h.B.detail, S = h.S, P = B._pos, y0 = S.gc + 0.05, a = h.z(S.dA + S.ra + 0.02), b = h.z(S.dB - S.ra - 0.02), keep = [];
+  for (let i = 0; i < B.n; i += 3) if (!([0, 1, 2].every((k) => P[(i + k) * 3 + 1] < y0 && P[(i + k) * 3 + 2] > a - 0.03 && P[(i + k) * 3 + 2] < b + 0.03) && B._nor[i * 3 + 1] < -0.6)) keep.push(i);
+  keep.forEach((i, k) => { if (i !== k * 3) for (let j = 0; j < 3; j++) g1write(B, k * 3 + j, g1read(B, i + j)); }); B.n = keep.length * 3;
+  const x = S.W / 2 - 0.06, y = S.gc + 0.016; g1q4(B, [[-x, y, a - 0.03], [x, y, a - 0.03], [x, y, b + 0.03], [-x, y, b + 0.03]], [0, -1, 0], { c: lin('#121315'), mr: [0, 0.95] });
+}
+// חיפוי צד: rows [[y, d0, d1]…] מלמטה למעלה
+function g1strip(h, sx, rows, nu, o = {}) {
+  const M = g1flank(h, sx), be = o.be || 0.014, off = o.off || 0.02, n = rows.length - 1, at = (y) => { let i = 1; while (i < n && y > rows[i][0]) i++; const a = rows[i - 1], b = rows[i], t = (y - a[0]) / (b[0] - a[0]); return [y, g1lerp(a[1], b[1], t), g1lerp(a[2], b[2], t), 1]; }, R = [[...rows[0], 0], at(rows[0][0] + be), ...rows.slice(1, n).map((r) => [...r, 1]), at(rows[n][0] - be), [...rows[n], 0]];
+  g1sheet(o.T || h.B.detail, M, nu + 2, R.length - 1, (i, j) => { const r = R[j], e = i === 0 || i === nu + 2, d = i === 0 ? r[1] : e ? r[2] : g1lerp(r[1] + be, r[2] - be, (i - 1) / nu); return [d, r[0], e || !r[3] ? 0.001 : off]; }, o.mat || G1PL);
+}
+// ידית שחורה מעל שקע בצבע הרכב
+function g1handleS(h, sx, d, y, w = 0.25) {
+  const M = g1flank(h, sx);
+  g1dent(h.B.shell, M, g1round([[d - w * 0.42, y - 0.055, 0.03], [d + w * 0.42, y - 0.055, 0.03], [d + w * 0.42, y + 0.03, 0.02], [d - w * 0.42, y + 0.03, 0.02]], 2), 0.03, { closed: 1, k: 0.5 });
+  const p = M(d, y, 0.024); h.B.detail.cbox(p[0], y, p[2], 0.03, 0.036, w, 0.012, G1D);
+}
+// דלת הזזה: o { d0, d1, y0, y1 — קווי הדלת; rail: [d0, d1, y] (רק בצד הפתיחה); handle: [d, y] }
+function g1slide(h, sx, o) {
+  const M = g1flank(h, sx);
+  for (const [d, a] of [[o.d0, o.yb || o.y0], [o.d1, o.y0]]) if (d) g1ribbon(h.B.shell, M, [a, ...[0.75, 1.1, 1.25, 1.4, 1.47, 1.8, 2.1, 2.2, 2.3].filter((y) => y > a + 0.05 && y < o.y1 - 0.05), o.y1].map((y) => [d, y]), 0.009, 0.0045, G1K);
+  if (o.sill) g1seam(h, sx, [[o.d0, o.y0], [o.d1, o.y0]], 0.008);
+  if (o.rail) {
+    const [a, b, y] = o.rail; // תעלה שחורה עם שפה עליונה בולטת ופס פלדה בתוכה
+    g1sheet(h.B.detail, M, 5, 1, (i, j) => [g1lerp(a, b, i / 5), y - 0.034 + j * 0.068, 0.004], G1X);
+    g1ribbon(h.B.shell, M, [0, 1, 2, 3, 4].map((k) => [g1lerp(a, b, k / 4), y + 0.036]), 0.014, 0.018, G1P, { th: 0.018 });
+    g1ribbon(h.B.detail, M, [0, 1, 2, 3, 4].map((k) => [g1lerp(a + 0.02, b - 0.04, k / 4), y - 0.012]), 0.016, 0.011, G1D, { th: 0.008 });
+  }
+  if (o.handle) g1handleS(h, sx, o.handle[0], o.handle[1]);
+}
+// החלק האחורי של חלון הצד: הפח מכסה את הזכוכית עד הקו המעוגל E = [[y, d]…], עם מסגרת שחורה. d1 — סוף הזכוכית
+function g1window(h, sx, E, d1, fw = 0.026) {
+  const M = g1flank(h, sx), n = E.length - 1;
+  g1sheet(h.B.shell, M, 2, n, (i, j) => [g1lerp(E[j][1], d1, i / 2), E[j][0], 0.0035], G1P);
+  g1sheet(h.B.shell, (a, b, o) => { const p = M(a, b, o); return [p[0], p[1], p[2], -p[3], -p[4], -p[5]]; }, 1, n, (i, j) => [i ? d1 : E[j][1], E[j][0], -0.006], G1K);
+  g1ribbon(h.B.shell, M, E.map((e) => [e[1] - fw * 0.4, e[0]]), fw, 0.0055, G1K, { th: 0.007 });
+}
+// לוחית אחורית: מזיזים אותה הצידה והחוצה (היא נבנית באמצע) — שלא תשב על הקו שבין שתי הדלתות
+const g1plateR = (h, dx, dz) => { const T = h.B.lights; for (let i = 0; i < T.n; i++) if (T._grp[i] === LG.plateR) { T._pos[i * 3] += dx; T._pos[i * 3 + 2] += dz; } };
+const g1disc = (T, c, n, r, mat, seg = 12, r0 = 0) => { const u = g1n3(g1x3([0, 1, 0], n)), v = g1x3(n, u), p = (a, q) => [0, 1, 2].map((k) => c[k] + (u[k] * Math.cos(a) + v[k] * Math.sin(a)) * q); for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, b = (i + 1) / seg * Math.PI * 2; g1q4(T, [p(a, r0), p(a, r), p(b, r), p(b, r0)], n, mat); } };
+
+// ---- הוואן הגדול ----
+function g1big(h) {
+  const { B, S, L, level, glows } = h, sides = [-1, 1];
+  if (level) { g1bigFar(h); return; }
+  const F = g1wrap(h, -1), R = g1wrap(h, 1), DT = B.detail, YL = 1.302;
+  const yB = (d) => 0.98 - 0.89 * (d - 0.26); // הקו העליון של הפגוש בצד: מתחתית הפנס אל הקשת
+  // הפח שמתחת לפגוש, לסבכה ולפנסים — החוצה
+  g1clip(h, [[(x, y, d) => 0.9 - d, (x, y) => y - 0.335, (x, y, d) => yB(d) - 0.014 - y], [(x, y, d) => 0.24 + 0.4 * (y - 1) - d, (x, y) => YL - y, (x, y) => y - 0.8], [(x, y) => 0.36 - y]]);
+  g1under(h);
+  { // הסף התחתון: פלסטיק שחור עמום, מעט פנימה מהפח (במקום לכה כהה שמחזירה את צבע הקרקע); ומתחת לפגוש הקדמי — לוח תחתית
+    const K = { c: lin('#121315'), mr: [0, 0.95] };
+    for (const sx of sides) { const M = g1flank(h, sx); for (const [a, b, y] of [[S.dA + S.ra - 0.012, S.dB - S.ra + 0.012, 0.215], [S.dB + S.ra - 0.012, L - 0.22, 0.25]]) g1sheet(DT, (d, q, o) => { const p = M(d, 0.4, o); return [p[0], q, p[2], sx, 0, 0]; }, 2, 1, (i, j) => [g1lerp(a, b, i / 2), j ? 0.366 : y, -0.022], K); }
+    const X = [0, 0.7, 0.95, 1.12, 1.3], z1 = h.z(S.dA - S.ra + 0.04); for (const sx of sides) for (let i = 1; i < X.length; i++) { const p = F(sx * X[i - 1], 0.335, -0.01), q = F(sx * X[i], 0.335, -0.01); g1q4(DT, [[p[0], 0.328, p[2]], [q[0], 0.328, q[2]], [q[0], 0.3, Math.max(z1, q[2])], [p[0], 0.3, z1]], [0, -1, 0], K); }
+  }
+  g1clip(h, [[(x) => x - 0.6, (x, y, d) => 0.7 - d, (x, y) => 0.33 - y]], DT); // ציפוי הקשת לא יורד מתחת לפגוש
+  // גב שחור אחד לכל השקעים
+  { const Y = [0.33, 0.6, 0.86, 1.06, YL + 0.004], X = [-1.12, -1.02, -0.9, -0.6, 0, 0.6, 0.9, 1.02, 1.12]; g1sheet(DT, F, X.length - 1, Y.length - 1, (i, j) => [X[i], Y[j], -0.06], G1X); }
+  // ---------- הפגוש הקדמי ----------
+  const Yv = [0.325, 0.39, 0.6, 0.675, 0.735, 0.8, 0.85], Us = [0, 0.33, 0.66, 0.71, 0.765, 0.87, 0.985, 1.05, 1.14, 1.25], NU = Us.length, yT = (s) => (s <= 0.74 ? 0.85 : s <= 0.985 ? g1lerp(0.85, 0.985, (s - 0.74) / 0.245) : Math.min(0.985, yB(F.dS(s, 0.9))));
+  for (const sx of sides) {
+    const at = (i, j) => {
+      if (i === NU) { const y = g1lerp(0.345, 0.705, j / 6); return [sx * F.arch(y, 0.016), y, 0.012]; }
+      const s = Us[i], t = yT(s), y = j === 6 ? t : i > 6 ? g1lerp(0.325 + 0.02 * (i - 6) / 4, t, (Yv[j] - 0.325) / 0.525) : Yv[j];
+      const out = (j === 1 || j === 0) && i < 7 ? 0.014 : j === 2 || j === 3 ? 0.014 : j === 6 && i < 7 ? 0.012 : 0.01;
+      return [sx * s, y, out];
+    };
+    // פתחים: תחתון, חריץ עליון, וכיס הערפל
+    g1sheet(DT, F, NU, 6, at, G1PL, { th: 0.055, wall: G1PD, open: 'l', hole: (i, j) => (i < 3 && (j === 1 || j === 4)) || (i > 3 && i < 6 && j > 0 && j < 4) });
+    // כיס הערפל: מדף באמצע ופנס עגול שקוע
+    g1ribbon(DT, F, [[sx * 0.775, 0.575], [sx * 0.88, 0.58], [sx * 0.975, 0.6]], 0.045, -0.006, G1PL, { th: 0.05, wall: G1PD });
+    g1ribbon(DT, F, [[sx * 0.775, 0.665], [sx * 0.975, 0.68]], 0.014, -0.02, G1PD, { th: 0.03 });
+    const f = F(sx * 0.865, 0.47, -0.03), n = f.slice(3); g1disc(DT, f, n, 0.046, G1PL, 10, 0.03); g1disc(B.lights, f.map((v, k) => (k < 3 ? v - n[k] * 0.004 : v)), n, 0.031, { c: lin('#c8d0d6'), mr: [0.4, 0.06], g: LG.head }, 10);
+  }
+  // צלעות דקות בפתחים: תחתון ועליון. צלע — פנים ושתי דפנות
+  const ribs = (y0, y1, s1, p, w, off, dep, mat, bot, top) => { const n = Math.floor(s1 * 2 / p); for (let k = 0; k <= n; k++) { const s = (k - n / 2) * p, a = bot ? Math.max(y0, bot(Math.abs(s))) : y0, b = top ? top(Math.abs(s)) : y1; if (b - a < 0.02) continue; g1sheet(DT, F, 1, 1, (i, j) => [s + (i - 0.5) * w, j ? b : a, off], mat, { th: dep, open: 'bt', wall: G1X }); } };
+  ribs(0.385, 0.605, 0.655, 0.0437, 0.0205, -0.028, 0.026, G1R); ribs(0.73, 0.805, 0.655, 0.0437, 0.0205, -0.02, 0.026, G1R);
+  // ---------- הסבכה: שתי קומות, צלעות אנכיות עמוקות, פס בהיר ביניהן ----------
+  const gb = (s) => (s < 0.46 ? 0.885 : g1lerp(0.885, 1.02, (s - 0.46) / 0.14));
+  ribs(1.16, YL, 0.555, 0.035, 0.02, -0.012, 0.042, G1R); ribs(0.885, 1.136, 0.6, 0.035, 0.02, -0.008, 0.045, G1R, gb);
+  // הלוח הצבוע: פס מתחת לסבכה, ולחי בינה לבין הפנס
+  { const X = [-0.755, -0.66, -0.33, 0, 0.33, 0.66, 0.755]; g1sheet(B.shell, F, 6, 1, (i, j) => [X[i], j ? 0.903 : 0.851, 0.002], G1P, { th: 0.05, open: 'lrb' }); }
+  const cheek = [[0.852, 0.44, 0.755], [0.9, 0.462, 0.775], [0.96, 0.53, 0.83], [1.03, 0.6, 0.893], [1.07, 0.602, 0.905], [1.138, 0.602, 0.905]];
+  for (const sx of sides) {
+    g1sheet(B.shell, F, 3, cheek.length - 1, (i, j) => [sx * g1lerp(cheek[j][1], cheek[j][2], i / 3), cheek[j][0], 0.0025], G1P, { th: 0.05 });
+    // ---------- פנס C ----------
+    const hw = [[1.10, YL], [1.075, 1.2], [1.03, 1.08], [0.965, 0.985], [0.87, 0.905], [0.752, 0.846]]; // הקצה החיצוני
+    g1ribbon(B.shell, F, hw.map(([s, y]) => [sx * s, y]), 0.02, 0.004, G1K, { th: 0.06 });
+    // עדשות: שני מקרנים בבית כהה, שקועים
+    g1sheet(DT, F, 4, 1, (i, j) => [sx * g1lerp(0.565, 0.93, i / 4), j ? 1.262 : 1.162, -0.036], G1B, { th: 0.02 });
+    patch(B.lights, (u, v) => F(sx * g1lerp(0.575, 0.905, u), g1lerp(1.166, 1.256, v), -0.032).slice(0, 3), 5, 1, 0.001, { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, FW1, (u, v) => [u * 0.88, v * 0.75]);
+    // פס היום: זרוע עליונה, עמוד, ואלכסון אל הפגוש — גוף אור בולט בתוך הבית
+    const drl = [[0.7, 1.279], [0.86, 1.28], [0.945, 1.268], [0.958, 1.235], [0.957, 1.13], [0.94, 1.05], [0.88, 0.965], [0.785, 0.882]];
+    g1ribbon(B.lights, F, drl.map(([s, y]) => [sx * s, y]), [0.02, 0.026, 0.034, 0.038, 0.038, 0.038, 0.034, 0.022], -0.012, G1W, { th: 0.02 });
+    g1ribbon(DT, F, [[1.045, 1.27], [1.02, 1.17], [0.99, 1.08], [0.92, 0.975], [0.82, 0.888]].map(([s, y]) => [sx * s, y]), [0.05, 0.045, 0.035, 0.028, 0.016], -0.03, G1D, { th: 0.02 });
+    g1ribbon(B.lights, F, [[sx * 1.0, 1.245], [sx * 0.992, 1.15]], 0.02, -0.022, g1amb(sx)); // איתות
+    // כיסוי שקוף אחד לכל הצורה
+    const cv = [[0.852, 0.756, 0.79], [0.9, 0.787, 0.862], [0.98, 0.862, 0.958], [1.07, 0.912, 1.024], [1.155, 0.912, 1.058], [1.157, 0.566, 1.06], [1.3, 0.566, 1.098]];
+    g1sheet(B.glass, F, 4, cv.length - 1, (i, j) => [sx * g1lerp(cv[j][1], cv[j][2], i / 4), cv[j][0], 0.001], { t: 0 }, { hole: (i, j) => j === 4 });
+    const p = F(sx * 0.74, 1.21, 0.02); glows.push({ p: p.slice(0, 3), n: FW1, size: 0.6, g: LG.head, col: LIGHT_COLORS[0] });
+  }
+  // הפס הבהיר — נקי, בלי סמל
+  g1sheet(DT, F, 10, 1, (i, j) => [g1lerp(-0.93, 0.93, i / 10), 1.137 + j * 0.021, 0.006], G1S, { th: 0.03 });
+  // ---------- הצד ----------
+  const arc = (y, s, e = 0.03) => { const r = S.ra + e, v = r * r - (y - S.r) ** 2; return s < 0 ? S.dB - Math.sqrt(Math.max(0, v)) : S.dB + Math.sqrt(Math.max(0, v)); };
+  for (const sx of sides) {
+    const M = g1flank(h, sx);
+    // חיפוי: דלת (עם אף אלכסוני), דלת הזזה, ועד הקשת
+    g1strip(h, sx, [[0.45, 1.5, 2.362], [0.56, 1.5, 2.362], [0.65, 1.62, 2.362], [0.715, 1.8, 2.362]], 2);
+    g1strip(h, sx, [[0.45, 2.378, 3.968], [0.715, 2.378, 3.968]], 4);
+    g1strip(h, sx, [[0.45, 3.984, arc(0.45, -1)], [0.6, 3.984, arc(0.6, -1)], [0.715, 3.984, arc(0.715, -1)]], 1);
+    // לוחות שקועים: פינה מעוגלת מאחור, אלכסון למטה
+    g1dent(B.shell, M, g1round([[3.962, 2.17], [2.55, 2.17, 0.13], [2.55, 1.52, 0.24], [3.962, 1.52]], 5, 0.4, 1), 0.05);
+    g1dent(B.shell, M, g1round([[3.99, 1.52], [4.82, 1.535, 0.2], [5.3, 1.8, 0.2], [5.3, 2.17, 0.15], [3.99, 2.17]], 5, 0.4, 1), 0.05);
+    // קו הצד: קו רציף אחד מהקשת הקדמית ועד הפנס, נמוג בקצוות; נקטע רק בתפרי הדלתות
+    const CR = [0.98, 1.15, 1.352, 1.358, 1.85, 2.366, 2.378, 3.17, 3.97, 3.982, 4.6, 5.2, 5.48], yc = (d) => 1.115 + (d < 2 ? 0.012 * ((2 - d) / 1.02) ** 2 : 0);
+    for (const [i, j] of [[0, 2], [3, 5], [6, 8], [9, 12]]) g1dent(B.shell, M, CR.slice(i, j + 1).map((d) => [d, yc(d)]), 0.05, { k: -0.3, fade: [i ? 1 : 0, j < 12 ? 1 : 0] });
+    g1seam(h, sx, [[2.4, 2.275], [3.2, 2.275], [3.96, 2.275], [4.7, 2.275], [5.4, 2.262]], 0.007);
+    g1slide(h, sx, { d0: 2.371, d1: 3.976, y0: 0.42, yb: 1.44, y1: 2.34, sill: 1, ...(sx > 0 && { rail: [4.0, 5.44, 1.31], handle: [2.68, 1.24] }) });
+    g1handleS(h, sx, 2.1, 1.24);
+    // חלון: פינה אחורית תחתונה מעוגלת מאוד, ומשולש שחור לפני המראה
+    g1window(h, sx, [[1.447, 1.7], [1.462, 1.84], [1.49, 1.95], [1.54, 2.05], [1.61, 2.12], [1.71, 2.165], [1.86, 2.185], [2.0, 2.185], [2.06, 2.175], [2.1, 2.14], [2.122, 2.07]], 2.345);
+    g1sheet(B.shell, M, 2, 2, (i, j) => [[[0.95, 1.0, 1.05], [0.9, 1.05, 1.2], [0.88, 1.12, 1.4]][j][i], [1.36, 1.41, 1.458][j], 0.004], G1K);
+  }
+  g1mirrorV(h, { d: 1.43, y: 1.5, w: 0.215, hh: 0.34, dep: 0.17, gap: 0.075 });
+  // ---------- האחור ----------
+  g1bigBack(h, R);
+}
+// מראה שחורה גדולה: בית מעוגל, שתי זכוכיות, זרוע עבה על בסיס משולש
+function g1mirrorV(h, m) {
+  const { B, sf, z } = h, D = B.detail;
+  for (const sx of [-1, 1]) {
+    const from = nowAt(B), p = sf.S(m.d, m.y + 0.08, sx), xa = p[0] + sx * m.gap, xc = xa + sx * m.w / 2, cy = m.y + m.hh / 2, cz = z(m.d) + 0.01;
+    D.sweep([[xc, m.y, cz], [xc, m.y + 0.05, cz], [xc, cy, cz + 0.004], [xc, m.y + m.hh - 0.06, cz + 0.01], [xc, m.y + m.hh, cz + 0.02]], [[m.w * 0.38, m.dep * 0.36, 3.4], [m.w * 0.48, m.dep * 0.47, 3.4], [m.w * 0.5, m.dep * 0.5, 3.4], [m.w * 0.48, m.dep * 0.48, 3.4], [m.w * 0.38, m.dep * 0.34, 3.4]], G1PL, { seg: 12, cap0: 'flat', cap1: 'flat', ref: [0, 0, 1] });
+    for (const [y0, y1] of [[m.y + 0.03, m.y + 0.105], [m.y + 0.12, m.y + m.hh - 0.035]]) { const zz = cz + m.dep * 0.5 + 0.004, a = m.w * 0.41; g1q4(D, [[xc - a, y0, zz], [xc + a, y0, zz], [xc + a, y1, zz], [xc - a, y1, zz]], [0, 0, 1], G1M); }
+    for (const dy of [0.055, 0.15]) D.box((p[0] - sx * 0.02 + xa) / 2 + sx * 0.02, m.y + dy, cz, m.gap + 0.09, 0.05, 0.085, G1D);
+    const M = g1flank(h, sx); g1sheet(B.shell, M, 1, 2, (i, j) => [[[1.365, 1.56], [1.365, 1.5], [1.365, 1.44]][j][i], [1.452, 1.6, 1.74][j], 0.006], G1K, { th: 0.006 });
+    g1q4(B.lights, [[xc + sx * 0.02, cy - 0.03, cz - m.dep * 0.5 - 0.003], [xc + sx * 0.085, cy - 0.03, cz - m.dep * 0.47 - 0.003], [xc + sx * 0.085, cy - 0.008, cz - m.dep * 0.47 - 0.003], [xc + sx * 0.02, cy - 0.008, cz - m.dep * 0.5 - 0.003]], FW1, g1amb(sx));
+    markDoor(B, from, sx < 0 ? 1 : 2);
+  }
+}
+function g1bigBack(h, R) {
+  const { B, L, glows } = h, DT = B.detail, pl = (y) => L / 2 - h.sf.R(0.3, y)[2];
+  const at = g1doors(h, { x: 0, x1: 0.79, y0: 0.6, y1: 2.24, pl: [0.6, 0.76, 0.875, 0.9, 1.4, 1.45, 2.3].map((y) => [y, pl(y) - 0.004]), sn: 14, hinges: [] });
+  for (const s of [-1, 1]) {
+    // לוחות שקועים בדלתות: למעלה במקום החלון, למטה
+    const M = (a, b, o) => [...at(o)(a, b), 0, 0.05, 1];
+    for (const [y0, y1] of [[1.5, 2.1], [0.93, 1.36]]) if (y0 > 1.4 || s > 0) g1dent(B.shell, M, g1round([[s * 0.13, y0, 0.06], [s * 0.68, y0, 0.06], [s * 0.68, y1, 0.06], [s * 0.13, y1, 0.06]], 2, 0.6), 0.045, { closed: 1, k: s * 0.35, off: 0.002 });
+    for (const y of [0.8, 1.47, 2.12]) { const w = h.sf.R(s * 0.86, y), q = at(0)(s * 0.77, y), zz = Math.max(w[2], q[2] - 0.004); DT.cyl(s * 0.803, y, zz + 0.012, 0.013, 0.013, 0.062, 'y', G1D, 6, true); DT.box(s * 0.76, y, q[2] + 0.004, 0.1, 0.05, 0.016, G1D); { const e = h.sf.R(s * 0.832, y); DT.box(s * 0.83, y, e[2] - 0.004, 0.05, 0.05, 0.034, G1D); } }
+    // פנס גבוה בפינה: בית שחור, עדשה אדומה, פס C, רוורס ואיתות
+    const a0 = 0.86, a1 = 1.03, y0 = 0.815, y1 = 1.395, G = (u, v, o) => { const a = R(s * g1lerp(a0, a1, u), y0, o + 0.004), b = R(s * g1lerp(a0, a1, u), y1, o + 0.004); return a.map((q, k) => g1lerp(q, b[k], v)); }, be = [0, 0.08, 0.5, 0.92, 1], bv = [0, 0.022, 0.5, 0.978, 1];
+    g1sheet(B.shell, G, 4, 4, (i, j) => [be[i], bv[j], i % 4 && j % 4 ? 0.026 : -0.002], G1K);
+    patch(B.lights, (u, v) => G(g1lerp(0.12, 0.88, u), g1lerp(0.27, 0.965, v), 0.028).slice(0, 3), 3, 3, 0.0015, G1T, RW1, (u, v) => [u, v]);
+    const led = { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail };
+    g1ribbon(B.lights, G, [[0.72, 0.9], [0.3, 0.9], [0.27, 0.86], [0.27, 0.6], [0.6, 0.44], [0.62, 0.32]], 0.09, 0.034, led);
+    g1sheet(B.lights, G, 2, 1, (i, j) => [g1lerp(0.12, 0.88, i / 2), g1lerp(0.15, 0.25, j), 0.03], g1amb(s)); g1sheet(B.lights, G, 2, 1, (i, j) => [g1lerp(0.12, 0.88, i / 2), g1lerp(0.04, 0.14, j), 0.03], { c: lin('#c9ced4'), mr: [0.2, 0.15], g: LG.rev });
+    const p = G(0.4, 0.6, 0.06); glows.push({ p: p.slice(0, 3), n: RW1, size: 0.3, g: LG.tail, col: LIGHT_COLORS[1] });
+  }
+  // לוחית בשקע על הדלת השמאלית, פס עם תאורה מעליה
+  g1plateR(h, -0.41, 0.024);
+  { const y = h.info.ds.lamp.pr, M = (a, b, o) => [...at(o)(a, b), 0, 0, 1]; g1ribbon(B.shell, M, [[-0.69, y - 0.02], [-0.13, y - 0.02], [-0.13, y + 0.13], [-0.69, y + 0.13]], 0.02, 0.022, G1P, { closed: 1, th: 0.022 }); g1sheet(DT, M, 1, 1, (i, j) => [i ? -0.14 : -0.68, y - 0.012 + j * 0.134, 0.003], G1X); g1sheet(DT, M, 1, 1, (i, j) => [i ? -0.2 : -0.62, y + 0.145 + j * 0.03, 0.03], G1D, { th: 0.03 }); }
+  g1handle(h, at, 0.1, 1.1, 0.13, 0.055);
+  { const M = (a, b, o) => [...h.sf.R(a, b).map((v, k) => (k === 2 ? v + (o || 0) : v)), 0, 0, 1]; g1sheet(DT, M, 2, 1, (i, j) => [(i - 1) * 0.2, 2.315 + j * 0.045, 0.02], G1B, { th: 0.03 }); g1sheet(B.lights, M, 2, 1, (i, j) => [(i - 1) * 0.18, 2.323 + j * 0.028, 0.0235], { c: lin('#d8262e'), mr: [0, 0.22], g: LG.tail }); }
+  // פגוש: מדרגה באמצע, פינות גבוהות עד הקשת, מחזירי אור
+  const Us = [0, 0.4, 0.74, 0.8, 0.9, 1.0, 1.1, 1.25, 1.42], NU = Us.length, top = (s) => (s < 0.79 ? 0.585 : 0.775), bot = (s) => (s < 1.15 ? 0.31 : 0.45);
+  for (const sx of [-1, 1]) {
+    const X = (i, j) => { if (i === NU) { const y = g1lerp(0.45, 0.7, [0, 0.12, 0.5, 0.9, 1][j]); return [sx * R.arch(y, 0.055), y, 0.02]; } const s = Us[i], y = g1lerp(bot(s), top(s), [0, 0.12, 0.5, 0.9, 1][j]), k = s < 0.79 ? 0.075 : s < 0.95 ? 0.05 : s < 1.15 ? 0.03 : 0.02; return [sx * s, y, j === 0 || j === 4 ? k - 0.014 : k]; };
+    g1sheet(DT, R, NU, 4, X, G1PL, { th: 0.09, open: 'l', wall: G1PD });
+    g1sheet(DT, R, 1, 1, (i, j) => [sx * (i ? 0.93 : 0.83), 0.44 + j * 0.035, 0.058], { c: lin('#b01218'), mr: [0.2, 0.25] });
+  }
+  { const p = R(0, 0.585, 0), n = 12; for (let k = -n / 2; k < n / 2; k++) g1q4(DT, [[k, 0], [k, 1], [k + 0.6, 1], [k + 0.6, 0]].map(([a, b]) => [(a + 0.2) * 0.115, 0.591, p[2] + 0.005 + b * 0.05]), [0, 1, 0], G1X); }
+}
+function g1bigFar(h) {
+  const { B, L, level, sf } = h, FF = (x, y, o) => { const p = sf.F(x, y) || [x, y, -L / 2 + 0.1]; return [p[0], p[1], p[2] - o]; }, o = level === 2 ? 0.05 : 0.03, K = { c: lin('#0b0c0e'), m: 0 }, P = { c: G1PL.c, m: 0 };
+  const quad = (T, F, c, off, m, nu = 1, w = FW1, uv = null) => patch(T, (u, v) => F(g1lerp(g1lerp(c[0][0], c[1][0], u), g1lerp(c[3][0], c[2][0], u), v), g1lerp(g1lerp(c[0][1], c[1][1], u), g1lerp(c[3][1], c[2][1], u), v), off), nu, 1, 0, m, w, uv), D = { c: [1, 1, 1], mr: [0, 0.3], g: LG.head };
+  // פגוש, סבכה, פנסים
+  // לוחות זקופים לפני הנקודה הכי בולטת של הפח הגס בכל טור — הפח לא פורץ דרכם. X — [חצי רוחב למטה, למעלה] של כל טור
+  const slab = (F, end, X, y0, y1, e, m) => {
+    const Z = X.map(([a, b]) => end * Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => end * (F(g1lerp(a, b, t), g1lerp(y0, y1, t), 0) || [0, 0, 0])[2])) + end * e);
+    for (let i = 1; i < X.length; i++) for (const s of [-1, 1]) g1q4(B.shell, [[s * X[i - 1][0], y0, Z[i - 1]], [s * X[i][0], y0, Z[i]], [s * X[i][1], y1, Z[i]], [s * X[i - 1][1], y1, Z[i - 1]]], [s * 0.15 * i, 0, end], m);
+  };
+  slab(FF, -1, level === 2 ? [[0, 0], [0.76, 0.78], [1.0, 1.0]] : [[0, 0], [0.4, 0.4], [0.76, 0.78], [0.9, 0.9], [1.0, 1.0]], 0.32, 0.85, 0.02, P);
+  if (level === 1) slab(FF, -1, [[0, 0], [0.5, 0.5], [0.92, 0.92]], 1.13, 1.162, o * 0.7 + 0.03, { c: lin('#aeb4ba'), m: 0 }); // הפס הבהיר
+  slab(FF, -1, level === 2 ? [[0, 0], [0.46, 0.57]] : [[0, 0], [0.25, 0.3], [0.46, 0.57]], 0.9, 1.3, o * 0.7, K);
+  for (const s of [-1, 1]) {
+    quad(B.lights, FF, [[s * 0.57, 1.16], [s * 0.93, 1.16], [s * 0.95, 1.3], [s * 0.57, 1.3]], o + 0.004, { c: lin('#7d8894'), mr: [0.4, 0.06], g: LG.head }, 1, FW1, (u, v) => [u, v]);
+    quad(B.lights, FF, [[s * 0.74, 0.87], [s * 0.78, 0.87], [s * 0.94, 1.16], [s * 0.89, 1.16]], o + 0.004, D);
+  }
+  const RR = (x, y, q) => { const p = sf.R(x, y) || [x, y, L / 2 - 0.1]; return [p[0], p[1], p[2] + q]; };
+  for (const s of [-1, 1]) quad(B.lights, RR, [[s * 0.84, 0.82], [s * 0.96, 0.82], [s * 0.96, 1.39], [s * 0.84, 1.39]], o, G1T, 1, RW1, (u, v) => [u, v]);
+  slab(RR, 1, [[0, 0], [0.86, 0.86], [1.0, 1.0]], 0.33, 0.585, 0.04, P);
+  for (const s of [-1, 1]) quad(B.shell, (d, y, q) => { const p = sf.S(d, y, s); return [p[0] + s * q, p[1], p[2]]; }, [[1.5, 0.45], [4.03, 0.45], [4.03, 0.715], [1.8, 0.715]], level === 2 ? 0.03 : 0.014, P, 3 - level, [s, 0, 0]); // חיפוי הצד
+  if (level === 1) {
+    for (const s of [-1, 1]) {
+      const M = (d, y, q) => { const p = sf.S(d, y, s); return [p[0] + s * q, p[1], p[2]]; };
+      quad(B.shell, M, [[1.95, 1.44], [2.36, 1.44], [2.36, 2.12], [2.2, 2.12]], 0.012, G1P, 1, [s, 0, 0]);
+      if (s > 0) quad(B.shell, M, [[4.0, 1.28], [5.44, 1.28], [5.44, 1.34], [4.0, 1.34]], 0.012, K, 1, [s, 0, 0]);
+      const p = sf.S(1.43, 1.55, s); B.shell.box(p[0] + s * 0.17, 1.67, p[2] + 0.02, 0.2, 0.34, 0.15, P);
+    }
+    const y = h.dm.gc + (h.dm.nose - h.dm.gc) * h.info.ds.face.plate; quad(B.lights, FF, [[-0.26, y], [0.26, y], [0.26, y + 0.11], [-0.26, y + 0.11]], o + 0.02, { c: [1, 1, 1], mr: [0, 0.38], g: LG.plateF }, 1, FW1, (u, v) => [1 - u, v]);
+    for (const x of [0, -0.8, 0.8]) quad(B.shell, RR, [[x - 0.006, 0.6], [x + 0.006, 0.6], [x + 0.006, 2.24], [x - 0.006, 2.24]], 0.03, K, 1, RW1);
+    g1plateR(h, -0.41, 0.01);
+  } else for (const s of [-1, 1]) { const p = sf.S(1.43, 1.55, s); B.shell.box(p[0] + s * 0.17, 1.67, p[2] + 0.02, 0.2, 0.34, 0.15, P); }
+}
 const X1 = {
   citivan: { car(h) {
     const { B, L, level } = h, SM = level ? B.shell : B.detail, K = level ? { c: G1D.c, m: 0 } : G1D;
@@ -118,21 +416,7 @@ const X1 = {
     g1step(h, 0.34, 0.15, 0.05, 1.62);
     void L;
   } },
-  cargovan: { car(h) {
-    const { B, level } = h;
-    if (level) { g1far(h, 0.88, 0.92, 0.19, 0.46); return; }
-    g1mirror(h, { w: 0.2, hh: 0.36, dep: 0.15, gap: 0.09, up: 0.06, two: 1, arms: [0.14, 0.8] });
-    for (const sx of [-1, 1]) {
-      const S1 = g1side(h, sx), n = [sx, 0, 0];
-      g1emb(B.detail, S1, n, 1.5, 2.43, 0.52, 0.62, 0.016, 0.016, 2, 1, G1D); g1emb(B.detail, S1, n, 2.5, 4.08, 0.52, 0.62, 0.016, 0.016, 3, 1, G1D);
-      g1emb(B.shell, S1, n, 2.68, 3.72, 1.56, 2.14, 0.007, 0.03, 2, 1, G1P); g1emb(B.shell, S1, n, 3.95, 5.4, 1.56, 2.14, 0.007, 0.03, 2, 1, G1P); // לוחות מוטבעים במקום חלונות
-    }
-    g1seam(h, 1, [[2.54, 0.42], [2.54, 2.26]]); g1seam(h, 1, [[3.84, 0.8], [3.84, 2.26]]); g1rail(h, 1, 3.86, 5.45, 1.26);
-    const at = g1doors(h, { x: 0, x1: 0.8, y0: 0.55, y1: 2.24, pl: [[0.5, 0], [0.75, 0], [0.9, 5e-3], [1.2, 5e-3], [1.36, 0.02], [2.4, 0.057]], hinges: [0.78, 1.5, 2.1] });
-    for (const s of [-1, 1]) g1emb(B.shell, at(0), RW1, s * 0.13, s * 0.67, 1.46, 2.08, 0.008, 0.03, 1, 1, G1P);
-    g1handle(h, at, 0.1, 1.12, 0.12, 0.06);
-    g1step(h, 0.3, 0.15, 0.1, 1.86); g1lip(h, 0.88, 0.165, 0.24);
-  } },
+  cargovan: { car: g1big },
   longvan: { car(h) {
     const { B, level } = h;
     if (level) { if (level === 1) g1panes1(h, [[0.12, 0.66, 1.5, 2.1], [-0.66, -0.12, 1.5, 2.1]]); return; }
