@@ -753,7 +753,7 @@ export function carTrim(S, info, B, glows, sf) {
       const x = sx * (W / 2 - info.tw - 0.07);
       let top = Math.min(S.r * 2 + 0.06, S.ytop(da) - 0.08);
       for (let q = -1; q <= 1; q += 0.25) top = Math.min(top, sf.topY(Math.max(0.01, Math.min(L - 0.01, da + q * S.ra)), Math.abs(x) + 0.02) - 0.05);
-      const bot = S.nu && S.nu.liner ? S.nu.liner : S.gap ? S.gc - 0.02 : Math.max(S.r * 0.3, S.gc - 0.01); // לא נמוך מתחתית הגוף; liner — תחתית הציפוי, כשהסרנים גלויים מתחת
+      const bot = S.nu && (S.nu.liner || S.nu.linerY) ? S.nu.liner || S.nu.linerY : S.gap ? S.gc - 0.02 : Math.max(S.r * 0.3, S.gc - 0.01); // לא נמוך מתחתית הגוף; liner — תחתית הציפוי, כשהסרנים גלויים מתחת; linerY — רק הגובה, הקשתות כרגיל
       if (top > bot + 0.1) B.detail.box(x, (top + bot) / 2, da - L / 2, 0.02, top - bot, S.ra * 2, A.under);
     }
   }
@@ -1081,7 +1081,7 @@ function decals(S, info, B, sf, coarse) {
 // הדגמים) או חיפוי פלסטיק רחב (רכבי שטח). הגובה על הפח נדגם מחוץ לקשת, ולכן אין חורים ושברים בשפה.
 function archLips(S, info, B, sf) {
   const clad = new Set(info.ds.feat || []).has('cladding');
-  const thin = !!(info.ds.own && info.ds.own.lip), w = clad ? (S.nu && S.nu.clad) || 0.07 : thin ? 0.014 : 0.026, out = clad ? 0.02 : thin ? 0.004 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
+  const thin = !!(info.ds.own && info.ds.own.lip), w = clad ? (S.nu && S.nu.clad) || 0.07 : thin ? 0.014 : 0.026, out = clad ? (S.nu && S.nu.cladOut) || 0.02 : thin ? 0.004 : 0.009, ra = S.ra, bot = S.gc + 0.035, st = Math.max(0.02, S.r - bot);
   const a = clad ? { c: lin('#1a1c1f'), mr: [0, 0.72] } : paint;
   const arc = Math.PI * ra, len = arc + 2 * st, nu = clad ? 20 : S.archN === 8 ? 15 : 16;
   for (const da of S.AX) for (const sx of [-1, 1]) {

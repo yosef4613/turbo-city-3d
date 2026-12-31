@@ -62,6 +62,7 @@ const FIN = {
 // sp — חישורים: n, kind (single | twin | y), wH/wL חצי רוחב בטבור/בשפה (חלק מרדיוס החישוק), dep — עומק הקעירות, th — עובי,
 //   bw/bd — רוחב ועומק השיפוע שבין הפנים לדופן (מטר; בלי — פינה חדה), st — מקטעים לאורך, pw — צורת הקעירות
 // face/side/bev — גימור הפנים, הדפנות והשיפוע · lipF — השפה · cap/ring — המכסה המרכזי · disc — רדיוס הדיסק (חלק מהחישוק)
+// cal — צבע הקליפר (ברירת מחדל: אפור, ובסגנון sport אדום) · dt — כהות דיסק הבלם (1)
 // cover — חישוק "דיסק" בלי חישורים (steel | van | truck | bus | aero) · hub — רדיוס הטבור (חלק מהחישוק)
 const ST = {
   alloy: { ar: 0.7, lip: 0.8, tyre: 'road', sp: { n: 5, kind: 'single', wH: 0.15, wL: 0.2, dep: 0.27, th: 0.04, bw: 0.012, bd: 0.009, st: 2, pw: 1.5 }, face: FIN.silver, side: FIN.silverD, bev: FIN.mach, lipF: FIN.silver, cap: FIN.black, ring: FIN.mach, disc: 0.82, lugs: 5, hub: 0.34 },
@@ -371,9 +372,9 @@ function rimLathe(B, rimR, xl, h, lipA, seg, lv, lipW = 0.012) {
 // מגן האבק, דו־צדדי: מאחורי הבלם, וגם סוגר את הגלגל מהצד הפנימי (רואים אותו מתחת לרכב ובטרקטורון). הרדיוס — מעבר לתוף
 function backPlate(B, rimR, sw, h, x) { if (x != null) fan(B, x, rimR * 1.04, 8, MET.back, 1); fan(B, -0.93 * h, (rimR + 0.2 * sw) * 1.09, 8, MET.back, -1); }
 // דיסק הבלם (מסתובב עם הגלגל — נכון) ומגן האבק הכהה מאחור. הצבע של הדיסק: בהיר בחוץ, מוצל ליד הטבור
-function brake(B, rimR, sw, f, xd, h, seg) {
+function brake(B, rimR, sw, f, xd, h, seg, dt = 1) {
   const rd = rimR * f, ri = rd * 0.5;
-  lathe(B, [[rd, xd], [ri, xd]], seg, [ao(MET.disc, 1.1, 0.5)]);
+  lathe(B, [[rd, xd], [ri, xd]], seg, [ao(MET.disc, 1.1 * dt, 0.5 * dt)]);
   backPlate(B, rimR, sw, h, Math.min(xd - 0.02, -0.5 * h));
 }
 
@@ -668,7 +669,7 @@ export function calipers(B, info, style, lv = 0) { // lv — רמת הבלמים
   if (!st || !st.sp || info.tw <= 0.18) return;
   const { r, tw } = info, h = tw / 2, rimR = r * st.ar, xh = h * st.lip - rimR * st.sp.dep;
   const xw = info.w / 2 - h; // מרכז הגלגל (לפני fl; הקורא יכול לתת info.xw)
-  const a = lv ? M(['#c4161c', '#f2b705', '#ff5a12'][lv - 1], 0.1, 0.3) : sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
+  const a = lv ? M(['#c4161c', '#f2b705', '#ff5a12'][lv - 1], 0.1, 0.3) : st.cal ? M(st.cal, 0.1, 0.32) : sty === 'sport' ? M('#c4161c', 0.1, 0.32) : M('#74797f', 0.7, 0.4);
   const r1 = rimR - (lv > 1 ? 0.014 : 0.022), r0 = rimR * (lv > 1 ? 0.4 : 0.46), x1 = xh - 0.024, x0 = xh - 0.075;
   for (const [z, dir] of info.tandem ? [[info.zF, 1], [info.zR - info.tandem / 2, 1], [info.zR + info.tandem / 2, 1]] : [[info.zF, 1], [info.zR, 1]]) for (const s of [-1, 1]) {
     const cx = s * (info.xw || xw), aa = dir * 0.62, al = lv > 1 ? 0.62 : 0.5;
@@ -732,7 +733,7 @@ function makeCar(B, r, tw, sty, lv) {
     return;
   }
   // מאחורי החישורים: הדיסק (L0) או רקע כהה (L1)
-  if (lv === 0) brake(B, rimR, r - rimR, st.disc, xh - 0.048, h, st.sp.n > 9 ? 16 : 20);
+  if (lv === 0) brake(B, rimR, r - rimR, st.disc, xh - 0.048, h, st.sp.n > 9 ? 16 : 20, st.dt);
   else fan(B, xh - 0.03, rimR - 0.02, 10, sh(MET.disc, 0.16), 1);
   spokes(B, st, rimR, xl, xh, hubR, lv);
   hub(B, hubR, capR, xh, st, lv === 0 && st.sp.n < 10 ? 13 : 10, lv);
