@@ -807,7 +807,7 @@ function seaStage(k) {
       return true;
     },
     target,
-    objective: () => (engine && engine.on ? engine.cord.objective() : st.phase === 'basin' ? 'צא מהמרינה, מעבר לשובר הגלים' : st.phase === 'rogue' ? 'גל ענק! ישר אל האי, וגז' : dist(E.pos(), DOCK) < 60 ? 'עצור ליד המזח, ליד הפנס' : st.phase === 'rocks' ? `סלעים משמאל! שוט ישר אל המצוף המואר · תרופות ${Math.round(st.med)}%` : `שוט ישר אל המצוף המואר, ובספירה שבע — גז · תרופות ${Math.round(st.med)}%`),
+    objective: () => (engine && engine.on ? engine.cord.objective() : st.phase === 'basin' ? 'צא מהמרינה, מעבר לשובר הגלים' : st.phase === 'rogue' ? 'גל ענק! ישר אל האי, וגז' : dist(E.pos(), DOCK) < 60 ? 'עצור ליד המזח, ליד הפנס' : st.phase === 'rocks' ? `סלעים משמאל! שוט ישר אל המצוף המואר · תרופות ${Math.round(st.med)}%` : `שוט ישר אל ${toBuoy() ? 'המצוף המואר' : 'המזח של הדייגים'}, ובספירה שבע — גז · תרופות ${Math.round(st.med)}%`),
     exit() { hud.hide(); if (rogue) rogue.end(); },
   };
 }
