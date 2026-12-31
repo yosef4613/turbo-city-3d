@@ -25,7 +25,8 @@ const FILES = {
   'street.js': () => import('../../../quarry/brands/data/street.js'), // r9-shops: 12 לוגואים מלאים של הטרמינל, בגודל של שלט
 };
 // לוגואים שהגיעו כתמונה וקודדו למסלולים (tools/logo_encode.mjs): art_<מזהה>.js — נמצאים לבד ונטענים אחד אחד, לפי הסביבה (brands/art.js); מותג בלי קובץ — הסימן הפשוט
-for (const [f, get] of Object.entries(import.meta.glob('../../../quarry/brands/data/art_*.js'))) FILES[f.slice(f.lastIndexOf('/') + 1)] = get;
+let ARTS = {}; try { ARTS = import.meta.glob('../../../quarry/brands/data/art_*.js'); } catch { /* node: בדיקות שמייבאות את הקובץ בלי Vite */ }
+for (const [f, get] of Object.entries(ARTS)) FILES[f.slice(f.lastIndexOf('/') + 1)] = get;
 const CRESTS = {
   TRB: () => import('../../../quarry/teams/data/crest_TRB.js'),
   NML: () => import('../../../quarry/teams/data/crest_NML.js'),
@@ -56,8 +57,8 @@ export const hasArtFile = (id) => !!FILES[`art_${id}.js`];
 /** הלוגו העשיר של מותג (אם יש): true כשאפשר לצייר אותו */
 export const loadArt = (id) => (hasArtFile(id) ? loadFiles([`art_${id}.js`]).then(() => PARTS.has(id + '/logo')) : Promise.resolve(false));
 export const artPart = (id) => PARTS.get(id + '/logo') || null;
-/** המקום של הלוגו העשיר באטלס השלטים: בשלט ובמדבקה של החלון (אותו ציור כמו drawShopSign ו-drawDecal) */
-export function artRects(id, atlas) { const a = atlas.cells.get(id), d = atlas.cells.get(id + '#d'), P = PARTS.get(id + '/logo'); return P ? [...(a ? [signLogoBox(P, a.x, a.y, a.w, a.h)] : []), ...(d ? [decalBox(d.x, d.y, d.w, d.h)] : [])] : []; }
+/** המקום של הלוגו העשיר באטלס השלטים: בתוך המסגרת של הלוח */
+export function artRects(id, atlas) { const r = atlas.cells.get(id + '#p'); return r && PARTS.has(id + '/logo') ? [panelBox(r.x, r.y, r.w, r.h)] : []; }
 export const brandMeta = (id) => brandInfo(id);
 export const hasPart = (id, part) => PARTS.has(id + '/' + part);
 export const hasExtra = (id) => !!EXTRA[id];
@@ -131,18 +132,35 @@ export function brandForBillboard(bb, i) {
 // המידות — מקור אחד לפריסה, לציור ולבקשות מראש ל-Worker (wantLogos): תא שלט חנות, מדבקה, שלט חוצות
 const SIGN = { w: 512, h: 84 }, DECAL = 96, BOARD = { w: 512, h: 200 };
 const uvIn = (r, W, H) => (r ? [r.x / W, 1 - (r.y + r.h) / H, (r.x + r.w) / W, 1 - r.y / H] : [0, 0, 0, 0]);
+// מותג עם לוגו עשיר (r9-shops): השם בתא משלו (NAME), והלוגו על לוח 3:2 שבולט בקצה השלט (PANEL, "id#p") — אותו תא משמש גם למדבקה שבחלון.
+// מותג עם סימן פשוט: כמו קודם, הסימן בתוך השלט. מוסיפים art_<מזהה>.js — והחנויות שלו מקבלות לוח לבד
+const NAME = { w: 338, h: 72 }, PANEL = { w: 192, h: 128 }, PAD = 6;
+export const isRich = (id) => (!!BRANDS[id] && BRANDS[id].src === 'tcb') || !!(EXTRA[id] && EXTRA[id].full) || hasArtFile(id);
+const panelBox = (x, y, w, h) => [x + PAD, y + PAD, w - 2 * PAD, h - 2 * PAD];
 export function makeSignAtlas(ids) {
-  const CW = SIGN.w, CH = SIGN.h, COLS = 4, DW = DECAL, DCOLS = 21;
-  const rows = Math.ceil(ids.length / COLS), drows = Math.ceil(ids.length / DCOLS);
-  const width = CW * COLS, height = Math.max(84, CH * rows + DW * drows);
-  const cells = new Map();
-  ids.forEach((id, i) => cells.set(id, { x: (i % COLS) * CW, y: Math.floor(i / COLS) * CH, w: CW, h: CH }));
-  ids.forEach((id, i) => cells.set(id + '#d', { x: (i % DCOLS) * DW, y: CH * rows + Math.floor(i / DCOLS) * DW, w: DW, h: DW, decal: id }));
+  const cells = new Map(), width = 2048; let y = 0;
+  const lay = (L, w, h, key, o) => { const n = Math.floor(width / w); L.forEach((id, i) => cells.set(key(id), { x: (i % n) * w, y: y + Math.floor(i / n) * h, w, h, id, ...o })); y += Math.ceil(L.length / n) * h; };
+  const R = ids.filter(isRich), P = ids.filter((id) => !isRich(id));
+  lay(P, SIGN.w, SIGN.h, (id) => id, { kind: 'sign' }); lay(R, NAME.w, NAME.h, (id) => id, { kind: 'name' }); lay(R, PANEL.w, PANEL.h, (id) => id + '#p', { kind: 'panel' }); lay(P, DECAL, DECAL, (id) => id + '#d', { kind: 'decal' });
+  const height = Math.max(84, y), DRAW = { sign: drawShopSign, name: drawNameSign, panel: drawPanel, decal: drawDecal };
   return {
-    cells, width, height,
+    cells, width, height, rich: isRich,
     uv: (id) => uvIn(cells.get(id), width, height),
-    paints: () => [...cells].map(([id, r]) => (g) => { if (r.decal) drawDecal(g, r.decal, r.x, r.y, r.w, r.h); else drawShopSign(g, id, r.x, r.y, r.w, r.h); }),
+    paints: () => [...cells.values()].map((r) => (g) => DRAW[r.kind](g, r.id, r.x, r.y, r.w, r.h)),
   };
+}
+/** השם לבד, על רקע בצבע המותג */
+function drawNameSign(g, id, x, y, w, h) {
+  const m = brandInfo(id) || {}, C = m.colors || {}, deep = C.deep || '#1f3b4d'; g.save(); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, shade(deep, 1.18)); q.addColorStop(1, shade(deep, 0.82));
+  g.fillStyle = q; g.fillRect(x, y, w, h); g.fillStyle = C.accent || '#FFE08A'; g.fillRect(x, y + h - 9, w, 4);
+  g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, m.name || id, w - 18, 46, 800); g.fillStyle = C.light || '#F4F1EA'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 3; g.shadowOffsetY = 1; g.fillText(m.name || id, x + w / 2, y + h / 2 - 3); g.restore();
+}
+/** לוח הלוגו: מסגרת דקה, והלוגו על כל השטח. עד שהלוגו נטען — הסימן הפשוט באמצע */
+function drawPanel(g, id, x, y, w, h) {
+  const m = brandInfo(id) || {}, C = m.colors || {}, b = panelBox(x, y, w, h); g.save();
+  g.fillStyle = '#1c1f22'; g.fillRect(x, y, w, h); g.fillStyle = C.accent || '#d9b45a'; g.fillRect(x + 2, y + 2, w - 4, h - 4); g.fillStyle = C.deep || '#1f3b4d'; g.fillRect(...b); g.beginPath(); g.rect(...b); g.clip();
+  if (!drawBrand(g, id, 'logo', ...b, 'contain') && !drawFull(g, id, ...b) && EXTRA[id]) { const s = b[3] * 0.86; drawExtraLogo(g, id, x + (w - s) / 2, y + (h - s) / 2, s); }
+  g.restore();
 }
 // הבקשות מראש ל-Worker: הלוגו בשלט ובמדבקה של כל מותג, והפוסטר (או הלוגו) בשלט החוצות — אותם מלבנים כמו בציור למטה
 const signLogoBox = (P, x, y, w, h) => { const lh = h - 22, lw = Math.min(150, (lh * P.w) / P.h); return [x + w - 14 - lw, y + 8, lw, lh]; };
@@ -167,8 +185,7 @@ export function* wantLogos(signIds, boardIds) {
   for (const id of signIds) {
     const P = PARTS.get(id + '/logo');
     if (!P) continue;
-    want(id, 'logo', P, ...signLogoBox(P, 0, 0, SIGN.w, SIGN.h), 'contain');
-    want(id, 'logo', P, ...decalBox(0, 0, DECAL, DECAL), 'contain');
+    want(id, 'logo', P, ...panelBox(0, 0, PANEL.w, PANEL.h), 'contain');
     yield;
   }
   for (const id of boardIds) {
@@ -227,9 +244,8 @@ export function drawShopSign(g, id, x, y, w, h) {
   } else if (hasFull(id)) { // הלוגו המלא של הטרמינל, ברוחב 5:4
     const lw = lh * 1.25; g.save(); roundRect(g, x + w - 14 - lw, y + 8, lw, lh, 5); g.clip(); drawFull(g, id, x + w - 14 - lw, y + 8, lw, lh); g.restore(); textRight = x + w - 26 - lw;
   } else if (EXTRA[id]) {
-    const lw = hasArtFile(id) ? Math.min(150, lh * 1.5) : lh; // לוגו עשיר בדרך (brands/art.js): הרוחב שלו כבר שמור, והשם לא יזוז
-    drawExtraLogo(g, id, x + w - 14 - lw + (lw - lh) / 2, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
-    textRight = x + w - 26 - lw;
+    drawExtraLogo(g, id, x + w - 14 - lh, y + 8, lh); // מותג בלי לוגו וקטורי — הסימן של המשחק הקודם (marks.js)
+    textRight = x + w - 26 - lh;
   }
   const name = m ? m.name : id;
   g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle';

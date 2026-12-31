@@ -35,7 +35,7 @@ try {
   });
   for (const how of ['foot', 'drive']) {
     const L = r.filter((q) => q.how === how), he = how === 'foot' ? 'ברגל' : 'ברכב';
-    ok(`${he}: עברנו על כל הנכסים`, L.length === 50 && L.every((q) => q.mode === how), String(L.length));
+    ok(`${he}: עברנו על כל הנכסים`, L.length === 137 && L.every((q) => q.mode === how), String(L.length));
     const F = L.filter((q) => q.room && q.f), N = L.filter((q) => !q.room && !q.f), B = L.filter((q) => !q.buy);
     ok(`${he}: אין F ברחוב ליד מקום שיש לו פנים`, !F.length, `${L.filter((q) => q.room).length} עם פנים${F.length ? ' · ' + F.map((q) => q.id + '→' + q.f).join(', ') : ''}`);
     ok(`${he}: יש F ליד מקום בלי פנים`, !N.length, `${L.filter((q) => !q.room).map((q) => q.id).join(', ')}${N.length ? ' · חסר: ' + N.map((q) => q.id).join(', ') : ''}`);
