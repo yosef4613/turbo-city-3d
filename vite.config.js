@@ -329,7 +329,7 @@ export default defineConfig({
             { name: 'city-base', test: cityBase, priority: 5.5, maxSize: 2_800_000 },
             { name: 'city', test: /src[\\/]systems[\\/]city[\\/]/, priority: 5, maxSize: 2_800_000 },
             // גרסה 2: העבודות והמשימות (משלוח, מונית, גרר…) גדלו — בקובץ משלהן, כדי ש-game יישאר רחוק מ-1.3 מ"ב
-            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/](ch(5|6)|st[78]_)/, priority: 6, maxSize: 2_800_000 }, // הבמות של פרקים 5–8 — טעינה עצלה (actions/stage.js). maxSize משלו, כמו city: בלעדיו התפצל לשניים במעגל, והבמות של m42 לא נטענו
+            { name: 'ch56', test: /src[\\/]systems[\\/]missions[\\/]actions[\\/](ch(5|6)|st[789]_)/, priority: 6, maxSize: 2_800_000 }, // הבמות של פרקים 5–9 — טעינה עצלה (actions/stage.js). maxSize משלו, כמו city: בלעדיו התפצל לשניים במעגל, והבמות של m42 לא נטענו
             // r5-side-a: הקוד הייחודי של כל סיפור צד — קובץ נפרד לכל סיפור, נטען אחרי העלייה (missions/sidestories/lazy.js)
             { name: (id) => 'side-' + (/barn_build/.test(id) ? 'barn' : /props_b\.js/.test(id) ? 'side' : /act_([a-z0-9]+)/i.exec(id)[1]), test: /sidestories[\\/](?:act_(?!choice\.|room\.|props\.)[a-z0-9_]+|barn_build|props_b)\.js$/, priority: 7 },
             // maxSize משלו, כמו city: הקוד של כל הפרקים חצה 1,000,000 (מקור), התפצל לשני קבצים במעגל, והמשחק לא עלה; אחרי כיווץ ~0.55 מ"ב

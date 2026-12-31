@@ -42,8 +42,9 @@ export default function create() {
   const photo = (k, cv) => { if (photos) return photos.draw(k, cv); if (region && WILD[k]) { asked.push([k, cv]); region.want('photo'); } return false; };
   const gapAt = (x, z) => { const [u, v] = safL(x, z); return Math.hypot(Math.max(BOUNDS.u0 - u, 0, u - BOUNDS.u1), Math.max(BOUNDS.v0 - v, 0, v - BOUNDS.v1)); };
   // אזור האריות: שער כפול. הכנף הראשונה נפתחת כשמתקרבים, השנייה רק אחרי שהראשונה נסגרה
-  const lock = { in: 0, out: 0 };
+  const lock = { in: 0, out: 0 }; let held = false; // held — משימה מחזיקה את השערים פתוחים (m45: אין חשמל, ונחשון פותח ביד)
   function stepGates() {
+    if (held) { for (const G of LION_GATES) for (const i of [0, 1]) site.setGate(`lion-${G.id}-${i}`, true); return; }
     for (const G of LION_GATES) {
       const a = `lion-${G.id}-0`, b = `lion-${G.id}-1`, qa = site.gate(a), qb = site.gate(b), s = -Math.sign(G.u[0] - G.u[1]), t = (P.u - G.u[0]) * s, w = !P.foot && Math.abs(P.v - G.v[0]) < 12, L = Math.abs(G.u[1] - G.u[0]); // t: 0 — הכנף הראשונה, L — השנייה
       let st = lock[G.id]; if (!w || t < -26 || t > L + 14) st = 0; else if (st === 0 && t > -20 && t < 3) st = 1; else if (st === 1 && t > 6.5 && t < L - 2) st = 2; else if (st === 2 && qa.open <= 0.01) st = 3; else if (st === 3 && t > L + 5) st = 4; else if (st === 4 && t < L + 1 && t > 0) st = 3;
@@ -55,7 +56,7 @@ export default function create() {
     info: () => (ctx && readPose(), { ready: !!(site && site.ready), on, dist: Math.round(dist), inside: dist === 0, lions: inLions(P.u, P.v), night: ctx ? night() : false, herds: herds ? herds.info() : null, site: site ? site.info : null }),
     animals: () => (herds ? herds.snapshot() : []),
     near: (x, z, r) => (herds ? herds.list.filter((a) => !a.off && Math.hypot(a.x - x, a.z - z) < r).map(herds.pub) : []),
-    site: () => site, herds: () => herds, names: () => NAMES, gate: () => { const [x, z] = safW(GATE.u, GATE.v); return { x, z }; },
+    site: () => site, herds: () => herds, holdGates: (on) => { held = !!on; }, names: () => NAMES, gate: () => { const [x, z] = safW(GATE.u, GATE.v); return { x, z }; },
     loop: () => loopAt(P.u, P.v), ready: () => on,
     status: () => (play ? { ...play.save(), n: play.count(), total: KINDS.length, owned: play.owned(), feeding: play.feeding() ? play.feeding().st : null, tour: play.tour() ? [...play.tour().seen] : null, jeep: play.jeep(), ticket: play.ticket(), vet: play.vet.state() } : null),
     list: () => (play ? play.list() : []), play: () => play,

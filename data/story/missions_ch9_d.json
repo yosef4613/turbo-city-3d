@@ -1,0 +1,1295 @@
+{
+ "chapter": 9,
+ "version": 1,
+ "note": "פרק 9, המשימות של מכונה 168: m44, m45, m47, m48. השורות — טיוטה לתיאום עם מכונה 135.",
+ "missions": [
+  {
+   "id": "m44",
+   "police": false,
+   "chapter": 9,
+   "order": 2,
+   "name": "האי שהוא עץ",
+   "giver": "nahum",
+   "summary": "הציור השני: עץ ששוכב בתוך הים. ובינתיים יאכטה בלי נהג נסחפת אל הסלעים.",
+   "start": {
+    "after": [
+     "m42"
+    ],
+    "delay": 15,
+    "time": "morning",
+    "weather": "clear",
+    "clock": 0.2
+   },
+   "intro": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "m44.01",
+      "char": "nahum",
+      "text": "יוסף, חבל של יאכטה נקרע הלילה באי הדקל. היא נסחפת לבד אל הסלעים של פנס המפרץ.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m44.02",
+      "char": "yosef",
+      "text": "ומי עליה?"
+     },
+     {
+      "id": "m44.03",
+      "char": "nahum",
+      "text": "אף אחד. זאת הבעיה. סירה נוהגת אפשר לעצור, אבל את זאת אין את מי לשכנע.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m44.04",
+      "char": "elyakim",
+      "text": "הציור השני הוא עץ ששוכב בים. אולי נראה אותו בדרך?"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "id": "m44.s1",
+     "type": "show",
+     "stage": "m44_catch",
+     "hint": "עלה ל\"דולפין\", ושוט אל היאכטה",
+     "quiet": true,
+     "events": [
+      "vehicle:collision"
+     ],
+     "talk": {
+      "sail": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.05",
+         "char": "yoni",
+         "text": "אני על המעקה! אליקים, תחזיק את המפה, שלא תירטב!"
+        }
+       ]
+      },
+      "see": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.06",
+         "char": "elyakim",
+         "text": "הנה היא! היא מסתובבת לבד, כאילו היא מחפשת מישהו."
+        },
+        {
+         "id": "m44.07",
+         "char": "yosef",
+         "text": "ניצמד אליה מהצד. לאט."
+        }
+       ]
+      },
+      "rocks": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.08",
+         "char": "yoni",
+         "text": "יוסף, הסלעים מתקרבים. כלומר אנחנו. כלומר היא!"
+        }
+       ]
+      },
+      "bump": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.09",
+         "char": "yoni",
+         "text": "זאת יאכטה, לא חניון!"
+        }
+       ]
+      },
+      "close": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.10",
+         "char": "yosef",
+         "text": "יוני, קח את ההגה. אני קופץ."
+        },
+        {
+         "id": "m44.11",
+         "char": "yoni",
+         "text": "לאן קופץ?!"
+        }
+       ]
+      },
+      "jump": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.12",
+         "char": "elyakim",
+         "text": "יוסף!!"
+        }
+       ]
+      },
+      "wet": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.13",
+         "char": "yoni",
+         "text": "המים קרים? שאלה סתם."
+        }
+       ]
+      },
+      "onboard": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.14",
+         "char": "yoni",
+         "text": "הוא עליה! הוא עליה! ואני הקברניט!"
+        }
+       ]
+      },
+      "helm": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.15",
+         "char": "yosef",
+         "text": "עכשיו רק שתידלק…"
+        }
+       ]
+      },
+      "cough": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.16",
+         "char": "yosef",
+         "text": "נו. עוד פעם אחת."
+        }
+       ]
+      },
+      "back": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.17",
+         "char": "yosef",
+         "text": "נדלקה! אחורה, אחורה!"
+        }
+       ]
+      },
+      "free": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.18",
+         "char": "elyakim",
+         "text": "הסלעים נשארו לבד."
+        },
+        {
+         "id": "m44.19",
+         "char": "yosef",
+         "text": "מצוין. שיישארו."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "m44.s2",
+     "type": "show",
+     "stage": "m44_home",
+     "hint": "השט את היאכטה אל הרציף שלה, בין הווילות",
+     "quiet": true,
+     "events": [
+      "vehicle:collision"
+     ],
+     "lines": [
+      {
+       "id": "m44.26",
+       "char": "villa_owner",
+       "text": "יצאתי לשתות קפה, והרציף היה ריק. חשבתי שעוד לא התעוררתי."
+      },
+      {
+       "id": "m44.27",
+       "char": "yosef",
+       "text": "החבל נקרע. תחליף אותו בשניים."
+      },
+      {
+       "id": "m44.28",
+       "char": "elyakim",
+       "text": "אתה גר פה? על מה יושב הבית שלך?"
+      },
+      {
+       "id": "m44.29",
+       "char": "villa_owner",
+       "text": "על ענף. הרחוב הזה קוראים לו ענף. ככה בנו את כל האי."
+      },
+      {
+       "id": "m44.30",
+       "char": "elyakim",
+       "text": "ענף… יוני, תן את הציור."
+      }
+     ],
+     "talk": {
+      "canal": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.20",
+         "char": "yoni",
+         "text": "התעלה צרה. אני בסירה הקטנה, לי יש מקום."
+        }
+       ]
+      },
+      "villas": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.21",
+         "char": "elyakim",
+         "text": "לכל בית יש סירה במקום רכב!"
+        }
+       ]
+      },
+      "slow": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.22",
+         "char": "yoni",
+         "text": "לאט! עשית גל, ומישהו שם אכל ארוחת בוקר!"
+        }
+       ]
+      },
+      "scrape": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.23",
+         "char": "yosef",
+         "text": "זה היה הצבע. רק הצבע."
+        }
+       ]
+      },
+      "park": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.24",
+         "char": "yoni",
+         "text": "זה הרציף שלה! יש שם איש עם כוס קפה ביד."
+        }
+       ]
+      },
+      "rise": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.31",
+         "char": "elyakim",
+         "text": "הגזע זה הכביש. והענפים הם רחובות."
+        }
+       ]
+      },
+      "tree": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m44.32",
+         "char": "elyakim",
+         "text": "זה עץ. הוא באמת שוכב בים."
+        },
+        {
+         "id": "m44.33",
+         "char": "elyakim",
+         "text": "בכפר צחקו על הציור הזה מאה שנה."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "reward": {
+    "money": 3400
+   },
+   "done": [
+    {
+     "do": "set_flag",
+     "flag": "map9_palm",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "m45",
+   "police": false,
+   "chapter": 9,
+   "order": 3,
+   "name": "צוואר ארוך מדי",
+   "giver": "safari_vet",
+   "summary": "עמוד חשמל נפל, המשאבה עומדת, והפילים יצאו לחפש מים. מובילים אותם הביתה בלילה, לאט, אחרי הפנסים.",
+   "start": {
+    "after": [
+     "m42"
+    ],
+    "delay": 15,
+    "time": "night",
+    "weather": "clear",
+    "clock": 0.12
+   },
+   "intro": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "m45.01",
+      "char": "safari_vet",
+      "text": "יוסף? פה דוקטור ברק מהספארי. נפל עמוד חשמל, המשאבה עומדת, והפילים יצאו.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m45.02",
+      "char": "yosef",
+      "text": "יצאו לאן?"
+     },
+     {
+      "id": "m45.03",
+      "char": "safari_vet",
+      "text": "לחפש מים. הם עומדים עכשיו בדרך הכרמים, חמישה, ומסתכלים עליי.",
+      "note": "לוחש"
+     },
+     {
+      "id": "m45.04",
+      "char": "elyakim",
+      "text": "הציור השלישי הוא סוס שהצוואר שלו יצא מהדף. אולי הוא גר שם?"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "id": "m45.s1",
+     "type": "show",
+     "stage": "m45_lead",
+     "hint": "סע אל הפילים, בדרך הכרמים",
+     "quiet": true,
+     "events": [
+      "vehicle:collision"
+     ],
+     "talk": {
+      "meet": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.05",
+         "char": "safari_vet",
+         "text": "לאט, ובשקט. במכלית יש מים, והם מריחים אותם."
+        },
+        {
+         "id": "m45.06",
+         "char": "safari_vet",
+         "text": "סע מולם. הם ילכו אחרי הפנסים. בלי צופר, ובלי גז."
+        }
+       ]
+      },
+      "lead": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.07",
+         "char": "yoni",
+         "text": "ואני?",
+         "note": "מהחלון"
+        },
+        {
+         "id": "m45.08",
+         "char": "yosef",
+         "text": "אתה אחרון בשורה. שאף אחד לא יישאר מאחור."
+        },
+        {
+         "id": "m45.09",
+         "char": "yoni",
+         "text": "אני אחרי הפילים. ברגל. בלילה. רשמתי."
+        }
+       ]
+      },
+      "horn": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.10",
+         "char": "safari_vet",
+         "text": "בלי צופר! הם שומעים אותו כמו פיל אחר, ומרגיז!",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "calm": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.11",
+         "char": "safari_vet",
+         "text": "הם נלחצים. תעצור, ותפתח להם את הברז.",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "tap": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.12",
+         "char": "elyakim",
+         "text": "הם שותים עם האף!"
+        }
+       ]
+      },
+      "far": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.13",
+         "char": "yoni",
+         "text": "יוסף, הם נעצרו! לא רואים את האור!",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "gate": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.14",
+         "char": "elyakim",
+         "text": "הם באמת באים. חמישה. אני סופר כל הזמן."
+        }
+       ]
+      },
+      "pole": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.15",
+         "char": "safari_vet",
+         "text": "העמוד חוסם את הדרך הקצרה. צריך ללכת מסביב.",
+         "note": "בקשר"
+        },
+        {
+         "id": "m45.16",
+         "char": "yosef",
+         "text": "מה יש מסביב?"
+        },
+        {
+         "id": "m45.17",
+         "char": "safari_vet",
+         "text": "…האריות.",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "calf": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.18",
+         "char": "elyakim",
+         "text": "חכה! הקטן ראה שלולית!"
+        }
+       ]
+      },
+      "wait": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.19",
+         "char": "yoni",
+         "text": "הקטן נשאר לבד! אמא שלו מסתכלת עליי!",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "calf2": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.20",
+         "char": "elyakim",
+         "text": "הוא רץ אליהם. עכשיו שוב חמישה."
+        }
+       ]
+      },
+      "lionsAhead": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.21",
+         "char": "safari_vet",
+         "text": "עצור. הם על הדרך. תכבה מנוע ופנסים, ותן להם לעבור.",
+         "note": "בקשר, לוחש"
+        }
+       ]
+      },
+      "dark": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.22",
+         "char": "elyakim",
+         "text": "יוסף. תסתכל במראה.",
+         "note": "לוחש"
+        },
+        {
+         "id": "m45.23",
+         "char": "yosef",
+         "text": "אני רואה.",
+         "note": "לוחש"
+        },
+        {
+         "id": "m45.24",
+         "char": "elyakim",
+         "text": "הם כולם מסתכלים עלינו.",
+         "note": "לוחש"
+        }
+       ]
+      },
+      "lions": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.25",
+         "char": "yoni",
+         "text": "מישהו נושם לי על הצוואר. תגידו לי שזה הפיל.",
+         "note": "בקשר, לוחש"
+        }
+       ]
+      },
+      "hush": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.26",
+         "char": "elyakim",
+         "text": "ששש!",
+         "note": "לוחש"
+        }
+       ]
+      },
+      "start": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.27",
+         "char": "yosef",
+         "text": "הלכו. עכשיו לאט.",
+         "note": "לוחש"
+        }
+       ]
+      },
+      "out": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.28",
+         "char": "yoni",
+         "text": "עברנו אריות. ברגל. אני מספר את זה לכולם.",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "home": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.29",
+         "char": "safari_vet",
+         "text": "המשאבה עובדת! יש להם מים. הם בבית.",
+         "note": "בקשר"
+        }
+       ]
+      },
+      "scared": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m45.30",
+         "char": "safari_vet",
+         "text": "הם נבהלו! תן להם רגע. מתחילים שוב, לאט.",
+         "note": "בקשר"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "m45.s2",
+     "type": "show",
+     "stage": "m45_dawn",
+     "hint": "אור ראשון",
+     "quiet": true,
+     "wideLines": [
+      "m45.31",
+      "m45.35"
+     ],
+     "lines": [
+      {
+       "id": "m45.31",
+       "char": "yoni",
+       "text": "עבר לילה שלם. הנעליים שלי לא אותן נעליים."
+      },
+      {
+       "id": "m45.32",
+       "char": "elyakim",
+       "text": "יוסף… תסתכל. הצוואר."
+      },
+      {
+       "id": "m45.33",
+       "char": "yosef",
+       "text": "הוא באמת יוצא מהדף."
+      },
+      {
+       "id": "m45.34",
+       "char": "elyakim",
+       "text": "בכפר אמרו שהוא התבלבל בציור. שאין סוס כזה."
+      },
+      {
+       "id": "m45.35",
+       "char": "safari_vet",
+       "text": "נעים מאוד. זאת ג'ירפה. היא באה לראות מי עשה רעש."
+      },
+      {
+       "id": "m45.36",
+       "char": "yoni",
+       "text": "אני צריך דף יותר גבוה."
+      }
+     ],
+     "talk": {}
+    }
+   ],
+   "reward": {
+    "money": 3600
+   },
+   "done": [
+    {
+     "do": "set_flag",
+     "flag": "map9_safari",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "m47",
+   "police": false,
+   "chapter": 9,
+   "order": 5,
+   "name": "גשר בשמיים",
+   "giver": "client",
+   "summary": "שני סולמות וקרש ביניהם. ומתחת לקרש, שני מנקי חלונות ודלי אחד.",
+   "start": {
+    "after": [
+     "m42"
+    ],
+    "delay": 15,
+    "time": "afternoon",
+    "weather": "clear",
+    "clock": 0.2
+   },
+   "intro": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "m47.01",
+      "char": "client",
+      "text": "צוות טורבו? מגדלי התאומים. עגלת מנקי החלונות נתקעה מתחת לגשר שלנו. יש בה שני אנשים ודלי.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m47.02",
+      "char": "yosef",
+      "text": "איזה גובה?"
+     },
+     {
+      "id": "m47.03",
+      "char": "client",
+      "text": "מאה ושמונה עשרה מטר. המעלית עובדת.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m47.04",
+      "char": "elyakim",
+      "text": "שני סולמות, וקרש ביניהם. זה הציור החמישי!"
+     },
+     {
+      "id": "m47.05",
+      "char": "yoni",
+      "text": "אני יכול לחכות באוטו."
+     }
+    ]
+   },
+   "steps": [
+    {
+     "id": "m47.s1",
+     "type": "room",
+     "room": "twins",
+     "name": "מגדלי התאומים",
+     "hint": "היכנס למגדלי התאומים",
+     "exit": false,
+     "people": [
+      {
+       "char": "elyakim",
+       "at": [
+        -1.4,
+        -6.4,
+        0.2
+       ],
+       "room": "lobby"
+      },
+      {
+       "char": "yoni",
+       "at": [
+        1.6,
+        -6.2,
+        -0.2
+       ],
+       "room": "lobby"
+      }
+     ],
+     "acts": [
+      {
+       "at": [
+        0,
+        -7
+       ],
+       "room": "lobby",
+       "r": 2.2,
+       "text": "לעלות אל הגשר",
+       "lines": [
+        {
+         "id": "m47.06",
+         "char": "yoni",
+         "text": "קומה עשרים ותשע. אני בדרך כלל עוצר בשתיים."
+        },
+        {
+         "id": "m47.07",
+         "char": "elyakim",
+         "text": "אצלנו בכפר מטפסים לגג. לא מסתכלים למטה, מסתכלים ישר."
+        },
+        {
+         "id": "m47.08",
+         "char": "yoni",
+         "text": "ומה רואים ישר?"
+        },
+        {
+         "id": "m47.09",
+         "char": "elyakim",
+         "text": "את הקצה השני."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "m47.s2",
+     "type": "show",
+     "stage": "m47_bridge",
+     "hint": "צא אל גשר השמיים",
+     "quiet": true,
+     "events": [
+      "ui:choice"
+     ],
+     "lines": [
+      {
+       "id": "m47.30",
+       "char": "gedalia",
+       "text": "עשרים שנה אני מנקה פה חלונות. פעם ראשונה שאני רואה אותם מבפנים."
+      },
+      {
+       "id": "m47.31",
+       "char": "leizer",
+       "text": "הם מלוכלכים מבפנים."
+      },
+      {
+       "id": "m47.32",
+       "char": "yoni",
+       "text": "רגע. אני עומד באמצע הגשר."
+      },
+      {
+       "id": "m47.33",
+       "char": "elyakim",
+       "text": "הסתכלת ישר."
+      },
+      {
+       "id": "m47.34",
+       "char": "yoni",
+       "text": "הסתכלתי ישר! ועכשיו אני מצייר. שני סולמות, קרש, ודלי."
+      },
+      {
+       "id": "m47.35",
+       "char": "gedalia",
+       "text": "את הדלי תצייר גדול."
+      }
+     ],
+     "talk": {
+      "arrive": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.10",
+         "char": "yoni",
+         "text": "הרצפה שקופה. למה הרצפה שקופה?!"
+        }
+       ]
+      },
+      "look": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.11",
+         "char": "gedalia",
+         "text": "שלום לכם! אל תדאגו, הדלי בסדר!",
+         "note": "צועק מלמטה"
+        },
+        {
+         "id": "m47.12",
+         "char": "leizer",
+         "text": "הכבל נתקע, והרוח מנדנדת! יש לכם חבל?",
+         "note": "צועק מלמטה"
+        }
+       ]
+      },
+      "yoni": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.13",
+         "char": "elyakim",
+         "text": "יוני, אל תסתכל למטה. תסתכל על הדלת שבצד השני."
+        },
+        {
+         "id": "m47.14",
+         "char": "yoni",
+         "text": "דלת יפה. דלת יציבה."
+        }
+       ]
+      },
+      "catch": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.15",
+         "char": "gedalia",
+         "text": "הוא מתנדנד! תן אותו כשהוא מעליי!",
+         "note": "צועק"
+        }
+       ]
+      },
+      "miss": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.16",
+         "char": "leizer",
+         "text": "כמעט! היה לי שני אצבעות עליו!",
+         "note": "צועק"
+        }
+       ]
+      },
+      "caught": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.17",
+         "char": "gedalia",
+         "text": "תפסתי! קשרתי! תמשוך!",
+         "note": "צועק"
+        },
+        {
+         "id": "m47.18",
+         "char": "yosef",
+         "text": "מושכים רק כשהרוח שותקת."
+        }
+       ]
+      },
+      "gust": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.19",
+         "char": "elyakim",
+         "text": "משב! עכשיו לא!"
+        }
+       ]
+      },
+      "slip": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.20",
+         "char": "leizer",
+         "text": "ירדנו! למה ירדנו?!",
+         "note": "צועק"
+        },
+        {
+         "id": "m47.21",
+         "char": "yosef",
+         "text": "המעצור מחזיק! מחכים שהרוח תעבור!"
+        }
+       ]
+      },
+      "slip2": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.22",
+         "char": "gedalia",
+         "text": "לא נורא, אנחנו רגילים! הדלי לא רגיל!",
+         "note": "צועק"
+        }
+       ]
+      },
+      "third": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.23",
+         "char": "leizer",
+         "text": "אני רואה את הרצפה שלכם! היא צריכה ניקוי!",
+         "note": "צועק"
+        }
+       ]
+      },
+      "half": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.24",
+         "char": "elyakim",
+         "text": "עוד קצת! אני רואה את הכיפה שלו!"
+        }
+       ]
+      },
+      "up": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m47.25",
+         "char": "yosef",
+         "text": "תן יד. לאט."
+        },
+        {
+         "id": "m47.26",
+         "char": "gedalia",
+         "text": "קודם הדלי."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "reward": {
+    "money": 3500
+   },
+   "done": [
+    {
+     "do": "set_flag",
+     "flag": "map9_twins",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "m48",
+   "police": false,
+   "chapter": 9,
+   "order": 6,
+   "name": "הרכב שאוכל",
+   "giver": "client",
+   "summary": "רכב עם ארבע רגליים. בלילה סוער נפל עץ על הגדר של החווה, וסוס שחור צעיר ברח צפונה.",
+   "start": {
+    "after": [
+     "m42"
+    ],
+    "delay": 15,
+    "time": "morning",
+    "weather": "clear",
+    "clock": 0.2,
+    "nextDay": true
+   },
+   "intro": {
+    "kind": "call",
+    "lines": [
+     {
+      "id": "m48.01",
+      "char": "client",
+      "text": "מדברים מחוות טורבו. הלילה נפל עץ על הגדר, והסוס השחור ברח. הוא צעיר, והוא עוד לא מכיר אף אחד.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m48.02",
+      "char": "yosef",
+      "text": "לאן הוא רץ?"
+     },
+     {
+      "id": "m48.03",
+      "char": "client",
+      "text": "צפונה, אל האגם. ברכב לא תעבור שם. תצטרך סוס.",
+      "note": "בטלפון"
+     },
+     {
+      "id": "m48.04",
+      "char": "elyakim",
+      "text": "הציור השישי: רכב עם ארבע רגליים!"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "id": "m48.s1",
+     "type": "show",
+     "stage": "m48_chase",
+     "hint": "סע אל האורווה שבחווה",
+     "quiet": true,
+     "events": [
+      "horse:jump"
+     ],
+     "talk": {
+      "meet": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.05",
+         "char": "m48_farmer",
+         "text": "קח אחד מהסוסים שבחצר. ותן לו לקפוץ, הוא יודע."
+        },
+        {
+         "id": "m48.06",
+         "char": "m48_farmer",
+         "text": "והנה תפוח. לא בשבילך."
+        }
+       ]
+      },
+      "go": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.07",
+         "char": "yoni",
+         "text": "איפה ההגה?"
+        },
+        {
+         "id": "m48.08",
+         "char": "yosef",
+         "text": "הוא מחליט לבד. אני רק מציע."
+        }
+       ]
+      },
+      "fence": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.09",
+         "char": "yosef",
+         "text": "גדר. נו, בוא. הופ!"
+        }
+       ]
+      },
+      "log": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.10",
+         "char": "yosef",
+         "text": "זה העץ מהלילה. גם מעליו."
+        }
+       ]
+      },
+      "fence3": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.11",
+         "char": "yosef",
+         "text": "עוד אחת. אתה נהנה מזה."
+        }
+       ]
+      },
+      "far": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.12",
+         "char": "yosef",
+         "text": "הוא בורח לנו. קדימה!"
+        }
+       ]
+      },
+      "half": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.13",
+         "char": "yosef",
+         "text": "הוא מסתכל אחורה. הוא רוצה שנבוא."
+        }
+       ]
+      },
+      "lake": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.14",
+         "char": "yosef",
+         "text": "האגם. הוא עצר לשתות."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "m48.s2",
+     "type": "show",
+     "stage": "m48_calm",
+     "hint": "התקרב אל הסוס ברגל",
+     "quiet": true,
+     "wideLines": [
+      "m48.25",
+      "m48.31"
+     ],
+     "sniff": "m48.26",
+     "lift": "m48.29",
+     "lines": [
+      {
+       "id": "m48.25",
+       "char": "yoni",
+       "text": "הגענו בג'יפ! לקח לנו פי שלושה זמן!"
+      },
+      {
+       "id": "m48.26",
+       "char": "elyakim",
+       "text": "הוא אכל את התפוח. ועכשיו הוא אוכל את השדה."
+      },
+      {
+       "id": "m48.27",
+       "char": "m48_farmer",
+       "text": "ככה מתדלקים אותו."
+      },
+      {
+       "id": "m48.28",
+       "char": "elyakim",
+       "text": "רכב עם ארבע רגליים. שאוכל."
+      },
+      {
+       "id": "m48.29",
+       "char": "m48_farmer",
+       "text": "רוצה לעלות? הוא כבר מרשה."
+      },
+      {
+       "id": "m48.30",
+       "char": "elyakim",
+       "text": "…גבוה פה."
+      },
+      {
+       "id": "m48.31",
+       "char": "yoni",
+       "text": "אל תזוז! שניכם! אני מצייר!"
+      }
+     ],
+     "talk": {
+      "foot": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.15",
+         "char": "yosef",
+         "text": "ברגל. לאט. יש לי תפוח, ואין לי שום תוכניות."
+        }
+       ]
+      },
+      "rider": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.16",
+         "char": "yosef",
+         "text": "רחוק מספיק. ברגל הוא יפחד פחות."
+        }
+       ]
+      },
+      "spook": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.17",
+         "char": "yosef",
+         "text": "לא על סוס. הוא חושב שזאת תחרות."
+        }
+       ]
+      },
+      "still": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.18",
+         "char": "yosef",
+         "text": "הוא מסתכל. לא זזים.",
+         "note": "לוחש"
+        }
+       ]
+      },
+      "ran": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.19",
+         "char": "yosef",
+         "text": "רצתי. טעות שלי."
+        }
+       ]
+      },
+      "moved": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.20",
+         "char": "yosef",
+         "text": "הוא ראה אותי זז. שוב, לאט."
+        }
+       ]
+      },
+      "offer": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.21",
+         "char": "yosef",
+         "text": "זה בשבילך.",
+         "note": "לוחש"
+        }
+       ]
+      },
+      "took": {
+       "kind": "scene",
+       "lines": [
+        {
+         "id": "m48.22",
+         "char": "yosef",
+         "text": "ככה. שלום.",
+         "note": "לוחש"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "reward": {
+    "money": 3000
+   },
+   "done": [
+    {
+     "do": "set_flag",
+     "flag": "map9_farm",
+     "value": true
+    }
+   ]
+  }
+ ]
+}

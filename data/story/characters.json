@@ -524,6 +524,94 @@
    "style": "a bright curious nine year old boy, quick and sincere, a little breathless with excitement"
   },
   {
+   "id": "gedalia",
+   "name": "גדליה",
+   "short": "גדליה",
+   "role": "מנקה חלונות ותיק במגדלים",
+   "card": "מנקה חלונות ותיק במגדלים",
+   "personality": "עליז בכל גובה, דואג לדלי.",
+   "color": "#2f6f9f",
+   "symbol": "🪣",
+   "icon": "toolbox",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 5,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, פשוט",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "אדם מבוגר ועליז, צרוד קצת, צועק מרחוק בשמחה"
+  },
+    {
+   "id": "leizer",
+   "name": "לייזר",
+   "short": "לייזר",
+   "role": "מנקה חלונות צעיר",
+   "card": "מנקה חלונות צעיר",
+   "personality": "מהיר, מודאג, ומצחיק בלי כוונה.",
+   "color": "#d0702a",
+   "symbol": "🧽",
+   "icon": "toolbox",
+   "gameVoice": {
+    "pitch": 138,
+    "range": 5,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, פשוט",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "בחור צעיר, מהיר ומודאג, צועק מרחוק"
+  },
+    {
+   "id": "m48_farmer",
+   "name": "איש החווה",
+   "short": "איש החווה",
+   "role": "מטפל בסוסים של חוות טורבו",
+   "card": "מטפל בסוסים של חוות טורבו",
+   "personality": "מעט מילים, הרבה סוסים.",
+   "color": "#7a5a36",
+   "symbol": "🐴",
+   "icon": "toolbox",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 5,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, פשוט",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "חוואי בשנות החמישים, איטי ויבש, חם"
+  },
+  {
+   "id": "villa_owner",
+   "name": "רובין",
+   "short": "רובין",
+   "role": "גר בווילה באי הדקלים; היאכטה שלו נסחפה",
+   "card": "דייר באי הדקלים",
+   "personality": "רגוע מאוד, עם כוס קפה ביד.",
+   "color": "#4f8fa8",
+   "symbol": "⛵",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 112,
+    "range": 5,
+    "rate": 4.8,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "חם, פשוט",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "גבר בשנות הארבעים, רגוע ומנומנם, מדבר לאט ומופתע בנימוס"
+  },
+  {
    "id": "baruch",
    "name": "ברוך",
    "short": "ברוך",

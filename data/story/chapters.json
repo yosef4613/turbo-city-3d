@@ -84,6 +84,15 @@
    "color": "#7fb0c8",
    "file": "data/story/missions_ch8.json",
    "missions": ["m37", "m38", "m39", "m40", "m41", "m42"]
+  },
+  {
+   "id": "ch9",
+   "num": 9,
+   "name": "המפה של אליקים ויוני",
+   "summary": "ארבעה־עשר ציורים קטנים, וכל אחד מהם הוא מקום.",
+   "color": "#d9a441",
+   "file": "data/story/missions_ch9_d.json",
+   "missions": ["m44", "m45", "m47", "m48"]
   }
  ]
 }
