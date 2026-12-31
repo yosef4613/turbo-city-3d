@@ -38,7 +38,10 @@ ok('יוסף ברגל', (await g.ev(() => window.__TC3D.api('player').mode())) =
 // רק במקום שהמסילה על גשר עמודים; סוללה ומסילה על הקרקע נשארות בסריקה
 const rail = []; { const P = railPath(W.rail); for (let s = 0; s < P.L; s += 2) { const a = P.at(s); if (railKind(a.y, heightAt(a.x, a.z)) === 'v') rail.push([a.x, a.z, a.y]); } }
 // גוף בית הכנסת: הריצוף נמשך מתחת לקירות. מה שמחוץ להם נבדק כל 25 ס"מ ב-synagogue_floor.mjs
-const { hall: H, wing: G } = SYN, inside = [rectL(-H.v - 1, H.v + 1, H.s0 - 1, H.s1 + 1), rectL(-G.v1 - 1, G.v1 + 1, G.s0 - 1, G.s1 + 1)];
+const { hall: H, wing: G } = SYN;
+// בית השכן: הקירות והרצפות שלו ב-shared/volumes.js (home/n7), והסריקה מכירה רק קופסאות. במקומה — הליכה אמיתית אל הבית מכל הצדדים (חלק ג)
+const HOUSE7 = [3333, 829, 3353, 850], [hx0, hz0, hx1, hz1] = HOUSE7;
+const inside = [rectL(-H.v - 1, H.v + 1, H.s0 - 1, H.s1 + 1), rectL(-G.v1 - 1, G.v1 + 1, G.s0 - 1, G.s1 + 1), [[hx0, hz0], [hx1, hz0], [hx1, hz1], [hx0, hz1]]];
 const r = await g.ev(scanInPage, { skip: SKIP, rail, railHw: RAIL.hw + 1, inside });
 const known = [], open = [];
 for (const f of r.findings) {
@@ -47,7 +50,7 @@ for (const f of r.findings) {
 }
 for (const f of known) console.log(`   ידוע: ${f.why} · ${f.n} מ"ר ב-${f.at}`);
 for (const f of open.slice(0, 40)) console.log('   ' + JSON.stringify(f));
-ok('אין משטח הליך שנופלים דרכו', open.length === 0, `${open.length} אזורים (${r.tris} משולשים)`);
+ok('אין משטח הליך שנופלים דרכו', open.length === 0, `${open.length} אזורים (${r.tris} משולשים)` + open.slice(0, 6).map((f) => ` · ${f.n} מ"ר סביב ${f.at}, ${f.box[2] - f.box[0]}×${f.box[3] - f.box[1]} מ', עד ${f.drop} מ' מעל הקרקע, ${f.mesh[0]}`).join(''));
 
 // ---------- ב. הליכה ----------
 async function walk(name, pts) {
@@ -114,6 +117,26 @@ for (const a of W.areas.filter((q) => q.kind === 'pier')) {
     await g.shot('after-lake');
     await g.ev(() => window.__TC3D.api('render').setCameraOverride(null));
   }
+}
+// ---------- ג. בית השכן: הולכים אליו מכל הצדדים. לא עוברים דרך הקיר ולא נופלים דרך רצפת הקומה העליונה.
+// בסוף: input.hold משתיק את המקלדת שהחלק הקודם משתמש בה ----------
+{
+  const q = await g.ev(([x0, z0, x1, z1]) => {
+    const T = window.__TC3D, P = T.api('player'), N = T.api('home').neighbor, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, from = [], bad = []; let runs = 0;
+    for (let x = x0 - 2; x <= x1 + 2; x += 2) for (const z of [z0 - 2, z1 + 2]) from.push([x, z, x + 0.01, cz]);
+    for (let z = z0 - 2; z <= z1 + 2; z += 2) for (const x of [x0 - 2, x1 + 2]) from.push([x, z, cx, z + 0.01]);
+    const inBox = (p, m) => p.x > x0 + m && p.x < x1 - m && p.z > z0 + m && p.z < z1 - m;
+    for (const [x, z, ax, az] of from) {
+      if (N.inside && N.inside()) { N.exit(); T.stepOnly(30); }
+      P.teleport(x, z, Math.atan2(ax - x, -(az - z))); T.stepOnly(6); let p = P.position(); if (Math.hypot(p.x - x, p.z - z) > 1.5) continue; runs++;
+      T.input.hold('up'); let fell = false, door = false;
+      for (let i = 0; i < 40 && !fell && !door; i++) { T.stepOnly(5); const k = P.position(); door = !!N.info().inside; fell = !door && inBox(k, 0.5) && p.y - k.y > 0.75 && Math.hypot(k.x - p.x, k.z - p.z) < 3; p = { x: k.x, y: k.y, z: k.z }; }
+      T.input.release('up'); T.stepOnly(2);
+      if (!door && (fell || inBox(p, 1.5))) bad.push({ from: [x, z], at: [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)], fell });
+    }
+    return { runs, bad };
+  }, HOUSE7);
+  ok('בית השכן: מכל הצדדים לא עוברים דרך הקיר ולא נופלים', q.runs > 25 && !q.bad.length, `${q.runs} הליכות${q.bad.length ? ' ' + JSON.stringify(q.bad.slice(0, 5)) : ''}`);
 }
 ok('בלי שגיאות בדף', g.errors.length === 0, g.errors.slice(0, 3).join(' | '));
 await g.end();

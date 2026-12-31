@@ -1,0 +1,1 @@
+import{Un as e,Xn as t,Zt as n}from"./three-0mocSjL5.js";function r(r,i,a){let o=a*4,s=new Float32Array(i.length*o),c=new e(s,4);c.setUsage(n),i.forEach((e,n)=>{let i=new t(c,4,n*o);Object.defineProperty(i,"array",{value:s.subarray(n*o,(n+1)*o)}),r.setAttribute(e,i)})}export{r as t};

@@ -118,6 +118,9 @@ export function barFor(s) {
       add('F', 'המשפט הבא', true);
       if (s.inCar) add('W A S D', 'הנהיגה ממשיכה');
       break;
+    case 'cart': // נוסעים בעגלה בחווה
+      add('W A S D', 'לנהוג בעגלה'); add('E', 'לרדת מהעגלה', true); add('עכבר', 'להסתכל מסביב');
+      break;
     case 'home':
       add('W A S D', 'הליכה — גם פנימה והחוצה, דרך הדלת'); add('F', 'פעולה: לישון, מדרגות, מקרר…', true);
       break;
@@ -139,7 +142,7 @@ export function barFor(s) {
         break;
       }
       if (s.sub && !(m ? m.interact || m.f : s.place)) add('F', 'המשפט הבא'); // F אחד בשורה: מה שהוא באמת עושה (engine.pressE)
-      const boost = s.bike ? 'לדווש חזק' : 'ניטרו', off = s.bike ? 'לרדת מהאופניים' : s.boat ? 'לרדת מהסירה (ליד מזח או חוף)' : 'יציאה מהרכב'; // (r6-bikes) aboard — מה E יעשה כאן, או null כשאין לידך רכב
+      const boost = s.horse ? 'לדהור' : s.bike ? 'לדווש חזק' : 'ניטרו', off = s.horse ? 'לרדת מהסוס' : s.bike ? 'לרדת מהאופניים' : s.boat ? 'לרדת מהסירה (ליד מזח או חוף)' : 'יציאה מהרכב'; // (r6-bikes) aboard — מה E יעשה כאן, או null כשאין לידך רכב
       if (m) {
         id = s.inCar ? 'mission-car' : 'mission-foot';
         if (m.keys) { for (const q of m.keys) add(q[0], q[1], q[2]); add('J', 'הוראות המשימה'); break; } // השלב מציג את המקשים שלו (מנוף, מלגזה)
@@ -158,7 +161,7 @@ export function barFor(s) {
         id = 'car';
         if (s.place) add('F', s.place, true);
         if (s.boat) { id = 'boat'; add('W S', 'קדימה, ואחורה', !s.place); add('A D', 'הגה'); add('Shift', 'מהירות מלאה'); add('E', off); add('C', 'מצלמה'); add('M', 'מפה'); break; }
-        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
+        add('G', s.over ? 'עבודה קרובה' : 'המשימה הבאה', !s.place); if (!s.tractor) add('Shift', boost); add('E', off); if (s.horse) add('רווח', 'קפיצה'); else if (s.bike) add('H', 'פעמון'); else add('R', 'רדיו'); if (!s.place) add('C', 'מצלמה');
       } else {
         id = 'foot';
         if (s.place) add('F', s.place, true);

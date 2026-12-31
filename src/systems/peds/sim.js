@@ -171,6 +171,7 @@ export function createPedSim(ctx) {
   let walkers0 = NONE; // setWalkers: מי שמישהו אחר מזיז — הבעלים של הכלבים (systems/animals), אנשי הרחוב (systems/life). אותם אובייקטים, מתעדכנים שם
   const walkSets = new Map(); // לפי מפתח
   let blocks = NONE; // setBlocks: מקום תפוס על המדרכה (אירוע ברחוב) — עוקפים אותו
+  const crowds = new Map(); // setCrowd: קבוצות של מערכות אחרות (הכבאים והצופים של traffic/fire.js) — אותם אובייקטים, מתעדכנים שם
   let guests = []; // setGuests: [{x, y, z, yaw, look (makeLook), ph, amp}]
   let group = null;
   const agents = [];
@@ -1077,6 +1078,11 @@ export function createPedSim(ctx) {
         if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
         a._d = d; vis.push(a);
       }
+      for (const L of crowds.values()) for (let i = 0; i < L.length; i++) {
+        const a = L[i], dx = a.x - ci.x, dz = a.z - ci.z, d = hyp(dx, dz);
+        if (!a.on || d > q.farD || (!noCull && d >= 4 && !((dx * ci.dx + dz * ci.dz) / (d * ci.h) > ci.lim))) continue;
+        a._d = d; vis.push(a);
+      }
       vis.sort(byD);
       for (let i = 0; i < vis.length; i++) {
         const a = vis[i];
@@ -1162,6 +1168,8 @@ export function createPedSim(ctx) {
     raining: () => rainHurry,
     /** המקום שסצנה ביקשה לפנות עכשיו (keepClear): {x, z, r} או null — גם אנשי הרחוב (systems/life) מפנים אותו */
     clearZone: () => (clearT > 0 ? { x: clearX, z: clearZ, r: clearR } : null),
+    /** קבוצת אנשים של מערכת אחרת: [{ on, x, y, z, yaw, look, ph, amp, pose, headYaw }] — נשמר אותו מערך; null — מסירים */
+    setCrowd(id, l) { if (l) crowds.set(id, l); else crowds.delete(id); return true; },
     setEnabled(v) { enabled = !!v; if (!enabled) { while (agents.length) removeAgent(agents.length - 1); if (meshes) { meshes.near.count = 0; meshes.far.count = 0; } } return enabled; },
     // בדיקות: האם הולך הרגל על משטח כביש (לא על מדרכה)
     audit() {
