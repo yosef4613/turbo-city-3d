@@ -214,7 +214,7 @@ if (only.includes('save') && one) {
   await ev(async () => { const T = window.__TC3D; await T.save('test'); }); await goto(2000, 2000, 0); await step(60);
   await ev(async () => { await window.__TC3D.load('test'); }); await step(40);
   const c = await st(), cs = await ev((v) => window.__TC3D.api('vehicles').saveState(v), c.vid), on = await ev((i) => window.__TC3D.api('moored').list().find((s) => s.id === i).on, id);
-  ok('שמירה וטעינה באמצע שיט: אותה סירה, אותו גודל וצבע, במים', c.mode === 'drive' && c.type === a.type && cs.color === col.color && Math.hypot(c.x - a.x, c.z - a.z) < 6, { type: c.type, d: +Math.hypot(c.x - a.x, c.z - a.z).toFixed(1) });
+  ok('שמירה וטעינה באמצע שיט: אותה סירה, אותו גודל וצבע, במים', c.mode === 'drive' && c.type === a.type && cs.color === col.color && Math.hypot(c.x - a.x, c.z - a.z) < 6, { type: c.type, d: +Math.hypot(c.x - a.x, c.z - a.z).toFixed(1), ...(c.type ? {} : { id, before: a.type, why: b.why }) });
   ok('אחרי הטעינה המקום שלה במרינה עדיין ריק', on === false);
 }
 if (only.includes('refill') && one) {
