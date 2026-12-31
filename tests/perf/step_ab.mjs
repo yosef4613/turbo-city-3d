@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import { serve } from '../../tools/serve.mjs';
 const av = process.argv.slice(2), arg = (k, d) => (av.includes(k) ? av[av.indexOf(k) + 1] : d);
 const B = av.filter((a) => /^[^-].*=/.test(a)).map((a) => a.split('=')), ROUNDS = +arg('--rounds', 160), N = +arg('--n', 90), PROF = arg('--prof', ''), TOP = +arg('--top', 40), GATE = arg('--gate', null);
-const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], farmyard: [1882.9, 133.5, 3.07], port: [1190, 2780, 0], mall: [2260.1, 1142.8, 3.083] };
+const SPOTS = { square: [1961, 1720.6, 6.224], market: [1335, 1832, 0.151], farmyard: [1882.9, 133.5, 3.07], port: [1190, 2780, 0], mall: [2260.1, 1142.8, 3.083], gate: [1400, 2790, 0], airport: [1900, 3425, 0] };
 const ONLY = arg('--only', 'square,market,farmyard').split(',');
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] });
 const P = await Promise.all(B.map(async ([name, dir]) => {

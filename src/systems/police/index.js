@@ -1301,7 +1301,10 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
-      for (const u of unitsNow()) if (u.v && units.has(u.vid)) driveUnit(u, u.v, P, dt);
+      for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
+        const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
+        driveUnit(u, u.v, P, dt);
+      }
       const pf3 = scenario ? performance.now() : 0;
       heliUpdate(P, dt);
       if (scenario) {
