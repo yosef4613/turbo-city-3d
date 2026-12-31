@@ -134,7 +134,7 @@ export function createKit(M, s, st, E) {
   const npcs = new Map(); // id → {keep}
   const vids = new Set();
   const timers = [];
-  let group = null, crowd = null, lockN = 0, cine = false, t = 0, dead = false, talk = null, locked = false, yl = null, wf = null, fxo = null;
+  let group = null, crowd = null, lockN = 0, cine = false, t = 0, clr = 0, dead = false, talk = null, locked = false, yl = null, wf = null, fxo = null;
   const k = {
     M, s, st, E, N, P, V, THREE,
     get t() { return t; },
@@ -306,6 +306,7 @@ export function createKit(M, s, st, E) {
       t += dt;
       for (let i = 0; i < timers.length; i++) if (t >= timers[i].at) { const f = timers.splice(i--, 1)[0].f; f(); if (dead) return; }
       for (const f of ticks.slice()) { f(dt); if (dead) return; }
+      if (locked && t > clr) { clr = t + 0.2; clearPeds(); }
       if (talk && talk.who && N) shootTick();
     },
     event(type, e) {
@@ -384,5 +385,7 @@ export function createKit(M, s, st, E) {
     P.cameraCut({ ...c1, duration: 3, then: 'hold' });
   }
   function shootTick() { /* מקום להרחבה: תנועת מצלמה עדינה */ }
+  // עוברי אורח לא נכנסים לשיחה: לא בין המצלמה לדובר ולא אל תוך השולחן (הקהל של הבמה — k.crowd — לא מושפע)
+  function clearPeds() { const p = E.pos(); try { E.api('peds').keepClear(p.x, p.z, 7, 0.6); } catch { /* */ } }
   return k;
 }

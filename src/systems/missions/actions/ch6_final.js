@@ -396,9 +396,9 @@ function cliffStage(k) {
   }
   function talk() {
     const y = k.ground(CLIFF.x, CLIFF.z), c = (r, f, h, r2, f2, h2, fov) => { const a = R(r, f), b = R(r2, f2); return { x: a.x, y: y + h, z: a.z, lx: b.x, ly: y + h2, lz: b.z, fov }; };
-    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 5.4, 60), 6.5);
+    const d = k.dolly(c(6.5, 23, 9.5, 0, -8, 9, 60), c(4.2, 11, 3.2, -0.4, -4, 3.9, 60) /* האנשים מעל הכתובית */, 6.5);
     k.dialogue(s.lines, {
-      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(2.5, 2.3, 1.62, -0.35, 0.45, 1.38, 44) }, holdCam: true,
+      wide: c(3.4, 8.6, 2.5, -0.6, -2, 3.6, 58), shots: { 'm30.10': 'hold', 'm30.11': c(-1.25, -0.75, 1.62, 0.1, 0.75, 1.42, 42) /* מאחורי הכתף של יוסף: רואים את הפנים של גדעון ואת לחיצת היד */ }, holdCam: true,
       onLine(id) {
         if (id !== 'm30.10') { d.stop(); crowd.cheer = 0.18; }
         if (id === 'm30.11') { k.pose('give'); k.after(3.2, () => k.pose(null)); } // לחיצת היד
