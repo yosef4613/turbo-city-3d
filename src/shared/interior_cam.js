@@ -202,7 +202,7 @@ export function createInteriorView(ctx, o) {
     if (v.mir > 0 && v.mirOff == null) v.mirOff = mirrorAngle(st, floorY);
     v.camYaw = angDamp(v.camYaw, st.yaw + (v.mir > 0 ? v.mirOff : 0), v.mir > 0 || v.mirBack > 0 ? 4 : 10, dt); v.mirBack = v.mir > 0 ? 1.2 : Math.max(0, (v.mirBack || 0) - dt);
     const near = v.mir > 0 && v.mirClose;
-    let elev = clamp(C.elev - (st.pitch || 0) * 0.55, -0.12, 0.85);
+    let elev = clamp(C.elev - (st.pitch || 0) * 0.55 + (st.tilt || 0), -0.12, 0.85); // tilt — על מדרגות נעות: המצלמה מקבילה לשיפוע
     const seatDrop = st.seated ? 0.42 : 0;
     if (o.steer) {
       if (v.mir > 0 || st.climb) { v.offT = 0; v.shT = 1; v.pickT = 0; }
@@ -281,6 +281,8 @@ export function createInteriorView(ctx, o) {
     openSide,
     mirror(sec = 3, close = false, side = 0) { if (!(v.mir > 0 && v.mirClose === !!close)) v.mirOff = null; v.mir = sec; v.mirClose = !!close; v.mirSide = side; },
     mode: () => v.mode,
+    /** מיקום המצלמה (מקומי, קריאה בלבד) — מאחור; בגוף ראשון null */
+    camera: () => (v.mode === 'behind' && v.started ? v.pos : null),
     // st — מצב ההולך (מקומי); dt — שניות אמיתיות
     frame(st, dt = 1 / 60) {
       dt = clamp(dt || 1 / 60, 0.0005, 0.1);

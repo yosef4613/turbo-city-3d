@@ -13,7 +13,7 @@ import { farSleep } from '../../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { AIR_NAME, AIRCO, isOurs } from '../../../../shared/turbo_air.js';
 import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
-import { createWalker, LOWER_Y } from './walker.js';
+import { createWalker, rampY, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, enterSay } from '../../../../core/interior_loader.js';
 import { seeThrough } from '../../../../shared/see_through.js';
@@ -136,11 +136,22 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     { const a = arrive(door.in, N, 'enter'); T.walker.place(a.x, a.z, Math.PI, door.lv); }
     // r3-interior-cam: מצלמה מאחורי יוסף. שני מפלסים (צד הנחיתה): הקירות והתקרה לפי המפלס של הנקודה (y מתחת לחצי — מפלס הנחיתות)
-    const lvAt = (y) => (y != null && y < LOWER_Y / 2 ? 1 : 0);
+    const YC = LOWER_Y + LOW.h; // תקרת מפלס הנחיתות
+    T.tilt = 0;
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => out.set(P.OX + x, P.G + y, P.OZ + z),
-      block: (x, z, y) => T.walker.camBlocked(x, z, 0.2, lvAt(y)),
-      ceiling: (x, z, y) => (lvAt(y) ? LOWER_Y : 0) + 3.3, // התקרה הנמוכה ביותר (חנויות/חדרים) — האולם עצמו 16 מ'
+      // בבאר של מדרגות נעות: מעל המדרגות ומעל המעקות; מחוץ לבאר — לא בעובי הרצפה שבין המפלסים
+      block: (x, z, y) => {
+        for (const k in A.wells) {
+          const w = A.wells[k]; if (x < w.x0 || x > w.x1 || z < w.z0 || z > w.z1) continue;
+          const r = A.ramps.find((q) => q.well === k), on = A.ramps.some((q) => q.well === k && z > q.z0 + 0.34 && z < q.z1 - 0.34);
+          return y < rampY(r, x) + (on ? 0.35 : 1.35);
+        }
+        if (y > YC - 0.15 && y < 0.3) return true;
+        const lv = y < YC ? 1 : 0; return T.walker.camBlocked(x, z, 0.2, lv, y - (lv ? LOWER_Y : 0));
+      },
+      ceiling: (x, z, y) => (y < YC && !(x > A.wells.A.x0 && x < A.wells.A.x1 && z > A.wells.A.z0 && z < A.wells.A.z1) && !(x > A.wells.B.x0 && x < A.wells.B.x1 && z > A.wells.B.z0 && z < A.wells.B.z1) ? YC : 3.3), // למעלה — התקרה הנמוכה ביותר (חנויות, חדרים); האולם עצמו 16 מ'
+      get steer() { return !!(T && T.walker.st.ramp); }, // על המדרגות: כשמביטים הצדה המצלמה בוחרת זווית פנויה, ולא נכנסת למעקה
       layer: TERMINAL_LAYER,
     });
     T.people.place(T.walker.st.x, T.walker.st.z, door.lv);
@@ -229,7 +240,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     group.add(main, glass, signs, boards, sky.mesh, bridges.group, hemi, sun, sun.target, lower, lowerGlass, esc, escGlass, arrSigns, lowerGroup, doorsUp.group);
     ms.labels = Math.round(performance.now() - tA) - ms.geo;
     yield;
-    const colliders = { segs: G.colliders.segs.concat(AR.colliders.segs), boxes: G.colliders.boxes.concat(AR.colliders.boxes) };
+    const colliders = { segs: G.colliders.segs.concat(AR.colliders.segs), boxes: G.colliders.boxes.concat(AR.colliders.boxes), cams: G.colliders.cams.concat(AR.colliders.cams) };
     const walker = createWalker(colliders, P.walkways, (x, z, lv) => (lv === 0 ? !loungePaid && Math.abs(x - P.rooms.lounge.door) < 1.5 && Math.abs(z - P.rooms.lounge.z1) < 0.45 : arrDyn.flapBlocks(x, z)),
       { bounds: [HALL, LOW], ramps: A.ramps });
     const routeSpots = A.routes.map((r, k) => ({ kind: 'route', x: r.path[0][0], z: r.path[0][1], yaw: 0, tag: 'route', path: r.path, carry: r.carry || null, y: LOWER_Y, lv: 1, id: 9000 + k }));
@@ -620,12 +631,13 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
     levelVis(st, dt);
-    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; // eyeY של ההולך — יחסי למפלס
+    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+    { const r = st.ramp, mid = r ? Math.max(0, Math.min(1, (st.x - r.x0 - 0.6) / 1.4, (r.x1 - 0.6 - st.x) / 1.4)) : 0, s = r ? Math.sin(st.yaw) * Math.sign(r.yA - r.yB) : 0; T.tilt += ((s > 0 ? 0.44 : 0.12) * s * mid - T.tilt) * Math.min(1, (dt || 1 / 60) * 4); wst.tilt = T.tilt; } // eyeY של ההולך — יחסי למפלס
     wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated; wst.seatH = 0.46;
     if (T.view) T.view.frame(wst, dt || 1 / 60);
     T.sky.mesh.position.set(st.x, 0, st.z);
     T.marks.update(ctx.clock ? ctx.clock.t : 0, menu ? null : nearestAction(st.x, st.z)); // interior_surf
-    T.people.frame();
+    T.people.frame(T.view ? T.view.camera() : null, st);
   }
 
   const prevStep = lm.step, prevFrame = lm.frame;

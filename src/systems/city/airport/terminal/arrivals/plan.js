@@ -57,6 +57,7 @@ export function beltRows(flights, belt, now, n = 3) {
   }
   // הקודמת למעלה: מה שעל הסרט עכשיו, ואחר כך לפי הזמן
   const order = { belt: 0, way: 1, done: 2, soon: 3 };
+  if (!out.length) { let L = null; for (const f of flights) if (f.kind === 'arr' && beltOfGate(f.gate) === belt && f.t + (f.late || 0) <= now && (!L || f.t > L.t)) L = f; if (L) out.push({ f: L, st: 'done' }); } // בין טיסה לטיסה: האחרונה שנחתה
   out.sort((a, b) => order[a.st] - order[b.st] || (a.f.t - b.f.t));
   return out.slice(0, n);
 }

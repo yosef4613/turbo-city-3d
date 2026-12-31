@@ -186,8 +186,8 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     const span = s.span || 28;
     p.walk = s.kind === 'walk' ? { x0: s.x - span, x1: s.x + span, dir: Math.cos(p.yaw) >= 0 ? 1 : -1, sp: s.sp || 1.15 + (p.i % 3) * 0.12 } : null;
     if (p.walk) p.yaw = p.walk.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    if (st !== p.state) { p.state = st; p.anim.set(st); }
-    if (st === 'sit') for (let k = 0; k < 40; k++) p.anim.update(STEP);
+    const turned = st !== p.state; if (turned) { p.state = st; p.anim.set(st); }
+    if (st === 'sit' || turned) for (let k = 0; k < 40; k++) p.anim.update(turned ? 0.05 : STEP); // מי שישב ועבר לעמוד — קם לגמרי לפני שרואים אותו
     if (st === 'walk') p.anim.setWalk(p.walk ? p.walk.sp : p.route.sp);
     p.holder.visible = true;
     p.age = 0;
@@ -261,11 +261,17 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
         if (d < 60 && (d < 22 || (++p.tick & 1) === 0)) { p.anim.update(p.acc); p.acc = 0; p.fresh = true; }
       }
     },
-    frame() {
+    // cam — המצלמה (מקומי), hero — השחקן: מי שעומד צמוד לעדשה, או בדיוק בינה לבין יוסף, לא מצויר
+    frame(cam = null, hero = null) {
       for (const p of people) {
         const h = p.holder;
         if ((!p.spot && !p.route) || p.hidden) { h.visible = false; continue; }
-        const vis = p.d < 70 && p.lv === plv;
+        let vis = p.d < 70 && p.lv === plv;
+        if (vis && cam && p.d < 5) {
+          const dx = p.x - cam.x, dz = p.z - cam.z, hx = hero.x - cam.x, hz = hero.z - cam.z, L2 = hx * hx + hz * hz || 1, u = (dx * hx + dz * hz) / L2, m = p.nearCam ? 0.12 : 0;
+          p.nearCam = dx * dx + dz * dz < (0.95 + m) ** 2 || (u > 0 && u < 0.8 && Math.abs(dx * hz - dz * hx) / Math.sqrt(L2) < 0.42 + m);
+          if (p.nearCam) vis = false;
+        } else p.nearCam = false;
         h.visible = vis;
         if (!vis) continue;
         const lod = p.d < 9 ? 0 : 1;

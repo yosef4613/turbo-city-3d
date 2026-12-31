@@ -217,7 +217,8 @@ export function bakeMap(b) {
 }
 /** בכל כניסה: המפה והמיקום של הבניין → החומרים */
 export function bindTerm(U, bake, group) {
-  applyBake(U.up, bake, { ceil: 11.4 }); applyBake(U.low, bake, { ceil: 5.6 });
+  applyBake(U.up, bake, { ceil: 11.4 }); U.up.uBkF.value.z = 52; // קו החלונות הדרומי: משתקף ברצפה המלוטשת
+  applyBake(U.low, bake, { ceil: 5.6 });
   group.updateMatrixWorld(true);
   U.up.uInv.value.copy(group.matrixWorld).invert(); U.low.uInv.value.copy(U.up.uInv.value);
 }
@@ -416,6 +417,18 @@ export function fixtures(B) {
         for (let q = 0; q < 3; q++) for (const e of [-1, 1]) {
           const p = P[q], r = P[q + 1], o0 = [p[0] - sa * e * Wd[q], p[1] - Wd[q] * 0.55, p[2] + ca * e * Wd[q]], o1 = [r[0] - sa * e * Wd[q + 1], r[1] - Wd[q + 1] * 0.55, r[2] + ca * e * Wd[q + 1]];
           const n = [ca * -0.3 - sa * e * 0.4, 0.85, sa * -0.3 + ca * e * 0.4];
+          if (e > 0) B.quad(p, r, o1, o0, n, G, S.leaf, { both: true, flat: true, size: 0.5 }); else B.quad(o0, o1, r, p, n, G, S.leaf, { both: true, flat: true, size: 0.5 });
+        }
+      }
+    },
+    // שרך (kind 0: עלים צרים מקושתים) / צמח עלים רחבים (kind 1): כל עלה — שלושה קטעים מקופלים לאורך האמצע. בלי עציץ
+    fern(x, y, z, s = 1, seed = 0, kind = 0) {
+      const rnd = (i) => { const q = Math.sin(i * 12.9898 + seed * 37.7) * 43758.5; return q - Math.floor(q); }, N = kind ? 9 : 11;
+      for (let i = 0; i < N; i++) {
+        const a = i * 2.4 + rnd(i) * 0.5, L = (kind ? 0.5 : 0.62) * (0.75 + rnd(i + 20) * 0.5) * s, up = (kind ? 1.15 : 0.95) * (0.65 + rnd(i + 40) * 0.6), ca = Math.cos(a), sa = Math.sin(a), G = kind ? ['#1d4522', '#285428', '#173a1e'][i % 3] : ['#244d24', '#365f2e', '#1d4020'][i % 3];
+        const P = [0, 0.4, 0.75, 1].map((t) => [x + ca * L * t, y + s * up * (t * 1.25 - t * t * (kind ? 0.7 : 1.0)), z + sa * L * t]), W = (kind ? [0.02, 0.13, 0.11, 0.008] : [0.02, 0.07, 0.055, 0.006]).map((w) => w * s);
+        for (let q = 0; q < 3; q++) for (const e of [-1, 1]) {
+          const p = P[q], r = P[q + 1], o0 = [p[0] - sa * e * W[q], p[1] + W[q] * 0.35, p[2] + ca * e * W[q]], o1 = [r[0] - sa * e * W[q + 1], r[1] + W[q + 1] * 0.35, r[2] + ca * e * W[q + 1]], n = [ca * -0.4 + sa * e * 0.35, 0.82, sa * -0.4 - ca * e * 0.35];
           if (e > 0) B.quad(p, r, o1, o0, n, G, S.leaf, { both: true, flat: true, size: 0.5 }); else B.quad(o0, o1, r, p, n, G, S.leaf, { both: true, flat: true, size: 0.5 });
         }
       }

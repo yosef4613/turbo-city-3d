@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { OPS_CATALOG, opsById, drawOpsSign } from './ops.js';
 import { GREET_SIGNS } from './plan.js';
+import { cityArt } from '../cityart.js';
 
 const FONT = '"Heebo","Assistant","Rubik","Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif';
 // נוסחים מותאמים (המקור בקטלוג נשאר כמו שהוא; כאן רק מה שכתוב על השלט ב-3D)
@@ -44,6 +45,8 @@ function drawCell(name, g, x, y, w, h) {
     return;
   }
   const n = name;
+  if (n.startsWith('pic-')) { cityArt(n.split('-')[1], g, x, y, w, h); return; }
+  if (n.startsWith('arr-num-')) { g.fillStyle = '#f2c230'; g.fillRect(x, y, w, h); text(g, n.slice(8), x + w / 2, y + h * 0.5, w, h * 0.92, '#14202c', 'center', 800); return; }
   if (n === 'arr-welcome') {
     g.fillStyle = '#0d2f37'; g.fillRect(x, y, w, h); g.fillStyle = '#d4b376'; g.fillRect(x + 24, y + h - 20, w - 48, 6);
     text(g, 'ברוכים הבאים לטורבו סיטי', x + w / 2, y + h * 0.4, w - 80, h * 0.42, '#f3f7fa', 'center', 800);
@@ -91,7 +94,7 @@ export function* arrivalsLabelSteps(signs) {
   for (const s of signs) if (!want.has(s.cell)) want.set(s.cell, s.w / s.h);
   for (let i = 0; i < GREET_SIGNS.length; i++) want.set('greet-' + i, 0.7 / 0.42);
   const cells = [...want.entries()].map(([name, asp]) => {
-    const hPx = name.startsWith('greet-') ? 80 : name === 'arr-crewmap' ? 300 : name === 'arr-welcome' ? 180 : asp > 6 ? 84 : 110;
+    const hPx = name.startsWith('greet-') ? 80 : name.startsWith('pic-') ? 250 : name.startsWith('arr-num-') ? 130 : name === 'arr-crewmap' ? 300 : name === 'arr-welcome' ? 180 : asp > 6 ? 84 : 110;
     return { name, w: Math.min(2040, Math.max(48, Math.round(hPx * asp))), h: hPx };
   });
   const W = 2048;
