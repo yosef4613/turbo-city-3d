@@ -59,6 +59,7 @@ function roofCap(P, R, z, seg, dIn) {
 }
 // Sc — צורת הקבינה (מרחקים d מהחרטום), z(d) = d − L/2 במערכת של הקבינה; mesh_car.js מזיז אחר כך את הכול למקום
 export function heavyCab(Sc, info, B, glows, sf, level) {
+  if (info.ds.cab.own) return; // looks_b_2.js: כל פרטי הקבינה של הדגם נבנים שם
   const dm = info.d, cab = info.ds.cab, L = Sc.L, W = Sc.W, H = Sc.H, P = B.shell, D = B.detail, z = (d) => d - L / 2, full = level === 0;
   const win = dm.cabWin || L - 0.16;
   // הגג הגבוה / מסיט הרוח
@@ -151,6 +152,7 @@ export function heavyCab(Sc, info, B, glows, sf, level) {
 export function cabGaps(info) {
   const dm = info.d, z = (d) => d - dm.L / 2, dv = info.ds.door || {}, d0 = dv.c0 || 0.2, d1 = dv.c1 || (dm.cabWin || 1.4) + 0.03, y0 = dv.y0 || dm.wd + 0.13, y1 = dm.belt + 0.01, yt = (dm.cabH || dm.H) - 0.1, back = dm.hood + dm.ws + dm.roof + 0.1;
   const G = [[z(d0), y0, z(d0), y1], [z(d1), y0, z(d1), yt], [z(d0), y0, z(d1), y0]];
+  if (dv.yt) { G[0][3] = dv.yt; G[1][3] = dv.yt; G.push([z(d0), dv.yt, z(d1), dv.yt]); } // looks_b.js: הקו העליון של הדלת
   if (back - d1 > 0.5) G.push([z(d1 + 0.12), y0 + 0.02, z(back - 0.1), y0 + 0.02], [z(d1 + 0.12), y0 + 0.02, z(d1 + 0.12), y0 + 0.44], [z(d1 + 0.12), y0 + 0.44, z(back - 0.1), y0 + 0.44], [z(back - 0.1), y0 + 0.02, z(back - 0.1), y0 + 0.44]); // תא הציוד מתחת לדרגש
   return G;
 }

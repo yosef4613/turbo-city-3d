@@ -390,6 +390,7 @@ export function stations(S, lod, extra = []) {
   // רמות רחוקות: החזית והאחור נבנים מהפגוש ומשפת המכסה (ולא מתחנות אקראיות) — הצללית נשארת של הדגם
   if (lod && !S.nu) for (const e of [S.recF(S.yBumpF + (S.nose - S.yBumpF) * 0.75), S.recF(S.nose) + 0.004, L - S.recR(S.yBumpR + (S.topR - S.yBumpR) * 0.75), L - S.recR(S.topR) - 0.004]) { backs.add(e); list.push(e); }
   if (S.boxy && lod < 2 && !(lod && S.nu)) { const n = lod ? 3 : 7; for (let i = 1; i <= n; i++) { const e = L - S.recR(S.topR + ((S.Hr - S.topR) * i) / n); backs.add(e); list.push(e); } }
+  if (S.nu && S.nu.fewB) { const f = list.filter((d) => d < L - 0.1 || keep.has(d)); list.length = 0; list.push(...f, L - 0.09, L - 0.022, L); } // fewB — גב קבינה שטוח ומוסתר (looks_b.js): בלי תחנות צפופות
   list.sort((a, b) => a - b);
   for (const d of list) {
     if (d < 0 || d > L) continue;
