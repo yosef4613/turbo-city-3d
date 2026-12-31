@@ -7,6 +7,9 @@ import { farShape, hash, RIG } from '../animals/kit.js';
 import { animalMesh, pack, put4 } from '../animals/material.js';
 import { sharedMaterial, setLook } from '../animals/farm.js';
 import { WILD } from '../animals/wild_table.js';
+import { prime } from './silhouette.js';
+import { offload } from '../../core/interior_offload.js';
+import { stepMark } from '../../core/far_region.js';
 import { PED_CROWDS } from '../../shared/ped_crowds.js';
 
 export const KINDS = Object.keys(HERDS), NEAR_R = 78;
@@ -56,12 +59,14 @@ export function createHerds({ H, quality, sound, keep = null }) {
     base = list.length; for (let i = 0; i < SPARE; i++) for (const kind of KINDS) add(kind, { u: 0, v: -900, r: 0, k: 0.55 }, true).slot = i; // המקומות השמורים בסוף — הרשת הרחוקה מציירת רק עד האחרון שבשימוש
   }
   // ---------- הרשתות — כשמתקרבים (core/far_region.js). השיידר כבר בשימוש, אז אין הידור נוסף ----------
-  function* build() {
+  // sync — בדיקות דטרמיניסטיות: הדגמים נבנים כאן; במשחק — ב-Worker, וכאן רק מעתיקים מערכים
+  function* build(sync = true) {
     const shapes = {}; let nv = 0, ni = 0;
     for (const kind of KINDS) {
-      const geo = WILD[kind].make(), L = by[kind], m = animalMesh(geo, mat, L.length, 'safari-' + kind); m.visible = false; group.add(m); near[kind] = { m, at: geo.attributes, n: 0, d: 1e9, on: false }; yield;
-      const g = farShape(WILD[kind].make); shapes[kind] = { P: g.attributes.position.array, PB: g.attributes.aPosB.array, N: g.attributes.aNor.array, C: g.attributes.aCol.array, R: g.attributes.aRig.array, V: g.attributes.aPiv.array, I: g.index.array, n: g.attributes.position.count }; nv += shapes[kind].n * L.length; ni += shapes[kind].I.length * L.length; yield;
+      stepMark.at = 'near ' + kind; const Q = sync ? null : yield offload('safari.kind', { kind }), geo = Q ? Q.near : WILD[kind].make(), L = by[kind], m = animalMesh(geo, mat, L.length, 'safari-' + kind); m.visible = false; group.add(m); near[kind] = { m, at: geo.attributes, n: 0, d: 1e9, on: false }; yield;
+      stepMark.at = 'far ' + kind; const g = Q ? Q.far : farShape(WILD[kind].make); prime(kind, g); shapes[kind] = { P: g.attributes.position.array, PB: g.attributes.aPosB.array, N: g.attributes.aNor.array, C: g.attributes.aCol.array, R: g.attributes.aRig.array, V: g.attributes.aPiv.array, I: g.index.array, n: g.attributes.position.count }; nv += shapes[kind].n * L.length; ni += shapes[kind].I.length * L.length; yield;
     }
+    stepMark.at = 'far mesh';
     // הרשת הרחוקה: לכל חיה מקום קבוע. position ו-aNor בעולם (מתעדכנים במעבד), aPosB — המקום המקומי לדגם העור; iA.z = -1 אומר לשיידר לקרוא משם
     const g = new THREE.BufferGeometry(), F = (n, k) => new THREE.BufferAttribute(new Float32Array(n * k), k), pos = F(nv, 3), nor = F(nv, 3), pb = F(nv, 3), aN = new THREE.BufferAttribute(new Int16Array(nv * 4), 4, true), aC = new THREE.BufferAttribute(new Uint8Array(nv * 4), 4, true), rig = F(nv, 4), piv = F(nv, 4), iC = F(nv, 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, q = 0, n5 = 0; yield;
     for (const a of list) { const s = shapes[a.kind], L = WILD[a.kind].looks[a.look % WILD[a.kind].looks.length]; a.s = s; a.v0 = v; lin.set(L[0]); const c0 = pack(lin.r, lin.g, lin.b); lin.set(L[2]); const c1 = pack(lin.r, lin.g, lin.b), w = L[3] + (a.f - 0.5) * 0.12;
@@ -70,7 +75,7 @@ export function createHerds({ H, quality, sound, keep = null }) {
     for (const [n, at] of [['position', pos], ['normal', nor], ['aPosB', pb], ['aNor', aN], ['aCol', aC], ['aRig', rig], ['aPiv', piv], ['iC', iC]]) g.setAttribute(n, at);
     const one = (x, y, z, w) => new THREE.InstancedBufferAttribute(new Float32Array([x, y, z, w]), 4); g.setAttribute('iA', one(0, 0, -1, 0)); g.setAttribute('iB', one(0, 0, 0, 0)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(SAFARI.x - 52, 8, SAFARI.z + 205), 260);
     pos.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage);
-    far = new THREE.InstancedMesh(g, mat, 1); far.setMatrixAt(0, M.identity()); far.name = 'safari-far'; far.castShadow = false; far.receiveShadow = true; far.userData.shadow = false; far.frustumCulled = false; far.userData.pos = pos; far.userData.nor = aN; group.add(far); yield;
+    stepMark.at = 'far end'; far = new THREE.InstancedMesh(g, mat, 1); far.setMatrixAt(0, M.identity()); far.name = 'safari-far'; far.castShadow = false; far.receiveShadow = true; far.userData.shadow = false; far.frustumCulled = false; far.userData.pos = pos; far.userData.nor = aN; group.add(far); yield;
     for (const kind of KINDS) by[kind].forEach((a, i) => { a.i = i; setLook(near[kind].at, i, WILD[kind].looks[a.look % WILD[kind].looks.length], a.f); });
     group.userData.contacts = spots; PED_CROWDS.add(group);
     if (keep) { for (const kind of KINDS) { const G = near[kind].m.geometry; G.computeBoundingSphere(); keep(G); } keep({ attributes: { aPosB: pb, aCol: aC, aRig: rig, aPiv: piv, iC }, index: g.index }); } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון (render/keep.js)
@@ -162,7 +167,7 @@ export function createHerds({ H, quality, sound, keep = null }) {
   const pub = (a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, z: a.z, yaw: a.yaw, B: a.B, sp: a.sp, st: a.st, react: a.react > 0, near: a.near, k: a.k, off: a.off, h: a.T.spot });
   return {
     group, list, by, data, build, /** אחרי ההעלאה לכרטיס: לא לשלוח שוב את כל החיות */ fresh() { far.userData.pos.clearUpdateRanges(); far.userData.nor.clearUpdateRanges(); }, warmUp() { warm = 3; }, step, frame, near, spots,
-    setWater(y, clinicY) { poolY = y; for (const a of list) { if (a.fix && a.fix.clinic) a.fix.y = clinicY; a.y = a.fix ? a.fix.y : ground(a); a.dirty = true; if (!a.near) bake(a, a.off); } range(); },
+    *waterSteps(y, clinicY) { poolY = y; let n = 0; for (const a of list) { if (a.fix && a.fix.clinic) a.fix.y = clinicY; a.y = a.fix ? a.fix.y : ground(a); a.dirty = true; if (!a.near) bake(a, a.off); if (++n % 8 === 0) yield; } range(); },
     /** חיה נוספת למשימה או לבעלים (מהמקומות השמורים): spare('elephant', { u, v, r, k }) */
     spare(kind, s, keep = false) { const a = by[kind].find((q) => q.off && q.extra && (keep ? q.slot > 0 : q.slot === 0)) || null; if (!a) return null; const [x, z] = safW(s.u, s.v); Object.assign(a, { x, z, hx: x, hz: z, tx: x, tz: z, r: s.r ?? 6, k: s.k || 1, yaw: s.yaw || 0, off: false, gone: false, B: 0, wantB: 0, st: 0, t: 3, goal: null, skin: null, feedT: 0, mane: 0 }); if (s.wet) a.wet = true; a.y = ground(a); a.near = false; bake(a, false); range(); return a; },
     release(a) { if (!a) return; a.off = true; a.gone = false; a.goal = null; range(); },

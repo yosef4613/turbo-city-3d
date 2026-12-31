@@ -13,6 +13,7 @@ import { Geo, createKit, signKit, toWorld } from '../farm/site_kit.js';
 import { cardGeometry } from '../farm/site_life.js';
 import * as art from './site_art.js';
 import * as B from './site_build.js';
+import { stepMark } from '../../core/far_region.js';
 
 const FAR = 700, NEAR = 200, INNER = 34, LEAF_W = 8.7, ARM = 4.9;
 export const FR = { id: 'safari', W: safW, a: 0, x: SAFARI.x, z: SAFARI.z, ca: 1, sa: 0 };
@@ -36,28 +37,35 @@ export function createSite(ctx) {
   function* steps() {
     if (!MATS) MATS = makeMaterials();
     const k = createKit(H, FR), cards = [[], [], []]; board = new SignBoard(); const S = signKit(board, FR); S.art = art; k.g = k.walls; yield;
-    yield* B.buildGround(k); yield* B.buildFences(k); yield* B.buildRocks(k); yield* B.buildGate(k, S); yield* B.buildBooth(k, S); yield* B.buildYard(k, S, cards); yield* B.buildKiosk(k, S);
-    k.inner = new Geo(32768); yield* B.buildClinic(k, S); yield* B.buildDeck(k, S); yield* B.buildSigns(k, S); yield* B.buildTrees(k, cards); yield* B.buildScatter(k, cards); yield;
+    stepMark.at = 'Ground'; yield* B.buildGround(k); stepMark.at = 'Fences'; yield* B.buildFences(k); stepMark.at = 'Rocks'; yield* B.buildRocks(k); stepMark.at = 'Gate'; yield* B.buildGate(k, S); stepMark.at = 'Booth'; yield* B.buildBooth(k, S); stepMark.at = 'Yard'; yield* B.buildYard(k, S, cards); stepMark.at = 'Kiosk'; yield* B.buildKiosk(k, S);
+    k.inner = new Geo(32768); stepMark.at = 'Clinic'; yield* B.buildClinic(k, S); stepMark.at = 'Deck'; yield* B.buildDeck(k, S); stepMark.at = 'Signs'; yield* B.buildSigns(k, S); stepMark.at = 'Trees'; yield* B.buildTrees(k, cards); stepMark.at = 'Scatter'; yield* B.buildScatter(k, cards); yield;
+    stepMark.at = 'tufts';
     y.deck = B.deckY(k); y.pool = B.waterY(k, POOL); y.hole = B.waterY(k, HOLE);
-    const T = B.tufts(k); for (const [L, draw] of [[T.dry, art.dryGrass], [T.reed, art.reeds]]) { const cell = S.cell(160, 160, draw, 160); for (let j = 0; j < L.length; j += 220) { board.add(cell, cardGeometry(L.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
+    const T = yield* B.tufts(k); for (const [L, draw] of [[T.dry, art.dryGrass], [T.reed, art.reeds]]) { const cell = S.cell(160, 160, draw, 160); for (let j = 0; j < L.length; j += 220) { board.add(cell, cardGeometry(L.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
     for (const [i, c] of cards.entries()) { const cell = S.cell(256, 256, art.leaves(i, 5 + i), 256); for (let j = 0; j < c.length; j += 220) { board.add(cell, cardGeometry(c.slice(j, j + 220), FR), 0, 0, 0, 0, [0.03, 0]); yield; } }
-    const it = board.finishSteps('safari-signs', { cpu: true, maxH: 4096 }); let r = it.next(); while (!r.done) { yield; r = it.next(); }
+    stepMark.at = 'signs';
+    const it = board.finishSteps('safari-signs', { cpu: true, maxH: 4096 }); let r = it.next(), nc = 0; while (!r.done) { yield; stepMark.at = 'signs ' + ++nc; r = it.next(); }
     signs = r.value; signs.userData.shadow = false; group.add(signs); board.tex.anisotropy = 4; signs.material.roughness = 0.96; signs.material.metalness = 0; /* עץ, עלים ועשב — בלי ברק השמש */ info.signs = signs.geometry.attributes.position.count / 3; yield;
+    stepMark.at = 'append';
     // המבנים והפרטים ברשת אחת: מרחוק — רק ההתחלה (המבנים), ובמפת הצל — תמיד רק המבנים
-    const nW = k.walls.count; info.walls = nW / 3; info.detail = k.detail.count / 3; k.walls.append(k.detail); k.detail = null; yield;
-    for (const [n, g, m] of [['main', k.walls, MATS.facade], ['ground', k.ground, MATS.ground], ['inner', k.inner, MATS.facade]]) { toWorld(g, FR); yield; const bs = g.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } if (n !== 'main') info[n] = g.count / 3; const M = mesh(q.value, m, n, n === 'main'); if (n === 'main') { main = { m: M, n: g.count, w: nW, near: true }; M.onBeforeShadow = () => M.geometry.setDrawRange(0, main.w); M.onAfterShadow = () => M.geometry.setDrawRange(0, main.near ? main.n : main.w); } yield; }
-    { const q = B.poolGeo(k, safW), n = q.P.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.P, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(q.CO, 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true)); g.computeBoundingSphere(); info.water = n / 3; mesh(g, waterMat(), 'water', false, false); } yield;
+    const nW = k.walls.count; info.walls = nW / 3; info.detail = k.detail.count / 3; yield* k.walls.appendSteps(k.detail); k.detail = null; yield;
+    for (const [n, g, m] of [['main', k.walls, MATS.facade], ['ground', k.ground, MATS.ground], ['inner', k.inner, MATS.facade]]) { stepMark.at = 'world ' + n; toWorld(g, FR); yield; stepMark.at = 'geo ' + n; const bs = g.buildSteps(); let q = bs.next(); while (!q.done) { yield; q = bs.next(); } if (n !== 'main') info[n] = g.count / 3; const M = mesh(q.value, m, n, n === 'main'); if (n === 'main') { main = { m: M, n: g.count, w: nW, near: true }; M.onBeforeShadow = () => M.geometry.setDrawRange(0, main.w); M.onAfterShadow = () => M.geometry.setDrawRange(0, main.near ? main.n : main.w); } yield; }
+    stepMark.at = 'water'; { const q = B.poolGeo(k, safW), n = q.P.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.P, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(q.CO, 3)); g.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aM', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(n * 4), 4, true)); g.computeBoundingSphere(); info.water = n / 3; mesh(g, waterMat(), 'water', false, false); } yield;
+    stepMark.at = 'gates';
     gates = buildGates(k); yield;
+    stepMark.at = 'crew';
     { crew = new Crew((x, z) => H(x, z) + 0.06); const at = (u, v, yaw, o) => crew.add({ at: safW(u, v), yaw, ...o }), kh = { suit: '#b59a62', vest: '#8a7a45', cap: '#5a4a2a' }; // מדי ספארי
       at(BOOTH.u - 0.2, BOOTH.v - 0.2, -Math.PI / 2, { role: 'stand', ...kh, y: k.HL(0, BOOTH.v) + 0.3 }); at(KIOSK.u - 0.4, KIOSK.v + 1.2, Math.PI, { role: 'stand', suit: '#f1ead8', vest: '#c8541e', cap: '#c8541e' });
       at(RENT.u + 2.9, RENT.v, -Math.PI / 2, { role: 'stand', ...kh }); at(CLINIC.bed[0] + 0.2, CLINIC.bed[1] - 1.1, Math.PI, { role: 'work', suit: '#f4f6f2', vest: '#f4f6f2', cap: '#4f9a86' }); at(DECK.pad.u0 + 2.2, 104.6, Math.PI * 0.75, { role: 'stand', ...kh, y: y.deck + 0.02 });
       crew.add({ path: [safW(40, 46), safW(72, 46), safW(72, 62), safW(40, 62)], suit: '#4a6f8f', cap: '#2f3f4f', speed: 1.0 }); crew.add({ path: [safW(14, 40), safW(28, 40), safW(28, 48), safW(14, 48)], suit: '#6b5a45', cap: '#1e1a16', speed: 0.9 });
-      const m = crew.finish(MATS.facade); m.name = 'safari-crew'; m.matrixAutoUpdate = false; group.add(m); info.crew = m.geometry.attributes.position.count / 3;
+      yield; const m = yield* crew.finishSteps(MATS.facade); m.name = 'safari-crew'; m.matrixAutoUpdate = false; group.add(m); info.crew = m.geometry.attributes.position.count / 3;
       const Q = m.geometry.attributes.aPar.array; for (const [a, b] of crew.seg[3].parts) for (let j = a; j < b; j++) { Q[j * 4] = K.FINE; Q[j * 4 + 2] = 9; Q[j * 4 + 3] = 0.72; } } yield; // הווטרינר — אור של פנים
+    stepMark.at = 'pads';
     const fr = { cx: SAFARI.x, cz: SAFARI.z, r: [1, 0], f: [0, 1], p: safW }; for (const [u0, v0, u1, v1, l] of [[CLINIC.u - CLINIC.w / 2, CLINIC.v - CLINIC.d / 2, CLINIC.u + CLINIC.w / 2, CLINIC.v + CLINIC.d / 2, 0.08], [YARD.u0, YARD.v0, YARD.u1, YARD.v1, 0.058], [PARK.u0, PARK.v0, PARK.u1, PARK.v1, 0.052], [-7, 9, 7, 92, 0.062]]) { const p = { fr, u0, v0, u1, v1, nu: Math.round((u1 - u0) / 4), nv: Math.round((v1 - v0) / 4), lift: l }; pads.push(p); PADS.add(p); }
     // זיכרון: מה שכבר לא משתנה יוצא מהזיכרון של המשחק אחרי שעלה לכרטיס (render/keep.js), והמאגרים של הבנייה משתחררים
     { const R = A('render'); for (const m of group.children) if (/-(main|ground|inner|water|signs)$/.test(m.name)) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (R && R.keepGeometry) R.keepGeometry(m.geometry); } } board.items.length = 0; k.walls = k.ground = k.inner = k.g = null;
     statics.push(...k.statics);
+    stepMark.at = 'volume';
     { const v = createVolume('safari', { x: SAFARI.x, z: SAFARI.z, ax: 1, az: 0 }); for (const s of statics) { if (s.line) { const [a, b, w] = s.line; v.wall(a[0], a[1], b[0], b[1], s.base, s.h, w, s.base, false); continue; } const P = s.pts.map((p) => safL(p[0], p[1])), u0 = Math.min(P[0][0], P[1][0]), u1 = Math.max(P[0][0], P[1][0]), v0 = Math.min(P[0][1], P[2][1]), v1 = Math.max(P[0][1], P[2][1]), w = u1 - u0, d = v1 - v0, cam = s.h > 2.6 && !/tree/.test(s.id);
       if (d < 0.6 && w > d) v.wall(u0, (v0 + v1) / 2, u1, (v0 + v1) / 2, s.base, s.h, d / 2, s.base, cam); else if (w < 0.6 && d >= w) v.wall((u0 + u1) / 2, v0, (u0 + u1) / 2, v1, s.base, s.h, w / 2, s.base, cam); else for (const [a, b, c, e] of [[u0, v0, u1, v0], [u1, v0, u1, v1], [u1, v1, u0, v1], [u0, v1, u0, v0]]) v.wall(a, b, c, e, s.base, s.h, 0.05, s.base, cam); }
       for (const [t, ...a] of k.walk) v[t](...a); addVolume(v); }
