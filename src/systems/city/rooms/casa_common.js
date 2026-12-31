@@ -3,10 +3,12 @@
 //   deal: {room, at, wall: [x, z, yaw] — איפה הלוח}, wear / cook / eat: {room, at, storey?}, meal: [x, y, z, חדר] }
 // L: { owned }. הבית נבנה מחדש אחרי קנייה (variant ב-homes.place.js), ולכן מותר לצייר לפי L.
 import { m } from './kit_mat.js';
-import * as P from './apt_parts_c.js';
+import * as Parts from './apt_parts_c.js';
 import { HOME, ils } from '../../../shared/homes.js';
 
-export { P, m };
+/** הערכה, ותמונה ב-[x, z, yaw] יוצאת אל פני הקיר: הקיר בולט 8 ס"מ מקו החדר, ובלי זה היא שקועה בו */
+export const P = { ...Parts, art: (K, p, o) => Parts.art(K, Array.isArray(p) ? [p[0] + Math.sin(p[2] || 0) * 0.075, p[1] - Math.cos(p[2] || 0) * 0.075, p[2] || 0] : p, o) };
+export { m };
 export const PI = Math.PI, H2 = PI / 2, wood = (c, g = 0.3) => m('veneer', c, { gloss: g }), flat = (c, o) => m('flat', c, o), fab = (c) => m('fabric', c);
 export const F = '"Rubik","Assistant","Arial Hebrew",Arial,sans-serif';
 export const SLEEP = 'חדר השינה';
