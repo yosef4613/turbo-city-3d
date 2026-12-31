@@ -120,6 +120,11 @@ function clearer(ctx, spot) {
   };
 }
 
+// דלת חיצונית פתוחה או עם הנחיה, שהשחקן קפץ ממנה (מעצר, בית חולים, נסיעה מהירה, תחילת משימה): המערכת שלה מפסיקה לעדכן אותה מרחוק,
+// וההנחיה הייתה נשארת על המסך. sweepDoors (city/rooms, בכל צעד בחוץ) מאפס אותה, של מי שלא תהיה.
+const LIVE = new Map(); // הנקודה → האיפוס
+export function sweepDoors(p) { if (LIVE.size) for (const [at, reset] of LIVE) if (Math.abs(p.x - at.x) > DOOR.PRELOAD_R || Math.abs(p.z - at.z) > DOOR.PRELOAD_R) { LIVE.delete(at); reset(); } }
+
 export function walkDoor(ctx, o) {
   const L = Math.hypot(o.out[0], o.out[1]) || 1, nx = o.out[0] / L, nz = o.out[1] / L;
   const from = o.side === 'exit' ? -1 : 1; // באיזה צד של הסף עומד מי שעומד לחצות: בחוץ (+) או בפנים (−)
@@ -181,8 +186,9 @@ export function walkDoor(ctx, o) {
     return (jam.t += dt) > 0.5;
   }
 
-  function step(dt, p) {
-    if (off) return;
+  function step(dt, p) { if (off) return; run(dt, p); if (spot) { if (amount > 0 || signOn) LIVE.set(spot, reset); else LIVE.delete(spot); } }
+  const reset = () => step(1, null);
+  function run(dt, p) {
     info.steps++; info.p = p;
     if (clear && p && p.foot === false && (p.x - o.at[0]) ** 2 + (p.z - o.at[1]) ** 2 < 625) { try { left = ctx.api('player').vehicle() || left; } catch { /* */ } }
     if (!p || p.foot === false || (o.y != null && p.y != null && Math.abs(p.y - o.y) > 1.5)) { idle(dt); return; }
@@ -233,6 +239,6 @@ export function walkDoor(ctx, o) {
     get amount() { return amount; },
     get locked() { return locked; },
     get armed() { return armed; },
-    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) OUTSIDE.delete(spot); if (signOn) sign(''); },
+    dispose() { off = true; ALL.delete(info); cues.delete(o.id); if (spot) { OUTSIDE.delete(spot); LIVE.delete(spot); } if (signOn) sign(''); },
   };
 }

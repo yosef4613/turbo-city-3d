@@ -108,8 +108,8 @@
 .tcui[data-hud='cine'] .hud .hide-cine { opacity: 0; }
 .tcui[data-hud='cine'] .hud .objective, .tcui[data-hud='cine'] .hud .notif, .tcui[data-hud='cine'] .hud .handsfree, .tcui[data-hud='cine'] .hud .toasts { opacity: 0; } /* בסצנה — כתובית בלבד */
 .tcui[data-hud='cine'][data-act] .hud .objective, .tcui[data-hud='cine'][data-act] .hud .toasts { opacity: 1; } /* r8-walk-b: רגע שבו השחקן פועל — ההוראה ו"לא נכון" על המסך */
-.tcui[data-hud='cine'] .helpl { opacity: 0; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
 .tcui .helpl { transition: opacity 400ms var(--tc-ease); }
+.tcui[data-hud='cine'] .helpl { opacity: 0; transition-duration: 160ms; } /* w68-scene: כרטיס ההוראות לא מסתיר סצנה */
 .tcui .hud .hide-cine { transition: opacity 400ms var(--tc-ease); }
 
 /* למעלה מימין — הארנק והכוכבים: hud/hud.css (r7-hud) */
@@ -337,6 +337,7 @@
   transform: translateY(calc(100% + 60px)) rotate(2deg); transition: transform 320ms var(--tc-ease);
 }
 .tcui .phone-wrap.on .phone { transform: none; pointer-events: auto; }
+.tcui[data-hud='cine'] .phone-wrap:not(.on) .phone { transition-duration: 140ms; } /* סצנה מתחילה: הטלפון לא מחליק לאט מעליה */
 /* המסך הרחב (טאבלט): אותה אפליקציה, כרטיסים בטורים. עד 62% מרוחב המסך */
 .tcui .phone-wrap.tab:not([data-mode='preview']):not([data-mode='garage']) .phone { width: min(900px, calc(66vw / var(--ph-k, 1))); height: 672px; bottom: 14px; border-radius: 34px; }
 .tcui .phone-wrap.tab:not([data-mode='preview']) .screen { border-radius: 24px; }

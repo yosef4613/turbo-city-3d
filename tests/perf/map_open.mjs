@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+// פתיחת המפה הגדולה: node tests/perf/map_open.mjs <בנייה> [low|high] — מעבד ×4, חלון 1280×720, הציור התלת־ממדי מבוטל; הזמן מהקריאה עד שהפריים שאחריה נגמר, והפריים הארוך ב-3 שנ'
+import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
+const [dist, q='low'] = process.argv.slice(2), s = await serve(dist, 0), b = await chromium.launch({args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist']}), p = await b.newPage({viewport:{width:1280,height:720}});
+await p.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements'])P[k]=function(){};window.__LT=[];new PerformanceObserver(l=>{for(const e of l.getEntries())window.__LT.push([e.startTime,e.duration])}).observe({entryTypes:['longtask']});});
+await p.goto(s.url+`?test&run&realidle&nosave&nomenu&rq=${q}&tod=12&seed=7`); await p.waitForFunction(()=>document.body.dataset.state==='ready',null,{timeout:300000});
+await p.evaluate(()=>window.__TC3D.api('player').teleport(1961,1720.6,6.2)); await p.waitForTimeout(8000);
+const c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate',{rate:4}); await p.waitForTimeout(4000);
+const one = () => p.evaluate(async()=>{const U=window.__TC3D.api('ui'),raf=()=>new Promise(r=>requestAnimationFrame(r));const t0=performance.now();window.__LT.length=0;const ok=U.openMap();const sync=performance.now()-t0;await raf();await raf();const shown=performance.now()-t0;const fr=[];let l=performance.now();while(performance.now()-t0<3000){await raf();const n=performance.now();fr.push(n-l);l=n;}const lt=window.__LT.map(e=>Math.round(e[1])).sort((a,b)=>b-a);fr.sort((a,b)=>a-b);return{ok,sync:Math.round(sync),shown:Math.round(shown),block:lt[0]||0,blocks:lt.length,med:+fr[fr.length>>1].toFixed(1)};});
+const r=[]; for(let i=0;i<2;i++){r.push(await one()); await p.keyboard.press('Escape'); await p.waitForTimeout(2500);}
+console.log(r.map((x,i)=>`${i?'שנייה':'ראשונה'}: קריאה ${x.sync} · מוצגת ${x.shown} · חסימה ${x.block} (${x.blocks}) · פריים חציון ${x.med}`).join(' | ')); await b.close(); s.close&&s.close(); process.exit(0);

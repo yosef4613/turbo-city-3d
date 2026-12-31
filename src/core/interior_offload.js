@@ -9,7 +9,7 @@ const Ws = [null, null, null];
 const LANE = (job) => (typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? (/^airport\./.test(job) ? 1 : /^city\.roads/.test(job) ? 2 : 0) : 0);
 let dead = false, seq = 0;
 const closeT = [0, 0, 0];
-const waiting = new Map();
+const waiting = new Map(), storing = new Map(); // storing — התוצאה כבר כאן, וה-Worker עוד כותב אותה למטמון (core/boot_cache.js)
 export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, slowMs: 0 };
 
 async function onMain(job, args) {
@@ -33,6 +33,7 @@ function worker(lane) {
   W.onerror = (e) => fail(e && e.message);
   W.onmessage = (e) => {
     const m = e.data, j = waiting.get(m.id);
+    if (m.stored) { const s = storing.get(m.stored); storing.delete(m.stored); if (s && !busy(s.lane)) arm(s.lane, s.job); return; }
     if (!j) return;
     if (!m.ok) { console.warn('[פנים] ' + j.job + ' ב-Worker: ' + m.error); j.main(); return; }
     offloadStats.ms += m.ms; offloadStats.last = j.job;
@@ -41,12 +42,13 @@ function worker(lane) {
   };
   return (Ws[lane] = W);
 }
-const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; return false; };
+const busy = (lane) => { for (const j of waiting.values()) if (j.lane === lane) return true; const t = performance.now(); for (const s of storing.values()) if (s.lane === lane && t < s.till) return true; return false; };
 function arm(lane, job) {
   clearTimeout(closeT[lane]);
   closeT[lane] = setTimeout(() => { if (busy(lane) || !Ws[lane]) return; try { Ws[lane].terminate(); } catch { /* */ } Ws[lane] = null; }, job === 'city.roads' && lane === 2 ? 0 : IDLE_MS[lane]); // הכבישים — פעם אחת בעלייה: ~100 מ"ב שמשתחררים מיד
 }
-export function offload(job, args) {
+// keep — איפה ה-Worker ישמור את התוצאה לפתיחה הבאה (core/boot_cache.js), או כלום
+export function offload(job, args, keep = null) {
   offloadStats.jobs++;
   const lane = LANE(job), w = worker(lane);
   if (!w) return onMain(job, args);
@@ -57,13 +59,13 @@ export function offload(job, args) {
     const end = () => { over = true; clearTimeout(j.to); waiting.delete(id); if (!busy(lane)) arm(lane, job); };
     const j = {
       job, lane, to: 0,
-      done: (v) => { if (over) return; end(); resolve(v); },
+      done: (v) => { if (over) return; if (keep) { storing.set(id, { lane, job, till: performance.now() + 15000 }); setTimeout(() => { if (storing.delete(id) && !busy(lane)) arm(lane, job); }, 15100); } end(); resolve(v); },
       main: () => { if (over) return; end(); onMain(job, args).then(resolve, reject); },
     };
     waiting.set(id, j);
     // השעון מתחיל כשהתור מתקדם: עבודה שמחכה אחרי אחרות לא "נופלת" סתם — כל תשובה מאריכה את כולן
     const tick = (left) => { j.to = setTimeout(() => { if (over) return; if (offloadStats.ms !== j.seen && left > 0) { j.seen = offloadStats.ms; tick(left - 1); } else fail('בלי תשובה: ' + job); }, TIMEOUT_MS); };
     j.seen = offloadStats.ms; tick(5);
-    w.postMessage({ id, job, args });
+    w.postMessage({ id, job, args, keep });
   });
 }

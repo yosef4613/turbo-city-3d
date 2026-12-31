@@ -16,7 +16,7 @@ import { createFx } from './fx.js';
 import { leanWalls } from './lean.js';
 import { makeSong } from '../../audio/lib/songs.js';
 import { belongings } from '../../../shared/belongings.js';
-import { createRegion } from '../../../core/far_region.js';
+import { createRegion, inScene } from '../../../core/far_region.js';
 import { warmSteps } from '../../../core/interior_loader.js';
 import { isShabbat } from '../../../shared/shabbat.js';
 
@@ -34,7 +34,7 @@ export function withFunpark(lm, { world, env, ctx }) {
   const center = new THREE.Vector3(838, 12, 1440), far = new THREE.Group(), near = new THREE.Group(); far.name = 'funpark'; near.name = 'funpark-live';
   let B = null;
   try { B = buildPark({ env, ctx, world, H: env.H }); } catch (e) { done.add('!funpark'); warn('הבנייה — ' + (e && e.stack)); return lm; }
-  const M = createMovers(), crowd = createCrowd({ group: near }), rides = [], own = { park: false, chairs: false, tower: false, show: false }; // own — מה השחקן קנה
+  const M = createMovers(), crowd = createCrowd({ group: near, movers: M }), rides = [], own = { park: false, chairs: false, tower: false, show: false }; // own — מה השחקן קנה
   const kit = { M, crowd, env, ctx, call, api, world, B, wheel, owned: (k) => own[k] };
   const add = (f) => { try { const r = f(kit); if (r) rides.push(r); } catch (e) { warn('מתקן — ' + (e && e.stack)); } };
   for (const R of [coasterRide, wheel && wheelRide, carouselRide, shipRide, bumperRide, flumeRide, trainRide, chairsRide, towerRide]) if (R) add(R);
@@ -51,7 +51,7 @@ export function withFunpark(lm, { world, env, ctx }) {
   { const R = api('render'); for (const m of [ground, walls]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (ctx.sync && R && R.keepGeometry) R.keepGeometry(g); } B.g = B.d = B.tools = null; } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון
   const region = createRegion(ctx, {
     id: 'funpark', gap: (x, z) => Math.max(0, Math.hypot(x - center.x, z - center.z) - 75), near: 960, show: 520, awake: [530, 560],
-    *build() { yield* M.build(center, 190, 'capsule'); const m = M.mesh(), R = api('render'); if (R && R.keepGeometry) R.keepGeometry(m.geometry); yield; if (!ctx.sync) yield* warmSteps(ctx, m); }, done: () => { near.add(M.mesh()); if (S.added) call('render', 'add', near); },
+    *build() { yield* M.build(center, 190, 'capsule'); const m = M.mesh(), R = api('render'); if (R && R.keepGeometry) R.keepGeometry(m.geometry); yield; if (!ctx.sync) { yield* warmSteps(ctx, m); yield* warmSteps(ctx, crowd.mesh); } }, done: () => { near.add(M.mesh()); if (S.added) call('render', 'add', near); },
   });
   // המבנים נבנים בטעינה (התנגשות, דקים, שלטים), אבל הרשת שלהם (10 מ"ב) מחכה מכווצת עד שמתקרבים לטווח שבו רואים אותם
   let wallsOn = true, wallsBack = null; const visR = () => VIS[call('render', 'quality')] || VIS.low;
@@ -64,7 +64,7 @@ export function withFunpark(lm, { world, env, ctx }) {
   done.add('funpark');
 
   // ---------------- מצב ----------------
-  const S = { mode: 'idle', ride: null, ticket: null, t: 0, tq: 0, yaw: 0, pitch: 0, out: false, tele: 0, rides: 0, spent: 0, last: null, cam0: null, clock: 0, solid: false, eat: 0, game: null, dist: 1e9, added: false };
+  const S = { mode: 'idle', ride: null, ticket: null, t: 0, tq: 0, yaw: 0, pitch: 0, out: false, tele: 0, rides: 0, spent: 0, last: null, cam0: null, clock: 0, solid: false, eat: 0, game: null, dist: 1e9, added: false, slow: false, acc: 0, keyed: false, snap: false, late: 0 };
   const eye = {}, _p = {}, f = new THREE.Vector3(), u = new THREE.Vector3(), r = new THREE.Vector3(), fwd = new THREE.Vector3();
   const tod = () => (ctx.clock ? ctx.clock.tod : 12), day = () => (ctx.clock && ctx.clock.day) || 1;
   const open = () => { const t = tod(); if (isShabbat(day(), t)) return 'הפארק סגור בשבת · שבת שלום'; return t >= OPEN[0] && t < OPEN[1] ? true : 'הפארק סגור עכשיו · פתוח 09:00–24:00'; };
@@ -117,27 +117,31 @@ export function withFunpark(lm, { world, env, ctx }) {
     if (mus.h) call('audio', 'musicVolume', mus.h, 0.42 * (1 - smooth(S.dist / 70)));
   }
 
+  const KEY = 0.25, TH = [0, 0, 0, 0], fast = () => { S.slow = false; S.late = 0; S.acc = 0; S.keyed = false; if (wheel) wheel.show = undefined; };
   function step(dt) {
+    // מחוץ לשער ולא במתקן: המתקנים מחושבים כל KEY שניות, ו-movers.blend מחליק ביניהם. המראה מאחר ב-KEY עד 2·KEY; כשנכנסים, המתקנים מחכים עד שהמראה מדביק, ורק אז עוברים לקצב מלא
+    if (S.slow) { if (S.mode === 'idle' && !S.ticket) { S.acc += dt; if (S.acc < KEY) return; dt = KEY; S.acc = Math.min(S.acc - KEY, KEY); S.keyed = true; } else fast(); }
     if (!region.awake && S.solid && S.mode === 'idle') { S.dist = Math.max(521, region.gap); if (S.live) { S.live = false; if (S0.ptxt) prompt(null); if (wheel) wheel.own = false; mus.acc = 1; music(0); } return; } S.live = true;
     const p = call('player', 'position'); if (!p || !Number.isFinite(p.x)) return;
+    const out = S.mode === 'idle' && !S.ticket && (p.x > PARK.x1 + 4 || p.x < PARK.x0 - 6 || p.z > PARK.z1 + 6 || p.z < 1300) && !fx.on();
+    if (out !== S.slow) { if (out) { S.slow = true; S.acc = 0; S.keyed = S.snap = true; S.late = 0; } else if (S.mode !== 'idle' || S.ticket) fast(); else S.late = (S.late || 0) + 1; } else S.late = 0; // late — כמה תנוחות כבר חיכינו בכניסה
+    let rd = dt; if (S.late > 1) { fast(); rd = 1 / 60; } // המראה הדביק את המתקנים: מכאן קצב מלא, בלי לדלג על הזמן שחיכו
     S.dist = Math.max(0, Math.hypot(p.x - 838, p.z - 1440) - 70);
     if (!S.solid && B.solids) { const V = api('vehicles'); if (V && V.addStatic) { for (const q of B.solids) V.addStatic(q[0], q[1], q[2], q[3]); S.solid = true; } }
-    if (wheel) wheel.own = S.dist < 480 && open() === true;
-    music(dt);
+    const isOpen = open() === true; if (wheel) wheel.own = S.dist < 480 && isOpen; music(dt);
     if (S.dist > 520 && S.mode === 'idle') { if (S0.ptxt) prompt(null); return; }
-    // רחוק (מעל 110 מ') ולא במתקן: כל צעד שני, בזמן כפול — ההבדל לא נראה (איחוד 3.3)
-    if (S.dist > 110 && S.mode === 'idle' && !S.ticket) { if (!S.half) { S.half = dt; return; } dt += S.half; } S.half = 0;
-    S.clock += dt; const foot = call('player', 'mode') === 'foot', isOpen = open() === true;
+    S.clock += dt; const foot = call('player', 'mode') === 'foot';
     let zone = null;
     if (S.mode === 'idle' && foot && p.x < PARK.x1 + 8 && S.dist < 80) for (const R of rides) { if (R.on && !R.on()) continue; const z = R.zone; if (p.x > z.x0 && p.x < z.x1 && p.z > z.z0 && p.z < z.z1) { zone = R; break; } }
-    const who = { x: p.x, z: p.z, on: foot && S.mode === 'idle' };
-    for (const R of rides) if (S.dist < R.near && (isOpen || R === S.ride)) { if (R.queued) R.queued(!!(S.ticket && S.ticket.id === R.id) || (S.mode !== 'idle' && S.ride === R)); const h = zone === R || !!(S.ticket && S.ticket.id === R.id); R.step(h && R !== S.ride && !R.ready() ? dt * (R.rush || 5) : dt, h, who); } // עומדים בתור — הסיבוב הנוכחי נגמר מהר יותר
+    const who = { x: p.x, z: p.z, on: foot && S.mode === 'idle', slow: S.slow };
+    if (!S.late) for (const R of rides) if (S.dist < R.near && (isOpen || R === S.ride)) { if (R.queued) R.queued(!!(S.ticket && S.ticket.id === R.id) || (S.mode !== 'idle' && S.ride === R)); const h = zone === R || !!(S.ticket && S.ticket.id === R.id); R.step(h && R !== S.ride && !R.ready() ? rd * (R.rush || 5) : rd, h, who); } // עומדים בתור — הסיבוב הנוכחי נגמר מהר יותר
+    if (S.slow && wheel && !S.snap) { TH.shift(); TH.push(wheel.th); }
     if (S.dist < 230) crowd.step(dt, who); // מצוירים רק עד 200 מ'
     if (S.mode !== 'game') games.step(dt, ctx.input, save);
     fx.step(dt); if (own.show && isOpen && tod() >= 21 && tod() < 21.4 && S.shown !== day() && S.dist < 250) { S.shown = day(); fx.show(40); toast('מופע הזיקוקים של פארק הטיילת — להביט אל הים', 'pin', 4000); } // נשאר אחרי ערב הפתיחה
     if (S.eat > 0 && (S.eat -= dt) <= 0) call('player', 'setAction', null);
     if (S.mode === 'game') { S.t += dt; if (games.step(dt, ctx.input, save)) endGame(); else if (S.t > 1 && ctx.input.pressed('use')) endGame(); }
-    else if (S.mode === 'idle') idle(zone, p);
+    else if (S.mode === 'idle') { if (!S.slow) idle(zone, p); else if (S0.ptxt) prompt(null); } // מחוץ לשער אין על מה ללחוץ
     else if (S.mode === 'boarding') { S.t += dt; if (S.t >= 1.2) { S.mode = 'riding'; S.t = 0; call('player', 'setHidden', true); if (S.ride.go) S.ride.go(); ctx.emit('funpark:riding', { ride: S.ride.id }); } }
     else if (S.mode === 'riding') riding(dt);
   }
@@ -183,27 +187,52 @@ export function withFunpark(lm, { world, env, ctx }) {
   // ---------------- פריים ----------------
   const f0 = lm.frame, s0 = lm.step; let shown = true, q = 'low', tick = 0;
   const ball = new THREE.Sphere(new THREE.Vector3(845, 30, 1448), 95), fru = new THREE.Frustum(), pm = new THREE.Matrix4();
-  const sees = (c) => { if (!c) return true; c.updateMatrixWorld(); fru.setFromProjectionMatrix(pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); return fru.intersectsSphere(ball); };
-  lm.step = function (dt) { if (s0) s0.call(lm, dt); try { step(dt); } catch (e) { warn('צעד — ' + (e && e.stack)); if (S.mode !== 'idle') leave('error'); } };
+  // האם הכדור שסביב הפארק והגלגל בתמונה: חרוט במקום שש דופן, עם 12 מעלות רווח (המצלמה כאן היא של הפריים הקודם)
+  let eyeCam = null, cone = { f: 0, a: 0, h: 0 };
+  const sees = (c) => {
+    if (!c) return true; if (cone.f !== c.fov || cone.a !== c.aspect) cone = { f: c.fov, a: c.aspect, h: Math.atan(Math.tan((c.fov * Math.PI) / 360) * Math.hypot(1, c.aspect)) + 0.21 };
+    const e = c.matrixWorld.elements, x = ball.center.x - e[12], y = ball.center.y - e[13], z = ball.center.z - e[14], D = Math.sqrt(x * x + y * y + z * z); if (D <= ball.radius) return true;
+    const w = cone.h + Math.asin(ball.radius / D); return w >= Math.PI || -(x * e[8] + y * e[9] + z * e[10]) >= D * Math.cos(w);
+  };
+  lm.step = function (dt) { if (s0) s0.call(lm, dt); const c0 = A.clock ? performance.now() : 0; try { step(dt); } catch (e) { warn('צעד — ' + (e && e.stack)); if (S.mode !== 'idle') leave('error'); } if (c0 && A.clock) { A.clock.step += performance.now() - c0; A.clock.steps++; } };
   lm.frame = function (night, t, cam, ...rest) {
+    if (S.slow && wheel) wheel.show = curve(TH, S.acc / KEY); // הגלגל זז חלק בכל פריים, יחד עם התאים
     if (f0) f0.call(lm, night, t, cam, ...rest);
+    const c0 = A.clock ? performance.now() : 0; frame(night, t, cam); if (c0 && A.clock) { A.clock.frame += performance.now() - c0; A.clock.frames++; }
+  };
+  const ahead = () => { const who = { x: 0, z: 0, on: false, slow: true }; if (open() === true) for (const R of rides) if (S.dist < R.near) R.step(KEY, false, who); };
+  const draws = (night, d) => { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d, S.slow); if (d < 200) games.draw(); fx.draw(); S.capNear = !!(wheel && wheel.near); M.trim(!(wheel && wheel.near)); };
+  const curve = (q, u) => { const v = 1 - u, a = -0.5 * u * v * v, d = -0.5 * v * u * u, b = 1 + u * u * (1.5 * u - 2.5); return a * q[0] + b * q[1] + (1 - a - b - d) * q[2] + d * q[3]; };
+  const wheelR = rides.find((R) => R.id === 'wheel'), glide = (night, k) => { M.blend(S.acc / KEY, k !== 1); if (k !== 0 && wheelR && wheel.lights) M.direct(() => wheelR.lamps(night, S.clock + S.acc, wheel.show ?? wheel.th)); };
+  const people = (night, cam) => {
+    if (!eyeCam) return; const idle = S.mode === 'idle', e = eyeCam.matrixWorld.elements; if (idle) fwd.set(-e[8], -e[9], -e[10]); else fwd.set(0, 0, 0);
+    if (tick % 20 === 2 || S.share == null) S.share = open() !== true ? 0.12 : q === 'low' ? 0.62 : 1; crowd.frame(night, S.clock + (S.slow ? S.acc : 0), S.clock, idle ? cam : eye, fwd, S.share, S.slow);
+  };
+  function frame(night, t, cam) {
+    if (S.slow && S.lit && !S.keyed && !S.snap && cam && (tick & 7)) { tick++; glide(night, tick & 1); if (S.folk) people(night, cam); return; } // בין צעד לצעד: רק ההחלקה (הנורות של הגלגל ומה שזז לאט — לסירוגין). אם הפארק עוד בתמונה — בודקים כל פריים שמיני
     if (!S.added) { S.added = true; call('render', 'add', near); }
     if (!cam) return;
     if (tick++ % 20 === 0) q = call('render', 'quality') || q;
-    const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520 && call('player', 'mode') !== undefined;
+    const d = Math.max(0, Math.hypot(cam.x - center.x, cam.z - center.z) - 75), vis = d < (VIS[q] || VIS.low), mv = d < 520;
     if (walls.visible !== wallsOn) walls.visible = wallsOn;
     if (vis !== shown) { shown = vis; far.visible = vis; }
-    if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd); } return; } S.away = false;
+    if (!region.awake && S.mode === 'idle') { if (!S.away) { S.away = true; if (M.mesh()) M.mesh().visible = false; if (wheel) { wheel.near = false; wheel.lights = false; } crowd.off(); } inScene(ctx, near, false); return; } S.away = false; inScene(ctx, near, true);
     // מחוץ לתמונה (כדור סביב כל הפארק והגלגל): החלקים הנעים והאנשים לא מחושבים ולא נשלחים לכרטיס
-    const inView = S.mode !== 'idle' || d < 25 || sees(call('render', 'camera'));
+    if (!eyeCam || tick % 20 === 1) eyeCam = call('render', 'camera') || eyeCam; const inView = S.mode !== 'idle' || d < 25 || sees(eyeCam);
     const mesh = M.mesh(), on = !!mesh && mv && d < 520 && inView; if (mesh) mesh.visible = on; if (wheel && !(on && d < 500)) { wheel.near = false; wheel.lights = false; }
     if (S.mode === 'riding' || S.mode === 'boarding') { // מצלמת הטלפון פתוחה — היא מזיזה את המבט
       const m = ctx.input.mouse ? ctx.input.mouse() : null; if (m && (m.locked || m.buttons) && !(ctx.engine && ctx.engine.phoneCam)) { S.yaw = turnTo(S.ride || {}, S.yaw + m.dx * 0.0022); S.pitch = clamp(S.pitch - m.dy * 0.0018, -0.9, 0.9); }
     }
-    if (on && (d < 150 || (tick & 1))) { for (const R of rides) if (d < R.near) R.draw(night, S.clock, d); if (d < 200) games.draw(); fx.draw(); M.trim(!(wheel && wheel.near)); M.flush(); }
+    if (S.slow) {
+      // התחלה (יצאנו מהשער, או שהרשת נבנתה): מחשבים שתי תנוחות קדימה, והמראה ממשיך מהמקום שבו היה — בלי קפיאה ובלי קפיצה
+      if (!mesh || !mv) S.snap = true;
+      else if (S.snap) { draws(night, d); M.key(true); TH.fill(wheel ? wheel.th : 0); for (let i = 0; i < 2; i++) { ahead(); draws(night, d); M.key(); TH.shift(); TH.push(wheel ? wheel.th : 0); } M.lead(); TH[0] = 2 * TH[1] - TH[2]; S.acc = 0; S.snap = S.keyed = false; }
+      else if (S.keyed) { draws(night, d); M.key(); S.keyed = false; } // גם כשהפארק מאחורי הגב (4 בשנייה), כדי שלא יקפא כשפונים אליו
+      if (on) { if (wheel) { wheel.near = S.capNear; wheel.lights = true; } glide(night); } else if (wheel) wheel.near = wheel.lights = false;
+    } else if (on) { draws(night, d); M.flush(); }
     if (S.mode === 'boarding' && !S.ride.boardEye) camOver(pose(S.ride, 0.0001 + S.t / 1.2)); else if (S.mode === 'riding') camOver(pose(S.ride, 1)); else if (S.mode === 'game') { games.eye(eye); camOver({ x: eye.x, y: eye.y, z: eye.z, lx: eye.x + eye.fx * 10, ly: eye.y + eye.fy * 10, lz: eye.z + eye.fz * 10, fov: eye.fov }); }
-    if (d < 200 && inView) { const c = call('render', 'camera'); if (c) { c.getWorldDirection(fwd); crowd.frame(night, S.clock, S.mode === 'idle' ? cam : { x: eye.x, y: eye.y, z: eye.z }, S.mode === 'idle' ? fwd : { x: 0, y: 0, z: 0 }, open() !== true ? 0.12 : q === 'low' ? 0.62 : 1); } } else crowd.frame(night, 0, { x: 1e5, y: 0, z: 1e5 }, fwd);
-  };
+    S.lit = on; S.folk = on && d < 200; if (S.folk) people(night, cam); else crowd.off();
+  }
 
   /** למצלמת הטלפון (מכונה 131): המתקנים שעומדים עכשיו עד r מ' מהנקודה. y — התחתית, h ו-w — גובה ורוחב. רכבות וסירה — איפה שהן כרגע */
   const SHOTS = { wheel: [66, 64], coaster: [2.4, 11, 1], carousel: [9, 15], ship: [11, 15], bumper: [6, 25], flume: [2, 4, 1], train: [3, 9, 1], chairs: [12, 17], tower: [42, 5] }, _s = new THREE.Vector3();
@@ -218,9 +247,11 @@ export function withFunpark(lm, { world, env, ctx }) {
   }
 
   const A = {
+    clock: null, // בדיקות (tests/perf/funpark_tick.mjs): { step, steps, frame, frames } — כמה זמן לוקח הפארק עצמו
     riding: () => S.mode !== 'idle',
     /** השורה הקבועה בזמן נסיעה (ui/help) */ keys: () => (S.mode !== 'riding' ? [] : [['F', S.ride.looking && !S.skip ? 'לדלג לסוף הסיבוב' : 'לסיים ולרדת', true], ...(S.ride.drive ? [['W A S D', 'נהיגה']] : [['A D', 'להסתכל מסביב']]), ['C', S.out ? 'מבט מבפנים' : 'מבט מבחוץ'], ...(S.ride.use ? [['E', 'להחליף מקום']] : [])]), abort: (why = 'abort') => { if (S.mode !== 'idle') leave(why); S.ticket = null; prompt(null); },
-    state: () => ({ mode: S.mode, ride: S.ride && S.ride.id, ticket: S.ticket && S.ticket.id, rides: S.rides, spent: S.spent, done: { ...save.rides }, own: { ...own }, free: save.free, peak: !!save.peak, till: manage.till(), game: S.game || null, last: S.last, open: open(), dist: S.dist, stat: B.stat, people: crowd.stats(), tris: { shadow: walls.userData.shadowTris, walls: walls.geometry.attributes.position.count / 3, deck: ground.geometry.attributes.position.count / 3, movers: M.tris() }, bones: M.count() }),
+    wheelShown: () => (wheel ? wheel.show ?? wheel.th : null), wheelY: () => (wheel ? wheel.y : 0),
+    state: () => ({ slow: S.slow, mode: S.mode, ride: S.ride && S.ride.id, ticket: S.ticket && S.ticket.id, rides: S.rides, spent: S.spent, done: { ...save.rides }, own: { ...own }, free: save.free, peak: !!save.peak, till: manage.till(), game: S.game || null, last: S.last, open: open(), dist: S.dist, stat: B.stat, people: crowd.stats(), tris: { shadow: walls.userData.shadowTris, walls: walls.geometry.attributes.position.count / 3, deck: ground.geometry.attributes.position.count / 3, movers: M.tris() }, bones: M.count() }),
     rides: () => rides.map((R) => ({ id: R.id, name: R.name, price: R.price, at: R.at, out: R.out, ready: R.ready(), info: R.info ? R.info() : null })),
     ride: (id) => rides.find((R) => R.id === id) || null, buy: (id, extra) => buy(rides.find((R) => R.id === id), extra), look: (y, p) => { S.yaw = y; S.pitch = p || 0; }, outside: (on) => { S.out = !!on; },
     fx, /** למשימות: 'stall' / 'release' — רכבת ההרים נתקעת בעלייה וממשיכה · 'nightly' — מופע קבוע ב-21:00 · 'coupons' — כרטיסי חינם */

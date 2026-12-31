@@ -20,7 +20,8 @@ import { polyIndex, roadIndex, pointGrid } from './query.js';
 import { createGroundMaterial } from './ground_material.js';
 import { startPrebuild, takePrebuilt } from '../../core/prebuild.js';
 import { early, fillWhile } from '../../core/early.js';
-import { buildNetSteps } from '../traffic/lanes.js';
+import { buildNetSteps, bareNet, relinkLanes } from '../traffic/lanes.js';
+import { cached, keepCached } from '../../core/boot_cache.js';
 import { roadsArgs } from '../../shared/roads_args.js';
 import { createTerrainTiles } from './terrain_tiles.js';
 import { createVegetation } from './vegetation.js';
@@ -338,6 +339,7 @@ export default function create() {
         for (const poly of depotKeepOut()) masks.addKeepOut(poly); // (r5-careers) חצר המחסן
         for (const poly of fortKeepOut()) masks.addKeepOut(poly); // מבצר הצוק (r4-fortress)
         if (world.palm) masks.addBuilt(PALM_POLYS); // אי הדקל: בלי שיחים ודשא של השטח (הקרקע שלו — רשת משלה); העצים מהרשימה נשארים
+        { const pk = await cached('world.parks'), p = planParks(world, pk); if (!pk) keepCached('world.parks', { ...p, near: null }); }
         try { for (const poly of planParks(world).keepOut) masks.addKeepOut(poly); } catch (e) { ctx.warn('world: הפארקים לא תוכננו — ' + (e && e.message)); } // (r4-gfx-nature) שבילים, אגמים ומתקנים בפארקים
         try {
           for (const poly of homeKeepOut(await ctx.data.json('home/home.json'))) masks.addKeepOut(poly);
@@ -354,7 +356,15 @@ export default function create() {
       poiGrid = pointGrid(pois, (p) => [p.x, p.z], 64);
       const t1 = performance.now();
       await breathe();
-      if (world && world.roads && world.roads.edges && world.roads.edges.length) early('traffic.net', buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } })); // traffic ייקח אותו
+      if (world && world.roads && world.roads.edges && world.roads.edges.length) { // traffic ייקח אותו
+        const old = relinkLanes(await cached('traffic.net'), world);
+        early('traffic.net', (function* () {
+          if (old) return old;
+          const net = yield* buildNetSteps(world, { district: (x, z) => { const d = district(x, z); return d ? d.id : null; } });
+          keepCached('traffic.net', bareNet(net, world));
+          return net;
+        })());
+      }
       material = createGroundMaterial(masks, await fillWhile(takePrebuilt('world.ground'))); // הפיקסלים של הטקסטורות — מה-Worker
       await breathe();
       // ?test&budget (r3-perf3): ctx.sync=false — Workers ותקציבים כמו במשחק (בבדיקה רגילה — הכול מיד, כמו קודם)

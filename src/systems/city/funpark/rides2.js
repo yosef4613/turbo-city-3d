@@ -23,8 +23,8 @@ export function carouselRide({ M, crowd }) {
   const A = PARK.carousel, LEN = 62, c = cycle(LEN), kB = M.add('carousel', 1, P.carouselBody), kH = M.add('horse', P.HORSES, P.horse); let a = 0;
   const w = () => (c.k > 0 ? 0.5 * ramp(c.k, LEN, 6, 7) : 0), bob = (i) => 0.42 + 0.34 + Math.sin(a * 5 + i * 2.1) * 0.3;
   const pos = (i, o) => { const h = P.horseAt(i), q = h.a + a; o.x = A.x + Math.cos(q) * h.r; o.z = A.z + Math.sin(q) * h.r; o.y = F + bob(i) - 0.42 + 0.2; o.h = q + Math.PI; return o; }, o = {};
-  crowd.addRiders((m) => M.get(kH + 1, m), [], () => true);
-  for (let i = 0; i < P.HORSES; i++) crowd.addRiders((m) => M.get(kH + i, m), [[0, 1.24, 0.02]], () => !(c.mine && i === 0), { kind: i % 4 === 3 ? 'man' : 'kid', full: 0.85 });
+  crowd.addRiders(kH + 1, [], () => true);
+  for (let i = 0; i < P.HORSES; i++) crowd.addRiders(kH + i, [[0, 1.24, 0.02]], () => !(c.mine && i === 0), { kind: i % 4 === 3 ? 'man' : 'kid', full: 0.85 });
   return { id: 'carousel', name: 'קרוסלת הסוסים', what: 'הקרוסלה', price: 10, near: 260, hint: '14 סוסים שעולים ויורדים', ...base(c), far: 13,
     zone: { x0: A.x + 6, x1: A.x + 10.4, z0: A.z - 3, z1: A.z + 3 }, at: { x: A.x + 8.9, z: A.z, y: F }, out: { x: A.x - 9.4, z: A.z, h: -Math.PI / 2 },
     step(dt, hold) { c.step(dt, hold); a = (a + w() * dt) % (TAU * 100); }, draw() { M.stand(kB, A.x, F, A.z, a); for (let i = 0; i < P.HORSES; i++) { pos(i, o); M.stand(kH + i, o.x, o.y, o.z, o.h); } },
@@ -35,7 +35,7 @@ export function carouselRide({ M, crowd }) {
 export const SHIP_Y = F + 10.1;
 export function shipRide({ M, crowd }) {
   const A = PARK.ship, LEN = 56, c = cycle(LEN, 11), k = M.add('ship', 1, P.shipBody); let th = 0, ph = 0;
-  crowd.addRiders((m) => M.get(k, m), P.SHIP_SEATS, (n) => !(c.mine && n === 1), { full: 0.75 });
+  crowd.addRiders(k, P.SHIP_SEATS, (n) => !(c.mine && n === 1), { full: 0.75 });
   return { id: 'ship', name: 'ספינת הסערה', what: 'ספינת הנדנדה', price: 15, near: 320, hint: 'עד 62 מעלות לכל צד', ...base(c), far: 17,
     zone: { x0: A.x + 1.6, x1: A.x + 6, z0: A.z - 3, z1: A.z + 3 }, at: { x: A.x + 3.6, z: A.z, y: F }, out: { x: A.x - 4.6, z: A.z, h: -Math.PI / 2 },
     step(dt, hold) { c.step(dt, hold); if (c.k > 0) { ph += dt * (TAU / 6.1); th = Math.sin(ph) * 1.08 * ramp(c.k, LEN, 17, 13); } else { ph = 0; th = 0; } },
@@ -49,7 +49,7 @@ export function shipRide({ M, crowd }) {
 export function bumperRide({ M, crowd, ctx, call }) {
   const A = PARK.bumper, N = 8, LEN = 75, c = cycle(LEN, 14), k = M.add('bumper', N, P.bumperCar), R = 1.0, cars = [], r = crowd.rnd; let hits = 0, jolt = 0, inp = { t: 0, s: 0 }, cd = 0;
   for (let i = 0; i < N; i++) cars.push({ x: A.x + ((i % 4) - 1.5) * 5.2, z: A.z + (i < 4 ? -3.6 : 3.6), h: i < 4 ? Math.PI : 0, vx: 0, vz: 0, w: r() * 6, tgt: 0, b: 0 });
-  for (let i = 0; i < N; i++) crowd.addRiders((m) => M.get(k + i, m), [[0, 0.62, 0.4]], () => !(c.mine && i === 0), { kind: i % 3 === 2 ? 'man' : 'kid', full: 1 });
+  for (let i = 0; i < N; i++) crowd.addRiders(k + i, [[0, 0.62, 0.4]], () => !(c.mine && i === 0), { kind: i % 3 === 2 ? 'man' : 'kid', full: 1 });
   const HX = A.hx - 1.15, HZ = A.hz - 1.15;
   function sub(dt) {
     const on = c.k > 0 && c.k < LEN - 2.5;
@@ -74,7 +74,7 @@ export function bumperRide({ M, crowd, ctx, call }) {
   return { id: 'bumper', name: 'מכוניות מתנגשות', what: 'המכוניות המתנגשות', price: 15, near: 260, hint: 'W / S — נוסעים, A / D — הגה', keys: 'W S — גז ורוורס · A D — הגה · C — מבט מבחוץ', ...base(c), far: 14,
     zone: { x0: A.x + 5, x1: A.x + 12.4, z0: A.z + A.hz + 0.3, z1: A.z + A.hz + 3.4 }, at: { x: A.x + 9, z: A.z + A.hz + 1.7, y: F }, out: { x: A.x - 9, z: A.z + A.hz + 1.8, h: Math.PI },
     drive(i2, dt) { const g = (i2.down('up') ? 1 : 0) - (i2.down('down') ? 1 : 0), s = (i2.down('right') ? 1 : 0) - (i2.down('left') ? 1 : 0); inp.t += clamp(g - inp.t, -5 * dt, 5 * dt); inp.s += clamp(s - inp.s, -6 * dt, 6 * dt); },
-    step(dt, hold) { c.step(dt, hold); cd -= dt; jolt *= Math.exp(-6 * dt); if (c.t === 0 || (c.k > 0 && c.k <= dt * 1.5)) hits = 0; const n = Math.max(1, Math.ceil(dt / 0.02)); for (let i = 0; i < n; i++) sub(dt / n); },
+    step(dt, hold, who) { c.step(dt, hold); cd -= dt; jolt *= Math.exp(-6 * dt); if (c.t === 0 || (c.k > 0 && c.k <= dt * 1.5)) hits = 0; const n = Math.max(1, Math.ceil(dt / (who && who.slow ? 0.126 : 0.02))); for (let i = 0; i < n; i++) sub(dt / n); },
     draw() { cars.forEach((q, i) => { M.stand(k + i, q.x, F + 0.06 + q.b, q.z, q.h); }); },
     eye(e) { const q = cars[0], fx = Math.sin(q.h), fz = -Math.cos(q.h); e.x = q.x - fx * 0.45; e.y = F + 1.62 + jolt * 0.06; e.z = q.z - fz * 0.45; e.fx = fx; e.fy = -0.13 - jolt * 0.1; e.fz = fz; e.ux = 0; e.uy = 1; e.uz = 0; e.fov = 76; e.shake = jolt * 0.02; return e; },
     side(q) { q.x = cars[0].x; q.y = F + 1; q.z = cars[0].z; return q; }, info: () => ({ hits, t: c.t, cars: cars.map((q) => [q.x, q.z, q.vx, q.vz]) }), cars, doneText: () => `ירדת! ${hits} התנגשויות` };
@@ -87,7 +87,7 @@ export function flumeRide({ M, crowd, call }) {
   // 4 סירות במרחק זמן שווה; הסירה שבתחנה (0 — של השחקן) עוצרת ב-STOP
   for (let i = 0; i < N; i++) { const t = T.T[Math.floor(STOP / T.ds)] + (i * T.T[T.N]) / N; let j = 0; while (j < T.N && T.T[j] < t % T.T[T.N]) j++; boats.push({ s: j * T.ds, wait: i ? 0 : 5, v: 0 }); }
   let me = -1; const at = (b) => Math.abs(b.s - STOP) < 0.35 && b.wait > 0, gap = (a, b) => ((b.s - a.s) % T.L + T.L) % T.L;
-  for (let i = 0; i < N; i++) crowd.addRiders((m) => M.get(k + i, m), P.FLUME_SEATS.slice(1), () => me !== i || !mine, { full: 0.9 }), crowd.addRiders((m) => M.get(k + i, m), P.FLUME_SEATS.slice(0, 1), () => me !== i, { kind: 'kid', full: 0.8 });
+  for (let i = 0; i < N; i++) crowd.addRiders(k + i, P.FLUME_SEATS.slice(1), () => me !== i || !mine, { full: 0.9 }), crowd.addRiders(k + i, P.FLUME_SEATS.slice(0, 1), () => me !== i, { kind: 'kid', full: 0.8 });
   return { id: 'flume', name: 'מפל הטיילת', what: 'מגלשת המים', price: 20, near: 300, rush: 2, hint: 'מגלשת מים בסירה · נרטבים!', track: T, splashS, far: 13,
     zone: { x0: 817, x1: 828, z0: 1457.4, z1: 1460.4 }, at: { x: 822, z: 1458.6, y: F + 0.35 }, out: { x: 811.5, z: 1458.6, h: -Math.PI / 2, y: F + 0.35 },
     step(dt, h) {
@@ -111,8 +111,8 @@ export function flumeRide({ M, crowd, call }) {
 export function trainRide({ M, crowd, call }) {
   const T = trainTrack(), N = 5, GAP = 3.15, k = M.add('train', N, P.trainCar), p = {}, q = {}; let STOP = 0, best = 1e9; for (let i = 0; i < T.N; i++) { const d = Math.hypot(T.x[i] - TRAIN.stop.x, T.z[i] - (TRAIN.stop.z - 5)); if (d < best) { best = d; STOP = i * T.ds; } }
   let s = STOP, v = 0, dwell = 12, gone = 0, mine = false, fin = false, bell = 0; const at = () => gone === 0;
-  for (let i = 1; i < N; i++) crowd.addRiders((m) => M.get(k + i, m), P.TRAIN_SEATS, (n) => !(mine && i === 1 && n < 2), { full: 0.6 });
-  crowd.addRiders((m) => M.get(k, m), [[0, 0.72, 1.0]], () => true, { kind: 'man' });
+  for (let i = 1; i < N; i++) crowd.addRiders(k + i, P.TRAIN_SEATS, (n) => !(mine && i === 1 && n < 2), { full: 0.6 });
+  crowd.addRiders(k, [[0, 0.72, 1.0]], () => true, { kind: 'man' });
   return { id: 'train', name: 'רכבת הפארק', what: 'הרכבת הקטנה', price: 10, near: 300, rush: 3, hint: 'סיבוב סביב כל המתקנים', track: T, far: 14,
     zone: { x0: TRAIN.stop.x - 3.6, x1: TRAIN.stop.x - 1.05, z0: TRAIN.stop.z - 6.6, z1: TRAIN.stop.z + 2.6 }, at: { x: TRAIN.stop.x - 2, z: TRAIN.stop.z - 1.5, y: F + 0.24 }, out: { x: TRAIN.stop.x + 2, z: TRAIN.stop.z - 2, h: Math.PI / 2 },
     step(dt, hold, who) {
@@ -133,7 +133,7 @@ export function chairsRide({ M, crowd, owned }) {
   const A = PARK.chairs, LEN = 58, c = cycle(LEN, 12), kB = M.add('chairsbase', 1, P.chairsBase), kT = M.add('chairstop', 1, P.chairsTop), kC = M.add('chair', P.CHAIRS, P.chair), H = 7.9; let a = 0, w = 0;
   const on = () => owned('chairs'), lift = () => H + 1.6 * smooth(w / 1.05), out = () => Math.atan((w * w * (4.9 + P.CHAIR_LEN * Math.sin(Math.min(0.9, w * 0.75)))) / 9.81);
   const place = (i) => { const q = (i / P.CHAIRS) * TAU + a, o = out(); E.set(0, -q, 0); return { q, o }; };
-  for (let i = 0; i < P.CHAIRS; i++) crowd.addRiders((m) => M.get(kC + i, m), [[0, -P.CHAIR_LEN + 0.1, 0]], () => on() && !(c.mine && i === 0), { kind: i % 3 ? 'kid' : 'bochur', full: 0.8 });
+  for (let i = 0; i < P.CHAIRS; i++) crowd.addRiders(kC + i, [[0, -P.CHAIR_LEN + 0.1, 0]], () => on() && !(c.mine && i === 0), { kind: i % 3 ? 'kid' : 'bochur', full: 0.8 });
   const B = new THREE.Vector3(), T1 = new THREE.Vector3(), U1 = new THREE.Vector3();
   const frame = (i) => { const { q, o } = place(i); B.set(Math.cos(q), 0, Math.sin(q)); T1.set(-Math.sin(q), 0, Math.cos(q)); U1.set(-B.x * Math.sin(o), Math.cos(o), -B.z * Math.sin(o)); return { x: A.x + B.x * 4.9, y: F + lift() - 0.4, z: A.z + B.z * 4.9 }; }; // T1 — כיוון התנועה, U1 — למעלה
   const f = { rx: 0 };
@@ -150,7 +150,7 @@ export function towerRide({ M, crowd, owned, call }) {
   const fall = (t, h0, h1) => { const g = 9.6, d = h0 - h1, tb = Math.sqrt((2 * d * 0.62) / g), vb = g * tb, tb2 = (2 * d * 0.38) / vb; if (t < tb) return h0 - (g * t * t) / 2; const u = Math.min(t - tb, tb2); return h0 - d * 0.62 - vb * u + (vb / tb2 / 2) * u * u; };
   const at = (t) => { if (t <= 0) return 0.6; if (t < 14) return 0.6 + (TOP - 0.6) * smooth(t / 14) ** 0.9; if (t < 17) return TOP; if (t < 23) return Math.max(5, fall(t - 17, TOP, 5)); if (t < 30) return 5 + (TOP * 0.72 - 5) * smooth((t - 23) / 7); if (t < 31.2) return TOP * 0.72; if (t < 37) return Math.max(4, fall(t - 31.2, TOP * 0.72, 4)); return 4 + (0.6 - 4) * smooth((t - 37) / 8); };
   const seats = []; for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * TAU; seats.push(a); }
-  seats.forEach((a, i) => { const m2 = new THREE.Matrix4(); crowd.addRiders((m) => { M.get(kR, m); m.multiply(m2.makeRotationY(-a - Math.PI / 2).setPosition(Math.cos(a) * 2.02, 0.44, Math.sin(a) * 2.02)); }, [[0, 0, 0]], () => on() && !(c.mine && i === 5), { full: 0.8, kind: i % 2 ? 'bochur' : 'man' }); });
+  seats.forEach((a, i) => { crowd.addRiders(kR, [[0, 0, 0]], () => on() && !(c.mine && i === 5), { pre: new THREE.Matrix4().makeRotationY(-a - Math.PI / 2).setPosition(Math.cos(a) * 2.02, 0.44, Math.sin(a) * 2.02), full: 0.8, kind: i % 2 ? 'bochur' : 'man' }); });
   return { id: 'tower', name: 'מגדל הנפילה', what: 'מגדל הנפילה', price: 25, near: 520, rush: 2.5, buyable: 1, on, hint: '38 מטר למעלה, ואז נופלים', ...base(c), far: 22,
     zone: { x0: A.x - 3, x1: A.x + 3, z0: A.z + 3.9, z1: A.z + 7.6 }, at: { x: A.x, z: A.z + 5.8, y: F }, out: { x: A.x + 5.6, z: A.z - 1, h: Math.PI / 2 },
     step(dt, hold) { c.step(dt, hold); const n = at(c.k); vy = (n - y) / Math.max(dt, 1e-3); y = n; const d = vy < -8; if (d && !drop) call('audio', 'play', 'whoosh', { volume: 0.7, pos: { x: A.x, y: F + 10, z: A.z } }); drop = d; },

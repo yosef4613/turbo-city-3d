@@ -558,8 +558,8 @@ function insideSigning(k, hall, o) {
     const add = (i) => { if (R !== r || !here() || i >= pick.length) return; const q = pick[i], kind = i % 6 === 5 ? 'boy' : i % 4 === 3 ? 'elder' : 'visitor'; r.addPerson({ id: 'm26_c' + i, role: kind, v: i % 4, room: 'council', at: { x: q.x, z: q.z, yaw: 0, sit: true, seatH: 0.47 } }).then((x) => { if (R === r) { crowd.push({ x, q }); r.after(0.05, () => add(i + 1)); } }).catch(() => {}); };
     add(0);
     r.removeAction('sign_table'); r.removeAction('council');
-    r.addAction({ id: 'm26_deed', room: 'council', at: [t.x, t.z], r: 1.9, text: 'להניח את השטר על השולחן', when: () => o.phase() === 'run' && !!P.mayor && !!P.gideon, run: first });
-    r.addAction({ id: 'm26_file', room: 'council', at: [A('alon').x, A('alon').z + 0.8], r: 2.4, text: 'לתת לאלון את תיק המכולה', when: () => o.phase() === 'file' && !!P.alon, run: second });
+    k.roomAction(r, { id: 'm26_deed', room: 'council', at: [t.x, t.z], r: 1.9, text: 'להניח את השטר על השולחן', when: () => o.phase() === 'run' && !!P.mayor && !!P.gideon, run: first });
+    k.roomAction(r, { id: 'm26_file', room: 'council', at: [A('alon').x, A('alon').z + 0.8], r: 2.4, text: 'לתת לאלון את תיק המכולה', when: () => o.phase() === 'file' && !!P.alon, run: second });
   });
   // שיחה: יוסף עומד, המצלמה על מי שמדבר, F מדלג על שורה (המנוע)
   function dialogue(lines, shots, onLine, then) {

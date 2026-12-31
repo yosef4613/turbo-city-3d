@@ -53,6 +53,7 @@ export function cine(on) {
     st.id = 'tc-m34-cine';
     st.textContent = ".tcui.m34cine .helpl{opacity:0!important;pointer-events:none}.tcui.m34cine[data-hud='cine'] .lbox{height:5vh}.tcui.m34cine[data-hud='cine'] .subs{bottom:8vh}.tcui.m34cine .hud .objective{top:calc(5vh + 12px)}.tcui.m34cine.m34act[data-hud='cine'] .hud .objective{opacity:1}";
     document.head.appendChild(st);
+    u.addEventListener('tc-scene-off', () => { cineN = 0; cineSaid = false; prompt(false); u.classList.remove('m34cine'); });
   }
   cineN = Math.max(0, cineN + (on ? 1 : -1));
   const want = cineN > 0;
