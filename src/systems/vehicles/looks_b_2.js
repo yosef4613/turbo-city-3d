@@ -1914,7 +1914,13 @@ const G4DEF = [[0.72, 2.58, 2.66, 0.8], [0.9, 2.6, 2.88, 0.94], [1.15, 2.6, 3.1,
 function g4fe(h) {
   const { S, B, sf, level, z, W } = h, T = level ? B.shell : B.detail, P = B.shell, full = !level;
   g4roof(P, full ? G4DEF : G4DEF.filter((_, i) => i % 2 || !i), z, full ? 16 : level === 1 ? 8 : 6, 0.62);
-  g4cowl(h, 0.84, g4paint, 0.06);
+  g4cowl(h, 1.0, g4paint, 0.06, 0.09, 0);
+  // השמשה: פינות תחתונות ישרות עם עיגול קטן, ועמוד בצבע ברוחב אחיד מהגג ועד האדן
+  if (level < 2) for (const s of [-1, 1]) {
+    const Y = full ? [1.48, 1.585, 1.595, 1.61, 1.64, 1.68, 1.95, 2.2, 2.42] : [1.48, 1.6, 2.0, 2.42], xi = (y) => 0.985 + Math.max(0, y - 2.1) * 0.05 - (y < 1.68 ? 0.09 * (1 - Math.sqrt(1 - Math.min(1, (1.68 - y) / 0.095) ** 2)) : 0);
+    g4patch(P, (u, v) => { const y = g4mix(full ? 1.593 : 1.6, 2.4, v); return sf.F(s * g4mix(g4mix(full ? 0.62 : 0.3, 0.95, Math.min(1, v * 2)), xi(y) + (y > 1.68 ? 0.004 : 0), u), y); }, full ? 2 : 1, full ? 5 : 3, full ? 0.017 : 0.045, G4C.glassy, [0, 0.2, -1]);
+    g4patch(P, (u, v) => { const y = Y[Math.round(v * (Y.length - 1))]; return sf.F(s * g4mix(xi(y), 1.125 - Math.max(0, y - 2.2) * 0.15, u), y); }, full ? 3 : 2, Y.length - 1, full ? 0.024 : 0.055, g4paint, [s * 0.4, 0, -1]);
+  }
   if (level < 2) {
     // הלוח הסגור: קו שקוע מסביב, ופס כהה דק עם אור לכל הרוחב
     g4front(h, T, -0.84, 0.84, 1.1, 1.18, full ? 0.006 : 0.012, G4C.glassy, full ? 8 : 3);
