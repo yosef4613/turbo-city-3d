@@ -40,6 +40,7 @@ export default function create() {
   let lastSeen = null; // {x,z,t,heading,speed}
   let search = null; // {x,z,r}
   let evade = 0, bust = 0;
+  let stoodT = 0; // כמה זמן השחקן עומד בזמן מרדף
   let hush = 0; // צעדים עד שמוחקים הנחיה שנשארה מהמקום שבו נעצר
   let release = null; // אחרי מעצר: {t, x, z, heading}
   let disabledControl = false;
@@ -1301,9 +1302,12 @@ export default function create() {
       if (tick % 15 === 0) manageUnits(P);
       if (tick % CHECK === 1) refreshOthers(P);
       const pf2 = scenario ? performance.now() : 0;
+      // השחקן עומד כבר שנייה: ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת נתקעה בפנייה ולא הגיעה אליו אף פעם). ברגע שהוא
+      // נוסע — כמו בגרסה 3.2: בכוח מלא הניידות נצמדו אליו, ומ-5 כוכבים כמעט אי אפשר היה לברוח
+      stoodT = level > 0 && Math.abs(P.speed) < 3 ? stoodT + dt : 0;
+      const keen = stoodT > 1;
       for (const u of unitsNow()) if (u.v && units.has(u.vid)) {
-        // ב-1–3 כוכבים ניידת רחוקה בולמת ופונה בכוח מלא גם באיכות נמוכה (אחרת לא הגיעה אל מי שעומד). ב-4–5 — כמו בגרסה 3.2: בכוח מלא כמעט אי אפשר היה לברוח
-        const kn = level >= 1 && level <= 3; if (u.keen !== kn) { u.keen = kn; if (V().keen) V().keen(u.vid, kn); }
+        if (u.keen !== keen) { u.keen = keen; if (V().keen) V().keen(u.vid, keen); }
         const W = V(); if (W.easy) W.easy(u.vid, u.role === 'patrol' && level === 0 ? 'simple' : false); // ניידת סיור רחוקה (לא מרדף): פיזיקה פשוטה, בכל צעד
         driveUnit(u, u.v, P, dt);
       }
