@@ -14,7 +14,7 @@ import { lakeEdge } from '../../../shared/north.js';
 const BLACK = ['#17151a', 0, '#0a090b', 0.35];
 const f = (u, v) => { const [x, z] = farmW(u, v); return { x, z }; };
 // הדרך של הסוס: מהפרצה שבגדר, דרך השדות הפתוחים, אל החוף הדרומי של האגם. j — כאן גדר
-export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1688, z: -290 }, { x: 1668, z: -312 }];
+export const RUN = [f(1.2, 168.4), f(0.4, 140), f(-0.6, 100), f(0.6, 60), f(0, 24), f(0.4, 12), { x: 1893, z: 84 }, { x: 1892, z: 52 }, { x: 1868, z: 8 }, { x: 1846, z: -34, j: 1 }, { x: 1822, z: -88 }, { x: 1800, z: -138, j: 2 }, { x: 1770, z: -186 }, { x: 1742, z: -226, j: 3 }, { x: 1712, z: -262 }, { x: 1682.5, z: -282.5 }, { x: 1679, z: -298 }, { x: 1668, z: -314 }];
 const LEN = [0]; for (let i = 1; i < RUN.length; i++) LEN.push(LEN[i - 1] + dist(RUN[i], RUN[i - 1])); const TOTAL = LEN[LEN.length - 1];
 const at = (s) => { s = clamp(s, 0, TOTAL); let i = 1; while (i < RUN.length - 1 && LEN[i] < s) i++; const a = RUN[i - 1], b = RUN[i], t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1] || 1); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: headingOf(b.x - a.x, b.z - a.z), i }; };
 const FENCES = RUN.map((q, i) => (q.j ? { ...q, s: LEN[i], h: headingOf(RUN[i + 1].x - RUN[i - 1].x, RUN[i + 1].z - RUN[i - 1].z) } : null)).filter(Boolean);
