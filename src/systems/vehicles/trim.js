@@ -939,7 +939,11 @@ function magenDavid(B, at, r, off, n) {
 export function liveryBands(S, info) {
   const dm = info.d, b = dm.belt, h = S.L / 2, lv = info.livery, gc = dm.gc, A0 = -99, Z = 99;
   const at = (y0, y1, c, mode = 0, z0 = A0, z1 = Z) => ({ y0, y1, z0, z1, c, mode });
-  if (S.nu && !lv) { const y = gc + (S.nu.sill != null ? S.nu.sill : (info.ds.feat || []).includes('cladding') ? 0.15 : 0.075); return [at(gc - 0.2, y, '#1a1c1f')]; } // הגוף החדש: חלק תחתון כהה ונקי מסביב
+  if (S.nu && !lv) { // הגוף החדש: חלק תחתון כהה ונקי מסביב; nu.bump — פגוש כהה גבוה מלפנים ומאחור (עד קשת הגלגל)
+    const N = S.nu, y = gc + (N.sill != null ? N.sill : (info.ds.feat || []).includes('cladding') ? 0.15 : 0.075), dark = '#1a1c1f', out = [at(gc - 0.2, y, dark)];
+    if (N.bump) { if (N.bump[0]) out.push(at(gc - 0.2, gc + N.bump[0], dark, 0.25, A0, S.dA - S.ra - h)); if (N.bump[1]) out.push(at(gc - 0.2, gc + N.bump[1], dark, 0.25, S.dB + S.ra - h, Z)); }
+    return out;
+  }
   if (lv === 'police') return [at(b - 0.33, b - 0.14, '#1f4fa8'), at(b - 0.385, b - 0.355, '#1f4fa8'), at(gc - 0.1, gc + 0.09, '#1f4fa8')];
   if (lv === 'ambulance') return [at(b - 0.3, b - 0.1, '#d02a2a'), at(b - 0.36, b - 0.33, '#d02a2a')];
   if (lv === 'taxi') return [at(b - 0.2, b - 0.07, '#f1f1ee', 1, S.k0 - h - 0.55, S.k3 - h + 0.25), at(gc - 0.1, gc + 0.1, '#17181a')];
