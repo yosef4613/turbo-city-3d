@@ -54,7 +54,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
 
   // ---------- ההזמנה ----------
   function start(dest, mode, q) {
-    abort('new'); view = 'cab'; S = { ph: 'call', t: 0, dest, mode, q, vid: null, n: store.n, gone: 0, len: 1, pay: 0 }; look.init = false; call('vehicles', 'prep', TYPE, null);
+    abort('new'); view = 'cab'; S = { ph: 'call', t: 0, hadGps: call('ui', 'gps') || null, dest, mode, q, vid: null, n: store.n, gone: 0, len: 1, pay: 0 }; look.init = false; call('vehicles', 'prep', TYPE, null);
     const road = q.at || q.ferry || null; S.road = road; S.ferry = q.ferry && mode === 'watch' ? q.ferry : null; S.name = S.ferry ? S.ferry.name : dest.name || 'הנקודה שסימנת';
     if (!q.pick || (mode === 'watch' && !road)) { S.mode = 'now'; S.ph = 'jump'; hop(); return; } // מאי או מהשטח: מגיעים ישר
     toast('המונית בדרך אליך', { kind: 'ok', ms: 2200 }); ctx.emit('taxi:called', { mode, name: S.name });
@@ -109,7 +109,12 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     if (S.mode === 'watch') { meter.show({ name: S.name, free: S.q.free }); hideGps(); } ctx.emit('taxi:ride', { on: true, mode: S.mode });
   }
   const inside = (on) => V().passenger(on && view === 'cab' ? S.vid : null); // התא החי של הרכב, והחיתוך הקרוב של המצלמה (vehicles)
-  function hideGps() { const r = call('ui', 'gps'); S.hadGps = r || null; call('ui', 'setGps', { x: S.dest.x, z: S.dest.z, kind: 'user', label: S.name }); }
+  function hideGps() { call('ui', 'setGps', { x: S.dest.x, z: S.dest.z, kind: 'user', label: S.name }); }
+  /** ה-GPS שהיה לפני הנסיעה חוזר (המטרה של המשימה); נשארה הליכה עד הדלת — הוא מכוון אליה */
+  function gpsBack() {
+    const D = S.ferry ? S.ferry.door : S.dest, name = S.ferry ? S.ferry.name : S.dest.name, had = S.hadGps, p = P().position(), walk = Math.hypot(p.x - D.x, p.z - D.z) > 30 && S.stop !== 1, same = had && Math.hypot(had.x - S.dest.x, had.z - S.dest.z) < 12;
+    if (had && !had.user) call('ui', 'setGps', { x: had.x, z: had.z, label: had.label }); else if (walk) call('ui', 'setGps', { x: D.x, z: D.z, kind: 'user', label: name }); else if (had && !same) call('ui', 'setGps', { x: had.x, z: had.z, kind: 'user', label: had.label }); else call('ui', 'setGps', null);
+  }
   const k01 = () => clamp(1 - (S.left || 0) / S.len, 0, 1);
   function drive(dt) {
     const T = ctx.api('traffic'), v = car(); if (!v) { lost(); return; }
@@ -164,8 +169,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     const q = S.q, got = pay > 0 && call('economy', 'spend', Math.min(pay, call('economy', 'money') || 0), 'taxi'); void got; const mine = call('economy', 'favoriteCar');
     done(S.dest); ctx.emit('taxi:arrived', { mode: S.mode, x: S.dest.x, z: S.dest.z, pay, stopped: !!S.stop });
     toast((S.stop === 1 ? 'ירדת מהמונית' : `הגעת אל ${name || 'הנקודה שסימנת'}`) + (q.free ? ' · החברה שלך, חינם' : ` · ₪${pay}`), { kind: 'ok', ms: 4200 });
-    if (S.ferry) { call('ui', 'setGps', { x: S.ferry.door.x, z: S.ferry.door.z, kind: 'user', label: S.ferry.name }); toast(`אל ${S.dest.name || 'האי'} ממשיכים מכאן במעבורת`, { ms: 5200 }); }
-    else { const p = P().position(), d = Math.hypot(p.x - S.dest.x, p.z - S.dest.z); if (d > 30) call('ui', 'setGps', { x: S.dest.x, z: S.dest.z, kind: 'user', label: S.dest.name }); else { const g = call('ui', 'gps'); if (g && g.user && Math.hypot(g.x - S.dest.x, g.z - S.dest.z) < 3) call('ui', 'setGps', null); } }
+    gpsBack(); if (S.ferry) toast(`אל ${S.dest.name || 'האי'} ממשיכים מכאן במעבורת`, { ms: 5200 });
     if (mine && !store.told) { store.told = true; toast('הרכב שלך נשאר במקום שלו. T מביא אותו אליך', { icon: 'car', ms: 5600 }); }
     if (S.vid) gone = { vid: S.vid, t: 0 }; S = null; ctx.emit('taxi:ride', { on: false });
   }
