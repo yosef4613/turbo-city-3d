@@ -53,7 +53,7 @@ export const CARGO_STANDS = [
 export const REMOTE_STANDS = [[1, 1154], [2, 1111], [3, 1068]].map(([n, x]) => ({ id: 'W' + n, name: 'מרוחקת ' + n, gate: null, airline: null, remote: true, x, zNose: 3438, cls: 'C', types: ['AC-NB-01', 'AC-RJ-01', 'AC-QJ-01', 'AC-TP-01'], bridge: null }));
 // פרטיים ומנהלים, ליד "טורבו אוויר": סילונים ישר מציר ההסעה; הקלים מאחוריהם, בנתיב משלהם (linkX צפונה, laneZ מזרחה). w — רוחב פנוי
 export const GA = {
-  box: { x0: 2511, x1: 2641, z0: 3400, z1: 3511 }, laneZ: 3434, linkX: 2519, laneW: 12,
+  box: { x0: 2511, x1: 2641, z0: 3400, z1: 3511 }, laneZ: 3434, linkX: 2517.5, laneW: 12,
   // ארבעה סילונים: שלושה ממערב לדרך של מועדון הטיסה (pads.js · airport_ga, ‏x 2592–2604) ואחד ממזרח לה. hr, hl — המסדרון של כלי השירות בימין ובשמאל, כשאין שם מקום לרוחב הכנף
   stands: [...[2536.4, 2559, 2581.6, 2621].map((x, i) => ({ n: i + 1, x, zNose: 3478, w: 22.5, types: ['AC-BJ-01'], ...(i > 1 ? { hr: 5.5 } : i ? null : { hl: 9 }) })), ...[0, 1, 2, 3, 4, 5].map((i) => ({ n: i + 5, x: 2538 + i * 16, zNose: 3405, w: 16, types: ['AC-PR-01'], back: true }))]
     .map(({ n, ...q }) => ({ id: 'A' + n, name: 'פרטיים ' + n, gate: null, airline: null, ga: true, cls: 'A', bridge: null, ...q })),
