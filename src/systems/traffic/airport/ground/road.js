@@ -284,8 +284,6 @@ export function createRoad(G) {
   /** החצייה של המטוס אושרה? */
   function passed(p, X) {
     if (X.ok) return true;
-    // המטוס כבר על הכביש ועומד, והכלים שלפניו בתור מחכים לו: אם אף כלי לא בשטח שהוא יעבור בו — הוא ממשיך, אחרת אף אחד לא זז לעולם
-    if (X.on && X.still > 25) { const own = ownTug(p); if (!vehicles.some((o) => o.state !== 'gone' && o !== own && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3))) return (X.ok = true); }
     for (const b of X.before) if (!b.o.end && sAt(b.o, b.o.tt) < b.s) { p._why = b.o.v.id; return false; }
     const own = ownTug(p); for (const o of vehicles) if (!o.trip && o.state !== 'gone' && o !== own && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3)) { p._why = o.id + ' עומד'; return false; }
     return (X.ok = true);
