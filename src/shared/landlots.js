@@ -28,7 +28,7 @@ function carLot(o) {
     const n = Math.floor((b - a) / STALL.w), off = (b - a - n * STALL.w) / 2;
     // אי עם עץ או עמוד תאורה במקום מקום אחד, בכל גב אל גב
     const hole = Math.floor(n / 2);
-    rows.forEach((r, ri) => { for (let i = 0; i < n; i++) { const x = a + off + (i + 0.5) * STALL.w, sp = spines.findIndex((q) => Math.abs(q - r.z) < STALL.d); if (sp >= 0 && i === hole) { if (r.open === -1) isles.push({ x: r2(x), z: spines[sp], k: sp, side }); continue; } stalls.push({ x: r2(x), z: r2(r.z), open: r.open, row: ri, side, i }); } });
+    rows.forEach((r, ri) => { for (let i = 0; i < n; i++) { const x = a + off + (i + 0.5) * STALL.w, sp = spines.findIndex((q) => Math.abs(q - r.z) < STALL.d); if (sp >= 0 && i === hole && !(o.pv || []).includes(sp)) { if (r.open === -1) isles.push({ x: r2(x), z: spines[sp], k: sp, side }); continue; } stalls.push({ x: r2(x), z: r2(r.z), open: r.open, row: ri, side, i }); } });
   });
   const zg = dir > 0 ? z0 - 0.2 : z1 + 0.2;
   return { ...o, kind: 'cars', x0, x1, z0, z1, cx, rows, aisles, spines, halves, stalls, isles, gate: { x: cx, z: zg, dir, in: cx - dir * (AVE.median / 2 + 2.3), out: cx + dir * (AVE.median / 2 + 2.3) }, poly: rect(x0, z0, x1, z1) };
@@ -36,9 +36,9 @@ function carLot(o) {
 const Z0 = 3306.4;
 export const CAR_LOTS = [
   carLot({ id: 'air_p2', code: 'P2', name: 'חניון P2', hue: '#1f8a70', x0: 2279, x1: 2357, z0: Z0, mods: 2, dir: 1, fill: 0.9 }),
-  carLot({ id: 'air_p3', code: 'P3', name: 'חניון P3', hue: '#2f6fd1', x0: 2360, x1: 2483, z0: Z0, mods: 4, dir: 1, fill: 0.88 }),
-  carLot({ id: 'air_p4', code: 'P4', name: 'חניון P4', hue: '#d2731c', x0: 2486, x1: 2609, z0: Z0, mods: 4, dir: 1, fill: 0.86 }),
-  carLot({ id: 'air_p5', code: 'P5', name: 'חניון P5', hue: '#8a3f9e', x0: 2612, x1: 2735, z0: Z0, mods: 4, dir: 1, fill: 0.8 }),
+  carLot({ id: 'air_p3', code: 'P3', name: 'חניון P3', hue: '#2f6fd1', x0: 2360, x1: 2483, z0: Z0, mods: 4, dir: 1, fill: 0.88, pv: [1] }),
+  carLot({ id: 'air_p4', code: 'P4', name: 'חניון P4', hue: '#d2731c', x0: 2486, x1: 2609, z0: Z0, mods: 4, dir: 1, fill: 0.86, pv: [0, 2] }),
+  carLot({ id: 'air_p5', code: 'P5', name: 'חניון P5', hue: '#8a3f9e', x0: 2612, x1: 2735, z0: Z0, mods: 4, dir: 1, fill: 0.8, pv: [1] }),
   carLot({ id: 'air_staff', code: 'E1', name: 'חניון עובדי השדה', staff: true, hue: '#26616b', x0: 1336, x1: 1436, cx: 1386, z0: 3287.2, mods: 2, extra: 1, dir: -1, fill: 0.84 }),
   carLot({ id: 'air_staff_s', code: 'E2', name: 'חניון עובדי השדה, דרום', staff: true, hue: '#26616b', x0: 1312, x1: 1436, cx: 1386, z0: 3354.2, mods: 1, dir: 1, fill: 0.8 }),
 ];
@@ -75,7 +75,7 @@ export const POIS = [
 
 // ---------- הרכבים החונים ----------
 // [דגם, משקל]: רק מה שנכנס למקום של 5 מ'
-const MIX = [['sedan', 10], ['hatch', 9], ['polo', 8], ['crossover', 9], ['suv', 7], ['minivan', 6], ['ev', 6], ['evsuv', 5], ['evhatch', 4], ['midsuv', 5], ['minisuv', 6], ['wagon', 5], ['liftback', 5], ['compact', 6], ['jogger', 4], ['coupesuv', 4], ['hothatch', 3], ['micro', 3], ['jeep', 3], ['offroader', 2], ['luxury', 2], ['exec', 2], ['mpv', 2], ['cabrio', 1], ['sport', 1], ['turbo_taxi', 1]];
+const MIX = [['sedan', 10], ['hatch', 9], ['polo', 8], ['crossover', 9], ['suv', 7], ['minivan', 6], ['ev', 6], ['evsuv', 5], ['evhatch', 4], ['midsuv', 5], ['minisuv', 6], ['wagon', 5], ['liftback', 5], ['compact', 6], ['jogger', 4], ['coupesuv', 4], ['hothatch', 3], ['micro', 3], ['jeep', 3], ['offroader', 2], ['allroad', 3], ['citivan', 2], ['cabrio', 1], ['sport', 1], ['turbo_taxi', 1]];
 const STAFF = [['hatch', 10], ['polo', 9], ['compact', 9], ['sedan', 8], ['minisuv', 6], ['evhatch', 6], ['crossover', 6], ['jogger', 5], ['micro', 5], ['ev', 4], ['minivan', 4], ['wagon', 4]];
 const TINT = [['#f1f1ee', 22], ['#c9ccd0', 14], ['#8d9298', 11], ['#4a4f55', 10], ['#1a1d21', 12], ['#24476b', 7], ['#2f6fb5', 6], ['#a42a2a', 6], ['#c8472d', 3], ['#355e3b', 3], ['#d9cfb8', 4], ['#6e1f2b', 2], ['#1f8a8a', 2], ['#e0a21c', 2]];
 const pick = (L, r) => { let t = r() * L.reduce((a, q) => a + q[1], 0); for (const q of L) if ((t -= q[1]) <= 0) return q[0]; return L[0][0]; };
@@ -118,13 +118,14 @@ function addRoads(world) {
   return [mk(term.id, nX, a, ROADS.name), mk(nX, nE, b, ROADS.name), mk(nR, nX, c, ROADS.ringName)];
 }
 
+const TONE = '#5d5f61'; // אספלט בהיר מעט מזה של החצרות: מאות רכבים וצללים עליו (city/areas.js)
 const KEEP = () => [...CAR_LOTS, BUS_PARK, PLATFORMS].map((l) => [l.x0 - 1.5, l.z0 - 1.5, l.x1 + 1.5, l.z1 + 1.5]).concat([[RENT.x0 - 1, RENT.z0 - 2, 1568, RENT.z1 + 2]], MOUTHS.map((m) => [m[2] - 1, m[3] - 2, m[4] + 1, m[5] + 2]));
 /** מחיל על נתוני העולם שנטענו (בזיכרון, אידמפוטנטי): אחרי applyAirfield ולפני applyDepots */
 export function applyLandLots(world) {
   if (!world || !Array.isArray(world.areas) || world.landLots || !Array.isArray(world.poi) || !world.poi.some((p) => p.id === 'airport_terminal')) return world;
-  for (const l of [...CAR_LOTS, BUS_PARK, PLATFORMS]) world.areas.push({ id: l.id + '_lot', kind: 'dealer', name: l.name, poly: l.poly });
+  for (const l of [...CAR_LOTS, BUS_PARK, PLATFORMS]) world.areas.push({ id: l.id + '_lot', kind: 'dealer', name: l.name, poly: l.poly, tone: TONE });
   // מהכביש אל השער: האספלט ממשיך עד שפת המדרכה
-  for (const m of MOUTHS) { const s = m[3] > 3340, a = s ? 3352.6 : m[3] < SPINE + 8 ? 3305 : 3330, b = s ? 3354.3 : m[3] < SPINE + 8 ? Z0 + 0.1 : 3337; world.areas.push({ id: m[0] + '_mouth', kind: 'dealer', name: '', poly: rect(m[2], a, m[4], b) }); }
+  for (const m of MOUTHS) { const s = m[3] > 3340, a = s ? 3352.6 : m[3] < SPINE + 8 ? 3305 : 3330, b = s ? 3354.3 : m[3] < SPINE + 8 ? Z0 + 0.1 : 3337; world.areas.push({ id: m[0] + '_mouth', kind: 'dealer', name: '', poly: rect(m[2], a, m[4], b), tone: TONE }); }
   const edges = world.roads && Array.isArray(world.roads.edges) ? addRoads(world) : null, lines = edges ? roadLines() : [], boxes = KEEP(), pr = world.props || {};
   const free = (x, z, r) => !boxes.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) && !lines.some((l) => segDist(l, x, z) < r);
   if (Array.isArray(pr.trees)) { pr.trees = pr.trees.filter((q) => free(q[0], q[1], 9.4)); for (const t of lotTrees()) pr.trees.push(t); }
@@ -139,13 +140,20 @@ export function applyLandLots(world) {
   world.landLots = { edges };
   return world;
 }
+/** חלקי אי התנועה שבאמצע השדרה: בין המעברים, ואחרי המחסום. [z0, z1] */
+export function medianParts(l) { const a = l.gate.dir > 0 ? l.z0 + 7 : l.z0 + 1, b = l.gate.dir > 0 ? l.z1 - 1 : l.z1 - 7, out = []; let z = a; for (const m of l.aisles) { if (m - 3.4 - z > 2) out.push([z, m - 3.4]); z = Math.max(z, m + 3.4); } if (b - z > 2) out.push([z, b]); return out; }
 /** עצים: באיים שבין השורות, ושורה לאורך הצד הצפוני של הדרך ובקצוות */
 export function lotTrees() {
   const out = []; for (const l of CAR_LOTS) for (const q of l.isles) if (!mastIsle(l, q)) out.push([q.x, q.z, 'olive']);
+  for (const l of CAR_LOTS) if (!l.staff) for (const s of medianParts(l)) if (s[1] - s[0] > 6) out.push([l.cx + 0.75, (s[0] + s[1]) / 2, 'palm']);
   for (let x = 2186; x < 2740; x += 15) if (Math.abs(x - ROADS.x) > 13) out.push([x, SPINE - 10.4, x % 2 ? 'palm' : 'olive']);
   for (const x of [1439, 1502]) for (let z = 3292; z < 3334; z += 10) out.push([x, z, 'olive']);
   return out;
 }
+/** עמודי התאורה: באיים, ובתפר שבין חניון לחניון */
+export const LOT_MASTS = [...CAR_LOTS.flatMap((l) => l.isles.filter((q) => mastIsle(l, q)).map((q) => [q.x, q.z])), ...[2358.5, 2484.5, 2610.5, 2736.6].flatMap((x) => [[x, 3322.4], [x, 3354.4]]), [1324, 3346.4 + 25.4]];
+/** הצלליות הסולאריות: { lot, z — הגב אל גב, x0, x1 } */
+export const CANOPIES = CAR_LOTS.flatMap((l) => (l.pv || []).flatMap((k) => l.halves.map(([a, b]) => ({ lot: l.id, z: l.spines[k], x0: a + 0.6, x1: b - 0.6 }))));
 /** באיזה אי עומד עמוד תאורה, ובאיזה עץ: לסירוגין */
-export const mastIsle = (l, q) => (l.spines.length === 1 ? true : (q.k + q.side) % 2 === 0);
+export function mastIsle(l, q) { return (l.spines.length === 1 ? true : (q.k + q.side) % 2 === 0); }
 export const COUNT = () => { const c = {}; for (const l of CAR_LOTS) c[l.code] = l.stalls.length; c.buses = BUS_PARK.stalls.length; return c; };
