@@ -19,4 +19,9 @@ try {
     const r = await page.evaluate(([x, z, yaw, pitch]) => { const T = window.__TC3D, t = T.api('city').terminal(); t.walkTo(x, z, yaw, pitch, 0); for (let i = 0; i < 30; i++) { T.step(2); T.render(); } return { s: t.stats(), h: t.bagHall(), p: t.pos() }; }, [x, z, yaw, pitch]);
     await page.screenshot({ path: path.join(OUT, n + '.jpg'), type: 'jpeg', quality: 84 }); console.log(n, 'קריאות', r.s.calls, 'משולשים', r.s.frameTris, JSON.stringify(r.h), r.p.x.toFixed(1), r.p.z.toFixed(1));
   }
+  // מבחוץ: דלת הכבודה בחזית הרחבה, ורכבת שיוצאת
+  if (!only.length || only.some((o) => o.startsWith('11'))) {
+    const d = await page.evaluate(() => { const T = window.__TC3D, t = T.api('city').terminal(), B = t.bags(); t.exit(); T.step(5); T.api('player').teleport(1706, 3452, -0.28); let n = 0; for (; n < 9000 && !B.trains().some((q) => q.parts[0][1] > 46 && q.parts[0][1] < 62); n += 10) T.step(10); for (let i = 0; i < 10; i++) { T.step(2); T.render(); } return { n, tr: B.trains() }; });
+    await page.screenshot({ path: path.join(OUT, '11_outside.jpg'), type: 'jpeg', quality: 84 }); console.log('11_outside', JSON.stringify(d).slice(0, 260));
+  }
 } finally { await browser.close(); await server.close(); }

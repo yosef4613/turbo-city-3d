@@ -203,8 +203,8 @@ export function createBags(G) {
       tags.set(tag, { tag, plane, stand: F.stand, stage: '', he: '', i: null }); track(tags.get(tag), G.simT); return r;
     },
     where: (tag) => { const g = tags.get(tag); return g ? { ...g } : null; },
-    /** הטיסה של המפרץ: { plane, n, done } */
-    bay: (k) => { const F = flow.bay(k); return F ? { plane: F.plane, n: F.bags.length, done: F.picked } : null; },
+    /** הטיסה של המפרץ: { plane, n, done, out — הרכבת כבר בדרך למטוס } */
+    bay: (k) => { const F = flow.bay(k) || flow.sent(k); return F ? { plane: F.plane, n: F.bags.length, done: F.picked, out: F.out != null } : null; },
     each: (cb) => flow.each(G.simT, cb),
     /** רכבות שנוסעות עכשיו ליד דלת הרחבה (לדלת הנגללת) */
     atDoor() { for (const v of G.vehicles) if (v.kind === 'train' && Math.abs(v.x - OX + 202) < 4 && Math.abs(locZ(v) - 52) < 13) return true; return false; },
