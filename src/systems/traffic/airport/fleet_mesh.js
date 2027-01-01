@@ -7,7 +7,7 @@
 //   הסנפיר: הקרנה מישורית על (z, y) — לצד שמאל tail_left, לימין tail_right. המנועים והכנפונים — ריבועי הצבע.
 //   aDet — הפרטים שהשיידר מצייר (חלונות, דלתות, זכוכית, קווי הכנף, מאוורר): ראו planes_q.js.
 import * as THREE from 'three';
-import { buildPlane, planeGeometry } from '../planes_q.js';
+import { buildPlane, planeGeometry, TYPES } from '../planes_q.js';
 import { rowV, ROW_KNOTS } from './livery_field.js';
 
 /** פריסת שורה באטלס (פיקסלים, רוחב 2048) */
@@ -22,16 +22,25 @@ const MAP = {
   none: () => [-1, -1, 1, 1, 1],
 };
 
-/** buildType(type, lod) → { geo, tris, info, gear: {legs, tyres}, props: [{x,y,z,r}], anchors } */
+// תעופה כללית: בלי אטלס. ‏u < ‎-1.5 אומר לשיידר לצבוע לבד לפי העטיפה הפרטית (fleet.js: PRIV): ‎-2-u הגוף (במטוס קל הפס עולה מאוחר יותר), ‎-4-s הסנפיר, ‎-6-k לוח צבע אחיד ;
+// ‏v — ‏2 ועוד גובה הנקודה (הגוף: שבר הגובה מהבטן; הסנפיר: מלמעלה)
+const mapGA = (t) => ({
+  fus: (u, v, y) => [-2 - Math.pow(Math.max(0, Math.min(1, u)), t.light ? 1.8 : 1), 2 + (y - t.zb) / (t.fh || t.fw), 1, 1, 1],
+  fin: (left, s, h) => [-4 - s, 2 + h, 1, 1, 1],
+  sw: (k) => [-6 - k, 2, 1, 1, 1],
+  none: MAP.none,
+});
+
+/** buildType(type, lod) → { geo, tris, info, gear: {legs, tyres}, props: [{x,y,z,r}], eng, anchors }. lod: false, true או 'far' */
 export function buildType(type, lod) {
-  const m = buildPlane(type, { lod: !!lod, map: MAP, knots: ROW_KNOTS });
-  return { geo: planeGeometry(m), tris: m.tris, info: m.info, props: m.props, anchors: m.anchors, gear: { legs: m.legs, tyres: m.tyres } };
+  const m = buildPlane(type, { lod: !!lod, far: lod === 'far', ...(TYPES[type] && TYPES[type].ga ? { map: mapGA(TYPES[type]) } : { map: MAP, knots: ROW_KNOTS }) });
+  return { geo: planeGeometry(m), tris: m.tris, info: m.info, props: m.props, eng: m.eng, anchors: m.anchors, gear: { legs: m.legs, tyres: m.tyres } };
 }
 
 /** החלקים של הגלגלים לסוג: [{ leg (אינדקס), kind: 'tyre'|'strut', local: Matrix4 (ביחס לציר הקיפול), spin, lv }] וצירי הקיפול.
  *  lv — רמת הפירוט שבה החלק מצויר (0 קרוב, 1 רחוק: צמיג אחד רחב לכל סרן ורגל פשוטה) */
 export function gearParts(g) {
-  const legs = g.legs.map((l) => ({ x: l.x, z: l.z, top: l.y1, bot: l.y0, r: l.r, nose: Math.abs(l.z) < 0.5 }));
+  const legs = g.legs.map((l) => ({ x: l.x, z: l.z, top: l.y1, bot: l.y0, r: l.r, nose: Math.abs(l.z) < 0.5, ...(l.k ? { k: l.k } : {}), ...(l.fixed ? { fixed: true } : {}) }));
   const parts = [];
   const Y = new THREE.Vector3(0, 1, 0);
   // מוט / לוח בין שתי נקודות (מקומיות לציר הקיפול): חצאי העובי rx (לרוחב) ו-rz (לאורך)
@@ -44,15 +53,20 @@ export function gearParts(g) {
     const mine = g.tyres.filter((t) => Math.abs(t.x - l.x) < 1.2 && Math.abs(t.z - l.z) < 3.4);
     const zs = [...new Set(mine.map((t) => Math.round(t.z * 100) / 100))];
     const H = l.top - l.bot, r = l.r, sg = Math.sign(l.x) || 1, ty = mine[0].y - l.top, R = mine[0].r;
+    if (l.fixed) {   // גלגל קבוע (מטוס קל): הרגל ברשת של המטוס; כאן רק הצמיג
+      for (const lv of [0, 1]) for (const t of mine) parts.push({ leg: li, lv, kind: 'tyre', spin: true, r: t.r, pos: [t.x - l.x, t.y - l.top, t.z - l.z], sc: [t.w, t.r, t.r] });
+      return;
+    }
+    const k = l.k || 1;   // מטוס קטן — זרועות ודלתות קצרות יותר
     // הרגל: צילינדר עבה למעלה ובוכנה דקה עד הסרן
     bar(li, 0, [0, 0.1, 0], [0, -H * 0.6, 0], r); bar(li, 0, [0, -H * 0.55, 0], [0, -H, 0], r * 0.68);
     bar(li, 1, [0, 0, 0], [0, -H, 0], r);
     // זרועות: אלכסון לאחור, וחיזוק לצד (פנימה) ברגליים הראשיות
-    bar(li, 0, [0, -0.02, l.nose ? -0.75 : 0.8], [0, -H * 0.55, 0], r * 0.42);
-    if (!l.nose) bar(li, 0, [-sg * 0.8, -0.02, 0], [0, -H * 0.55, 0], r * 0.42);
+    bar(li, 0, [0, -0.02, (l.nose ? -0.75 : 0.8) * k], [0, -H * 0.55, 0], r * 0.42);
+    if (!l.nose) bar(li, 0, [-sg * 0.8 * k, -0.02, 0], [0, -H * 0.55, 0], r * 0.42);
     // מספריים (torque link) ודלתות הבור
     bar(li, 0, [0, -H * 0.5, r * 1.1], [0, -H * 0.72, r * 2.6], r * 0.5, r * 0.22); bar(li, 0, [0, -H * 0.72, r * 2.6], [0, -H * 0.93, r * 0.8], r * 0.5, r * 0.22);
-    if (l.nose) for (const s of [-1, 1]) bar(li, 0, [s * 0.36, -0.12, -0.1], [s * 0.42, -0.12 - Math.min(0.62, H * 0.45), -0.1], 0.025, 0.62);
+    if (l.nose) for (const s of [-1, 1]) bar(li, 0, [s * 0.36 * k, -0.12, -0.1], [s * 0.42 * k, -0.12 - Math.min(0.62, H * 0.45), -0.1], 0.025, 0.62 * k);
     else bar(li, 0, [sg * (r + 0.1), 0.05, 0], [sg * (r + 0.16), -H * 0.62, 0], 0.03, R * 0.8);
     for (const t of mine) parts.push({ leg: li, lv: 0, kind: 'tyre', spin: true, r: t.r, pos: [t.x - l.x, t.y - l.top, t.z - l.z], sc: [t.w, t.r, t.r] });
     for (const z of zs) {   // סרן; מרחוק — צמיג אחד רחב
@@ -65,7 +79,7 @@ export function gearParts(g) {
   return { legs, parts };
 }
 
-/** הגאומטריות היחידה: צמיג (גליל לאורך x, רוחב 1, רדיוס 1, כתפיים מעוגלות וחישוק), רגל (גליל לאורך y, גובה 1, רדיוס 1), מדחף (6 להבים, רדיוס 1, ציר z) */
+/** הגאומטריות היחידה: צמיג (גליל לאורך x, רוחב 1, רדיוס 1, כתפיים מעוגלות וחישוק), רגל (גליל לאורך y, גובה 1, רדיוס 1), מדחף (זוג להבים, רדיוס 1, ציר z; טורבו־פרופ — שלושה זוגות, מטוס קל — אחד) */
 export function unitGeos() {
   const SG = 15, tp = [], tn = [], tc = [], ti = [];
   // הפרופיל מצד אחד לשני: [x, r, נורמל x, נורמל r, צבע]
@@ -82,8 +96,8 @@ export function unitGeos() {
   const strut = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
   // המדחף: להבים מפותלים — צרים בשורש, רחבים באמצע, קצה מעוגל
   const prop = new THREE.BufferGeometry(), pp = [], ST = [[0.12, 0.04, 1.1], [0.34, 0.085, 0.85], [0.72, 0.085, 0.5], [0.94, 0.06, 0.36], [1, 0.025, 0.34]];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2, P = ([r, w, tw], s) => { const q = s * w * Math.cos(tw); return [Math.cos(a) * r - Math.sin(a) * q, Math.sin(a) * r + Math.cos(a) * q, s * w * Math.sin(tw)]; };
+  for (let i = 0; i < 2; i++) {
+    const a = (i / 2) * Math.PI * 2, P = ([r, w, tw], s) => { const q = s * w * Math.cos(tw); return [Math.cos(a) * r - Math.sin(a) * q, Math.sin(a) * r + Math.cos(a) * q, s * w * Math.sin(tw)]; };
     for (let k = 0; k + 1 < ST.length; k++) { const A = P(ST[k], -1), B = P(ST[k + 1], -1), C = P(ST[k + 1], 1), D = P(ST[k], 1); pp.push(...A, ...B, ...C, ...A, ...C, ...D); }
   }
   prop.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));

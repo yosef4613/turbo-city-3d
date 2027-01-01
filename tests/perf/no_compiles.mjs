@@ -95,9 +95,21 @@ const SCN = {
     S.ph('stand'); S.f(60, 6);
     S.ph('clear'); P.clear('test'); S.f(60, 6);
   } },
+  // (r10-landside) מהעיר אל חניוני השדה: הטבעת, הצומת החדש, P4, הרציפים, חניון העובדים וההשכרה, ביום ובלילה
+  airlots: { tod: 12, run: async () => {
+    const S = window.__NC; S.car(); S.drive(20); for (const h of [12, 21.5]) { S.ph('tod ' + h); S.T.setTime(h); S.f(4); for (const [n, x, z] of [['ring', 2330, 3259], ['junction', 2500, 3290], ['p4', 2547, 3300], ['platforms', 1500, 3345], ['staff', 1390, 3345], ['rent', 1600, 3345], ['terminal', 1880, 3345]]) { S.ph(n + ' ' + h); S.go(x, z); await S.fa(20, 6); S.look(6); S.drive(16); } }
+  } },
   gate: { tod: 12, run: places(PLACES) },
   gate_night: { tod: 22, run: places(PLACES) },
+  // לאורך קו: ‎--scn line --line 1092,2180,1116,1840 (מ-x,z אל x,z), צעד של 10 מ'. לעצירה שדווחה בנקודה אחת
+  line: { tod: 12, run: `async () => { const S = window.__NC, L = ${JSON.stringify(arg('--line', '1092,2180,1116,1840').split(',').map(Number))}; S.car(); S.f(60);
+    const n = Math.ceil(Math.hypot(L[2] - L[0], L[3] - L[1]) / 10); for (let i = 0; i <= n; i++) { const x = L[0] + (L[2] - L[0]) * i / n, z = L[1] + (L[3] - L[1]) * i / n; S.ph(Math.round(x) + ',' + Math.round(z)); S.go(x, z); S.f(8, 4); } }` },
   // כל סוגי הרכב: הופעה ליד השחקן, כניסה, נסיעה קצרה, מבט מסביב, יציאה; ואחר כך נזק/עשן/רכב הרוס
+  sides: { tod: 12, run: async () => { // כל הסימנים של סיפורי הצד שעומדים בעולם (חפצים וקוד): מתקרבים לכל אחד ומחכים שייבנה
+    const S = window.__NC, M = S.A('missions'); S.foot(); const all = M._sides().world.filter((w) => !w.room && w.want && (w.kind === 'prop' || w.kind === 'code')); let n = 0;
+    for (const w of all) { const q = w.at || (M._sides().world.find((x) => x.key === w.key) || {}).at; if (!q) { S.note('בלי מקום ' + w.key); continue; } S.ph(w.key); S.go(q.x + 6, q.z + 6, false); S.f(5, 6); if (M._sides().world.find((x) => x.key === w.key).on) n++; else S.note('לא נבנה ' + w.key); }
+    S.note(`נבנו ${n} מתוך ${all.length}`);
+  } },
   vehicles: { tod: 12, run: async () => {
     const S = window.__NC, V = S.A('vehicles'), P = S.A('player'); S.foot();
     const p0 = S.A('world').poi('city_square'), n = S.A('city').nearestRoad(p0.x, p0.z, 300); const kinds = {}; let ent = 0, cnt = 0;
@@ -228,6 +240,17 @@ const SCN = {
       S.ph('gates ' + v); m.walkTo(0, 42, Math.PI); S.f(20, 6); S.ph('arrivals ' + v); m.walkTo(104, 30, -Math.PI / 2, -0.1, 1); S.f(30, 6);
       S.ph('exit ' + v); m.exit(); await S.until(300, () => m.state() === 'out' && P.controlEnabled()); await S.fa(20); S.ph('outside ' + v); await S.fa(20); S.look(6); }
   } },
+  // אולם מיון המזוודות: נטען כשמתקרבים, נכנסים, רכבות נטענות ויוצאות, הטיילת, הרחבה וחזרה — יום ולילה
+  baghall: { tod: 12, run: async () => {
+    const S = window.__NC, m = S.A('city').terminal(), d = m.door(), P = S.A('player'); S.calm(); S.foot(); P.teleport(d.x + 3, d.z + 3, 0); S.f(8); S.ph('enter', 'transition'); m.enter(); if (!await S.until(400, () => m.inside())) S.note('לא נכנס'); await S.fa(20);
+    for (const v of ['', ' night']) {
+      if (v) { S.ph('night'); S.T.setTime(21); S.f(8); } S.ph('load' + v); m.walkTo(-142, 3.4, -Math.PI / 2, 0, 0); S.f(4); if (!await S.until(200, () => m.bagHall().ready)) S.note('האולם לא נטען'); S.ph('door' + v); S.T.input.hold('up'); await S.fa(30, 6); S.T.input.clear();
+      for (const [n, x, z, y] of [['bays', -158, 18.6, -1.2], ['cart', -180.6, 17.6, 0.25], ['xray', -156.2, 15.4, 2.4], ['inbound', -195, 30.5, 1.5], ['ramp', -198, 36, 2.9]]) { S.ph(n + v); m.walkTo(x, z, y, 0, 0); await S.fa(12, 90); }
+      S.ph('air door' + v); m.walkTo(-190.7, 31.4, Math.PI, 0, 0); S.T.input.hold('up'); await S.fa(40, 6); S.T.input.clear(); await S.fa(6);
+      S.ph('drop' + v); { const B = m.bags(); for (const F of B.flow.flights.values()) if (B.drop(F.plane, 'TC-1111' + v.length, 34)) break; } m.walkTo(-176, 18.6, -0.35, 0, 0); await S.fa(40, 120);
+      S.ph('apron' + v); m.walkTo(-202, 48, Math.PI, 0, 0); S.T.input.hold('up'); await S.until(200, () => m.state() === 'out', 4); S.T.input.clear(); await S.fa(20); S.look(6); S.ph('back' + v); P.teleport(1698, 3434, 0); S.f(20); S.T.input.hold('up'); if (!await S.until(300, () => m.inside(), 4)) S.note('לא חזר'); S.T.input.clear(); await S.fa(10);
+    }
+  } },
   // בית השחקן בכל רמה (חוץ + פנים), ואחר כך בית השכן — יום ולילה
   home: { tod: 12, run: async () => {
     const S = window.__NC, H = S.A('home'), P = S.A('player'), T = S.T; S.calm(); S.foot();
@@ -264,6 +287,21 @@ const SCN = {
       S.ph('buy ' + id); if (!E.buyTune(L[id], { show: id === 'sedan' })) S.note('לא נקנה ' + id); if (id === 'sedan') await S.until(400, () => !E.tuneInstall(), 6); await S.fa(24); S.look(4);
     }
     for (const id of ['sedan', 'sport', 'sedan']) { S.ph('call ' + id); S.foot(); P.teleport(g.x + 260, g.z + 120, 0); S.f(12); const r = E.callCar ? E.callCar(id) : null; if (r && !r.ok) S.note('לא הגיע ' + id + ' ' + r.reason); await S.fa(40, 6); S.look(4); }
+  } },
+  // מוניות טורבו (r10-taxi): המסך והצילומים, המונית מגיעה, הנסיעה משתי המצלמות, ו"להגיע עכשיו"
+  taxi: { tod: 12, run: async () => {
+    const S = window.__NC, X = S.A('taxi'), ph = () => (X.state() || {}).ph; S.foot(); S.A('economy').add(5000, 'בדיקה'); S.go(1700, 3352, false); await X.load();
+    S.ph('hall'); await X.open(); await S.fa(60, 1); S.T.stepOnly(1); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); await S.fa(10, 1);
+    S.ph('come'); const d = S.A('city').mall().gates()[0]; X.order({ name: 'קניון', x: d.x, z: d.z, nx: d.out[0], nz: d.out[1] }, 'watch'); await S.until(300, () => ph() === 'go'); S.ph('cab'); S.f(70, 5); S.ph('look'); for (let i = 0; i < 12; i++) { S.A('player').view(i * 0.55, -0.1); S.f(3, 2); }
+    S.ph('out'); S.T.input.tap('camera'); S.f(70, 5); S.ph('arrive'); X.arrive(); await S.until(200, () => ph() !== 'go' && ph() !== 'jump'); S.f(30, 4); S.look(8);
+    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.fa(20, 2); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
+  } },
+  taxi_night: { tod: 22, run: async () => {
+    const S = window.__NC, X = S.A('taxi'), ph = () => (X.state() || {}).ph; S.foot(); S.A('economy').add(5000, 'בדיקה'); S.go(1700, 3352, false); await X.load();
+    S.ph('hall'); await X.open(); await S.fa(60, 1); S.T.stepOnly(1); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); await S.fa(10, 1);
+    S.ph('come'); const d = S.A('city').mall().gates()[0]; X.order({ name: 'קניון', x: d.x, z: d.z, nx: d.out[0], nz: d.out[1] }, 'watch'); await S.until(300, () => ph() === 'go'); S.ph('cab'); S.f(70, 5); S.ph('look'); for (let i = 0; i < 12; i++) { S.A('player').view(i * 0.55, -0.1); S.f(3, 2); }
+    S.ph('out'); S.T.input.tap('camera'); S.f(70, 5); S.ph('arrive'); X.arrive(); await S.until(200, () => ph() !== 'go' && ph() !== 'jump'); S.f(30, 4); S.look(8);
+    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.fa(20, 2); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
   } },
   skytower: { tod: 12, run: async () => {
     const S = window.__NC, K = S.A('city').skytower(), P = S.A('player'), T = S.T, d = K.door(); S.calm(); S.foot(); const C = () => K.in();
@@ -310,7 +348,7 @@ function closest(key, cands) { let best = null; for (const c of cands) { const d
 
 // ---------- הרצה ----------
 if (argv.includes('--list')) { console.log(Object.keys(SCN).join(',')); process.exit(0); }
-const want = arg('--scn', 'all') === 'all' ? Object.keys(SCN) : arg('--scn', '').split(',');
+const want = arg('--scn', 'all') === 'all' ? Object.keys(SCN).filter((k) => k !== 'line') : arg('--scn', '').split(',');
 SCN.selftest = SELF;
 const FROM = arg('--from', null); // סיכום משותף לכמה קובצי ‎--json של הרצות נפרדות, בלי דפדפן
 const bad = want.filter((n) => !SCN[n]); if (bad.length) { console.error('אין תרחיש: ' + bad + ' (יש: ' + Object.keys(SCN) + ')'); process.exit(2); }

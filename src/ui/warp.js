@@ -139,13 +139,13 @@ export function attachWarp(U) {
 
   // קפיצה החוצה: move() מעביר את השחקן. קרוב — מיד. רחוק (או יציאה ממקום) — מסך קצר: העולם שסביב היעד נבנה מאחוריו,
   // מוצג פעם אחת לכרטיס, ורק אז נפתח
-  async function travel(x, z, name, move) {
+  async function travel(x, z, name, move, look = null) { // look — { title, sub, icon, row }: המסך של מי שקרא (המונית, systems/taxi); אז תמיד יש מסך
     const p = U.api('player', 'position') || { x, z };
     const far = Math.hypot(p.x - x, p.z - z) > FAR;
     const me = ++seq;
     eng().prep = false; // קפיצה קודמת שעוד באמצע — מתבטלת
-    if (sync() || (!far && !inInterior())) { leaveInteriors(); move(); return; }
-    const ov = showOverlay(name || 'קפיצה', 'בדרך לשם…', 0.15, { icon: '🚐', row: ['טורבו סיטי'] });
+    if (sync() || (!far && !inInterior() && !look)) { leaveInteriors(); move(); return; }
+    const ov = showOverlay((look && look.title) || name || 'קפיצה', (look && look.sub) || 'בדרך לשם…', 0.15, { icon: (look && look.icon) || '🚐', row: (look && look.row) || ['טורבו סיטי'] });
     try {
       await ov.shown; // קודם מסך אטום, ורק אז המעבר
       if (me !== seq) return;
@@ -302,5 +302,5 @@ export function attachWarp(U) {
     if (open) close(); else show();
   }, true);
 
-  return { show, close, isOpen: () => open, entries, jump };
+  return { show, close, isOpen: () => open, entries, jump, travel };
 }

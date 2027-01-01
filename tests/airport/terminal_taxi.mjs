@@ -33,7 +33,10 @@ try {
     T.api('traffic').setDensity(0); const PO = T.api('police'); if (PO && PO.setEnabled) PO.setEnabled(false);
     // שעה שבה יש טיסה שנחתה לאחרונה
     for (let h = 12; h < 20 && !tm.recentArrival(); h += 0.25) { T.setTime(h); T.step(2); }
+    // הלוח מראה רק נחיתות אמיתיות: בפתיחה עוד לא נחת אף אחד, ומחכים לנחיתה הראשונה (עד 5 דקות משחק, כמו שחקן)
+    until(() => tm.recentArrival(), 18000, 60);
     out.flight = tm.recentArrival();
+    out.waited = Math.round(T.state().t);
     const st = tm.taxiStand();
     out.stand = st;
     // ברכב ליד הטרמינל
@@ -65,7 +68,7 @@ try {
     out.phase = M.active() && M.active().phase;
     return out;
   });
-  ok('יש טיסה שנחתה לאחרונה (לוח הנחיתות של הטרמינל)', !!r.flight, JSON.stringify(r.flight));
+  ok('יש טיסה שנחתה לאחרונה (לוח הנחיתות של הטרמינל)', !!r.flight, JSON.stringify(r.flight) + ' · אחרי ' + r.waited + ' שנ׳');
   ok('נסיעה מהשדה: הנוסע יוצא מדלתות אולם הנחיתות', r.atDoor != null && r.atDoor < 3, `${r.tries} ניסיונות · ${r.atDoor} מ' מהדלת · ${r.objective}`);
   ok('הנוסע הולך מהדלתות אל תחנת המוניות', r.walking && r.walking.state === 'walk', JSON.stringify(r.walking));
   ok('הנוסע מחכה בתחנה', r.atStand && r.atStand.d < 1.5, JSON.stringify(r.atStand));

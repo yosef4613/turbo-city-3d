@@ -509,6 +509,10 @@
 .tcui .fullmap .info { position: absolute; top: 118px; left: 30px; padding: 12px 16px; min-width: 240px; }
 .tcui .fullmap .info .r { display: flex; justify-content: space-between; gap: 16px; font-size: var(--tc-fs-sm); padding: 3px 0; }
 .tcui .fullmap .info .r span:first-child { color: var(--tc-mut); }
+.tcui .fullmap .info .cab { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin-top: 10px; border: 0; border-radius: 11px; background: #f5b914; color: #171204; font: 800 19px var(--tc-font); cursor: pointer; pointer-events: auto; }
+.tcui .fullmap .info .cab:hover { background: #ffcb3a; }
+.tcui .fullmap:has(.info .cab) .legend { top: 318px; max-height: calc(100% - 538px); }
+.tcui .fullmap .info .cab .keycap { font-size: max(13px, var(--tc-min)); }
 .tcui .fullmap .zoom { position: absolute; bottom: 26px; left: 30px; display: flex; flex-direction: column; gap: 6px; }
 .tcui .fullmap .zoom button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--tc-line); background: var(--tc-glass); backdrop-filter: blur(10px); font-size: 22px; cursor: pointer; display: grid; place-items: center; }
 /* במפה המקשים כבר כתובים למטה: שורת העזרה משאירה רק את F1, מעל כפתורי הזום */

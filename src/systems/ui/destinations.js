@@ -85,6 +85,10 @@ const SPECIAL = [
   (A) => [['north_village', 'כפר האגם', 'home', 'orange', 'בתים, מכולת וקפה על האגם'], ['north_lake', 'אגם הצפון', 'fish', 'blue', 'רציף דיג ושביל הליכה'], ['north_lookout', 'מצפה הרכס', 'eye', 'green', 'משקפות ונוף'], ['north_rally', 'ראלי היער', 'flag', 'red', 'מסלול עפר נגד השעון']].map(([id, name, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['fun'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
   // החניונים והרציפים (r9-depots)
   (A) => [['truck_depot', 'חניון המשאיות', 'crane', 'orange', 'נכנסים למשאית ונוהגים · דלק, קפה ושטיפה', 'סמיטריילר מכלית משאית הובלה'], ['bus_depot', 'חניון האוטובוסים', 'car', 'gold', 'נכנסים לאוטובוס ונוהגים · מוסך ושטיפה', 'אוטובוס מיניבוס'], ['bus_platforms', 'הרציפים של התחנה המרכזית', 'car', 'blue', '8 רציפים, לוח יציאות ואוטובוסים', 'אוטובוס תחנה מרכזית רציף']].map(([id, name, icon, tone, outdoor, tags]) => { const p = A('world', 'poi', id); return p && { id, name, cat: ['transport'], icon, tone, outdoor, tags, x: p.x, z: p.z }; }).filter(Boolean),
+  // החניונים של שדה התעופה (r10-landside)
+  (A) => [['air_p1', 'car', 'blue', 'חניון קצר, צמוד לטרמינל'], ['air_p2', 'car', 'green', 'חניון ארוך · הסעה לטרמינל'], ['air_p3', 'car', 'blue', 'חניון ארוך · הסעה לטרמינל'], ['air_p4', 'car', 'orange', 'חניון ארוך · נכנסים גם מכביש הטבעת'], ['air_p5', 'car', 'pink', 'החניון הזול · הסעה לטרמינל'], ['air_staff', 'car', 'steel', 'מחסום עם כרטיס עובד'], ['air_buses', 'car', 'gold', 'נכנסים לאוטובוס ונוהגים'], ['air_platforms', 'car', 'teal', 'ארבעה רציפים מקורים'], ['air_rent', 'key', 'orange', 'שוכרים לשעות, ומחזירים למגרש']].map(([id, icon, tone, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name: p.name, cat: ['transport'], icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
+  // אזור התובלה, חניון המטוסים והמצפה (189)
+  (A) => [['air_cargo', 'crane', 'teal', ['transport'], 'מכולות, גוררים ורכבת המשא', 'נכנסים בשער המשאיות'], ['air_park', 'plane', 'steel', ['transport'], '47 עמדות למטוסים', 'השער שבגדר'], ['air_park_view', 'eye', 'green', ['fun', 'transport'], 'רואים את המטוסים מלמעלה', 'סוללת תצפית']].map(([id, icon, tone, cat, note, outdoor]) => { const p = A('world', 'poi', id); return p && { id, name: p.name, note, cat, icon, tone, outdoor, x: p.x, z: p.z }; }).filter(Boolean),
   // ספארי טורבו (r8-safari): השער הגדול, בסוף דרך הכרמים
   (A) => { const g = A('safari', 'gate'); return at(g) && { id: 'safari', name: 'ספארי טורבו', note: "אריות, פילים וג'ירפות", cat: ['fun'], icon: 'paw', tone: 'orange', outdoor: 'נוסעים בין החיות', x: g.x, z: g.z, nx: 0, nz: -1 }; },
   // הצלילה (r8-reef): חוף האי, מול השונית (דרומית לנמל הדייגים). אפשר לצלול גם מכל סירה שעומדת במים עמוקים
@@ -95,8 +99,11 @@ const SPECIAL = [
     return at(p) && { id: q.id, name: mine ? 'הבית שלי' : q.name, cat: ['homes'], mine, icon: mine ? 'home' : 'key', tone: mine ? 'green' : 'sand', x: p.x, z: p.z, nx: s?.out[0], nz: s?.out[1] };
   }).filter(Boolean); },
   (A) => (A('growth', 'interior')?.places() || []).map((p) => { const g = p.gates && p.gates[0], q = g ? g.sill : p.door; return at(q) && { id: 'garage_' + p.id, name: p.name, cat: ['fuel'], mine: true, icon: 'wrench', tone: 'gold', x: q.x, z: q.z, nx: g?.out[0], nz: g?.out[1] }; }).filter(Boolean),
+  // התחזוקה של שדה התעופה (r10-cargo): מגיעים לרחבה שמול שתי הדלתות הפתוחות
+  (A) => { const p = A('world', 'poi', 'air_maint'); return p && { id: 'air_maint', name: p.name, note: 'האנגרים, מטוס על מגבהים ובדיקת מנוע', cat: ['transport', 'fun'], icon: 'wrench', tone: 'teal', outdoor: 'נכנסים בדלתות הפתוחות', x: p.x, z: p.z }; },
   (A) => { const g = A('city', 'mall')?.gates(); return g && g.length && { id: 'mall', name: 'קניון טורבו', cat: ['shops', 'fun'], icon: 'shop', tone: 'pink', x: g[0].x, z: g[0].z, nx: g[0].out[0], nz: g[0].out[1] }; },
   (A) => { const s = A('city', 'terminal')?.sills(); return s && s.length && { id: 'terminal', name: 'נמל התעופה', cat: ['transport'], icon: 'plane', tone: 'blue', x: s[0].x, z: s[0].z, nx: s[0].out[0], nz: s[0].out[1] }; },
+  (A) => A('city', 'terminal') && { id: 'control_tower', name: 'מגדל הפיקוח', note: 'משקיפים על כל השדה, או עושים משמרת', tags: 'מטוסים שדה תעופה פיקוח בקר תצפית משקפת', cat: ['transport', 'fun'], icon: 'eye', tone: 'teal', outdoor: 'נכנסים ברגל בשער הכחול', x: 2250, z: 3397.5, nx: 0, nz: -1 },
   (A) => { const s = A('city', 'synagogue')?.sill(); return at(s) && { id: 'synagogue', name: 'בית הכנסת הגדול', cat: ['city'], icon: 'shul', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   (A) => { const s = A('city', 'skytower')?.sill(); return at(s) && { id: 'skytower', name: 'מגדל הרקיע', cat: ['fun'], icon: 'skytower', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   // מלון המפרש: הלובי פתוח בהליכה מהגשר (hotel_exterior.js); במערכת החדרים הדלת שלו מוסתרת, ולכן כאן
@@ -120,8 +127,10 @@ const SPECIAL = [
 
 // מילים שמחפשים ואינן בשם (r8-play): המקום נמצא גם לפיהן
 const TAGS = [
+  [/^air_maint$/, 'האנגר מטוסים תיקון מטוס טכנאי מנוע מוסך שדה תעופה'],
+  [/^air_p\d$/, 'חניה חנייה חניון מגרש שדה תעופה טרמינל נתב מכונית'], [/^air_rent$/, 'לשכור רכב השכרה שדה תעופה מגרש'], [/^air_(buses|platforms)$/, 'אוטובוס אוטובוסים הסעה שאטל שדה תעופה'], [/^air_staff$/, 'עובדים חניה שדה תעופה'],
   [/^import_lot$/, 'רכבים חדשים יבוא נמל אונייה מכוניות קנייה הנחה מגרש'], [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
-  [/^net_pier$/, 'דיג רשת דייגים אונייה אוניית ספינה סירה דגים נמל אי ים'], [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
+  [/^air_cargo$/, 'מטען אווירי מכולות תובלה משאיות מטוסים רכבת משא'], [/^air_park(_view)?$/, 'מטוסים חניון שדה תעופה תצפית'], [/^net_pier$/, 'דיג רשת דייגים אונייה אוניית ספינה סירה דגים נמל אי ים'], [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],
   [/^sky_mast$/, 'צפלין ספינת אוויר טיסה נוף מצנח'], [/^sky_field$/, 'כדור פורח בלון כדורים טיסה'], [/^sky_school$/, 'צניחה מצנח צנחן קפיצה'],
   [/^room_aquarium$/, 'דגים ים כרישים צבים מנהרה'], [/^room_library$/, 'ספרים לקרוא'], [/^room_choco$/, 'שוקולד ממתקים מפעל'], [/^room_icefactory$/, 'גלידה מפעל'], [/^room_printhouse$/, 'דפוס עיתון הדפסה'], [/^room_pitstop$/, 'צמיגים מוסך מירוץ'],
   [/^room_university$/, 'אוניברסיטה מעבדה ניסוי טלסקופ כוכבים חידון לימודים'], [/^room_court$/, 'משפט שופט קנס דוח ערעור'], [/^room_plant$/, 'נפט דלק מפעל מכלית זיקוק'], [/^room_rental$/, 'לשכור רכב השכרה לשעה'],

@@ -33,8 +33,8 @@ for (const mode of only) {
     const until = { landing: 74, taxi: 26, special: 47 }[mode];
     for (let i = 0; i < until; i++) { window.__towerBot(C.debug(), 'good'); T.step(60); if (i % 10 === 0) await new Promise((q) => setTimeout(q, 0)); }
     const d = C.debug(), want = { landing: (q) => ['rollout', 'flare', 'taxi_in'].includes(q.p.phase), taxi: (q) => q.p.phase === 'pushback' || q.p.phase === 'taxi_out', special: (q) => q.tag === 'doctor' }[mode];
-    d.st.sel = d.shift.active().find(want) || d.shift.active()[0];
-    for (const it of d.shift.active()) if (it !== d.st.sel) it.hold = 6;
+    d.sel = d.shift.active().find(want) || d.shift.active()[0];
+    for (const it of d.shift.active()) if (it !== d.sel) it.hold = 6;
     T.step(140);
   }, mode);
   await snap('tower_' + mode);

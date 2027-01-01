@@ -22,6 +22,8 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const cols = COLORS.map((c) => new THREE.Color(c)), WHITE = new THREE.Color(1, 1, 1);
   const sh = {};
   let nums = null, built = 0, still = null;
+  // הכיתובים קודם לכול (מוסתרים): השיידר שלהם מתקמפל במסך הטעינה, ולא בדרך לנמל
+  nums = M.createNumbers(96); group.add(nums.mesh);
   const freeK = [], held = new Set(); // still — מכולות שעומדות (farcars.createStill): המקומות הפנויים, ומי שמחזיק מקום
   // הצורות — מנה אחת לכל פריים (בלי עצירה)
   const lamps = (g) => (g.userData && g.userData.lamps ? { g: g.userData.lamps, glow: 1 } : null);
@@ -43,7 +45,6 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     () => { sh.trolley = one(M.rtgTrolley()); sh.s40 = one(M.spreader(12.19)); sh.s20 = one(M.spreader(6.06)); sh.cable = one(M.cable()); },
     () => { sh.tr = one(M.ttractor()); sh.tl = one(M.ttrailer()); },
     () => { sh.stk = one(M.stackerBody()); sh.boom = one(M.stackerBoom()); },
-    () => { nums = M.createNumbers(96); group.add(nums.mesh); },
     () => { sh.door = one(doorGeo()); const w = wideDoor(); sh.wide = F.shape(w); free(w); },
     () => { const P = roadTrailer(); sh.road = F.shape(P); free(P); },
   ];
@@ -147,7 +148,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     put(q.len > 9 ? sh.s40 : sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
   }
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
-  const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
+  const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, hook, stacker: drawStacker, drawBox, tract: TRACT_COL };
 
   // מרחוק (מעל 600 מ') וכשהנמל כולו מחוץ לשדה הראייה — אין מה לצייר בחצר
   function ahead(camera) {
@@ -249,7 +250,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
         const D = d.D;
         if (D.kind === 'door') { if (d2xz(D.d1, D.face) < 420 * 420) { const y = rail.groundAt(D.d1, D.face + 1); put(sh.door, D.d1, y, D.face, 0); put(sh.door, D.d2, y, D.face, 0); } } else if (d2xz(D.x, D.z) < 420 * 420) {
           const q = d.leg.st;
-          if (q.x == null) continue;
+          if (!q || q.x == null) continue;
           drawStacker(q);
         }
       }

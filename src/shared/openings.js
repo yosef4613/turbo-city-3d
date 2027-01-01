@@ -2,6 +2,7 @@
 // brands/streets.js) בודק מולה, ו-tests/city/openings.mjs עובר על כל מה שעומד בעיר. פתח חדש — שורה אחת כאן, וזהו.
 // [מזהה, שם, x, z, חצי אורך לאורך u, חצי רוחב לאורך v, זווית של u] — u: כיוון הנסיעה
 import { BUSES, STATION, TRUCKS, stW } from './depots.js';
+import { MOUTHS } from './landlots.js'; // החניונים של צד העיר בשדה (r10-landside)
 import { CROSSING, GATE_N, GATE_S, GATE_W, RAMP, ROAD_N } from './importlot.js';
 import { GATE_BUS, GATE_TRUCK, GATE_VAN, LOTS, ROAD_BUS, SPINE } from './importheavy.js';
 
@@ -19,6 +20,7 @@ export const OPENINGS = [
   Z('import_s', 'מגרש היבוא — השער אל רכבת המשא', GATE_S.x - GATE_S.hw, GATE_S.z - 6, GATE_S.x + GATE_S.hw, GATE_S.z + 8),
   R('import_buses', 'יבוא אוטובוסים — השער', GATE_BUS.x - 6, GATE_BUS.z - GATE_BUS.hw, ROAD_BUS.x1 - 3, GATE_BUS.z + GATE_BUS.hw), R('import_vans', 'יבוא מסחריות — המעבר ממגרש הרכבים', GATE_VAN.x - 5, GATE_VAN.z - GATE_VAN.hw, GATE_VAN.x + 5, GATE_VAN.z + GATE_VAN.hw),
   Z('import_trucks', 'יבוא משאיות — השער', GATE_TRUCK.x - GATE_TRUCK.hw, GATE_TRUCK.z - 6, GATE_TRUCK.x + GATE_TRUCK.hw, GATE_TRUCK.z + 6), ...LOTS.slice(0, 2).map((L) => Z('import_in_' + L.id, L.name + ' — השער הפנימי', SPINE.x0 + 0.4, L.z1 - 4, SPINE.x1 - 0.4, L.z1 + 4)),
+  ...MOUTHS.map((m) => Z(...m)),
   R('import_cross', 'מעבר רחוב הרציף', CROSSING.x0, CROSSING.z - 2.5, CROSSING.x1, CROSSING.z + 2.5),
 ];
 const loc = (o, x, z) => { const dx = x - o.x, dz = z - o.z; return [dx * o.c + dz * o.s, dz * o.c - dx * o.s]; };

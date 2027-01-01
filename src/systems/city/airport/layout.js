@@ -3,6 +3,7 @@
 // city מציירת לפיה את החניות, הקווים, האורות והשרוולים; traffic מזיזה לפיה את המטוסים.
 // צירים: X מזרחה, Z דרומה, Y למעלה; heading — 0 צפון (‎-Z), עם כיוון השעון; וקטור הכיוון (sin h, ‎-cos h).
 // נקודת הייחוס של מטוס: גלגל האף על הקרקע (כמו planeMesh: האף ל-‎-Z, ימין ל-‎+X, y=0 בקרקע).
+import { extendAirport } from '../../../shared/airfield_ext.js'; // אזור התובלה וחניון המטוסים (189)
 
 /** המידות של המטוסים שבשימוש (מ-quarry/vehicles/planes.js: TYPES ו-planeMesh().info) — במטרים אמיתיים */
 export const PLANE_INFO = {
@@ -19,6 +20,9 @@ export const PLANE_INFO = {
   // r10-planes: רחבי־הגוף החדשים. fold — קצות כנף שמתקפלים על הקרקע (ops.js פורש לפני ההמראה)
   'AC-XW-01': { cls: 'E', L: 66.8, noseZ: -11.36, mainZ: 23.76, span: 64.75, H: 17.05, fw: 5.96, fh: 6.09, zb: 2.05, door: 0.1, he: 'רחב־גוף חדש (A350)', vr: 77, vapp: 72, acc: 2.85, dec: 2.5 },
   'AC-XG-01': { cls: 'E', L: 70.9, noseZ: -12.05, mainZ: 25.52, span: 64.85, H: 19.6, fw: 6.2, fh: 6.2, zb: 2.55, door: 0.1, he: 'רחב־גוף ענק (777X)', vr: 80, vapp: 74, acc: 2.8, dec: 2.5, fold: true },
+  // r10-ga: תעופה כללית. fixed — גלגלים קבועים (fleet.js לא מקפל)
+  'AC-BJ-01': { cls: 'A', L: 20.9, noseZ: -3.55, mainZ: 7.84, span: 20.26, H: 6.1, fw: 2.25, fh: 2.3, zb: 0.95, door: 0.197, he: 'סילון מנהלים', vr: 58, vapp: 60, acc: 2.9, dec: 2.8 },
+  'AC-PR-01': { cls: 'A', L: 8.28, noseZ: -1.15, mainZ: 1.7, span: 11, H: 2.72, fw: 1.12, fh: 1.42, zb: 0.62, door: 0.31, he: 'מטוס קל', vr: 30, vapp: 33, acc: 2.0, dec: 2.2, fixed: true },
 };
 
 /** הדלת הקדמית־שמאלית של מטוס (L1) — במערכת של המטוס (גלגל האף = 0): {x, y, z}. y = גובה הסף מעל הקרקע */
@@ -111,7 +115,7 @@ const bbox = (poly) => {
  * airportLayout(world) → הפריסה, או null כשאין שדה תעופה בנתונים.
  * {
  *   ground: 3,                         // גובה הקרקע בשדה (שטוח)
- *   runway: {x0, x1, z, w, thr, tdz, end}, taxi: {z, x0, x1, w}, // ציר ההסעה הראשי ומסלול ההמראה (מזרחה)
+ *   runway: {x0, x1, z, w, thr, tdz, end}, taxi: {z, x0, x1, xM, w}, // ציר ההסעה הראשי ומסלול ההמראה (מזרחה)
  *   terminal: {x0, x1, zFace, h}, apron: {x0, x1, z0, z1},
  *   stands: [{ id, name, x, zNose, cls, gate (מספר שער או null), airline (חברת התעופה של השער; null — כל חברה), bridge: {rot:{x,z,y}, rest:{yaw, len}} | null, types:[…] }],
  *   lines: [[[x,z]…]…]                 // קווי ההסעה הצהובים (קווי אמצע)
@@ -135,7 +139,7 @@ export function airportLayout(world) {
   runway.end = runway.x1;
   const zFace = T.z1;
   const terminal = { x0: T.x0, x1: T.x1, zFace, h: term.h || 18 };
-  const taxi = { zH: zFace + 108, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לגדולים (מוטה מעל 50): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
+  const taxi = { zH: zFace + 108, z: zFace + 94, x0: runway.x0 + 90, x1: runway.x1 - 85, xM: runway.x0 + 1340, w: 23 };   // 3522: 94 מ' מהחזית. zH — קו לגדולים (מוטה מעל 50): רחוק מהזנבות שבשערים, וקצה הכנף עדיין לפני המסלול
   const apron = { x0: 1480, x1: 2236, z0: zFace, z1: taxi.z - taxi.w / 2 };
   // ---- החניות ----
   const stands = [];
@@ -160,11 +164,12 @@ export function airportLayout(world) {
   for (let i = 0; i < 2; i++) stands.push({ id: 'K' + (i + 1), name: 'מטען ' + (i + 1), gate: null, airline: null, cargo: true, x: T.x0 - 140 + i * 73, zNose: zFace + 7, cls: 'E', types: i ? ['AC-CG-01', 'AC-TB-01'] : ['AC-HC-01', 'AC-CG-01'], bridge: null });   // K1 — גם למטען הכבד: רחב, ולפניו דרך המשאיות (paved)
   // ---- קווי ההסעה ----
   const lines = [];
-  const xW = taxi.x0, xE = taxi.x1;
+  const xW = taxi.x0, xE = taxi.x1, xM = taxi.xM;   // xM — היציאה האמצעית (צרי־גוף)
   lines.push([[xW, taxi.z], [xE, taxi.z]], [[xW, taxi.zH], [xE, taxi.zH]]);
   // קישור מערבי: מהציר אל המסלול (עלייה למסלול לכיוון מזרח) ; קישור מזרחי: יציאה מהמסלול צפונה
   lines.push(filletPath([[xW, taxi.z], [xW, runway.z], [xW + 60, runway.z]], 22, 3).map((p) => [p.x, p.z]));
   lines.push(filletPath([[xE - 60, runway.z], [xE, runway.z], [xE, taxi.z]], 28, 3).map((p) => [p.x, p.z]));
+  lines.push(filletPath([[xM - 60, runway.z], [xM, runway.z], [xM, taxi.z], [xM - 60, taxi.z]], 28, 3).map((p) => [p.x, p.z]));
   for (const s of stands) {
     const zO = standOriginZ(s, 'AC-NB-01');
     const zA = taxi.z - 26;
@@ -174,11 +179,14 @@ export function airportLayout(world) {
   // קצות מסלולי ההסעה (לאורות הכחולים): שני צידי הציר הראשי והקישורים
   const hw = taxi.w / 2;
   const taxiEdges = [
-    [[xW + 30, taxi.zH + hw], [xE - 34, taxi.zH + hw]],
+    [[xW + 30, taxi.zH + hw], [xM - 30, taxi.zH + hw]],
+    [[xM + 30, taxi.zH + hw], [xE - 34, taxi.zH + hw]],
     [[apron.x1 + 6, taxi.z - hw], [xE - 34, taxi.z - hw]],
     [[xW + 30, taxi.z - hw], [apron.x0 - 6, taxi.z - hw]],
     [[xW - hw, taxi.z - 10], [xW - hw, runway.z - runway.w / 2 - 6]],
     [[xW + hw, taxi.zH + hw + 8], [xW + hw, runway.z - runway.w / 2 - 6]],
+    [[xM + hw, taxi.zH + hw + 8], [xM + hw, runway.z - runway.w / 2 - 6]],
+    [[xM - hw, taxi.zH + hw + 8], [xM - hw, runway.z - runway.w / 2 - 6]],
     [[xE + hw, taxi.z - 10], [xE + hw, runway.z - runway.w / 2 - 6]],
     [[xE - hw, taxi.zH + hw + 8], [xE - hw, runway.z - runway.w / 2 - 6]],
   ];
@@ -187,9 +195,11 @@ export function airportLayout(world) {
   const paved = [
     rect(xW - hw, taxi.z - hw, xW + hw, runway.z - runway.w / 2 + 2),
     rect(xE - hw, taxi.z - hw, xE + hw, runway.z - runway.w / 2 + 2),
+    rect(xM - hw, taxi.zH + hw - 0.5, xM + hw, runway.z - runway.w / 2 + 2),
     rect(xW - 30, taxi.z - hw, xE + 30, taxi.zH + hw),
     rect(T.x0 - 290, zFace - 25, T.x0 - 84, zFace + 1),   // דרך המשאיות אל האף הנפתח (bigload.js)
     rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+    rect(T.x1 + 0.5, zFace - 27, apron.x1, zFace + 0.5),   // חניון כלי השירות המזרחי (ground/depot.js)
   ];
   const tb = (world.buildings || []).find((b) => b.style === 'control_tower');
   const tower = tb ? (() => { const B = bbox(tb.poly); return { x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, h: tb.h || 44 }; })() : null;
@@ -200,7 +210,7 @@ export function airportLayout(world) {
   // הגדר: מהפינה המערבית של הטרמינל, סביב השדה, אל הפינה המזרחית (קו פתוח — הטרמינל הוא חלק מהגבול)
   const zN = T.z0 + 24;
   const fence = [[T.x0, zN], [F.x0, zN], [F.x0, F.z1], [F.x1, F.z1], [F.x1, zN], [T.x1, zN]];
-  return { ground, runway, taxi, terminal, apron, stands, lines, taxiEdges, paved, tower, view, windsock, papi, fence, field: F };
+  return extendAirport({ ground, runway, taxi, terminal, apron, stands, lines, taxiEdges, paved, tower, view, windsock, papi, fence, field: F }, { filletPath, standOriginZ });
 }
 
 /** הנקודה של גלגל האף כשהמטוס חונה בחנייה s (האף בצפון, אל הטרמינל) */

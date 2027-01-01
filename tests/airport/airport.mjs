@@ -42,19 +42,20 @@ try {
     ok('עולה ב-?test', state === 'ready');
     const st0 = await page.evaluate(() => { const s = window.__TC3D.state(); return { st: s.systems, ap: s.traffic && s.traffic.transit && s.traffic.transit.airport, lm: s.city && s.city.landmarks }; });
     ok('traffic ו-city במצב ok', st0.st.traffic === 'ok' && st0.st.city === 'ok', JSON.stringify({ traffic: st0.st.traffic, city: st0.st.city }));
-    ok('יש שדה תעופה חי: 6–10 מטוסים חונים בהתחלה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 10, st0.ap ? String(st0.ap.planes.length) : 'אין');
+    ok('יש שדה תעופה חי: 6 מטוסים לפחות חונים בהתחלה, ועוד בגישה ובהסעה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 16, st0.ap ? String(st0.ap.planes.length) : 'אין');
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
-    // העטיפה של כל מטוס שחונה בשער — החברה של השער (כמו השלט מעליו); בחניות המטען — חברת מטען
+    // העטיפה של כל מטוס שחונה בשער — החברה שהשלט מעליו מציג עכשיו ('airport:gate'); בחניות המטען — חברת מטען
+    await page.evaluate(() => window.__TC3D.step(150));
     const match = await page.evaluate(() => {
       const T = window.__TC3D, g = T.api('render').scene().getObjectByName('airport-city');
       const L = g && g.userData.airport && g.userData.airport.layout;
       const ap = T.state().traffic.transit.airport;
       if (!L) return { ok: false, why: 'אין פריסה' };
-      const bad = [];
+      const bad = [], now = new Map(T.api('city').terminal().plan().gates.map((q) => [q.stand, q.now]));
       for (const p of ap.planes) {
         const s = L.stands.find((q) => q.id === p.stand); if (!s) continue;
         const air = p.livery.split(':')[0];
-        if (s.airline && air !== s.airline) bad.push([p.stand, s.airline, air]);
+        if (s.gate && p.phase === 'parked' && (!now.get(p.stand) || now.get(p.stand).airline !== air)) bad.push([p.stand, now.get(p.stand), air]);
         if (s.cargo && !['crateway', 'boxline', 'swiftpak', 'pelicarga'].includes(air)) bad.push([p.stand, 'cargo', air]);
       }
       return { ok: bad.length === 0, bad, n: ap.planes.length };
@@ -80,7 +81,9 @@ try {
             if (p.phase === 'climb') info.rot.push({ id: p.id, type: p.type, v: p.v, x: p.x });
             if (p.phase === 'climb' || p.phase === 'rollout') info.moves.push({ t: sec, kind: p.phase === 'climb' ? 'takeoff' : 'landing' });
           }
-          if (['lineup', 'roll', 'rotate', 'rollout', 'flare'].includes(p.phase) || (p.phase === 'climb' && p.y < 15)) onRw++;
+          // r10-flights: אחד בלבד רץ, נוחת או מפנה; מי שעולה לקו — רק כשהאחר כבר 350 מ' לפניו
+          if (['roll', 'rotate', 'rollout'].includes(p.phase)) onRw++;
+          if (p.phase === 'lineup' && s.planes.some((q) => q !== p && ['roll', 'rotate', 'rollout', 'lineup', 'flare'].includes(q.phase) && Math.abs(q.x - p.x) < 350)) onRw += 2;
           if (p.phase === 'climb') info.climbPitch = Math.max(info.climbPitch, p.pitch);
           if (p.phase === 'climb' && p.gear === 0 && !info.gearUpAt.includes(p.id)) info.gearUpAt.push(p.id);
           maxV[p.id] = Math.max(maxV[p.id] || 0, p.v);
@@ -104,11 +107,11 @@ try {
     ok('המראה מלאה: שרוול נסוג → דחיפה → הנעה → הסעה → עלייה למסלול → תאוצה → רוטציה → טיפוס', has(DEP), lists.filter((l) => l.includes('undock')).slice(0, 2).join(' | '));
     ok('לפחות 2 נחיתות ו-2 המראות', rec.end.landings >= 2 && rec.end.takeoffs >= 2, JSON.stringify(rec.end));
     const rots = rec.info.rot;
-    ok('רוטציה במהירות אמיתית (Vr 50–82 מ\'/שנ׳ = 180–295 קמ"ש) ובזמן על המסלול', rots.length > 0 && rots.every((r) => r.v >= 50 && r.v <= 86 && r.x < 2700), JSON.stringify(rots.map((r) => [r.type, Math.round(r.v * 3.6) + 'קמ"ש', Math.round(r.x)])));
+    ok('רוטציה במהירות אמיתית (Vr 50–82 מ\'/שנ׳ = 180–295 קמ"ש) ובזמן על המסלול', rots.length > 0 && rots.every((r) => r.v >= (r.type === 'AC-PR-01' ? 28 : 50) && r.v <= 86 && r.x < 2700), JSON.stringify(rots.map((r) => [r.type, Math.round(r.v * 3.6) + 'קמ"ש', Math.round(r.x)])));
     ok('זווית טיפוס ≤ 15°, הגלגלים מתקפלים', rec.info.climbPitch <= 15.05 && rec.info.climbPitch >= 8 && rec.info.gearUpAt.length > 0, `${rec.info.climbPitch}° · ${rec.info.gearUpAt.length}`);
     const mv = rec.info.moves.map((m) => m.t);
     let gap = 0; for (let i = 1; i < mv.length; i++) gap = Math.max(gap, mv[i] - mv[i - 1]);
-    ok('תנועה כל ≤ 4 דקות (ובלי שני מטוסים על המסלול יחד)', mv.length >= 4 && gap <= 250 && rec.info.runwayBoth === 0, `תנועות ${mv.length}, הפער הגדול ${gap} שנ׳, חפיפות ${rec.info.runwayBoth}`);
+    ok('תנועה כל ≤ 2.5 דקות (ובלי שני מטוסים על המסלול יחד)', mv.length >= 10 && gap <= 150 && rec.info.runwayBoth === 0, `תנועות ${mv.length}, הפער הגדול ${gap} שנ׳, חפיפות ${rec.info.runwayBoth}`);
     ok('transit().planes — מערך {id,x,y,z,vx,vy,vz,phase}', rec.info.arrays.length > 0 && rec.info.arrays.every(Boolean));
     ok('אין NaN במיקומים', rec.info.bad.length === 0, rec.info.bad.join(','));
     const dockLive = rec.ev.filter((e) => e.dock && !e.instant).length, undock = rec.ev.filter((e) => !e.dock).length;

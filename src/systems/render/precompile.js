@@ -60,7 +60,25 @@ function depthProxies(scene, skip, sigs = new Set()) {
       root.children.push(p);
     }
   });
+  for (const o of typeCasters()) { // אין מהם בסצנה בזמן הטעינה, והם מופיעים באמצע נסיעה
+    const sig = depthSig(o, o.material, o.geometry); if (sigs.has(sig)) continue; sigs.add(sig);
+    const p = meshProxy(o); p.material = o.userData.depth; p.children = []; p.parent = null; p.userData = {}; root.children.push(p);
+  }
   return root;
+}
+
+// הצל של מופעים ושל אצווה עם צבע לכל פריט (רכבים שנולדים בנסיעה, ערימות המכולות). בלי זה: שיידר עומק חדש בתחילת כל נסיעה ב-high
+let casters = null;
+function typeCasters() {
+  if (casters) return casters;
+  const g = new THREE.BoxGeometry(0.1, 0.1, 0.1), m = new THREE.MeshStandardMaterial(), c = new THREE.Color(1, 1, 1), M = new THREE.Matrix4();
+  const m2 = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });   // B2, BC2 — אצווה דו־צדדית (traffic-far ליד הטיילת): תוכנית עומק אחרת
+  const I = new THREE.InstancedMesh(g, m, 1), IC = new THREE.InstancedMesh(g, m, 1), B = new THREE.BatchedMesh(1, 24, 36, m), BC = new THREE.BatchedMesh(1, 24, 36, m), B2 = new THREE.BatchedMesh(1, 24, 36, m2), BC2 = new THREE.BatchedMesh(1, 24, 36, m2);
+  for (const o of [I, IC]) o.setMatrixAt(0, M); IC.setColorAt(0, c);
+  for (const o of [B, BC, B2, BC2]) o.setMatrixAt(o.addInstance(o.addGeometry(g)), M); BC.setColorAt(0, c); BC2.setColorAt(0, c);
+  casters = [I, IC, B, BC, B2, BC2];
+  for (const o of casters) { const d = new THREE.MeshDepthMaterial(); d.name = 'tc-depth-prewarm'; d.side = SHADOW_SIDE[o.material.side]; o.userData.depth = d; }
+  return casters;
 }
 
 // r5-load: מריץ קוד שמצייר (אפיית שמיים, מפת הסביבה) בלי לצייר — כל renderer.render הופך ל-compile מול אותו יעד. אותן תוכניות נשלחות

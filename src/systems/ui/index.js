@@ -825,7 +825,7 @@ export default function create() {
     on('render:quality', (e) => setBlur(e && e.level));
     // האירועים שהאפליקציות בקבצים נפרדים (apps/*.js) מאזינות להם — דרך phone.hook('onEvent')
     for (const t of ['air:bought', 'air:sold', 'air:moved', 'license:granted', 'garage:styled', 'fuel:filled', 'fuel:can', 'tow:done', 'boats:tick', 'boats:upgraded', 'boats:work', 'boats:work-done', 'boats:moored', 'boats:bought', 'boats:sold', 'garage:upgraded', 'garage:repaired', 'garage:painted', 'garage:vehicle', 'garage:preview', 'garage:preview-end', 'garage:open', 'garage:close', 'business:bought', 'business:sold', 'business:upgraded', 'business:hired', 'business:event', 'business:event-done', 'business:income', 'business:full',
-      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'mall:bought', 'inside:bought', 'terminal:bought', 'fishing:gear', 'fishing:licence', 'farm:harvested', 'farm:sold', 'farm:seeds', 'farm:pref', 'farm:done', 'farm:ready', 'goals:earned', 'goals:arm', 'goals:special', 'safari:photo', 'safari:tour', 'safari:fed', 'safari:animal']) {
+      'money:changed', 'radio:station', 'radio:listening', 'radio:nowplaying', 'radio:ticker', 'radio:choir', 'radio:flash', 'mission:available', 'mission:started', 'mission:completed', 'mission:failed', 'job:started', 'job:completed', 'job:rank', 'story:chapter', 'economy:unlocked', 'clock:hour', 'activity:collected', 'airport:flights', 'airport:turns', 'airport:bagtag', 'growth:stage', 'growth:building', 'growth:overtake', 'home:upgraded', 'home:peek-end', 'mall:bought', 'inside:bought', 'terminal:bought', 'fishing:gear', 'fishing:licence', 'farm:harvested', 'farm:sold', 'farm:seeds', 'farm:pref', 'farm:done', 'farm:ready', 'goals:earned', 'goals:arm', 'goals:special', 'safari:photo', 'safari:tour', 'safari:fed', 'safari:animal']) {
       on(t, (e) => phone.hook('onEvent', t, e || {}));
     }
   }
@@ -959,6 +959,10 @@ export default function create() {
       st.screen = S; return S;
     },
     screenOpen: () => !!st.screen,
+    /** ערכת הכלים של הממשק, למסך של מערכת אחרת (systems/taxi/hall.js) */
+    kit: () => U,
+    /** מעבר למקום רחוק מאחורי מסך קצר, כשהעיר סביבו נבנית (src/ui/warp.js · travel): travel(x, z, name, move, { title, sub, icon, row }) */
+    travel(x, z, name, move, look) { if (U && U.warp && U.warp.travel) return U.warp.travel(x, z, name, move, look); move(); return Promise.resolve(); },
     /** מקשים של מקום, רק כשאין שום חלון פתוח: onKeys((code, e) => true אם טופל) · onKeys(null) */
     onKeys(fn) { st.keys = fn || null; },
     /** אלמנט של מקום על שכבת המשחק (מתחת לתפריטים): layer(el) → פונקציה שמסירה */
@@ -1192,7 +1196,7 @@ export default function create() {
         if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
-      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding');
+      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding'); hs.cab = !vid && !!safe('taxi', 'keys');
       const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
       let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);

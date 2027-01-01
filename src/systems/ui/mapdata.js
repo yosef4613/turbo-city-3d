@@ -20,7 +20,9 @@ export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // בית השחקן — "הבית שלי" (r3-home8; נוסף מ-home אחרי שהמפה נבנית)
   neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף (r3-home8: כבר לא "הבית שלי")
+  air_cargo: { icon: 'crane', tone: 'teal', big: true, short: 'מטען' },  air_maint: { icon: 'wrench', tone: 'teal', big: true, short: 'תחזוקה' }, air_park: { icon: 'plane', tone: 'steel', big: true }, air_park_view: { icon: 'eye', tone: 'green' }, // אזור התובלה וחניון המטוסים (189)
   truck_depot: { icon: 'crane', tone: 'orange' }, bus_depot: { icon: 'car', tone: 'gold' }, bus_platforms: { icon: 'car', tone: 'blue' }, // r9-depots
+  air_p1: { icon: 'car', tone: 'blue', short: 'P1' }, air_p2: { icon: 'car', tone: 'green', short: 'P2' }, air_p3: { icon: 'car', tone: 'blue', short: 'P3' }, air_p4: { icon: 'car', tone: 'orange', short: 'P4' }, air_p5: { icon: 'car', tone: 'pink', short: 'P5' }, air_staff: { icon: 'car', tone: 'steel' }, air_buses: { icon: 'car', tone: 'gold' }, air_platforms: { icon: 'car', tone: 'teal' }, air_rent: { icon: 'key', tone: 'orange' }, // החניונים של שדה התעופה (r10-landside)
   mega_motors: { icon: 'garage', tone: 'steel' },
   car_dealer: { icon: 'car', tone: 'orange', big: true }, // סוכנות הרכב (r7-dealer): כאן קונים רכבים
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
@@ -229,6 +231,7 @@ export function buildMap(world) {
     if (!st) st = { icon: 'pin', tone: 'steel' };
     M.pois.push({ id: p.id, name: p.name, x: p.x, z: p.z, ...st });
   }
+  M.pois.push({ id: 'control_tower', name: 'מגדל הפיקוח', x: 2250, z: 3394, icon: 'eye', tone: 'teal', big: true, short: 'מגדל' }); // missions/jobs/careers/tower.js
   M.pois.push({ id: 'license_center', name: 'מרכז הרישוי', x: 2522.5, z: 2776, icon: 'card', tone: 'gold' }); // r5c-d: missions/licenses/center_plan.js
   M.buildMs = Math.round(performance.now() - t0);
   return M;

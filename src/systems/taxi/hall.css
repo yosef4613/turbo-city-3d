@@ -1,0 +1,66 @@
+/* מסך ההזמנה של מוניות טורבו (hall.js): צהוב ושחור של המונית, פס משבצות למעלה, והעיר עצמה בתמונות */
+.taxihall { display: flex; flex-direction: column; background: #0f1216; color: var(--tc-ink); zoom: var(--ui-k); }
+.taxihall .tx-band { height: 14px; flex: none; background: conic-gradient(#f5b914 25%, #14110a 0 50%, #f5b914 0 75%, #14110a 0) 0 0 / 14px 14px; }
+.taxihall header { display: flex; align-items: center; gap: 20px; padding: 10px 28px; background: #f5b914; color: #171204; }
+.taxihall .tx-logo { width: 150px; height: 55px; display: none; border-radius: 9px; }
+.taxihall .tx-logo.on { display: block; }
+.taxihall header .tt { flex: 1; }
+.taxihall header small { display: block; font-size: 17px; font-weight: 700; line-height: 1.1; }
+.taxihall header h2 { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 800; }
+.taxihall .tx-cash { font-size: 20px; }
+.taxihall .tx-cash .num { font-size: 28px; font-weight: 800; }
+.taxihall .tx-exit { display: flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 11px; border: 0; background: #171204; color: #fff; font: 700 19px var(--tc-font); cursor: pointer; }
+.taxihall .tx-exit:hover { background: #3a2e0c; }
+.taxihall .tx-in { flex: 1; min-height: 0; display: flex; }
+.taxihall section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.taxihall .tx-find { padding: 14px 28px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.taxihall .tx-q { width: 100%; box-sizing: border-box; height: 50px; padding: 0 18px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.2); background: #1a2027; color: #fff; font: 600 20px var(--tc-font); outline: none; }
+.taxihall .tx-q:focus { border-color: #f5b914; }
+.taxihall .tx-q::placeholder { color: #93a1ad; }
+.taxihall .tx-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.taxihall .tx-chip { height: 38px; padding: 0 15px; border-radius: 10px; border: 2px solid transparent; background: #232b34; color: #e6edf2; font: 600 17px var(--tc-font); cursor: pointer; }
+.taxihall .tx-chip:hover { background: #2f3a45; }
+.taxihall .tx-chip.on { background: #f5b914; color: #171204; }
+.taxihall .tx-chip.focus { border-color: #fff; }
+.taxihall .tx-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 28px 26px; scrollbar-width: thin; scrollbar-color: #55606b transparent; }
+.taxihall h4 { margin: 14px 2px 10px; font-size: 20px; font-weight: 800; color: #ffd75e; }
+.taxihall .tx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 14px; }
+.taxihall > .tx-in .tx-list > .tx-grid:first-child { margin-top: 12px; }
+.taxihall .tx-card { display: flex; flex-direction: column; justify-content: flex-start; padding: 0 0 10px; border: 3px solid transparent; border-radius: 14px; background: #1d242c; color: inherit; font: inherit; text-align: right; cursor: pointer; overflow: hidden; scroll-margin: 60px; }
+.taxihall .tx-card:hover { background: #28323c; }
+.taxihall .tx-card.sel { border-color: #b98a10; }
+.taxihall .tx-card.focus { border-color: #f5b914; background: #2c3742; }
+.taxihall .tx-card .pic { position: relative; display: block; aspect-ratio: 480 / 280; background: linear-gradient(180deg, #33424f, #27313a); overflow: hidden; }
+.taxihall .tx-card canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.25s; }
+.taxihall .tx-card.ready canvas, .taxihall .tx-hero.ready { opacity: 1; }
+.taxihall .tx-card .km { position: absolute; left: 8px; bottom: 8px; padding: 1px 9px; border-radius: 7px; background: rgba(10, 13, 17, 0.82); color: #fff; font-size: max(15px, var(--tc-min)); font-weight: 700; }
+.taxihall .tx-card .tag { position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 7px; background: #f5b914; color: #171204; font-size: max(15px, var(--tc-min)); font-weight: 700; }
+.taxihall .tx-card b { display: block; padding: 8px 12px 0; font-size: 18px; line-height: 1.25; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.taxihall .tx-card small { display: block; padding: 1px 12px 0; font-size: max(15px, var(--tc-min)); color: #a9b7c2; }
+.taxihall .tx-none { grid-column: 1 / -1; padding: 60px 0; text-align: center; font-size: 22px; color: #a9b7c2; }
+.taxihall aside { width: min(560px, 40%); flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px 22px 18px; background: #171c22; border-inline-start: 1px solid rgba(255, 255, 255, 0.1); overflow-y: auto; }
+.taxihall .tx-stage { position: relative; flex: 1 1 220px; max-height: 50%; border-radius: 15px; overflow: hidden; background: linear-gradient(180deg, #33424f, #27313a); }
+.taxihall .tx-hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s; }
+.taxihall .tx-stage .cap { position: absolute; inset: auto 0 0 0; padding: 44px 18px 13px; background: linear-gradient(0deg, rgba(8, 10, 13, 0.92) 30%, rgba(8, 10, 13, 0)); }
+.taxihall .tx-stage h3 { margin: 0; font-size: 29px; line-height: 1.15; font-weight: 800; text-wrap: balance; }
+.taxihall .tx-facts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: 18px; color: #dbe4ea; }
+.taxihall .tx-why { display: none; padding: 11px 15px; border-radius: 11px; background: #4a3708; color: #ffe9ae; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.taxihall .tx-why.on { display: block; }
+.taxihall .tx-why.shake { animation: txShake 0.3s; }
+@keyframes txShake { 25% { transform: translateX(7px); } 75% { transform: translateX(-7px); } }
+.taxihall .tx-go { display: flex; align-items: center; gap: 15px; min-height: 84px; flex: none; height: 104px; padding: 10px 18px; border-radius: 15px; border: 3px solid rgba(255, 255, 255, 0.2); background: #262f38; color: #fff; font: inherit; text-align: right; cursor: pointer; }
+.taxihall .tx-go .ic { flex: none; width: 34px; height: 34px; }
+.taxihall .tx-go .tx { flex: 1; min-width: 0; }
+.taxihall .tx-go b { display: block; font-size: 23px; line-height: 1.2; font-weight: 800; }
+.taxihall .tx-go small { display: block; font-size: 17px; color: #c6d1d9; }
+.taxihall .tx-go strong { font-size: 29px; font-weight: 800; color: #ffd75e; white-space: nowrap; }
+.taxihall .tx-go.now { background: #f5b914; border-color: #f5b914; color: #171204; }
+.taxihall .tx-go.now small { color: #463609; }
+.taxihall .tx-go.now strong { color: #171204; }
+.taxihall .tx-go:hover { filter: brightness(1.1); }
+.taxihall .tx-go.focus { border-color: #fff; box-shadow: 0 0 0 4px rgba(245, 185, 20, 0.55); }
+.taxihall .tx-go.dis { filter: grayscale(0.85) brightness(0.72); cursor: default; }
+.taxihall .tx-map { flex: none; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.16); background: none; color: #ffe08a; font: 700 18px var(--tc-font); cursor: pointer; }
+.taxihall .tx-map:hover, .taxihall .tx-map.focus { border-color: #f5b914; }
+.taxihall footer { display: flex; gap: 26px; padding: 9px 28px; background: #0a0d10; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 17px; color: #b9c5cf; }
+@media (max-height: 700px) { .taxihall .tx-go { height: 74px; min-height: 68px; padding: 6px 16px; } }

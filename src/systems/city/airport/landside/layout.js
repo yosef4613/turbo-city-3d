@@ -7,6 +7,8 @@
 //   "הורדה ואיסוף — מפרץ הטרמינל", "תחנת השאטל — חניון ארוך", "חניה קצרה בכיכר הטרמינל", "איסוף מוניות בטרמינל" (quarry/brands/places.js),
 //   S16-HOTEL (קבלה, גגון), S16-RENT (קיוסק השכרה, 11 רכבים), S16-AIR1 (גשר הולכי רגל מעל השדרה), ST-20 (מפרץ הטרמינל).
 
+import { rentCar } from '../../../../shared/landrent.js'; // ארבע חברות ההשכרה, שורה לכל אחת (r10-landside)
+
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -103,20 +105,22 @@ export function landsideLayout(world, L) {
   eastLot.entry = { x: eastLot.x0 - 8, z: rz + 2.6, exitZ: rz - 2.6, boothX: eastLot.x0 - 8 };   // נסיעה בימין: נכנסים (מזרחה) בנתיב הדרומי
 
   // ---- השכרת רכב (מערב) ----
-  const rentLot = { x0: 1568, x1: 1636, z0: 3294, z1: 3337, yTop: G + 0.42, name: 'השכרת רכב', stalls: [], kiosk: null, pylon: null };
+  // r10-landside: המגרש גדל מערבה עד x=1504 (shared/landlots.js · RENT), עם מעבר צפון–דרום ב-CROSS
+  const CROSS = [1562, 1569], rentLot = { x0: 1504, x1: 1636, z0: 3294, z1: 3337, yTop: G + 0.42, name: 'השכרת רכב', stalls: [], kiosk: null, pylon: null };
   {
     // ארבע שורות: שתיים לכל האורך (פונות אל השביל שביניהן), ועוד שתיים בחלק המערבי; הקיוסק במזרח
     const sw = 2.8, sd = 5.0, z = rentLot.z0 + 2;
     stallRow(rentLot.x0 + 3, z + sd / 2, rentLot.x1 - 3, z + sd / 2, sw, Math.PI, 100, rentLot.stalls);
     stallRow(rentLot.x0 + 3, z + sd + 5.5 + sd / 2, rentLot.x1 - 3, z + sd + 5.5 + sd / 2, sw, 0, 101, rentLot.stalls);
     const z2 = z + 2 * sd + 5.5 + 5;
-    stallRow(rentLot.x0 + 3, z2 + sd / 2, rentLot.x0 + 44, z2 + sd / 2, sw, Math.PI, 102, rentLot.stalls);
-    stallRow(rentLot.x0 + 3, z2 + sd + 5.5 + sd / 2, rentLot.x0 + 44, z2 + sd + 5.5 + sd / 2, sw, 0, 103, rentLot.stalls);
+    stallRow(rentLot.x0 + 3, z2 + sd / 2, 1612, z2 + sd / 2, sw, Math.PI, 102, rentLot.stalls);
+    stallRow(rentLot.x0 + 3, z2 + sd + 5.5 + sd / 2, 1612, z2 + sd + 5.5 + sd / 2, sw, 0, 103, rentLot.stalls);
+    rentLot.stalls = rentLot.stalls.filter((s) => s.x < CROSS[0] - 1 || s.x > CROSS[1] + 1);
     rentLot.kiosk = { x: 1621, z: 3324, w: 14, d: 7, h: 3.6 };
     rentLot.pylon = { x: 1639, z: 3338.6 };
   }
   // הדרך אל ההשכרה והמלון (המשך דרך הטרמינל מערבה, 8 מ')
-  const drive = { x0: rentLot.x0 - 4, x1: rx0, z: rz, w: 9 };
+  const drive = { x0: 1564, x1: rx0, z: rz, w: 9, road: !!(world && world.airfieldExt) }; // road — דרך המטענים (189) כבר עוברת כאן
 
   // ---- מלון השדה (מערב, מול ההשכרה) ----
   const hotel = { x0: 1574, x1: 1664, z0: 3357, z1: 3376, floors: 5, h: 19.5, entrance: { x: 1640, z: 3357 }, canopy: { x0: 1624, x1: 1658, z0: 3350.5, z1: 3357.4, y: G + 5.0 } };
@@ -129,10 +133,11 @@ export function landsideLayout(world, L) {
     const dist = Math.abs(s.x - eastLot.x0) / (eastLot.x1 - eastLot.x0);
     if (rng() < 0.78 - dist * 0.35) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h + (rng() - 0.5) * 0.06, lot: 'east', ...pickCar(rng) });
   }
-  for (const s of rentLot.stalls) {
-    // כמעט מלא: רכבי השכרה — האצ'בק וסדאן (11 רכבים במשחק הישן; כאן מגרש מלא יותר)
-    if (rng() < 0.92) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h, lot: 'rent', ...pickCar(rng, ['hatch', 'hatch', 'sedan', 'sedan', 'suv']), color: ['#f3f3f3', '#dfe3e8', '#2f5b9a', '#c9ccd0', '#b5301f'][Math.floor(rng() * 5)] });
-  }
+  { const nth = {}; rentLot.stalls.forEach((s, i) => {
+    // כמעט מלא: שורה לכל חברה (shared/landrent.js)
+    const n = nth[s.row] = (nth[s.row] ?? -1) + 1, c = rentCar(s.row, n, i);
+    if (rng() < 0.93) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h, lot: 'rent', i, ...c });
+  }); }
   for (const q of taxi.queue) cars.push({ x: r1(q.x), z: r1(q.z), h: q.h, lot: 'taxi', type: 'sedan', color: '#f5b700', taxi: true });
   // כמה רכבים בהמתנה בהורדה (מפרץ מערבי) ובאיסוף
   for (const [x, z, h, t] of [[west.x0 + 24, laneZ, Math.PI / 2, 'sedan'], [west.x0 + 58, laneZ, Math.PI / 2, 'suv'], [west.x0 + 84, laneZ, Math.PI / 2, 'hatch']]) cars.push({ x, z, h, lot: 'bay', type: t, color: CAR_COLORS[Math.floor(rng() * CAR_COLORS.length)] });

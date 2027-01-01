@@ -6,6 +6,7 @@
 // בכל צעד קוראים את המיקום האמיתי (vehicles.get), מטילים על הנתיב ומחשבים תאוצה, הגה, גז ובלם.
 import { pointAt, project } from './lanes.js';
 import { HARBOR } from '../../shared/bigbridges.js';
+import { XING } from '../../shared/crossing.js';
 const FACE_M = 2; // מ' נוספים מול שחקן שעומד אף מול אף
 const TIGHT_K = 1.2; // כמה דרך צריך לכל מטר של סטייה הצידה
 const STAND = { pseudo: true, ref: 'player', v: 0, len: 0, s: 0, holds: [], path: [] }; // השחקן עומד ממש לפניי (playerAhead)
@@ -197,13 +198,13 @@ export function createDriver(env) {
         }
       }
     }
-    // מי שמחכה הרבה זמן במחבר מתנגש — קודם לו (אלא אם אני כבר לא יכול לעצור)
+    // מי שמחכה הרבה זמן במחבר מתנגש — קודם לו (אלא אם אני כבר לא יכול לעצור). מי שעומד באדום לא מתחרה: בלי זה עבר רכב אחד בכל ירוק
     const committed = dEnd < (a.v * a.v) / (2 * 4.5) + 0.3;
     if (!committed) {
       for (let k = 0; k < conf.length; k++) {
         const C = L[conf[k].c];
         const w = C.waiter;
-        if (w && w !== a && !behindMe(w, a) && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
+        if (w && w !== a && w.jrr !== 'signal' && !behindMe(w, a) && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
           a.jrr = 'junction'; a.jBlock = w; return false;
         }
       }
@@ -633,6 +634,11 @@ export function createDriver(env) {
         const rg = base + ln.gateS - front;
         if (rg > -1.2) considerLead(rg, 0, GATE, 'gate');
       }
+      // מחסום הרכבת: אותו קו עצירה. מי שכבר קרוב מדי בשביל לעצור — ממשיך ומפנה
+      if (ln.xingS !== undefined && XING.closed) {
+        const rg = base + ln.xingS - front;
+        if (rg > -1.2 && (a.v < 3 || rg > (a.v * a.v) / 14)) considerLead(rg, 0, GATE, 'gate');
+      }
       const gs = ln.ghosts;
       if (gs) for (let i = 0; i < gs.length; i++) {
         const g = gs[i];
@@ -715,7 +721,7 @@ export function createDriver(env) {
   // נשארה מספיק דרך כדי לסטות ולעבור לידו; אחרת עוצרים. קודם נסעו לתוכו ב-9 קמ"ש ודחפו אותו (ליד הקניון: 22 מ' ב-40 שנ')
   function playerAhead(a) {
     a.tight = false;
-    const F = env.focus; if (!F || !F.ok || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
+    const F = env.focus; if (!F || !F.ok || F.cab || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
     const dx = F.x - a.x, dz = F.z - a.z; if (dx * dx + dz * dz > 400) return;
     const sn = Math.sin(a.h), cs = Math.cos(a.h), al = dx * sn - dz * cs; if (al < 0) return;
     const car = F.mode === 'drive' && F.vid, L2 = car ? ((F.spec && F.spec.len) || 4.6) / 2 : 0.35, W2 = car ? ((F.spec && F.spec.w) || 1.9) / 2 : 0.35;

@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// אולם מיון המזוודות בדפדפן, במקשי ההליכה: node tests/airport/baghall.mjs [--no-build] — TC3D_DIST. כדקה.
+// נכנסים מאולם הצ'ק-אין, יוצאים לטיילת (בידוק עובדים) וחוזרים, יוצאים לרחבה וחוזרים; מזוודה עם תג נוסעת באולם, עולה למטוס ומופיעה בטלפון; והזיכרון משתחרר.
+import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); if (!process.argv.includes('--no-build')) { if (spawnSync('npx', ['vite', 'build', '--logLevel', 'warn'], { cwd: ROOT, stdio: 'inherit' }).status !== 0) process.exit(1); }
+const res = [], ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); }, server = await serve(process.env.TC3D_DIST || path.join(ROOT, 'dist'), 0);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 }); page.setDefaultTimeout(60000); const errors = new Set(); page.on('pageerror', (e) => errors.add(e.message)); page.on('console', (m) => { if (m.type() === 'error' || /הטרמינל|אולם המיון|הטיול:|שירותי הקרקע/.test(m.text())) errors.add(m.text().slice(0, 200)); });
+  await page.goto(server.url + '?test&nosave&nomenu&quality=low&tod=10'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state), null, { timeout: 120000 });
+  await page.evaluate(() => { const T = window.__TC3D, P = T.api('player'), W = window.__B = { tm: () => T.api('city').terminal(), tags: [], bags: [] }; T.ctx && T.ctx.on && (T.ctx.on('airport:bagtag', (e) => W.tags.push(e.stage))); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } const d = W.tm().door(); P.teleport(d.x, d.z, Math.PI); T.step(5); W.tm().enter();
+    // הולכים במקשים אל (x, z) — מסובבים את יוסף אל היעד ולוחצים קדימה
+    W.walk = (pts, max = 2400) => { T.input.hold('up'); let n = 0; for (const [x, z] of pts) for (; n < max && W.tm().inside(); n += 3) { const p = W.tm().pos(); if (Math.hypot(x - p.x, z - p.z) < 0.5) break; W.tm()._internal().walker.st.yaw = Math.atan2(x - p.x, -(z - p.z)); T.step(3); } T.input.release('up'); T.step(2); return { pos: W.tm().pos(), n, state: W.tm().state() }; }; });
+  const until = (fn) => page.waitForFunction(`(() => { const T = window.__TC3D; T.step(1); T.render(); return (${fn})(window.__B.tm(), T); })()`, null, { polling: 40 }), ev = (fn, a) => page.evaluate(fn, a), near = (p, x, z) => !!p && Math.hypot(p.x - x, p.z - z) < 1.2;
+  await until('(t) => t.inside()'); ok('האולם לא נטען כשרחוקים ממנו', !(await ev(() => window.__B.tm().bagHall().ready)));
+  await ev(() => { window.__B.tm().walkTo(-142, 3.4, -Math.PI / 2, 0, 0); }); await until('(t) => t.bagHall().ready'); ok('מתקרבים לדלת — האולם נטען', true);
+  let r = await ev(() => window.__B.walk([[-148, 3.4], [-154.9, 3.4], [-154.9, 18.3], [-192, 18.3]])); ok("נכנסים בהליכה מאולם הצ'ק-אין, ולאורך המפרצים", near(r.pos, -192, 18.3), JSON.stringify(r.pos));
+  await ev(() => window.__TC3D.render()); const st = await ev(() => window.__B.tm().stats()); ok('באולם: עד 60 קריאות ציור', st.calls <= 60, String(st.calls));
+  r = await ev(() => window.__B.walk([[-194.1, 19.5], [-194.1, 30.6], [-190.7, 31.6], [-190.7, 36]])); ok('יוצאים לטיילת בדלת הצוות', near(r.pos, -190.7, 36), JSON.stringify(r.pos)); ok('זה הבידוק', await ev(() => window.__B.tm().securityPassed()));
+  r = await ev(() => window.__B.walk([[-190.7, 31.6], [-194.1, 30.2], [-197.9, 32], [-197.9, 47], [-201.5, 49.2], [-201.5, 53]])); await until("(t) => t.state() === 'out'"); const P1 = await ev(() => { const p = window.__TC3D.api('player').position(); return { x: p.x, z: p.z }; }); ok('יוצאים לרחבה בדלת הרכבות', Math.abs(P1.x - 1698.5) < 4 && P1.z > 3429 && P1.z < 3434, JSON.stringify(P1));
+  for (let i = 0; i < 2; i++) {
+    await ev(() => { const T = window.__TC3D, P = T.api('player'); P.teleport(1698, 3434, 0); T.step(70); T.input.hold('up'); for (let n = 0; n < 400 && window.__B.tm().state() === 'out'; n += 2) T.step(2); T.input.release('up'); }); await until('(t) => t.inside()'); const p = await ev(() => window.__B.tm().pos()); ok(`נכנסים מהרחבה (${i + 1})`, near(p, -202, 49.7) || (p.z > 44 && p.x < -197), JSON.stringify(p)); if (i) break;
+    await ev(() => window.__B.walk([[-201.5, 46], [-201.5, 53]])); await until("(t) => t.state() === 'out'");
+  }
+  // עומדים בתוך רכבת חונה (כאילו נכנסה אלינו) — אפשר לצאת
+  r = await ev(() => { const t = window.__B.tm(), B = t.bags(), k = [...Array(11).keys()].find((q) => B.solid(-196.5 + q * 3.8, 12)); t.walkTo(-196.5 + k * 3.8, 12, Math.PI, 0, 0); return { k, ...window.__B.walk([[-196.5 + k * 3.8, 18.3]], 900) }; }); ok('מי שרכבת נכנסה למקומו יוצא ממנה', r.pos && r.pos.z > 17.5, JSON.stringify([r.k, r.pos && r.pos.z]));
+  // מזוודה עם תג: מהדלפק ועד הבטן
+  const fl = await ev(() => { const T = window.__TC3D, B = window.__B.tm().bags(); for (let i = 0; i < 40; i++) { for (const F of B.flow.flights.values()) if (F.out == null) { const r = B.drop(F.plane, 'TC-77777', -34); if (r) return { plane: F.plane, stand: F.stand, n: F.bags.length }; } T.step(600); } return null; }); ok('מוסרים מזוודה עם תג', !!fl, JSON.stringify(fl));
+  const seen = await ev(() => { const T = window.__TC3D, B = window.__B.tm().bags(), S = []; for (let i = 0; i < 3200; i++) { T.step(15); const w = B.where('TC-77777'); if (w && S[S.length - 1] !== w.stage) S.push(w.stage); if (w && w.stage === 'hold') break; } return S; });
+  // 'lift' — עולה לעגלה. 'cart' לא נדרש: מזוודה אחרונה עולה והרכבת יוצאת באותו רגע
+  ok('המזוודה עברה: מסוע, אולם, עגלה, רכבת, מטוס, בטן', ['wall', 'lift', 'ride', 'stand', 'hold'].every((k) => seen.includes(k)), seen.join(' ← '));
+  await ev(() => { const T = window.__TC3D; T.api('ui').openPhone('flights'); T.step(3); T.render(); }); await page.waitForSelector('[data-id="fl_bag"]', { timeout: 15000 }).catch(() => {}); await page.evaluate(() => { const b = document.querySelector('[data-id="fl_bag"]'); if (b) b.click(); window.__TC3D.step(2); }); await page.waitForSelector('[data-id="bag_now"]', { timeout: 15000 }).catch(() => {}); const txt = await ev(() => { const e = document.querySelector('[data-id="bag_now"]'); return e && e.textContent; }); ok('בטלפון: "המזוודה שלי"', /בטן/.test(txt || ''), String(txt)); if (process.env.TC3D_SHOTS) await page.screenshot({ path: path.join(process.env.TC3D_SHOTS, 'phone.jpg'), type: 'jpeg', quality: 85 });
+  await ev(() => { const T = window.__TC3D; try { T.api('ui').closePhone(); } catch { /* */ } window.__B.tm().walkTo(100, 10, 0, 0, 0); for (let i = 0; i < 22; i++) T.step(60); }); ok('התרחקו — האולם משתחרר', !(await ev(() => window.__B.tm().bagHall().ready)));
+  ok('אין שגיאות', !errors.size, [...errors].slice(0, 3).join(' | '));
+} catch (e) { ok('הבדיקה רצה עד הסוף', false, String(e.message).slice(0, 300)); } finally { await browser.close(); await server.close(); }
+console.log(`\n${res.filter(Boolean).length}/${res.length} עברו`); process.exit(res.every(Boolean) ? 0 : 1);

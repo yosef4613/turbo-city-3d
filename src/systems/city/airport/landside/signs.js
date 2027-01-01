@@ -37,6 +37,7 @@ Object.assign(CELLS, {
   'hotel-name': [1408, 1440, 640, 160], 'hotel-pylon': [1408, 1600, 320, 256],
   'welcome': [0, 1664, 768, 192], 'bay-drop': [1728, 1600, 320, 128], 'bay-pick': [1728, 1728, 320, 128],
   'park-short': [768, 1760, 640, 96],
+  'led-P2': [0, 1862, 320, 128], 'led-P3': [320, 1862, 320, 128], 'led-P4': [640, 1862, 320, 128], 'led-P5': [960, 1862, 320, 128], 'led-E1': [1280, 1862, 320, 128], 'led-P1': [1600, 1862, 320, 128], // פנוי / מלא לכל חניון (r10-landside)
   dark: [2032, 2032, 16, 16], metal: [2008, 2032, 16, 16], white: [1984, 2032, 16, 16],
 });
 
@@ -105,7 +106,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
       text(g, 'P', x + w - 12 - 95, y + h / 2 + 4, 170, 168, '#ffffff', 'center', 800);
       text(g, 'חניון הטרמינל', x + w - 230, y + h * 0.36, w - 270, 78, '#f3f7fa');
       text(g, 'TERMINAL PARKING · קחו כרטיס', x + w - 230, y + h * 0.7, w - 270, 34, '#d4b376', 'right', 600);
-      text(g, 'פתוח 24 שעות', x + w - 230, y + h * 0.88, w - 270, 28, '#9fc3dd', 'right', 600);
+      text(g, 'פתוח 24/6', x + w - 230, y + h * 0.88, w - 270, 28, '#9fc3dd', 'right', 600);
     },
     'lot-led': (r) => {
       const [x, y, w, h] = r, full = state.free <= 0;
@@ -117,6 +118,12 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
       text(g, full ? '0' : String(state.free), x + 24, y + h * 0.7, w * 0.8, 84, c, 'left', 800);
       text(g, `מתוך ${state.total}`, x + w - 24, y + h * 0.78, w * 0.5, 34, '#9fb7a8', 'right', 600);
     },
+    ...Object.fromEntries(['P1', 'P2', 'P3', 'P4', 'P5', 'E1'].map((k) => ['led-' + k, (r) => {
+      const [x, y, w, h] = r, n = state.lots && state.lots[k] != null ? state.lots[k] : 0, full = n <= 0, c = full ? '#ff4a3d' : '#58ff84';
+      g.fillStyle = '#050607'; g.fillRect(x, y, w, h); rr(g, x + 4, y + 4, w - 8, h - 8, 10); g.fillStyle = '#0a0f12'; g.fill();
+      if (full) text(g, 'מלא', x + w / 2, y + h / 2 + 4, w - 24, 92, c, 'center', 800);
+      else { text(g, 'פנוי', x + w - 16, y + h / 2 + 4, w * 0.44, 58, c, 'right', 800); text(g, String(n), x + 16, y + h / 2 + 5, w * 0.5, 92, c, 'left', 800); }
+    }])),
     'lot-rates': (r) => {
       const [x, y, w, h] = r;
       g.fillStyle = '#0b0d10'; g.fillRect(x, y, w, h);
@@ -177,7 +184,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
       rr(g, x + 5, y + 5, w - 10, h - 10, 14); g.fillStyle = c.deep || '#2b2440'; g.fill();
       logoBox(g, id, x + w - 14 - 150, y + 14, 150, h - 28, 6);
       text(g, bname(id), x + w - 190, y + h * 0.4, w - 220, 60, c.light || '#f4efe6');
-      text(g, '★★★★ · קבלה 24 שעות', x + w - 190, y + h * 0.76, w - 220, 30, c.accent || '#e2c27a', 'right', 600);
+      text(g, '★★★★ · קבלה 24/6', x + w - 190, y + h * 0.76, w - 220, 30, c.accent || '#e2c27a', 'right', 600);
     },
     'hotel-pylon': (r) => {
       const [x, y, w, h] = r, id = 'apt-hotel', c = bcol(id);
@@ -226,7 +233,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
     rr(g, x + 5, y + 5, w - 10, h - 10, 14); g.fillStyle = '#F5B700'; g.fill();
     logoBox(g, 'airport-taxi', x + w - 18 - h * 0.9, y + 14, h * 0.9, h - 28, 6);
     text(g, 'מוניות', x + w - h * 0.9 - 36, y + h * (pole ? 0.5 : 0.42), w - h * 0.9 - 60, pole ? 66 : 74, '#151515');
-    if (!pole) text(g, 'תחנת המוניות של הטרמינל · 24 שעות', x + w - h * 0.9 - 36, y + h * 0.8, w - h * 0.9 - 60, 24, '#151515', 'right', 600);
+    if (!pole) text(g, 'תחנת המוניות של הטרמינל · 24/6', x + w - h * 0.9 - 36, y + h * 0.8, w - h * 0.9 - 60, 24, '#151515', 'right', 600);
   }
   function rentBrand(g, r, name, en, bg, fg, letter) {
     const [x, y, w, h] = r;
@@ -277,6 +284,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
     uvOf(name) { const r = CELLS[name]; if (!r) return null; return [r[0] / W, 1 - (r[1] + r[3]) / H, (r[0] + r[2]) / W, 1 - r[1] / H]; },
     names: () => Object.keys(P),
     setLot(free, total) { if (free === state.free && total === state.total) return; state.free = free; state.total = total; dirty.add('lot-led'); },
+    setLots(o) { const L = state.lots || (state.lots = {}); for (const k in o) if (L[k] !== o[k]) { L[k] = o[k]; dirty.add('led-' + k); } },
     // לוגואים שנטענו מאז הפעם הקודמת / לוח "פנוי" שהשתנה → ציור מחדש של התאים (העלאה חלקית)
     frame() {
       fn++;

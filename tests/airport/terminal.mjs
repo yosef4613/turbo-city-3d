@@ -31,6 +31,9 @@ try {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  // מי יוצר כל טקסטורה — כדי שכשל ב"בלי דליפה" יגיד מאיפה היא באה
+  await page.addInitScript(() => { const L = window.__TX = new Map(), G = WebGL2RenderingContext.prototype, c = G.createTexture, d = G.deleteTexture, bt = G.bindTexture, ts = G.texStorage2D; let n = 0, cur = null; Error.stackTraceLimit = 30; window.__txn = () => n;
+    G.createTexture = function () { const t = c.call(this); L.set(t, { n: ++n, st: new Error().stack.split('\n').slice(2).map((x) => x.trim().replace(/^at /, '').replace(/\(http.*\/assets\//, '(')).join(' < ') }); return t; }; G.deleteTexture = function (t) { L.delete(t); return d.call(this, t); }; G.bindTexture = function (a, t) { cur = t; return bt.call(this, a, t); }; G.texStorage2D = function (...a) { const q = L.get(cur); if (q) q.size = a[3] + 'x' + a[4]; return ts.apply(this, a); }; });
   await page.goto(server.url + '?test&nosave&nomenu&quality=low&tod=12');
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
 
@@ -279,11 +282,16 @@ try {
   ok('אחרי היציאה: המצלמה רואה שוב את העולם', s11.layers === 1, 'mask ' + s11.layers);
 
   // ---------- 12) כניסה ויציאה שנייה ----------
+  const tx0 = await page.evaluate(() => window.__txn());
   await page.evaluate(() => { const T = window.__TC3D; T.step(10); window.__H.tm().enter(); });
   await page.waitForFunction(() => { const T = window.__TC3D; T.step(1); return window.__H.tm().inside(); }, null, { timeout: 120000, polling: 300 });
   const s12 = await page.evaluate(() => { const T = window.__TC3D, H = window.__H, tm = H.tm(); T.step(20); const st = tm.stats(); tm.exit(); T.step(10); return { st, out: tm.state(), geo: T.api('render').renderer().info.memory }; });
   ok('כניסה שנייה (הדמויות מהמאגר — מהר יותר) ויציאה', s12.out === 'out' && s12.st.inside, `בנייה ${s12.st.buildMs} מ"ש`);
-  ok('בלי דליפה: מספר הגאומטריות חוזר', s12.geo.geometries <= s11.geo.geometries + 3 && s12.geo.textures <= s11.geo.textures + 2, `${JSON.stringify(s11.geo)} → ${JSON.stringify(s12.geo)}`);
+  // הולכי הרגל שברחוב מול הכניסה נבנים ברקע גם בין שתי המדידות: כל אחד — שלד (12×12), פנים (256×256) ועד שתי רשתות.
+  // הם לא של הטרמינל (המאגר שלו קבוע, 30 דמויות), ולכן נספרים לבד. הסף לכל השאר לא השתנה
+  const fresh = await page.evaluate((n) => [...window.__TX.values()].filter((t) => t.n > n), tx0), walkers = fresh.filter((t) => t.size === '12x12').length, theirs = walkers + Math.min(walkers, fresh.filter((t) => t.size === '256x256').length);
+  ok('בלי דליפה: מספר הגאומטריות חוזר', s12.geo.geometries - 2 * walkers <= s11.geo.geometries + 3 && s12.geo.textures - theirs <= s11.geo.textures + 2, `${JSON.stringify(s11.geo)} → ${JSON.stringify(s12.geo)}, ומהם ${walkers} הולכי רגל חדשים ברחוב`);
+  if (s12.geo.textures - theirs > s11.geo.textures) for (const q of fresh) if (q.size !== '12x12') console.log(`  טקסטורה חדשה ${q.size}: ${q.st.slice(0, 1200)}`);
 
   // ---------- 12א) כניסה כשמטוס בגישה הסופית (הסטטוס 'approach'): פעם זה זרק שגיאה, ומסך "נכנסים…" נשאר לתמיד ----------
   const landing = () => { // אחרי כל צעד: הלוח החי, כשכל הנחיתות של הנוסעים 'בנחיתה'
