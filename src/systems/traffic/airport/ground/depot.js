@@ -3,41 +3,13 @@
 // כאן רק הקווים; מתי יוצאים ומי קודם — road.js.
 import { filletPath } from '../layout.js';
 import { VEH, localsOf } from './plan.js';
-
-// כמה כלים מכל סוג, ובאיזה חניון. הסדר — מהקרוב לכביש
-const WEST = ['push', 'fuel', 'water', 'lav', 'cater', 'clean', 'push', 'fuel', 'loader', 'clean', 'loader', 'cater', 'push'];
-const EAST = ['push', 'fuel', 'cater', 'clean', 'push', 'water', 'lav', 'fuel', 'cater', 'clean', 'push', 'crew', 'fuel', 'cater', 'clean', 'water', 'lav', 'push', 'crew', 'fuel', 'cater', 'clean', 'push'];
-// מגרש התובלה (ליד המסוף): משרת את המטען ואת המרוחקות שבמערב. מהעמודות שבמזרח אל קצה המגרש
-const CARGO = ['bus', 'bus', 'bus', 'push', 'fuel', 'water', 'lav', 'cater', 'clean', 'push', 'loader', 'crew', 'fuel', 'cater', 'clean', 'push'];
-// המגרש של הפרטיים: שלושה גושים בין מעברי המכליות, עם הפנים אל הנתיב
-const GA = [['crew', 'push', 'fuel'], ['lav', 'crew', 'push'], ['fuel', 'crew', 'push']];
-const N_BUS = 3;
-const PITCH = (k) => (k === 'loader' ? 4.2 : k === 'bus' ? 5 : 3.2);
+import { lotsOf } from '../../../../shared/gse_lots.js';
 
 export function depotLayout(L) {
-  const x0 = L.terminal.x0, x1 = L.terminal.x1, zF = L.terminal.zFace, slots = [];
-  const W = { id: 'W', S: x0 - 13.5, N: x0 - 8.1, bay: x0 - 23.5 }, E = { id: 'E', S: x1 + 2.3, N: x1 + 6.5, bay: zF - 20, lw: zF - 10.5, le: zF - 6, bus: zF + 2.6, sg: 1 };
-  const cg = L.stands.some((s) => s.id === 'K3'), Q = cg ? { id: 'C', S: 1474.7, N: 1470.5, bay: zF + 48, lw: zF + 58.3, le: zF + 62.8, sg: -1, end: 1404 } : null;
-  const ga = L.ga && L.ga.stands ? gaLanes(L) : null;
-  let z = zF + 62.4;
-  for (const k of WEST) { z -= PITCH(k) / 2; slots.push({ id: 'W' + slots.length, yard: 'W', kind: k, x: W.bay, z, h: 1.5 * Math.PI, busy: 0 }); z -= PITCH(k) / 2; }
-  let x = x1 + 10.6;
-  if (Q) { let q = Q.N - 4.1; CARGO.forEach((k, i) => { q -= PITCH(k) / 2; slots.push({ id: 'C' + i, yard: 'C', kind: k, x: q, z: Q.bay + (k === 'bus' ? 1.5 : 0), h: 0, busy: 0 }); q -= PITCH(k) / 2; }); }
-  if (ga) ga.cols.forEach((c, j) => GA[j].forEach((k, i) => slots.push({ id: 'P' + j + i, yard: 'P', kind: k, col: c, x: c + 7 + i * 3.2, z: ga.bay, h: Math.PI, busy: 0, scale: k === 'fuel' ? 0.72 : 1 })));
-  EAST.forEach((k, i) => { x += PITCH(k) / 2; slots.push({ id: 'E' + i, yard: 'E', kind: k, x, z: E.bay, h: 0, busy: 0 }); x += PITCH(k) / 2; });
-  // רציפי הרכבות: נכנסות מצפון, יוצאות דרומה. n — הטור שבו עולים אליהם
-  for (let i = 0; i < 5; i++) slots.push({ id: 'T' + i, yard: 'T', n: W.N, kind: 'train', x: x0 - 4.2 + i * 2.05, z: zF + 60, h: Math.PI, busy: 0 });
-  for (let i = 0; i < 4; i++) slots.push({ id: 'U' + i, yard: 'T', n: x1 - 12.6, kind: 'train', x: x1 - 9.6 + i * 2.4, z: zF + 60, h: Math.PI, busy: 0 });
-  for (let i = 0; i < N_BUS; i++) slots.push({ id: 'B' + i, yard: 'B', kind: 'bus', x: L.apron.x1 - 7.75 + i * 3.2, z: zF + 30, h: 0, busy: 0 });
+  const D = lotsOf(L), slots = D.slots, zF = L.terminal.zFace;
   // ציוד שעומד תמיד ליד העמדה שלו
-  for (const s of ga ? [...L.stands, ...L.ga.stands] : L.stands) for (const q of localsOf(s, zF)) slots.push({ id: 'L' + s.id + q.kind, yard: 'L', stand: s.id, ...q, busy: 0 });
-  return { W, E, Q, ga, slots, xEnd: x, player: { x: W.bay, z: z - 2, h: 0.5 * Math.PI }, yard: { x0: x1 + 0.5, x1: L.apron.x1, z0: zF - 27, z1: zF + 0.5 } };
-}
-
-/** הפרטיים: שני נתיבי שירות בין הנתיב של הקלים לבין אפי הסילונים, ומעברים צפונה אל הקלים. booths — ביתני העובדים */
-function gaLanes(L) {
-  const z = L.ga.laneZ, back = L.ga.stands.filter((s) => s.back).map((s) => s.x + 6.5);
-  return { ZW: z + 25, ZE: z + 28.7, lane: z + 2, bay: z + 17.5, aisle: z + 8.5, x0: L.ga.box.x0 + 8, x1: L.ga.box.x1, cols: back.slice(1, 4), zFace: L.terminal.zFace, booths: [{ x: 2554, z: z + 17 }, { x: 2625, z: z + 17 }] };
+  for (const s of D.ga ? [...L.stands, ...L.ga.stands] : L.stands) for (const q of localsOf(s, zF)) slots.push({ id: 'L' + s.id + q.kind, yard: 'L', stand: s.id, ...q, busy: 0 });
+  return D;
 }
 
 export function createDepot(G) {
@@ -48,7 +20,7 @@ export function createDepot(G) {
   road.addTrack('Es', 'z', E.S, 1, E.lw, ZW - 5); road.addTrack('En', 'z', E.N, -1, ZE, E.le);
   road.addTrack('Ew', 'x', E.lw, -1, L.apron.x1, E.S); road.addTrack('Ee', 'x', E.le, 1, E.N, L.apron.x1);
   if (Q) { road.addTrack('Cs', 'z', Q.S, 1, Q.lw, ZW - 5); road.addTrack('Cn', 'z', Q.N, -1, ZE, Q.le); road.addTrack('Cw', 'x', Q.lw, 1, Q.end, Q.S); road.addTrack('Ce', 'x', Q.le, -1, Q.N, Q.end); }
-  if (ga) { road.addTrack('Pw', 'x', ga.ZW, -1, ga.x1, ga.x0); road.addTrack('Pe', 'x', ga.ZE, 1, ga.x0, ga.x1); }
+  if (ga) { road.addTrack('Pw', 'x', ga.ZW, -1, ga.x1, ga.x0); road.addTrack('Pe', 'x', ga.ZE, 1, ga.x0, ga.x1); ga.cols.forEach((c, i) => road.addTrack('Pc' + i, 'z', c, 1, ga.ZW, ga.aisle)); }
   road.addTrack('Un', 'z', L.terminal.x1 - 12.6, -1, ZE, zF);
 
   const RC = (kind) => (kind === 'bus' ? 9 : kind === 'train' ? 3.5 : 5);
@@ -107,7 +79,7 @@ export function createDepot(G) {
     add([a.xl, lz], rc); add([b.xl, lz], rc); for (const p of b.in) add(p, b.r); legs.push({ path: line(pts, rs) }); return legs;
   }
   /** מנקודה על הרחבה (הגורר אחרי הניתוק) */
-  function fromPoint(kind, slot, x, z, via) { const pts = [[x, z]], rs = [0]; if (via != null) { pts.push([via, z]); rs.push(5); } tail(kind, slot, null, via == null ? x : via, (p, r) => { pts.push(p); rs.push(r); }); return [{ path: line(pts, rs) }]; }
+  function fromPoint(kind, slot, x, z, via) { const pts = [[x, z]], rs = [0]; if (via) for (const p of via) { pts.push(p); rs.push(4.5); } tail(kind, slot, null, via ? via[via.length - 1][0] : x, (p, r) => { pts.push(p); rs.push(r); }); return [{ path: line(pts, rs) }]; }
   /** מתוך אולם המיון (pts — עד הפתח) לרציף הרכבות */
   function fromHall(slot, home) { const pts = home.map((p) => p), rs = pts.map(() => 3.5); tail('train', slot, null, home[home.length - 1][0], (p, r) => { pts.push(p); rs.push(r); }); return [{ path: line(pts, rs) }]; }
   const plain = (pts, r = 3.5) => [{ path: line(pts, pts.map(() => r)) }];
