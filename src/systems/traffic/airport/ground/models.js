@@ -508,6 +508,7 @@ export const PARTS = Object.keys(P), BITS = Object.keys(Q);
 export function buildBig(b) { for (const set of [V, P]) for (const k of Object.keys(set)) { b.model(k); set[k](b); b.model(k + '~', 1); set[k](b); b.model(k + '^', 2); set[k](b); } }
 export function buildBits(b) {
   for (const k of BITS) { b.model(k); Q[k](b); }
+  b.model('bay'); for (const sd of [-1, 1]) b.quad('T', 0, sd * 1.56 - 0.05, sd * 1.56 + 0.05, -4, 4, '#e9e9e4', null, M.flat);   // קווי המקום (אורך 8, נמתח לפי הכלי)
   for (const k of Object.keys(FLOOR)) { b.model('fl_' + k); b.quad('T', 0, -2.3, 2.3, -0.5, 0.5, C.dark, 'fl_' + k, M.flat); }   // שם על האספלט: נקרא למי שעומד מדרום
 }
 export { BUS_DOORS };
