@@ -7,8 +7,8 @@
 import { PLANE_INFO } from './layout.js';
 
 export const PLAN_N = 8;
-const DEP_MIN = 34, EARLY = 12, GAP_M = 3;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
-const DEP_T = 40, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
+const DEP_MIN = 30, EARLY = 12, GAP_M = 9;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
+const DEP_T = 44, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
 const BIG_GAP = 290;                            // בין רחב לרחב: שני רחבים לא עוברים זה ליד זה, אחד על המסלול ואחד על הציר
 const TURN = { A: 250, C: 430, E: 510 };        // סבב משוער בעמדה, כשעוד אין מטוס שאפשר לשאול עליו
 const ONE = new Set(['AC-LG-01', 'AC-HC-01', 'AC-XG-01']);   // הענקים — אחד מכל סוג בשדה
@@ -19,8 +19,8 @@ export const finalOf = (I) => (I.vapp < 45 ? 4200 : 9000);
 export const etaFrom = (I, d) => { const c = Math.max(0, Math.min(4000, d - 4000)); return Math.max(0, Math.min(d, 4000)) / I.vapp + (c > 0 ? c / (I.vapp + c / 500) : 0) + Math.max(0, d - 8000) / (I.vapp + 16) + Math.max(0.5, 1.7 + (69 - I.vapp) * 0.13 * (I.vapp > 45)); };
 export const approachT = (I) => etaFrom(I, finalOf(I));
 /** כמה זמן המסלול תפוס אחרי הנגיעה, וכמה בהמראה (מתחילת הריצה ועד אחרי הניתוק) */
-export const clearT = (I) => (I.vapp < 45 ? 18 : isBig(I) ? 38 : 30);
-export const rollT = (I) => (I.vr < 45 ? 34 : I.vr / (I.acc * 0.9) + 6);   // הקל איטי: הנוחת שאחריו מחכה שיתרחק
+export const clearT = (I) => (I.vapp < 45 ? 16 : isBig(I) ? 35 : 28);
+export const rollT = (I) => (I.vr < 45 ? 30 : I.vr / (I.acc * 1.044) + 5);   // הקל איטי: הנוחת שאחריו מחכה שיתרחק
 
 /**
  * H — מה ש-ops.js נותן: { stands, planes, standBusy, rand, flights, livery(s, type, k), readyIn(p), spawn(plan), eta(p), now() }
@@ -46,7 +46,7 @@ export function createSchedule(H) {
   const inField = (t) => planes.some((p) => p.type === t && p.phase !== 'gone') || plans.some((q) => q.type === t);
 
   const count = (t) => { let n = 0; for (const p of planes) if (p.type === t && p.phase !== 'climb' && p.phase !== 'gone') n++; for (const q of plans) if (q.type === t) n++; return n; };
-  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : s.cargo ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
+  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
   function typeFor(s, tt) {
     const ok = s.types.filter((t) => can(s, t, tt));
     if (!ok.length) return null;
@@ -85,6 +85,7 @@ export function createSchedule(H) {
   /** עמדה פתוחה לטיסה q: שלה, או אחרת שמתאימה לסוג — עדיף כזו שאף ביקור קרוב לא מחכה לה; מי שתכנן אותה מקבל את העמדה של q */
   function place(q) {
     if (isBig(q.I) && (H.now() - bigAt < BIG_GAP - 60 || bigOut())) return null;   // (כשהסדר התחלף) לא שני רחבים קרוב זה לזה, ולא כשרחב אחר עוד מחכה להמריא
+    if (q.I.vapp < 45 && H.now() - bigAt < 100) return null;         // מטוס קל ממש אחרי רחב: היו נפגשים ביציאה האמצעית
     if (open(q.s)) return q.s;
     const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type));
     return c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 20 ? c[0] : null) || null;
