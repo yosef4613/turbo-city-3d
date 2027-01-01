@@ -9,6 +9,7 @@ import { walkMatrices } from '../../shared/matrices.js';
 import { applySite } from '../city/synagogue/layout.js';
 import { applyDealer } from '../../shared/dealer.js';
 import { applyImport, importPoi } from '../../shared/importlot.js'; // מגרש היבוא (r9-import)
+import { heavyPois } from '../../shared/importheavy.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import { applyDepots } from '../../shared/depots.js';
 import { applyAquarium } from '../../shared/aquarium.js';
@@ -43,6 +44,7 @@ import { clearSignViews } from '../../shared/signview.js';
 import { addPalm, palmDist, PALM, PALM_POLYS } from '../../shared/palm.js';
 import { PORT } from '../../shared/portstate.js';
 import { addFerry, ferryDeck } from '../../shared/ferry.js';
+import { addNetpier, netpierKeepOut } from '../../shared/trawl.js';
 import { addMallTrees } from '../../shared/mall_grounds.js';
 import { addHospitalTrees } from '../../shared/hospital_grounds.js';
 import { planParks } from '../../shared/parks.js';
@@ -313,8 +315,9 @@ export default function create() {
         }
       } catch (e) { ctx.warn('world: הרכבל לא נטען — ' + (e && e.message)); }
       addFerry(world); // המעבורת לאי (r5-port)
+      addNetpier(world); // רציף הרשת בנמל הדייגים (r9-trawler)
       // r4-fortress: מגדל השעון בכיכר ומבצר הצוק — מקומות במפה, ב-F4 וב-GPS
-      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi(), safariPoi(), parkPoi(), importPoi()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+      if (world && world.roads && Array.isArray(world.poi)) for (const q of [towerPoi(), ...fortPois(), farmPoi(), safariPoi(), parkPoi(), importPoi(), ...heavyPois()]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
       // r5-boats: חנות הסירות — השער של המזח הצפוני במרינה (boats/berths.js GATE)
       if (world && Array.isArray(world.poi) && (world.areas || []).some((a) => a.id === 'pier_0') && !world.poi.some((p) => p.id === 'boat_shop')) world.poi.push({ id: 'boat_shop', kind: 'place', name: 'חנות הסירות', x: 940, z: 1050, heading: -1.571, radius: 14, building: null });
       // r6-cruise: מסוף הנוסעים — הכניסה מהטיילת (city/cruisequay.js)
@@ -327,6 +330,7 @@ export default function create() {
         // בלי צמחייה (סבב 4): שדה התעופה של city ומגרש הבית — לפני בניית הצמחייה (שיחים, דשא, והסרת עצים)
         for (const poly of airportKeepOut(world)) masks.addKeepOut(poly);
         for (const poly of museumKeepOut(world)) masks.addKeepOut(poly); // (r4-inside-civic) השביל אל המוזיאון
+        for (const poly of netpierKeepOut()) masks.addKeepOut(poly); // (r9-trawler) הגישה לרציף הרשת
         for (const poly of cruiseKeepOut()) masks.addKeepOut(poly); // (r6-cruise) רציף הנוסעים והרחבה שלו
         for (const poly of quayKeepOut()) masks.addKeepOut(poly);
         for (const poly of missionKeepOut()) masks.addKeepOut(poly); // m27: חצר הסדנה והקיצורים

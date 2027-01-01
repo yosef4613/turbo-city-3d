@@ -579,11 +579,11 @@
 @keyframes tcui-fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* מסך הפתיחה */
 .tcui .ttl-logo { position: absolute; left: 50%; top: 4%; width: min(1000px, 70vw); transform: translateX(-50%); aspect-ratio: 1536 / 1024; }
-.tcui .ttl-logo .fallback-logo { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tcui .ttl-logo .fallback-logo { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; }
 .tcui .ttl-logo .fallback-logo b { font-size: 120px; font-weight: 900; letter-spacing: 2px; line-height: 1; text-shadow: 0 8px 40px rgba(98, 200, 244, 0.4); }
 .tcui .ttl-logo .fallback-logo b span { color: var(--tc-gold); }
 .tcui .ttl-logo canvas { filter: drop-shadow(0 26px 50px rgba(0, 0, 0, 0.55)); }
-.tcui .ttl-logo.ready .fallback-logo { display: none; }
+.tcui .ttl-logo.text .fallback-logo { display: flex; } /* רק כשהלוגו לא עלה */
 .tcui .ttl-sub { position: absolute; left: 50%; top: calc(4% + min(1000px, 70vw) * 0.665); transform: translateX(-50%); font-size: 26px; font-weight: 600; letter-spacing: 1px; color: var(--tc-ink); text-shadow: 0 2px 20px rgba(0, 0, 0, 0.7); white-space: nowrap; }
 .tcui .ttl-sub::before, .tcui .ttl-sub::after { content: ''; display: inline-block; width: 60px; height: 1px; margin: 0 16px; vertical-align: middle; background: linear-gradient(90deg, transparent, var(--tc-gold)); }
 .tcui .ttl-sub::after { background: linear-gradient(90deg, var(--tc-gold), transparent); }

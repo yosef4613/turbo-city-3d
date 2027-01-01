@@ -294,7 +294,7 @@ async function boot() {
   data.markPlaying();
   loop.start();
   loop.step(0); // פריים ראשון מיד
-  loading.done();
+  loading.done({ title: !TEST && !engine.goOn }); // אחריו נפתח תפריט הפתיחה, חוץ ממי שבחר "המשך" כבר בטעינה
   document.body.dataset.state = 'ready';
   bus.emit('core:ready', { systems: systems.statuses(), test: TEST, seed: SEED });
 }

@@ -484,6 +484,8 @@ export default function create() {
     decks: () => (lm && lm.decks) || null,
     /** "שומר האור" (r9-keeper): start({mode}) · stop() · state() · lock() · gold(on) */
     keeper: () => (lm && lm.keeper) || null,
+    /** "סוד המבצר" (r9-escape-hard): start({mode, fresh}) · stop() · active() · mem() */
+    fortSecret: () => (lm && lm.fortSecret) || null,
     roadGraph: () => (fb ? fb.api.roadGraph() : graph),
     nearestRoad(x, z, maxDist = 200) {
       if (fb) return fb.api.nearestRoad(x, z, maxDist);
@@ -1573,6 +1575,7 @@ export default function create() {
       lm = (await import('./clocktower/index.js')).withClocktower(lm, { world, env, ctx }); // מגדל השעון בכיכר (r4-fortress)
       await breathe();
       lm = (await import('./fortress/index.js')).withFortress(lm, { world, env, ctx }); // מבצר הצוק מעל הרכבל (r4-fortress)
+      try { if (lm.rooms && lm.fortress) (await import('./fortsecret/stub.js')).withFortSecret(lm, { world, env, ctx }); } catch (e) { ctx.warn('סוד המבצר לא נרשם: ' + (e && e.message)); } // r9-escape-hard: חדר בריחה במבצר
       try { civicDoors = (await import('./rooms/entrance_civic.js')).buildCivicEntrances({ world, env, ctx }); if (lm && lm.group) lm.group.add(civicDoors.group); } catch (e) { ctx.warn('הכניסות של המבנים הציבוריים: ' + (e && e.message)); } // r4-inside-civic
       await breathe();
       try { lm = (await import('./island/index.js')).withIsland(lm, { world, env, ctx }); } catch (e) { ctx.warn('אי הדקל לא נבנה: ' + (e && e.message)); } // אי הדקל והגשר האדום (r4-island)
@@ -1593,6 +1596,7 @@ export default function create() {
       env.kinds = await takePrebuilt('city.kinds'); // הדגמים של התפאורה — נבנו ב-Worker מתחילת הטעינה (street/kinds_job.js); null — נבנים כאן
       if (env.kinds) for (const t of Object.keys(env.kinds.yard)) CAR_RAW.set(t, env.kinds.yard[t]);
       props = buildProps(world, net, signalHeads, env, mats);
+      if (env.pull) { keep(env.pull.tex); if (env.pull.deep) keep(env.pull.deep.tex); } // טבלת החפצים: 43 מ"ב, אחרי ההעלאה לא נחוצה בזיכרון
       env.kinds = null;
       try { rockslide = createRockslide(rockslideEnv(env)); } catch (e) { ctx.warn('המפולת בגבעות לא נבנתה: ' + (e && e.message)); }
       { const f = ctx.params && ctx.params.get ? ctx.params.get('rockslide') : null; if (f === '1' || f === '0') rsForce = f === '1'; }

@@ -43,7 +43,7 @@
     {"id": "air.cake.board", "char": "client", "text": "שלוש קומות, קצפת ושוקולד. בבקשה, בלי סיבובים חדים."},
     {"id": "air.cake.thanks", "char": "client", "text": "שלמה, כולל הדובדבן שלמעלה! החתן והכלה יתרגשו."},
     {"id": "air.antenna.board", "char": "client", "text": "זה החלק לאנטנה. הוא כבד, אבל לא שביר."},
-    {"id": "air.antenna.late", "char": "client", "text": "הטכנאי סיים את התה. להמשיך, הוא מחכה."},
+    {"id": "air.antenna.late", "char": "client", "text": "הטכנאי כבר סיים את התה. תמשיך לטוס, הוא מחכה לחלק."},
     {"id": "air.antenna.thanks", "char": "client", "text": "בדיוק החלק שחיכיתי לו. עוד שעה האנטנה עובדת."},
     {"id": "air.traffic.thanks", "char": "client", "text": "הצילומים הגיעו. עכשיו כולם יודעים איפה הפקק."},
     {"id": "air.coast.thanks", "char": "client", "text": "החוף נראה מצוין מלמעלה. תודה, הצילומים אצלנו."},
@@ -67,6 +67,6 @@
     {"id": "air.sea_rescue.board", "char": "client", "text": "ראו סירת גומי כתומה, ממערב לחוף. לטוס נמוך ולחפש."},
     {"id": "air.sea_rescue.see1", "char": "client", "text": "הוא בפנים! רטוב, קר לו, ומחייך. עכשיו לבית החולים."},
     {"id": "air.sea_rescue.late", "char": "client", "text": "הזמן עובר, אבל הוא מחזיק מעמד. ממשיכים."},
-    {"id": "air.sea_rescue.thanks", "char": "client", "text": "הדייג בידיים טובות. הוא מבטיח לבדוק את המנוע בפעם הבאה."}
+    {"id": "air.sea_rescue.thanks", "char": "client", "text": "הדייג כבר בידיים טובות. בפעם הבאה הוא יבדוק את המנוע לפני שהוא יוצא לים."}
   ]
 }

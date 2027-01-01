@@ -67,7 +67,7 @@
 .tcui .phone .gr-nocar .ico { flex: none; }
 
 /* הלשוניות */
-.tcui .phone .gr-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--ui-glass-3); border: 1px solid var(--ui-edge); position: sticky; top: 0; z-index: 2; }
+.tcui .phone .gr-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--ui-glass-3); border: 1px solid var(--ui-edge); position: sticky; top: 0; z-index: 2; }
 .tcui .phone .gr-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--tc-mut); font: 600 var(--tc-fs-xs) var(--tc-font); cursor: pointer; outline: none; transition: background 180ms var(--tc-ease), color 180ms var(--tc-ease); }
 .tcui .phone .gr-tab:hover { background: var(--ui-hi); }
 .tcui .phone .gr-tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc-gold) 22%, transparent), color-mix(in srgb, var(--tc-gold) 6%, transparent)); color: var(--tc-gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc-gold) 40%, transparent); }
@@ -76,31 +76,6 @@
 .tcui .phone .gr-in { padding-top: 10px; }
 
 /* ===== שדרוגים ===== */
-.tcui .phone .gr-upg { display: block; width: 100%; text-align: right; margin-bottom: 10px; padding: 12px; border-radius: 16px; color: var(--tc-ink); font-family: var(--tc-font); cursor: pointer; outline: none; background: linear-gradient(160deg, var(--ui-hi-2), var(--ui-hi)); border: 1px solid var(--ui-edge); transition: border-color 180ms var(--tc-ease), background 180ms var(--tc-ease); }
-.tcui .phone .gr-upg:hover { border-color: var(--ui-edge-hi); }
-.tcui .phone .gr-upg.focus { border-color: var(--tc-gold); box-shadow: 0 0 0 1px var(--tc-gold); }
-.tcui .phone .gr-upg .hd { display: flex; align-items: center; gap: 10px; }
-.tcui .phone .gr-upg .ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--tc-gold) 12%, transparent); border: 1px solid color-mix(in srgb, var(--tc-gold) 26%, transparent); }
-.tcui .phone .gr-upg .nm { flex: 1; min-width: 0; }
-.tcui .phone .gr-upg .nm b { display: block; font-size: var(--tc-fs-md); }
-.tcui .phone .gr-upg .nm small { display: block; font-size: max(11px, var(--tc-min)); color: var(--tc-mut); line-height: 1.35; }
-.tcui .phone .gr-upg .rt { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
-.tcui .phone .gr-price { display: inline-flex; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--tc-gold) 15%, transparent); }
-.tcui .phone .gr-price.dim { background: var(--ui-hi); }
-.tcui .phone .gr-price.dim .gr-money { color: var(--tc-mut); }
-.tcui .phone .gr-upg .lv { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ui-edge); }
-.tcui .phone .gr-upg .l { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--tc-fs-xs); color: var(--tc-mut); }
-.tcui .phone .gr-upg .l .n { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--ui-hi-2); font: 700 max(11px, var(--tc-min)) var(--tc-font-num); }
-.tcui .phone .gr-upg .l .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tcui .phone .gr-upg .l .s { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 52%; }
-.tcui .phone .gr-upg .l .s.lock span { white-space: normal; font-size: max(11px, var(--tc-min)); }
-.tcui .phone .gr-upg .l .s.ok { color: var(--tc-ok); font-weight: 700; }
-.tcui .phone .gr-upg .l .s.pr .gr-money { font-size: var(--tc-fs-xs); }
-.tcui .phone .gr-upg .l.own { color: var(--tc-ink); }
-.tcui .phone .gr-upg .l.own .n { background: linear-gradient(135deg, var(--tc-blue), var(--tc-gold)); color: var(--tc-bg); }
-.tcui .phone .gr-upg .l.nx { color: var(--tc-ink); }
-.tcui .phone .gr-upg .l.nx .n { box-shadow: inset 0 0 0 1.5px var(--tc-gold); color: var(--tc-gold); }
-.tcui .phone .gr-upg.maxed .hd .ic { background: color-mix(in srgb, var(--tc-ok) 14%, transparent); border-color: color-mix(in srgb, var(--tc-ok) 30%, transparent); }
 
 /* ===== צבע ===== */
 .tcui .phone .gr-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
@@ -213,8 +188,6 @@
 /* במסך המוסך — הכסף והכוכבים של ה-HUD זזים שמאלה, מחוץ לפאנל */
 .tcui .hud-tr { transition: right 240ms var(--tc-ease); }
 .tcui:has(.phone-wrap.on[data-mode='garage']) .hud-tr { display: none; }
-.tcui .phone .gr-upg .dots i { background: var(--ui-edge-hi); }
-.tcui .phone .gr-upg .dots i.on { background: linear-gradient(90deg, var(--tc-blue), var(--tc-gold)); }
 
 /* תמונות: החלק, הרכב, והצבע על רכב */
 .tcui .gr-pic { width: 78px; }
@@ -257,7 +230,27 @@
 .tcui .banner .gift .gr-shot { width: 320px; aspect-ratio: 352 / 212; border-radius: 16px; border: 2px solid var(--tc-gold); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55); }
 
 /* r5-careers: לשונית חישוקים וגג */
-.tcui .phone .gr-swatches.rims.wide { grid-template-columns: repeat(4, 1fr); }
-.tcui .phone .gr-swatches.rims.wide .gr-rim { width: 58px; height: 58px; }
-.tcui .phone .gr-rim { width: 46px; height: 46px; display: block; }
-.tcui .phone .gr-swb.cur .gr-rim { filter: drop-shadow(0 0 5px var(--tc-gold)); }
+
+/* r9-mygarage: חמש דלתות למסך השדרוגים, עם צילום של הרכב עצמו */
+.tcui .phone .gr-doors { display: grid; gap: 10px; grid-column: 1 / -1; }
+.tcui .phone .gr-door { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 0 0 12px; min-height: 82px; border-radius: 14px; border: 1px solid var(--ui-edge); background: var(--ui-hi); color: var(--tc-ink); font-family: var(--tc-font); text-align: right; overflow: hidden; cursor: pointer; }
+.tcui .phone .gr-door:hover { background: var(--ui-hi-2); }
+.tcui .phone .gr-door.focus { border-color: var(--tc-gold); box-shadow: 0 0 0 2px var(--tc-gold); }
+.tcui .phone .gr-door .gr-shot { display: block; width: 100%; height: 100%; min-height: 82px; object-fit: cover; border-radius: 0; }
+.tcui .phone .gr-door b { display: block; font-size: 19px; font-weight: 800; line-height: 1.2; }
+.tcui .phone .gr-door small { display: block; margin-top: 3px; font-size: max(14px, var(--tc-min)); line-height: 1.35; color: #bccad6; }
+.tcui .phone-wrap.tab:not([data-mode='garage']) .gr-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tcui .phone-wrap.tab:not([data-mode='garage']) .gr-door { grid-template-columns: 150px minmax(0, 1fr); min-height: 96px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; padding: 0 0 12px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door:first-child { grid-column: 1 / -1; grid-template-columns: 52% minmax(0, 1fr); align-items: center; gap: 16px; padding: 0 0 0 14px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door .gr-shot { height: auto; aspect-ratio: 352 / 176; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door .tx { padding: 9px 14px 0; } .tcui .phone-wrap[data-mode='garage'] .gr-door:first-child .tx { padding: 0; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door b { font-size: 21px; } .tcui .phone-wrap[data-mode='garage'] .gr-door small { font-size: 16px; }
+.tcui .phone .gr-car .gr-shot.me { flex: none; width: 118px; height: 72px; object-fit: cover; border-radius: 10px; }
+.tcui .phone .gr-st h4 { margin: 0 0 12px; font-size: var(--tc-fs-sm); font-weight: 700; } .tcui .phone .gr-st h4 small { font-weight: 500; color: var(--tc-mut); margin-inline-start: 8px; }
+.tcui .phone .gr-car .worth { color: #8fd8ac; } .tcui .phone .gr-car .worth .gr-money { color: #8fd8ac; }
+.tcui .phone .gr-in.t-upgrades > .gr-btn { width: 100%; margin-top: 8px; min-height: 48px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door { grid-template-columns: 178px 1fr; min-height: 104px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door .gr-shot { min-height: 104px; }
+.tcui .phone-wrap[data-mode='garage'] .gr-door b { font-size: 21px; } .tcui .phone-wrap[data-mode='garage'] .gr-door small { font-size: 16px; }

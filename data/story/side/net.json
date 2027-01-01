@@ -1,0 +1,332 @@
+{
+ "id": "net",
+ "name": "הידיים הרביעיות",
+ "giver": "ss_yinon",
+ "summary": "ב\"אורות הים\" חסרות שתי ידיים. ינון מחפש מישהו שלא מפחד מסרטנים.",
+ "cast": {
+  "ss_yinon": {
+   "name": "ינון",
+   "short": "ינון",
+   "role": "דייג חדש ב\"אורות הים\"",
+   "color": "#2f8a62",
+   "voice": "Puck",
+   "style": "an eager young deckhand of nineteen, quick, bright, easily amazed, a little panicky about crabs",
+   "gameVoice": {
+    "pitch": 150,
+    "range": 11,
+    "rate": 5.4,
+    "wave": "triangle",
+    "vibrato": 0.08,
+    "timbre": "צעיר, מתלהב",
+    "pattern": "plain"
+   },
+   "look": {
+    "height": 1.77,
+    "age": 19,
+    "build": {
+     "width": 0.94,
+     "belly": 0.05,
+     "shoulders": 0.98
+    },
+    "skin": "#c99673",
+    "hair": {
+     "style": "short",
+     "color": "#2a1c12"
+    },
+    "brows": {
+     "thick": 0.8,
+     "color": "#2a1c12"
+    },
+    "glasses": null,
+    "face": {
+     "jaw": 0.95,
+     "nose": "straight",
+     "cheeks": 0.5,
+     "wrinkles": 0
+    },
+    "outfit": {
+     "top": "vest",
+     "shirt": "#eaf1ee",
+     "main": "#2f8a62",
+     "trousers": "#26323f",
+     "trim": "#f2c230",
+     "shoes": "#3a2f26"
+    },
+    "accessories": [
+     "cap",
+     "kippah"
+    ],
+    "anim": {
+     "posture": 0,
+     "energy": 0.9,
+     "gesture": "lively"
+    }
+   }
+  }
+ },
+ "start": {
+  "after": [
+   "m05"
+  ],
+  "at": {
+   "x": 461.6,
+   "z": 1796.4,
+   "h": 2.4,
+   "label": "ינון"
+  },
+  "hours": [
+   5,
+   22
+  ],
+  "hook": {
+   "char": "ss_yinon",
+   "shout": {
+    "id": "ss_net.00",
+    "char": "ss_yinon",
+    "text": "סליחה! אתה מפחד מסרטנים?"
+   }
+  }
+ },
+ "intro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_net.01",
+    "char": "yosef",
+    "text": "לא במיוחד."
+   },
+   {
+    "id": "ss_net.02",
+    "char": "ss_yinon",
+    "text": "מצוין! התקבלת."
+   },
+   {
+    "id": "ss_net.03",
+    "char": "yosef",
+    "text": "למה?"
+   },
+   {
+    "id": "ss_net.04",
+    "char": "ss_yinon",
+    "text": "לספינה. \"אורות הים\". חסרות לנו שתי ידיים לרשת, וצדוק אמר לי להביא אדם רציני."
+   },
+   {
+    "id": "ss_net.05",
+    "char": "yosef",
+    "text": "ואתה בחרת בי לפי הסרטנים?"
+   },
+   {
+    "id": "ss_net.06",
+    "char": "ss_yinon",
+    "text": "זו השאלה היחידה שחשובה לי. בוא, הרציף ממש כאן. תעלה בכבש."
+   }
+  ]
+ },
+ "outro": {
+  "kind": "scene",
+  "lines": [
+   {
+    "id": "ss_net.18",
+    "char": "ss_yinon",
+    "text": "תספר לתנחום שהחזקתי סרטן ביד. הוא יגיד שהיה בגודל של אופנוע."
+   },
+   {
+    "id": "ss_net.19",
+    "char": "yosef",
+    "text": "ומה תגיד אתה?"
+   },
+   {
+    "id": "ss_net.20",
+    "char": "ss_yinon",
+    "text": "שלושה אופנועים."
+   }
+  ]
+ },
+ "reward": {
+  "money": 250
+ },
+ "world": [
+  {
+   "npc": "ss_yinon",
+   "at": {
+    "x": 461.6,
+    "z": 1796.4,
+    "h": 2.4,
+    "label": "ינון"
+   },
+   "steps": [
+    "s3",
+    "s6"
+   ]
+  },
+  {
+   "prop": {
+    "kind": "crabsign"
+   },
+   "at": {
+    "x": 447.6,
+    "z": 1770.6,
+    "h": 0.3
+   },
+   "if": [
+    "done",
+    "crab=sign"
+   ],
+   "solid": [
+    1.4,
+    0.3
+   ]
+  },
+  {
+   "prop": {
+    "kind": "sign",
+    "text": "כאן גר כפתור. לדרוך בעדינות",
+    "w": 1.6
+   },
+   "at": {
+    "x": 447.6,
+    "z": 1770.6,
+    "h": 0.3
+   },
+   "up": 0.9,
+   "if": [
+    "done",
+    "crab=sea"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "s1",
+   "type": "trawl_trip",
+   "hint": "דוג ברשת עם הצוות"
+  },
+  {
+   "id": "s2",
+   "type": "trawl_sell",
+   "hint": "מכור את השלל בשוק הדגים של הנמל"
+  },
+  {
+   "id": "s3",
+   "type": "drive_to",
+   "hint": "לך אל ינון, בכניסה לרציף",
+   "at": {
+    "x": 461.6,
+    "z": 1796.4,
+    "h": 2.4,
+    "label": "ינון"
+   },
+   "radius": 8,
+   "onFoot": true
+  },
+  {
+   "id": "s4",
+   "type": "talk",
+   "hint": "דבר עם ינון",
+   "lines": [
+    {
+     "id": "ss_net.07",
+     "char": "ss_yinon",
+     "text": "יוסף! יש לי משהו להראות לך. אל תזוז."
+    },
+    {
+     "id": "ss_net.08",
+     "char": "yosef",
+     "text": "ינון, יש לך סרטן בכיס."
+    },
+    {
+     "id": "ss_net.09",
+     "char": "ss_yinon",
+     "text": "אני יודע! הוא נכנס לבד! כבר שעה אני עומד בלי לנשום!"
+    },
+    {
+     "id": "ss_net.10",
+     "char": "yosef",
+     "text": "הנה. הוא יצא. הוא קטן כמו כפתור."
+    },
+    {
+     "id": "ss_net.11",
+     "char": "ss_yinon",
+     "text": "תראה איך הוא מסתכל. הוא רועד. רגע... הוא מפחד ממני?"
+    },
+    {
+     "id": "ss_net.12",
+     "char": "yosef",
+     "text": "אתה גדול ממנו פי אלף."
+    },
+    {
+     "id": "ss_net.13",
+     "char": "ss_yinon",
+     "text": "אף פעם אף אחד לא פחד ממני. מסכן. צריך לעזור לו."
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "type": "choice",
+   "flag": "crab",
+   "q": "הסרטן הקטן של ינון. מה עושים?",
+   "objective": "החלט מה עושים עם הסרטן",
+   "options": [
+    {
+     "id": "sea",
+     "label": "מחזירים אותו לים, יחד",
+     "lines": [
+      {
+       "id": "ss_net.14",
+       "char": "ss_yinon",
+       "text": "לך הביתה, כפתור. ותגיד לכולם שינון בסדר."
+      }
+     ]
+    },
+    {
+     "id": "sign",
+     "label": "מחזירים לים, ותולים שלט אזהרה",
+     "lines": [
+      {
+       "id": "ss_net.15",
+       "char": "ss_yinon",
+       "text": "שלט! זהירות, סרטן! שלא ידרכו לו על המשפחה."
+      },
+      {
+       "id": "ss_net.16",
+       "char": "yosef",
+       "text": "ינון, השלט גדול פי מאה מהסרטן."
+      },
+      {
+       "id": "ss_net.17",
+       "char": "ss_yinon",
+       "text": "ככה הוא ירגיש בטוח."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "type": "install",
+   "hint": "שחרר את הסרטן בקצה החוף",
+   "at": {
+    "x": 446.6,
+    "z": 1767.2,
+    "h": 0,
+    "label": "קו המים"
+   },
+   "where": "קו המים",
+   "seconds": 3,
+   "label": "משחררים את הסרטן",
+   "pose": "work",
+   "helper": [
+    "ss_yinon"
+   ],
+   "curb": false,
+   "onDone": [
+    {
+     "do": "set_flag",
+     "flag": "free",
+     "value": true
+    }
+   ]
+  }
+ ]
+}

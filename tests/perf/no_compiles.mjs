@@ -254,6 +254,17 @@ const SCN = {
       }
     }
   } },
+  // r9-mygarage: מסך השדרוגים, חישוקים ומדבקות על הרכב בעולם, והזמנת הרכב (T)
+  mycar: { tod: 12, run: async () => {
+    const S = window.__NC, T = S.T, P = S.A('player'), E = S.A('economy'), U = S.A('ui'); S.calm(); T.emit('story:chapter', { chapter: 5 }); E.unlock('garage'); E.unlock('garage_upgrades'); E.add(90000, 'בדיקה'); for (const id of ['sedan', 'sport']) if (!E.ownedVehicles().some((v) => v.id === id)) E.buyVehicle(id);
+    const g = S.A('world').poi('garage_turbo'), L = { sedan: { rim: 'mesh', rimC: 'gold', rimS: 'l', calC: 'red', spoiler: 'wing', wrap: 'wave', wrapC: '#f5b700', tint: 3, stk: [{ k: 'bolt1', p: 'doors', s: 3, c: '#f5b700' }, { k: 'num7', p: 'hood', s: 2, c: '#f1f1ee' }] }, sport: { rim: 'split', rimC: 'black', skirt: 'sport', stk: [{ k: 'text', p: 'glass', s: 2, c: '#f1f1ee', t: 'טורבו' }] } };
+    for (const id of ['sedan', 'sport']) {
+      S.ph('take ' + id); S.foot(); P.teleport(g.x, g.z, g.heading || 0); S.f(12); E.takeVehicle(id, { enter: true }); await S.fa(30);
+      for (const tab of ['rim', 'stk', 'kits']) { S.ph('hall ' + id + ' ' + tab); U.tuneHall({ tab }); await S.fa(24); U.closeTuneHall(); await S.fa(4); }
+      S.ph('buy ' + id); if (!E.buyTune(L[id], { show: id === 'sedan' })) S.note('לא נקנה ' + id); if (id === 'sedan') await S.until(400, () => !E.tuneInstall(), 6); await S.fa(24); S.look(4);
+    }
+    for (const id of ['sedan', 'sport', 'sedan']) { S.ph('call ' + id); S.foot(); P.teleport(g.x + 260, g.z + 120, 0); S.f(12); const r = E.callCar ? E.callCar(id) : null; if (r && !r.ok) S.note('לא הגיע ' + id + ' ' + r.reason); await S.fa(40, 6); S.look(4); }
+  } },
   skytower: { tod: 12, run: async () => {
     const S = window.__NC, K = S.A('city').skytower(), P = S.A('player'), T = S.T, d = K.door(); S.calm(); S.foot(); const C = () => K.in();
     for (const v of ['1', '2 night']) {

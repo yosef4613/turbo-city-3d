@@ -135,7 +135,7 @@ function create(ctx) {
     const info = mkInfo(resolveType ? resolveType(q.type) : q.type); if (!info) return null;
     if (info.kind === 'air') return buildAir(info, q);
     const tune = info.kind !== 'boat' ? tuneOf(info, q.custom) : null, D = await geo(info, info.kind === 'boat' ? q.custom : tune && tune.gkey ? tune.st : null); if (!D) return null;
-    if (D.look && !LOOK.has(info.id)) LOOK.set(info.id, D.look);
+    if (D.look && !LOOK.has(info.id)) LOOK.set(info.id, D.look); else if (D.look && D.look.places && !LOOK.get(info.id).places) LOOK.get(info.id).places = D.look.places;
     const s = stage(), env = R().envMap() || s.env, boat = info.kind === 'boat', mats = [], geos = [], grp = new THREE.Group();
     const G = (d) => { const g = deser(d); if (g) geos.push(g); return g; }, M = (m) => { mats.push(m); return m; };
     // הבנייה עם המפה של המשחק (setEnv משותף לכולם); המפה של הבמה מוחלפת רק לרגע הציור
@@ -180,6 +180,9 @@ function create(ctx) {
   // r8-tuning — view: הזווית שבה רואים חלק מסוים של הרכב. [סיבוב, החלק מהאורך (מהחרטום) 0–1 … 0–1, החלק מהגובה 0–1 … 0–1, גובה המצלמה]
   // wheel — הגלגל הקדמי; side — כל הצד; front / rear / back (נמוך) / top
   const VIEW = { wheel: [Math.PI / 2 + 0.24, 0.02, 0.36, 0, 0.62, 0.55], side: [Math.PI / 2 + 0.3, 0, 1, 0, 1, 0.95], front: [Math.PI + 0.55, 0, 0.42, 0, 0.9, 0.9], rear: [0.62, 0.52, 1, 0.3, 1.04, 1.5], back: [0.34, 0.72, 1, 0, 0.72, 0.62], top: [Math.PI + 0.75, 0.12, 0.95, 0.35, 1.18, 2.1] };
+  // r9-mygarage — הרכב הגדול במסך השדרוגים: [סיבוב, זום, מה במרכז לאורך הרכב, גובה המצלמה]
+  const BIGV = { side: [Math.PI / 2 + 0.42, 1.12, 0, 0.1], wheel: [Math.PI / 2 + 0.34, 1.62, -0.17, -0.55], front: [Math.PI + 0.62, 1.3, -0.12, 0.1], rear: [0.66, 1.25, 0.12, 0.5], back: [0.42, 1.4, 0.2, -0.1], top: [Math.PI + 0.75, 1.2, 0, 1.6],
+    hood: [Math.PI + 0.24, 1.36, -0.3, 1.6], roof: [Math.PI + 0.9, 1.3, 0.04, 2.3], trunk: [0.24, 1.5, 0.28, 0.9], glass: [0.2, 1.5, 0.22, 0.8], left: [-Math.PI / 2 - 0.3, 1.25, 0, 0], right: [Math.PI / 2 + 0.3, 1.25, 0, 0], wingL: [-Math.PI / 2 - 0.5, 1.6, -0.2, 0.2], wingR: [Math.PI / 2 + 0.5, 1.6, -0.2, 0.2], whole: [Math.PI + 0.72, 1.12, 0, 0.35] };
   function aimView(car, name, asp) {
     const V = VIEW[name] || VIEW.side, { cam, spot, shade } = stage(), b = car.bb, h = b.max.y, l = b.max.z - b.min.z, w = b.max.x - b.min.x, yaw = V[0];
     const small = car.info.form === 'bike'; // אופנוע קטן ממילא: תמיד כולו
@@ -191,7 +194,8 @@ function create(ctx) {
     cam.position.set(0, ty + V[5] * 0.5 + d * 0.06 * V[5], d); cam.lookAt(0, ty, 0); cam.updateMatrixWorld();
   }
   // המצלמה: הכי קרוב שכל הרכב נכנס, בכל גודל — מאופניים ועד לימוזינה
-  function aim(car, yaw, asp, wide) {
+  // cam3 — { zoom, fz, lift }: המסך הגדול של המוסך מתקרב לחלק שעובדים עליו (fz — איזה חלק מאורך הרכב במרכז, lift — כמה גבוה)
+  function aim(car, yaw, asp, wide, cam3 = null) {
     backdrop(car); const { cam, spot, shade, far } = stage(), b = car.bb, h = b.max.y, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, w = b.max.x - b.min.x, l = b.max.z - b.min.z;
     const air = car.info.kind === 'air', w1 = air ? w * 0.6 : w, l1 = air ? l * 0.86 : l; // בפינות של התיבה של מטוס ומסוק אין כלום: מתקרבים
     spot.rotation.y = yaw; car.grp.position.x = -cx; car.grp.position.z = -cz; if (car.grp.parent !== spot) { for (const o of [...spot.children]) if (o !== shade) spot.remove(o); spot.add(car.grp); }
@@ -206,6 +210,7 @@ function create(ctx) {
       for (const p of P) { _v.set(p[0], p[1], p[2]).applyMatrix4(cam.matrixWorldInverse); const f = -_v.z * T; if (-_v.z < near || Math.abs(_v.x) > f * asp * fit || Math.abs(_v.y) > f * fit) { ok = false; break; } }
       if (ok) break; d *= 1.035;
     }
+    if (cam3) { const z = cam3.fz * l; car.grp.position.z -= z; shade.position.z -= z; cam.position.y += cam3.lift * d * 0.3; _v.set(0, ty + cam3.lift * h * 0.12, 0); cam.position.sub(_v).multiplyScalar(1 / Math.max(0.7, cam3.zoom)).add(_v); cam.position.y = Math.max(0.35, cam.position.y); cam.lookAt(_v); cam.updateMatrixWorld(); }
   }
   // מצב המצייר כמו בציור הרגיל של low: ישר לקנבס, עם הטון של המשחק. מחזיר פונקציה שמחזירה הכול
   function enter(r, s, car) {
@@ -216,11 +221,11 @@ function create(ctx) {
     if (car) for (const m of car.std) { m.envMap = s.env; m.envMapIntensity = s.k; }
     return () => { if (was) for (const [m, e, k] of was) { m.envMap = e; m.envMapIntensity = k; } r.setViewport(vp); r.setScissor(sc); r.setScissorTest(o.st); r.toneMapping = o.tm; r.toneMappingExposure = o.ex; r.autoClear = o.ac; r.shadowMap.autoUpdate = o.sm; r.shadowMap.needsUpdate = o.sn; swapNightK(o.k); r.setRenderTarget(o.rt); };
   }
-  function draw(r, car, yaw, cv, wide, view) {
+  function draw(r, car, yaw, cv, wide, view, cam3) {
     const s = stage(), gl = r.domElement, pr = r.getPixelRatio(), asp = cv.width / cv.height, t0 = performance.now();
     let w = Math.min(gl.width, cv.width * 2), h = Math.round(w / asp); if (h > gl.height) { h = gl.height; w = Math.round(h * asp); } w = Math.floor(w);
     const free = wide && !view ? +cv.dataset.free || 1 : 1; // החלק השמאלי של התמונה שלא מכוסה ברשימה (ui/shop): הרכב כולו נכנס בו, במרכזו
-    if (view) aimView(car, view, asp); else aim(car, yaw, asp * free, wide); if (free < 1) s.cam.setViewOffset(cv.width * free, cv.height, 0, 0, cv.width, cv.height);
+    if (view) aimView(car, view, asp); else aim(car, yaw, asp * free, wide, cam3); if (free < 1) s.cam.setViewOffset(cv.width * free, cv.height, 0, 0, cv.width, cv.height);
     const back = enter(r, s, car);
     try {
       r.setViewport(0, 0, w / pr, h / pr); r.setScissor(0, 0, w / pr, h / pr); r.setScissorTest(true);
@@ -279,7 +284,7 @@ function create(ctx) {
   function dropKept(but) { for (const [k, c] of kept) if (c !== but) { c.dispose(); kept.delete(k); } }
   async function turnTuned(q, cv, k) {
     const my = ++want, info = mkInfo(resolveType(q.type)), t = tuneOf(info, q.custom), gk = q.type + '|' + (t ? t.gkey : '');
-    if (!big || !big.tuned) { stopBig(); big = { tuned: true, car: null, yaw: YAW, t: 0, cv, k, q }; } const me = big; me.cv = cv; me.q = q; me.goal = (VIEW[q.look] || VIEW.side)[0];
+    if (!big || !big.tuned) { stopBig(); big = { tuned: true, car: null, yaw: YAW, t: 0, cv, k, q }; } const me = big; me.cv = cv; me.q = q; me.to = BIGV[q.look] || BIGV.side; me.goal = me.to[0]; if (!me.cam) me.cam = { zoom: 1, fz: 0, lift: 0 }; if (me.lookName !== q.look) { me.lookName = q.look; me.drag = 0; me.user = 1; }
     if (!(await warm()) || big !== me || my !== want) return false;
     let car = kept.get(gk);
     if (!car) {
@@ -291,15 +296,18 @@ function create(ctx) {
     car.paint.color.set(q.color); car.look(t ? t.st : null); me.car = car; me.k = k; me.cv.dataset.car = k; spin(); return true;
   }
   /** גרירה בעכבר על הרכב הגדול */
-  function nudge(d) { if (big && big.tuned) { big.yaw += d; big.drag = 2.5; } }
+  function nudge(d) { if (big && big.tuned) { big.yaw += d; big.drag = 6; } }
+  /** גלגלת: קרוב יותר / רחוק יותר */
+  function zoom(k) { if (big && big.tuned) big.user = Math.max(0.6, Math.min(2.2, (big.user || 1) * k)); }
   function stopBig() { cancelAnimationFrame(raf); raf = 0; if (big && big.car && !big.tuned) big.car.dispose(); dropKept(); big = null; }
   let queued = false;
   function spin() {
     if (raf) return; lastT = 0;
     const tick = (t) => {
       raf = 0; if (!big || !big.car) return; const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0; lastT = t; big.t += dt;
+      if (big.tuned && big.to) { const k = Math.min(1, dt * 3.4), c = big.cam; c.zoom += (big.to[1] * (big.user || 1) - c.zoom) * k; c.fz += (big.to[2] - c.fz) * k; c.lift += (big.to[3] - c.lift) * k; }
       if (big.tuned) { if (big.drag > 0) big.drag -= dt; else { let e = big.goal + Math.sin(big.t * 0.55) * 0.22 - big.yaw; e -= Math.round(e / (Math.PI * 2)) * Math.PI * 2; big.yaw += e * Math.min(1, dt * 3.2); } } else if (big.t > 0.8) big.yaw += dt * SPIN;
-      if (!queued) { queued = true; const me = big; R().offscreen((r) => { queued = false; if (big === me && me.car && me.cv.isConnected) { draw(r, me.car, me.yaw, me.cv, true); stats.turns++; me.cv.dataset.on = '1'; } }); }
+      if (!queued) { queued = true; const me = big; R().offscreen((r) => { queued = false; if (big === me && me.car && me.cv.isConnected) { draw(r, me.car, me.yaw, me.cv, true, null, me.tuned ? me.cam : null); stats.turns++; me.cv.dataset.on = '1'; } }); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -307,5 +315,5 @@ function create(ctx) {
 
   function drop() { gen++; for (const j of jobs.splice(0)) j.res(false); stopBig(); if (wk && !waiting.length) { wk.terminate(); wk = null; } }
   ctx.on('render:context-lost', () => { S = null; warmP = null; keeper = null; stopBig(); });
-  return { warm, shot, turn, nudge, drop, has: (q, w) => pics.has(keyOf(q) + '|' + w), stats: () => ({ ...stats, left: jobs.length, pics: pics.size, big: big ? big.k : null, ready: !!keeper }) };
+  return { warm, shot, turn, nudge, zoom, drop, has: (q, w) => pics.has(keyOf(q) + '|' + w), stats: () => ({ ...stats, left: jobs.length, pics: pics.size, big: big ? big.k : null, ready: !!keeper }) };
 }

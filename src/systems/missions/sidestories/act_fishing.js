@@ -32,6 +32,7 @@ const fish_catch = {
     if (s.water === 'sea' && s.ease) E.api('fishing').easeLicence('FISH-OFF', s.ease); // לכל היותר עוד ease דגים עד הרישיון
     const L = current.life;
     st.tg = L ? L.spotFor(s.water, E.pos()) : null;
+    if (s.spots) { const F = E.api('fishing'), q = F && F.spots().find((x) => x.id.startsWith(s.spots)); if (q) st.tg = q; } // רק במקום מסוים (אגם הצפון: 'north_')
   },
   tick(M, s, st, E, dt) {
     const L = current.life;
@@ -48,6 +49,7 @@ const fish_catch = {
     if (!L) return;
     if (s.water && (e.water || L.waterOf(e.spot, e.id)) !== s.water) { E.notify(`צריך דג ${WATER[s.water]}`, { ms: 3000 }); return; }
     if (s.hours) { const h = L.tod(); if (h < s.hours[0] || h >= s.hours[1]) { E.notify(`צריך לתפוס בין ${s.hours[0]}:00 ל-${s.hours[1]}:00`, { ms: 3500 }); return; } }
+    if (s.spots && !String((e.spot && e.spot.id) || e.spot || '').startsWith(s.spots)) { E.notify(s.spotsText || 'צריך לדוג במקום המסומן', { ms: 3000 }); return; }
     st.n += 1;
     if (st.n >= (s.count || 1)) st.done = true;
     E.stepChanged(M);

@@ -1,6 +1,7 @@
 // משימת הצד של המבצר (r4-fortress): "הכד מהארמון" — ד"ר אלקנה חופר בבית המפקד, וצריך עזרה: להביא את הפנס מהמחסן, להאיר בו את בור
 // המים, למצוא את הכד המצויר במפלס התחתון ולהחזיר אותו. הכול ברגל, והכול רואים: הפנס והכד עוברים ליד של יוסף, נשארים במקום החדש.
 // השלבים מתקדמים ב-F במקום הנכון ובמפלס הנכון (fort:*), כי למנוע המשימות אין גובה. מתחילים ב-F ליד ד"ר אלקנה או ב-G (אחרי משימה 6).
+import { ESC } from '../../../shared/escape_state.js';
 import { fortW, FORT, PALACE, CISTERN, STORES } from '../../../shared/fortress.js';
 
 const L = (n, text, char = 'elkana') => ({ id: 'side.fort.' + n, char, text });
@@ -51,6 +52,7 @@ export function createFortMission({ ctx, props, key }) {
   return {
     step(dt, p) {
       if (!S.reg) { let st = null; try { st = ctx.status('missions'); } catch { /* */ } if (st !== 'ok') return; S.reg = call('missions', 'register', FORT_MISSION) !== false; }
+      if (ESC.on) { prompt(null); return; } // לילה של "סוד המבצר": המשימה מחכה
       const a = call('missions', 'active'), mine = a && a.id === FORT_MISSION.id, done = !!call('missions', 'isDone', FORT_MISSION.id), i = mine ? (a.intro ? -1 : a.index) : done ? 9 : -1;
       if (i !== S.step) { S.step = i; arrange(i, done); const st = STEP[i]; if (st) { const q = PLACES[st.at]; call('ui', 'setMarker', 'fort_side', { x: q.x, z: q.z, kind: 'mission', label: st.text }); } else call('ui', 'setMarker', 'fort_side', null); }
       if (S.talk > 0) S.talk -= dt;

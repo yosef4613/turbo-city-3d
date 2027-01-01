@@ -2,6 +2,7 @@
 // העולם האמיתי לא משתנה: השעה היא תצוגה בלבד (clock.view), הסיפור עומד (ESC.on ב-missions/engine.js), והחושך הוא ESC.dark. end() מחזיר הכול, מכל מצב.
 import * as THREE from 'three';
 import { ESC } from '../../../shared/escape_state.js';
+import { oneVoice } from '../../../shared/onevoice.js';
 import { createEngine, freshState, MODES, SHELL, FLOOR } from './engine.js';
 import { createOutside } from './outside.js';
 import { createDeck } from './floors/f5_deck.js';
@@ -16,7 +17,7 @@ import { createSea } from './sea.js';
 const HOME = [207, 2050], NATI = 'keeper_nati', DECK = 'lighthouse_deck';
 export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   const quick = !!ctx.test && !ctx.params.has('kslow'); // בבדיקות בלי המתנות; ‎&kslow — בקצב האמיתי
-  let TOD = 22.2, sea = null; const seaOwn = [];
+  const V = oneVoice(call); let TOD = 22.2, sea = null; const seaOwn = [];
   let G = null, out = null, deck = null, over = false, faults = 0, R = null, where = 'none', back = null, wx = 'clear', wasFrozen = false, scene = null, free = 0, moving = false, objT = '';
   const wait = (ms) => new Promise((r) => setTimeout(r, quick ? Math.min(ms, 30) : ms)), P = {}, pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
   let near = 0;
@@ -38,7 +39,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   async function start(o = {}) {
     const s = o.fresh ? null : mem.S; let S = s && !s.done && LEVELS[s.lv] ? s : null; if (!S) S = freshState(MODES[o.mode] ? o.mode : 'medium');
     const p = pos(); back = { x: p.x, z: p.z, h: p.heading || 0, vid: call('player', 'vehicle') || null }; mem.back = { x: back.x, z: back.z, h: back.h }; ESC.on = 'keeper'; live.run = self; call('player', 'setControlEnabled', false);
-    G = createEngine({ S, LEVELS, host }); G.ui.shade(true, S.t > 1 ? 'חוזרים אל הסערה…' : 'ליל סערה מעל האי'); await wait(520); if (over) return;
+    G = createEngine({ S, LEVELS, host }); G.ui.talking = V.on; G.ui.shade(true, S.t > 1 ? 'חוזרים אל הסערה…' : 'ליל סערה מעל האי'); await wait(520); if (over) return;
     if (R0() !== 'out') { try { lm.rooms.exit(); } catch { /* */ } } if (back.vid) call('player', 'exit');
     wasFrozen = ctx.clock.frozen; ctx.clock.view(TOD); ctx.clock.frozen = true; wx = mem.wx = call('render', 'weather') || 'clear'; call('render', 'setWeather', 'storm', 0); host.save();
     out = createOutside({ ctx, env, call, G, H: env.H }); sea = createSea({ THREE, call, env, own: seaOwn }); call('render', 'add', sea.root); const lv = S.lv; S.lv = lv === 0 ? 1 : lv; await out.mount(lv === 0 ? 1 : lv); if (over) return;
@@ -56,7 +57,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
     G.ui.shade(true); await wait(420); out.live = null; call('render', 'setCameraOverride', null); scene = null; ctx.emit('scene:cine', { on: false });
   }
   /** מחכים או F */
-  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { if (over || performance.now() - t0 > (quick ? 30 : ms) || (free && performance.now() - t0 > 350)) { free = 0; r(); } else setTimeout(f, 40); }; free = 0; f(); });
+  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { const d = performance.now() - t0, F = free && d > 350; if (over || d > (quick ? 30 : ms) && (quick || d > ms + 12000 || !V.on()) || F) { if (F) V.stop(); free = 0; r(); } else setTimeout(f, 40); }; free = 0; f(); });
   function nati() { try { const N = ctx.api('npc'); N.spawn(NATI, { x: AT.nati[0], z: AT.nati[1], heading: 1.4, look: PEOPLE.boy }); } catch { /* */ } }
 
   // ---------- מעברים ----------
@@ -98,7 +99,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
   const self = {
     get G() { return G; }, THREE, call, ctx, step, frame, fault, end, go, start, toDeck, where: () => (R ? R.B.id + ':' + R.room() : where), out: () => out, hall, get R() { return R; }, scene: () => scene, skip, wait, quick, sea: () => sea,
     /** השורה בקול, אם כבר הוקלטה (data/voices/QUEUE.json · keeper.*). נתי ילד: כתובית בלבד */
-    voice(id, who, text) { if (id && call('audio', 'recorded', id)) call('audio', 'say', who, text, { lineId: id }); }, setLive: (f) => { if (out) out.live = f; }, setTod: (h) => { TOD = h; ctx.clock.view(h); },
+    voice(id, who, text) { V.say(who, text, id, { sub: false }); }, setLive: (f) => { if (out) out.live = f; }, setTod: (h) => { TOD = h; ctx.clock.view(h); },
     /** true או למה הדלת סגורה */
     door: () => (scene || moving ? 'רגע' : G && G.done(1) ? true : 'נעול במנעול מספרים'),
     entered(r) { offDeck(); R = r; where = 'in'; R.locked = false; if (out) out.show(false); call('ui', 'prompt', null); },
@@ -109,7 +110,7 @@ export function createRun({ ctx, world, env, lm, call, mem, onEnd }) {
 
   // ---------- הסוף: מכל מצב, פעם אחת, והכול חוזר ----------
   function end(why) {
-    if (over) return; over = true; host.save(); if (why === 'load') delete live.run; if (scene) ctx.emit('scene:cine', { on: false }); const inRoom = R || (cur() && /^keeper/.test(cur())); scene = null; const T = (f) => { try { f(); } catch (e) { ctx.warn('שומר האור, יציאה: ' + (e && e.message)); } };
+    if (over) return; over = true; V.stop(); host.save(); if (why === 'load') delete live.run; if (scene) ctx.emit('scene:cine', { on: false }); const inRoom = R || (cur() && /^keeper/.test(cur())); scene = null; const T = (f) => { try { f(); } catch (e) { ctx.warn('שומר האור, יציאה: ' + (e && e.message)); } };
     T(() => { if (G) G.dispose(); host.hideMe(false); }); T(() => { ESC.on = ''; ESC.dark = false; ESC.gold = !!mem.gold; }); T(() => { if (inRoom && why !== 'load') lm.rooms.exit(); }); T(offDeck); T(() => { if (lm.decks && lm.decks.active()) lm.decks.close(); }); T(() => { if (out) out.dispose(); }); T(() => { if (sea) { call('render', 'remove', sea.root); sea.dispose(); for (const o of seaOwn) if (o.dispose) o.dispose(); sea = null; } cleanup(ctx); }); T(() => { ctx.api('npc').despawn(NATI); });
     T(() => { ctx.clock.view(null); ctx.clock.frozen = wasFrozen; }); T(() => { if (mem.wx && why !== 'load') { call('render', 'setWeather', wx, 0); delete mem.wx; } if (why !== 'load') delete mem.back; }); T(() => { call('render', 'setCameraOverride', null); call('ui', 'prompt', null); if (objT) call('ui', 'showObjective', ''); });
     live.run = null; T(() => { call('player', 'setControlEnabled', true); if (back && why !== 'load') { const go2 = () => { call('player', 'teleport', back.x, back.z, back.h); }; go2(); if (inRoom) setTimeout(() => { if (!ESC.on) go2(); }, 120); } });

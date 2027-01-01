@@ -49,9 +49,10 @@ export function createMenus(U) {
     try {
       const L = await import('../../ui/logo_view.js'); // ב-Worker (אותו אחד של מסך הטעינה)
       if (M.kind !== 'title') { M.logo = null; return; }
-      M.logo = L.mountLogoView(logoBox, { fps: () => (M.kind === 'title' ? (U.test ? 8 : 30) : 0), dpr: 1.25 });
-      M.logo.ready.then((ok) => { if (ok) logoBox.classList.add('ready'); });
-    } catch { M.logo = null; }
+      const o = { fps: () => (M.kind === 'title' ? (U.test ? 8 : 30) : 0), dpr: 1.25 };
+      M.logo = L.takeLogo(logoBox, o) || L.mountLogoView(logoBox, o); // הלוגו של מסך הטעינה, אם הוא עוד שם
+      M.logo.ready.then((ok) => { logoBox.classList.add(ok ? 'ready' : 'text'); });
+    } catch { M.logo = null; logoBox.classList.add('text'); }
   }
 
   // ===== ההפסקה =====

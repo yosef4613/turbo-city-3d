@@ -345,9 +345,9 @@ export function createPedSim(ctx) {
     // הממוטב של stepAgent כ-18 פעמים בדקה), והשדות המספריים מתחילים כעשרוניים (0.5) ורק אז מקבלים את הערך
     const a = { id: nextId++, look, x: 0.5, y: 0.5, z: 0.5, yaw: 0.5, st: ST.WALK, lane: null, s: 0.5, dir: 1, off: 0.5, v: 0.5, vCur: 0.5, ph: 0.5, amp: 0.5,
       pose: 0, pitch: 0.5, headYaw: 0.5, path: null, pathL: null, pi: 0, pt: 0.5, link: null, t: 0.5, tEnd: 0.5, bench: null, lookAt: null, wait: 0.5, hop: 0.5, cooldown: 0.5,
-      lookYaw: NaN, offT: NaN, _d: 0.5, _sy: 0.5, _st: 0.5, _sT: NaN, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null,
+      lookYaw: NaN, offT: NaN, _d: 0.5, _sy: 0.5, _st: 0.5, _sT: NaN, gone: false, stop: null, onRoad: false, crossing: false, crossGo: false, door: null, seat: null, plaza: null, tgt: null, resume: null, snap: false, snapT: 0.5,
       d0: null, d1: null, fv: null, threat: null, _k: 0, _kst: 0, _n: pedNo++ % 6, _p: new Float64Array(10) };
-    a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
+    a.snapT = 0; a.x = x; a.y = y; a.z = z; a.yaw = 0; a.s = 0; a.off = 0; a.v = look.v; a.vCur = look.v; a.ph = rnd() * TAU; a.amp = 0;
     a.pitch = 0; a.headYaw = 0; a.pt = 0; a.t = 0; a.tEnd = 0; a.wait = 0; a.hop = 0; a.cooldown = 0; a._d = 0; a._sy = 0; a._st = 0;
     agents.push(a);
     stat.spawned++;
@@ -758,7 +758,7 @@ export function createPedSim(ctx) {
       if (Math.abs(d) > 1.0) { turn(a, want, dt * 3); d = angDiff(want, a.yaw); }
       a.headYaw = Math.max(-1, Math.min(1, d));
     }
-    if (a.t > a.tEnd) { a.headYaw = 0; a.pose = 0; backToLane(a); }
+    if (a.t > a.tEnd) { a.headYaw = 0; a.pose = 0; a.snap = false; backToLane(a); }
   }
   function finishLink(a) {
     const lk = a.link;
@@ -820,6 +820,16 @@ export function createPedSim(ctx) {
     a.st = ST.LOOK; a.t = 0; a.tEnd = dur; a.lookAt = at ? { x: at.x, z: at.z } : null;
   }
 
+  // r9-mygarage: רכב מעוצב לידם — עד max אנשים נעצרים ומסתכלים עליו; חלק מנופפים או מצלמים בטלפון (snap — הסיכוי). מחזיר מי נעצר
+  function admire(x, z, r, o = {}) {
+    const out = []; if (!graph) return out; const max = o.max || 1, k0 = Math.floor(rnd() * Math.max(1, agents.length));
+    for (let i = 0; i < agents.length && out.length < max; i++) {
+      const a = agents[(i + k0) % agents.length]; if (a.crossing || a.resume || a.cooldown > 0 || a.snapT > simT || (a.st !== ST.WALK && a.st !== ST.IDLE && a.st !== ST.STOP && a.st !== ST.PLAZA)) continue;
+      const d = hyp(a.x - x, a.z - z); if (d > r || d < 1.6) continue; const kid = (a.look.h || 1.75) < 1.45, snap = !kid && !(a.look.flags & (F.CART | F.BAG | F.SHOPBAG | F.CANE | F.BOOK)) && rnd() < (o.snap || 0);
+      startLook(a, { x, z }, snap ? 4.5 + rnd() * 2 : 2.6 + rnd() * 2); a.snap = snap; a.snapT = simT + 40; if (!snap && rnd() < (kid ? 0.6 : 0.25)) a.pose = 4; stat.looks++; out.push({ x: a.x, y: a.y, z: a.z, kid, snap });
+    }
+    return out;
+  }
   // ---------- תגובה לרכבים ----------
   const RC_MAX = 256;
   const rcSp = new Float32Array(RC_MAX), rcHw = new Float32Array(RC_MAX), rcHl = new Float32Array(RC_MAX), rcFx = new Float32Array(RC_MAX), rcFz = new Float32Array(RC_MAX);
@@ -1157,6 +1167,7 @@ export function createPedSim(ctx) {
     c4(g.iShirt, k, at.iShirt); c4(g.iPants, k, at.iPants); c4(g.iSkin, k, at.iSkin); c4(g.iCoat, k, at.iCoat); c4(g.iBody, k, at.iBody);
     let fl = L.flags;
     if (rain && L.umb && !(fl & F.CART) && !(a.pose > 4) && a.pose !== 1) fl |= F.UMB;
+    if (a.snap && a.st === ST.LOOK) fl |= F.PHONE; // מצלם את הרכב (admire)
     w4(g.iAcc, k, L.acc[0], L.acc[1], L.acc[2], fl);
     const pose = a.st === ST.SIT ? 1 : a.pose || 0;
     w4(g.iAnim, k, a.ph % (TAU * 64), a.amp, pose, a.headYaw || 0);
@@ -1170,6 +1181,7 @@ export function createPedSim(ctx) {
       link: a.st === ST.LINK && a.link ? a.link.kind : null, crossSig: a.link && a.link.X ? a.link.X.sig : null, crossLight: a.link && a.link.X ? a.link.X.last : null };
   }
   const apiObj = {
+    admire: (x, z, r, o) => admire(x, z, r, o),
     count: () => agents.filter((a) => a.st !== ST.INSIDE).length,
     near(x, z, r = 30) { const out = []; for (const a of agents) if (a.st !== ST.INSIDE && (a.x - x) ** 2 + (a.z - z) ** 2 <= r * r) out.push(pub(a)); return out; },
     list: () => agents.filter((a) => a.st !== ST.INSIDE).map(pub),

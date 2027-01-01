@@ -29,7 +29,7 @@ let LOOK = null;
 /** הכניסה מהרחוב: שער גינה סגור בין שני עמודים (r8-lobbies — לווילות אין פנים, והדלת שלהן נראתה כאילו נכנסים בה). במסגרת המגרש: u, חצי רוחב, v */
 export const ENTR = [-2.2, -1.2, -2.5, -1.6, -2.7, -2.6, 0];
 /** המזרקה בחזית הארמונות (סגנון 0): על ציר הכניסה, בין השער לרחבה */
-export const FOUNT = { v: -9.85, r: 1.15 };
+export const FOUNT = { v: -9.2, r: 1.15 };
 export const gateOf = (L, tip) => ({ u: tip ? (L.style ? 1 : 0) : ENTR[L.type], w: tip ? 1.6 : 0.95, v: (tip ? -6.9 : -5.35) + 0.25 });
 export function villaLooks() {
   if (LOOK) return LOOK;

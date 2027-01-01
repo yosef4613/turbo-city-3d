@@ -1,0 +1,256 @@
+{
+ "version": 1,
+ "note": "הצוות של \"אורות הים\" והמוכר בשוק הדגים של הנמל (systems/fishing/trawl). המזהה: ftrawl.<מפתח>. עוד לא הוקלטו: כתוביות. שינוי טקסט של שורה שכבר הוקלטה — צריך מזהה חדש.",
+ "lines": [
+  {
+   "id": "ftrawl.welcome1",
+   "char": "tr_tzadok",
+   "text": "ברוך הבא ל\"אורות הים\". אני צדוק, הקברניט. המנוע למטה זה מנדל. אומרים לו שלום."
+  },
+  {
+   "id": "ftrawl.welcome2",
+   "char": "tr_tanchum",
+   "text": "אני תנחום. פעם תפסתי דג כזה גדול, שהתמונה שלו שקלה שלושה קילו."
+  },
+  {
+   "id": "ftrawl.welcome3",
+   "char": "tr_yinon",
+   "text": "ואני ינון. שבוע ראשון שלי. אין פה סרטנים, נכון?"
+  },
+  {
+   "id": "ftrawl.hello",
+   "char": "tr_tzadok",
+   "text": "יוסף! בדיוק חסרו לנו שתי ידיים. לאן מפליגים אנחנו יודעים, רק תגיד מי אוחז בהגה."
+  },
+  {
+   "id": "ftrawl.hello_own",
+   "char": "tr_tzadok",
+   "text": "בוקר טוב, בעל הבית. הספינה שלך מוכנה, ומנדל במצב רוח טוב."
+  },
+  {
+   "id": "ftrawl.storm_no",
+   "char": "tr_tzadok",
+   "text": "תראה את הים. בסערה כזאת גם הדגים נשארים בבית. נחזור כשיירגע."
+  },
+  {
+   "id": "ftrawl.cast_you",
+   "char": "tr_tzadok",
+   "text": "החבלים בפנים. ההגה שלך. לאט ליד המזח, ואחר כך מערבה."
+  },
+  {
+   "id": "ftrawl.cast_me",
+   "char": "tr_tzadok",
+   "text": "מפליגים. מנדל, בעדינות, יש לנו אורח על הסיפון."
+  },
+  {
+   "id": "ftrawl.joke1",
+   "char": "tr_tanchum",
+   "text": "בשנת הסערה הגדולה משכנו רשת כל כך כבדה, שהאי זז שני מטר מזרחה."
+  },
+  {
+   "id": "ftrawl.joke2",
+   "char": "tr_yinon",
+   "text": "תנחום, אתמול אמרת מטר אחד."
+  },
+  {
+   "id": "ftrawl.joke3",
+   "char": "tr_tanchum",
+   "text": "אתמול לא היה לי כוח לסחוב את השני."
+  },
+  {
+   "id": "ftrawl.birds",
+   "char": "tr_tanchum",
+   "text": "תסתכל על השחפים. הם לא טועים אף פעם. הלוואי עליי."
+  },
+  {
+   "id": "ftrawl.over",
+   "char": "tr_tzadok",
+   "text": "יש להקה מתחתינו! כל הסונאר כתום. להוריד את הרשת!"
+  },
+  {
+   "id": "ftrawl.shoot",
+   "char": "tr_tanchum",
+   "text": "תן לתוף להסתובב! ינון, להתרחק מהכבל, הוא מהיר ממך."
+  },
+  {
+   "id": "ftrawl.float1",
+   "char": "tr_yinon",
+   "text": "איזה יופי, כל המצופים בשורה. כמו מחרוזת של תפוזים."
+  },
+  {
+   "id": "ftrawl.doors",
+   "char": "tr_tzadok",
+   "text": "הלוחות במים. עכשיו כבל. תעצור כשהרשת בגובה של הדגים."
+  },
+  {
+   "id": "ftrawl.wire_good",
+   "char": "tr_tzadok",
+   "text": "בדיוק בעומק. מנדל מוחא כפיים."
+  },
+  {
+   "id": "ftrawl.wire_off",
+   "char": "tr_tzadok",
+   "text": "קצת ליד, אבל דג סקרן יבוא גם לשם."
+  },
+  {
+   "id": "ftrawl.tow",
+   "char": "tr_tzadok",
+   "text": "גוררים. לא מהר ולא לאט, ותישאר עם הלהקה."
+  },
+  {
+   "id": "ftrawl.tow_slow",
+   "char": "tr_tzadok",
+   "text": "לאט מדי, הרשת נסגרת. עוד קצת גז."
+  },
+  {
+   "id": "ftrawl.tow_fast",
+   "char": "tr_tzadok",
+   "text": "מהר מדי! הרשת מתוחה כמו מיתר. להוריד."
+  },
+  {
+   "id": "ftrawl.rock_near",
+   "char": "tr_tanchum",
+   "text": "סלע לפנינו, בסונאר! מהצד, מהצד!"
+  },
+  {
+   "id": "ftrawl.rock_hit",
+   "char": "tr_tanchum",
+   "text": "נתפסנו בסלע... השתחררנו. חור קטן, אתפור אותו בהפסקת התה."
+  },
+  {
+   "id": "ftrawl.tow_full",
+   "char": "tr_tzadok",
+   "text": "הספינה כבדה מאחור. זה סימן טוב. מושכים!"
+  },
+  {
+   "id": "ftrawl.haul",
+   "char": "tr_tanchum",
+   "text": "כננת! כשהגל מותח, לשחרר. הים מושך חזק ממך, תאמין לי."
+  },
+  {
+   "id": "ftrawl.haul_wave",
+   "char": "tr_tanchum",
+   "text": "גל! תרפה!"
+  },
+  {
+   "id": "ftrawl.doors_up",
+   "char": "tr_yinon",
+   "text": "אני רואה את הלוחות! ואת המצופים! ומשהו גדול!"
+  },
+  {
+   "id": "ftrawl.bag_big",
+   "char": "tr_tanchum",
+   "text": "תראו את השק הזה! מזה לא אצטרך להגזים בכלל."
+  },
+  {
+   "id": "ftrawl.bag_mid",
+   "char": "tr_tanchum",
+   "text": "שק יפה. עד הערב הוא יהיה פי שניים."
+  },
+  {
+   "id": "ftrawl.bag_small",
+   "char": "tr_tanchum",
+   "text": "שק צנוע. גם צניעות זה דבר יפה."
+  },
+  {
+   "id": "ftrawl.open",
+   "char": "tr_yinon",
+   "text": "לפתוח? אני מושך בחבל ובורח!"
+  },
+  {
+   "id": "ftrawl.pour",
+   "char": "tr_yinon",
+   "text": "וואו! כסף חי! אני עומד בתוך דגים עד הברכיים!"
+  },
+  {
+   "id": "ftrawl.sort",
+   "char": "tr_tzadok",
+   "text": "ממיינים. דגים שלנו לקרח. מי שלא שלנו חוזר הביתה, לים."
+  },
+  {
+   "id": "ftrawl.turtle",
+   "char": "tr_yinon",
+   "text": "צב! שלום צב. סליחה על האי נעימות. לים, לים!"
+  },
+  {
+   "id": "ftrawl.crab",
+   "char": "tr_yinon",
+   "text": "סרטן! אמרתם שאין סרטנים! תנחום, קח אותו!"
+  },
+  {
+   "id": "ftrawl.octo",
+   "char": "tr_tanchum",
+   "text": "תמנון. הוא לוחץ לי את היד שמונה פעמים. לים, ידידי."
+  },
+  {
+   "id": "ftrawl.star",
+   "char": "tr_yinon",
+   "text": "כוכב ים. אף פעם לא חשבתי שאחזיק כוכב. ביי, כוכב."
+  },
+  {
+   "id": "ftrawl.back_big",
+   "char": "tr_tanchum",
+   "text": "אותו מחזירים. שישחה, ושיספר לחברים כמה הוא היה גדול."
+  },
+  {
+   "id": "ftrawl.wrong",
+   "char": "tr_tzadok",
+   "text": "רגע, הוא לא שלנו. בחזרה לים, ובעדינות."
+  },
+  {
+   "id": "ftrawl.again",
+   "char": "tr_tzadok",
+   "text": "יש עוד מקום במחסן. עוד הטלה, או הביתה?"
+  },
+  {
+   "id": "ftrawl.home",
+   "char": "tr_tzadok",
+   "text": "הביתה. מי שמריח קפה, זה אני. מי שמריח משהו אחר, זה ינון."
+  },
+  {
+   "id": "ftrawl.home_joke1",
+   "char": "tr_yinon",
+   "text": "תנחום, למה הדג לא עונה לטלפון?"
+  },
+  {
+   "id": "ftrawl.home_joke2",
+   "char": "tr_tanchum",
+   "text": "כי הוא ברשת."
+  },
+  {
+   "id": "ftrawl.home_storm",
+   "char": "tr_tzadok",
+   "text": "הרוח מתחזקת. מקפלים הכול וחוזרים. הדגים יחכו, הם לא ממהרים."
+  },
+  {
+   "id": "ftrawl.docked",
+   "char": "tr_tzadok",
+   "text": "קשורים. תן למנוף לעבוד, ואחר כך לשוק. עבודה יפה, יוסף."
+  },
+  {
+   "id": "ftrawl.night",
+   "char": "tr_tzadok",
+   "text": "בלילה הים שקט, והפנסים שלנו הם העיר היחידה. בגלל זה קראנו לה \"אורות הים\"."
+  },
+  {
+   "id": "ftrawl.dawn",
+   "char": "tr_tanchum",
+   "text": "תראה את הזריחה. חמישים שנה אני רואה אותה, והיא עוד לא חזרה על עצמה."
+  },
+  {
+   "id": "ftrawl.sell_big",
+   "char": "tr_matanya",
+   "text": "תפנו מקום! \"אורות הים\" חזרה, והפעם הקרח לא יספיק."
+  },
+  {
+   "id": "ftrawl.sell_ok",
+   "char": "tr_matanya",
+   "text": "טרי, מבריק, ועוד מסתכל עליי. לוקח הכול."
+  },
+  {
+   "id": "ftrawl.sell_small",
+   "char": "tr_matanya",
+   "text": "מעט, אבל טרי כמו הבוקר. קח, מגיע לך."
+  }
+ ]
+}

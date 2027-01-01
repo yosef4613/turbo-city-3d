@@ -160,9 +160,9 @@ function seaHud(k) {
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   return {
     hide() { if (el.style.display !== 'none') { el.style.display = 'none'; key = ''; } },
-    // o: { n 0..7, ang (מעלות מהגל, 0 = מולו), side ±1 (1 — הגל משמאל), ok, med 0..100, text, big }
+    // o: { n 0..7, err (מעלות מהיעד: 0 — ישר אליו, חיובי — החרטום ימינה ממנו), from (מאיפה הגל, ביחס ליעד), ok, med 0..100, text, big }
     draw(o) {
-      const kk = [o.n, Math.round(o.ang / 3), o.side, o.ok, Math.round(o.med), o.text, o.big].join();
+      const kk = [o.n, Math.round(o.err / 3), Math.round((o.from || 0) / 6), o.ok, Math.round(o.med), o.text, o.big].join();
       if (el.style.display === 'none') el.style.display = '';
       if (kk === key) return;
       key = kk;
@@ -170,14 +170,16 @@ function seaHud(k) {
       g.clearRect(0, 0, W, H);
       rr(1, 1, W - 2, H - 2, 12); g.fillStyle = 'rgba(14,18,24,.8)'; g.fill(); g.lineWidth = 1; g.strokeStyle = o.big ? 'rgba(255,120,90,.9)' : 'rgba(255,255,255,.16)'; g.stroke();
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-      // הזווית: הגל מגיע מלמעלה, הסירה מסתובבת; ירוק — הטווח הטוב
+      // הכיוון: היעד תמיד למעלה, והסירה מסתובבת ביחס אליו; ירוק — הטווח הטוב. הגלים מצוירים בצד שממנו הם באים
       const cx = 50, cy = 50, R = 36, rad = Math.PI / 180;
       g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
       g.strokeStyle = '#4cd17b';
-      for (const s of [-1, 1]) { g.beginPath(); const a = [-90 + s * GOOD[0], -90 + s * GOOD[1]].sort((p, q) => p - q); g.arc(cx, cy, R, a[0] * rad, a[1] * rad); g.stroke(); }
-      g.strokeStyle = '#7fc4ea'; g.lineWidth = 2;
-      for (let i = 0; i < 2; i++) { g.beginPath(); for (let x = -11; x <= 11; x += 2) { const y = 21 + i * 6 + Math.sin(x * 0.55) * 1.7; if (x === -11) g.moveTo(cx + x, y); else g.lineTo(cx + x, y); } g.stroke(); }
-      g.save(); g.translate(cx, cy + 5); g.rotate(o.side * o.ang * rad); g.fillStyle = o.ok ? '#4cd17b' : '#ff8a5c'; g.beginPath(); g.moveTo(0, -17); g.quadraticCurveTo(9, -4, 6, 13); g.lineTo(-6, 13); g.quadraticCurveTo(-9, -4, 0, -17); g.fill(); g.restore();
+      g.beginPath(); g.arc(cx, cy, R, (-90 - COURSE) * rad, (-90 + COURSE) * rad); g.stroke();
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(cx, cy - R, 5.5, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(14,18,24,.9)'; g.stroke();
+      g.strokeStyle = '#7fc4ea'; g.lineWidth = 2; g.save(); g.translate(cx, cy); g.rotate((o.from || 0) * rad);
+      for (let i = 0; i < 2; i++) { g.beginPath(); for (let x = -9; x <= 9; x += 2) { const y = -27 + i * 5 + Math.sin(x * 0.6) * 1.5; if (x === -9) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); }
+      g.restore();
+      g.save(); g.translate(cx, cy + 5); g.rotate(o.err * rad); g.fillStyle = o.ok ? '#4cd17b' : '#ff8a5c'; g.beginPath(); g.moveTo(0, -17); g.quadraticCurveTo(9, -4, 6, 13); g.lineTo(-6, 13); g.quadraticCurveTo(-9, -4, 0, -17); g.fill(); g.restore();
       // הספירה (מימין לשמאל, כמו קריאה)
       for (let i = 1; i <= 7; i++) {
         const x = W - 30 - (i - 1) * 40, on = i <= o.n, cur = i === o.n;
@@ -193,7 +195,7 @@ function seaHud(k) {
     },
   };
 }
-const GOOD = [18, 68]; // הזווית הטובה לגל (מעלות מ"ישר מולו")
+const COURSE = 50; // כמה מעלות מותר לסטות מהיעד: המסלול לאי חוצה את הגלים באלכסון, ומי שמכוון אל המצוף — מכוון נכון
 
 function foamTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -621,24 +623,30 @@ function rocks(k) {
     k.onDispose(() => ROCKS.forEach((_, i) => V.removeStatic && V.removeStatic('m23:rock' + i)));
   }
 }
-const BAD = { side: 10, back: 4, slam: 4, nogas: 3, crate: 5 };
+const BAD = { side: 7, nogas: 3, crate: 4 };
+let goes = 0; // כמה פעמים יצאו לים במשימה הזאת: כל ניסיון נוסף קל יותר (מתאפס בהגעה)
 function seaStage(k) {
   const { M, s, st, E, V, P } = k;
-  const W = waveFn(E);
+  const W = waveFn(E), CALM = 0.5;
   st.phase = 'basin'; st.med = 100;
-  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0, placed = false, cast = false, gate = 0, sea = 0.62, seaT = 0, gateT = 0;
+  let vid = null, cooler = null, crest = null, period = 7, scanAt = 0, good = 0, run = 0, engine = null, rogue = null, rogueSaid = false, counted = false, slow = 0, flash = '', flashT = 0, gasT = 0, placed = false, cast = false, gate = 0, sea = CALM, seaT = 0, gateT = 0, soft = 1, floor = 0, cordT = 0;
   const hud = seaHud(k);
   const tele = {};
   const now = () => E.clock();
   const hAt = (x, z, t) => (W ? W(x, z, t) : 0) + (rogue && !rogue.done ? rogue.extra(x, z, t) : 0);
-  // זווית הסירה מול הגל (כיוון ההתקדמות שלו: WD — ממערב, קצת מצפון): 0 — החרטום אל הגל, 90 — הגל בצד. side: 1 — הגל משמאל
-  const angOf = (v) => { const fx = Math.sin(v.heading), fz = -Math.cos(v.heading), d = -(fx * WD.x + fz * WD.z); return { ang: (Math.acos(clamp(d, -1, 1)) * 180) / Math.PI, side: fx * WD.z - fz * WD.x > 0 ? 1 : -1 }; };
-  // הים בולם את הסירה: רגיל — ~30 קמ"ש; גל שנשבר עליה — כמעט עוצר; עלתה נכון עם גז — גולשת קדימה
+  // הסטייה מהיעד הנוכחי (המצוף המואר, ואחריו המזח): 0 — ישר אליו, חיובי — החרטום ימינה ממנו.
+  // בקשת הבעלים: ההכוונה של הגלים והחץ של המשימה תמיד לאותו כיוון. from — מאיפה באים הגלים, ביחס ליעד
+  const toBuoy = () => st.phase !== 'rogue' && gate < GATES.length;
+  const goal = () => (toBuoy() ? GATES[gate] : DOCK);
+  const wrapDeg = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  const courseOf = (v) => { const g = goal(), to = Math.atan2(g.x - v.x, -(g.z - v.z)); return { err: wrapDeg(((v.heading - to) * 180) / Math.PI), from: wrapDeg(((Math.atan2(-WD.x, WD.z) - to) * 180) / Math.PI) }; };
+  // הים בולם את הסירה: רגיל — ~32 קמ"ש; גל שנשבר עליה — מאט לרגע, ואף פעם לא עוצר; עלתה נכון עם גז — גולשת קדימה
   const bolt = () => { const R = E.api('render'); if (R.strike) R.strike(); };
   const setSea = (v, sec) => { sea = v; seaT = sec; };
   function lose(n, why, sound = 'clank') {
+    n *= soft;
     if (n <= 0) return;
-    st.med = Math.max(0, st.med - n);
+    st.med = Math.max(floor, st.med - n);
     flash = why; flashT = 2.2;
     k.sound(sound);
     if (!st.hit && st.med < 80) { st.hit = true; if (s.onDamage && !E.busy(M)) E.say(M, s.onDamage); }
@@ -659,20 +667,17 @@ function seaStage(k) {
     return best;
   }
   function onCrest(v, h) {
-    const { ang } = angOf(v), big = !!rogue && !rogue.passed && Math.abs(v.x - rogue.center()) < 30, H = clamp(h, 0.4, 1.4), m = (big ? 2.1 : 1) * H;
+    const { err, from } = courseOf(v), off = Math.abs(err), big = !!rogue && !rogue.passed && Math.abs(v.x - rogue.center()) < 30, H = clamp(h, 0.4, 1.4), m = (big ? 1.8 : 1) * H;
     if (st.phase === 'basin') return;
     run++;
-    const soft = run <= 2 ? 0.4 : 1; // שני הגלים הראשונים — לומדים
-    if (engine && engine.on) { lose(BAD.nogas * 1.4 * m, 'הגל תפס אותך בלי מנוע'); if (cooler) cooler.v += 1.2; return; }
-    const gas = gasT > 0.15;
-    if (ang > GOOD[1] + 40) { lose(BAD.back * m * soft, 'גל מאחור — הסתובב אליו'); setSea(1.4, 1); }
-    else if (ang > GOOD[1]) {
-      const sev = clamp((ang - GOOD[1]) / 24, 0.2, 1);
-      if (cooler) cooler.v += angOf(v).side * (1 + 1.5 * sev) * H;
-      lose(BAD.side * sev * m * soft, 'גל בצד — הצידנית החליקה!', 'splashBig'); setSea(1 + 1.8 * sev, 1.3);
-    } else if (ang < GOOD[0]) { lose(BAD.slam * m * soft, 'ישר מול הגל — מכה בחרטום', 'splashBig'); setSea(2.6, 1.2); }
-    else if (!gas) { lose(BAD.nogas * m * soft, 'בשבע — גז!', 'splash'); setSea(1.6, 1); }
-    else { good++; setSea(0.34, 2); flash = big ? 'עברת את הגל הענק!' : good % 3 === 1 ? 'יפה! ככה עולים על גל' : 'מצוין — ושוב לספור'; flashT = 1.8; k.sound('splash'); if (st.med < 100) st.med = Math.min(100, st.med + 1.5); }
+    const first = run <= 2 ? 0.4 : 1; // שני הגלים הראשונים — לומדים
+    if (engine && engine.on) { lose(BAD.nogas * m, 'הגל תפס אותך בלי מנוע'); if (cooler) cooler.v += 1; return; }
+    if (off > COURSE) {
+      const sev = clamp((off - COURSE) / 50, 0.25, 1);
+      if (cooler) cooler.v += (from < 0 ? 1 : -1) * (1 + 1.2 * sev) * H;
+      lose(BAD.side * sev * m * first, `גל בצד! פנה ${err > 0 ? 'שמאלה' : 'ימינה'}, אל ${toBuoy() ? 'המצוף' : 'האי'}`, 'splashBig'); setSea(0.75 + 0.45 * sev, 1);
+    } else if (gasT <= 0.15) { lose(BAD.nogas * m * first, 'בשבע — גז!', 'splash'); setSea(0.8, 0.8); }
+    else { good++; setSea(0.3, 2); flash = big ? 'עברת את הגל הענק!' : good % 3 === 1 ? 'יפה! ככה עולים על גל' : 'מצוין — ושוב לספור'; flashT = 1.8; k.sound('splash'); if (st.med < 100) st.med = Math.min(100, st.med + 1.5); }
   }
   // ארגזים וקורות שהסערה תלשה מהמזח
   const FL = [];
@@ -706,6 +711,8 @@ function seaStage(k) {
   const target = () => (st.phase === 'basin' ? { ...EXIT, radius: 22, label: 'היציאה לים' } : engine && engine.on ? null : st.phase !== 'rogue' && gate < GATES.length ? { ...GATES[gate], radius: 24, label: 'המצוף המואר' } : { ...DOCK, radius: 11, label: 'המזח של הדייגים' });
   return {
     enter() {
+      // ניסיון שני ואילך: הנזק קטן יותר, ומהשלישי התרופות כבר לא יכולות להיגמר
+      goes++; soft = 1 / (1 + 0.6 * (goes - 1)); floor = goes >= 3 ? 20 : 0;
       night(E); harbourClosed(k);
       buildSea(); rocks(k);
       outOfWater(k, () => { const b = M.vehicles.boat_motor, v = b && V.get(b); return !v || dist(v, BOAT) < 40 ? { x: 883, z: 1232.2, h: -Math.PI / 2 } : { vid: b }; }, 'נחום: "הים רטוב. לידיעתך."');
@@ -729,11 +736,11 @@ function seaStage(k) {
       const dD = dist(p, DOCK);
       if (st.phase === 'basin') {
         if (!cast && p.kmh > 4) { cast = true; k.say(s.castOff || [], 'radio'); if (k.N && k.N.wave) k.N.wave('nahum', true); }
-        if (dist(p, EXIT) < 24 || p.x < EXIT.x - 6 || dD < 480) { st.phase = 'sea'; if (dD < 240) gate = GATES.length; if (p.kmh > 3) k.note('יצאת מהמרינה. הגלים מגיעים ממערב — עלה עליהם באלכסון', { ms: 4500 }); k.dirty(); }
+        if (dist(p, EXIT) < 24 || p.x < EXIT.x - 6 || dD < 480) { st.phase = 'sea'; if (dD < 240) gate = GATES.length; if (p.kmh > 3) k.note('יצאת מהמרינה. שוט ישר אל המצוף המואר, ובספירה שבע — גז', { ms: 4500 }); k.dirty(); }
         return undefined;
       }
       // הים: הבלימה של הרגע הזה, והגל הענק
-      seaT -= dt; if (seaT <= 0) sea = 0.62;
+      seaT -= dt; if (seaT <= 0) sea = CALM;
       if (V.setWave) V.setWave(rogue && !rogue.done ? rogue.extra : null, dD < 70 ? 0.25 : sea);
       // המצופים: עוקפים את הסלעים ממערב. מי שעבר דרומה — ממשיך הלאה
       if (gate < GATES.length && (dist(p, GATES[gate]) < 26 || p.z > GATES[gate].z + 45)) { gate++; gateT = 0; k.dirty(); }
@@ -767,17 +774,18 @@ function seaStage(k) {
       if (!engine && !rogue && gate === 1 && dD > 200 && ((crest && crest.gone) || gateT > 6)) {
         engine = { on: true, cord: engineCord(k, {
           onPull: (i, n) => { k.sound(i >= n ? 'nitroOn' : 'clank'); if (i < n) { flash = 'משתעל… עוד משיכה!'; flashT = 1.2; } },
-          onDone: () => { engine.on = false; st.phase = 'rocks'; k.lock(false); k.note('המנוע עובד. סלעים משמאל — עקוף לפי המצוף המואר', { ms: 4000 }); k.dirty(); },
+          onDone: () => { engine.on = false; st.phase = 'rocks'; k.lock(false); k.note('המנוע עובד. סלעים משמאל — שוט ישר אל המצוף המואר', { ms: 4000 }); k.dirty(); },
         }) };
         st.phase = 'engine';
         k.lock(true); k.sound('clank'); bolt(); k.warn('המנוע כבה!'); k.dirty();
       }
-      if (engine && engine.on) engine.cord.tick(dt);
+      // מי שלא מצא את המקש: אחרי 14 שניות נחום מזכיר, ואחרי 26 המנוע נדלק לבד — לא נתקעים באמצע הים
+      if (engine && engine.on) { cordT += dt; if (cordT > 14 && !engine.said) { engine.said = true; k.warn('F — משוך בחוט של המנוע, פעמיים'); } if (cordT > 26) engine.cord.press(); engine.cord.tick(dt); }
       // הגל הענק — בכניסה לנמל
       if (!rogue && (gate >= GATES.length || dD < 170) && dD < 215 && dD > 60 && (!engine || !engine.on)) {
         rogue = rogueWave(k, p, 78);
         crest = null; scanAt = 0;
-        st.phase = 'rogue'; k.warn('גל ענק ממערב! סובב אליו את החרטום'); k.sound('thunder'); bolt(); k.dirty();
+        st.phase = 'rogue'; k.warn('גל ענק ממערב! תחזיק ישר אל האי, וגז'); k.sound('thunder'); bolt(); k.dirty();
       }
       if (rogue && !rogue.done) {
         const c = rogue.center();
@@ -785,12 +793,12 @@ function seaStage(k) {
         if (c > p.x + 75) rogue.end();
       }
       // הלוח
-      const a = angOf(v), ok = a.ang >= GOOD[0] && a.ang <= GOOD[1], turn = a.side > 0 ? 'שמאלה' : 'ימינה', away = a.side > 0 ? 'ימינה' : 'שמאלה';
+      const a = courseOf(v), ok = Math.abs(a.err) <= COURSE, to = toBuoy() ? 'המצוף המואר' : 'האי';
       if (dD < 60 || (!crest && dD < 130)) hud.hide();
-      else hud.draw({ n, ang: a.ang, side: a.side, ok, med: st.med, big: st.phase === 'rogue',
-        text: engine && engine.on ? 'המנוע כבוי — משוך לפני הגל!' : flashT > 0 ? flash : !crest ? 'הים נרגע לרגע — התקדם' : a.ang > GOOD[1] ? `הגל יבוא מהצד — פנה ${turn}` : a.ang < GOOD[0] ? `ישר מולו — פנה קצת ${away}` : n === 7 ? 'עכשיו — גז!' : st.phase === 'rogue' ? 'גל ענק — הזווית טובה, תחזיק' : 'הזווית טובה — גז בשבע' });
+      else hud.draw({ n, err: a.err, from: a.from, ok, med: st.med, big: st.phase === 'rogue',
+        text: engine && engine.on ? 'המנוע כבוי — F, פעמיים!' : flashT > 0 ? flash : !ok ? `פנה ${a.err > 0 ? 'שמאלה' : 'ימינה'} — אל ${to}` : !crest ? `ישר אל ${to}` : n === 7 ? 'עכשיו — גז!' : Math.abs(a.err) > 20 ? `קצת ${a.err > 0 ? 'שמאלה' : 'ימינה'} — אל ${to}` : st.phase === 'rogue' ? 'גל ענק — הכיוון טוב, תחזיק' : 'הכיוון טוב — גז בשבע' });
       // הגעה: לצד המזח, לאט
-      if (dD < 13 && p.kmh < 13) { slow += dt; if (slow > 0.4) return 'done'; } else slow = 0;
+      if (dD < 13 && p.kmh < 13) { slow += dt; if (slow > 0.4) { goes = 0; return 'done'; } } else slow = 0;
       return 'hold';
     },
     interact() {
@@ -799,7 +807,7 @@ function seaStage(k) {
       return true;
     },
     target,
-    objective: () => (engine && engine.on ? engine.cord.objective() : st.phase === 'basin' ? 'צא מהמרינה, מעבר לשובר הגלים' : st.phase === 'rogue' ? 'גל ענק! חרטום באלכסון אליו, וגז' : dist(E.pos(), DOCK) < 60 ? 'עצור ליד המזח, ליד הפנס' : st.phase === 'rocks' ? `סלעים! עקוף אותם לפי המצוף המואר · תרופות ${Math.round(st.med)}%` : `ספור עד שבע, עלה על הגל באלכסון ותן גז · תרופות ${Math.round(st.med)}%`),
+    objective: () => (engine && engine.on ? engine.cord.objective() : st.phase === 'basin' ? 'צא מהמרינה, מעבר לשובר הגלים' : st.phase === 'rogue' ? 'גל ענק! ישר אל האי, וגז' : dist(E.pos(), DOCK) < 60 ? 'עצור ליד המזח, ליד הפנס' : st.phase === 'rocks' ? `סלעים משמאל! שוט ישר אל המצוף המואר · תרופות ${Math.round(st.med)}%` : `שוט ישר אל ${toBuoy() ? 'המצוף המואר' : 'המזח של הדייגים'}, ובספירה שבע — גז · תרופות ${Math.round(st.med)}%`),
     exit() { hud.hide(); if (rogue) rogue.end(); },
   };
 }

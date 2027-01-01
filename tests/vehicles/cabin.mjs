@@ -25,7 +25,7 @@ for (const t of TYPES) {
   const inner = (r && r.tris) || 0;
   if (!inner || inner > (i.kind === 'bus' ? 1820 : 1440)) B.budget.push(`${t}: ${inner}`);
   const tags = new Set(a.aGrp.array);
-  const need = [CK.rim, CK.wheel, ...(i.ev ? [CK.digits] : t === 'oldpickup' ? [CK.speed] : [CK.speed, CK.rpm, CK.digits])];
+  const need = [CK.rim, CK.wheel, ...(i.ev ? [CK.digits] : t === 'oldpickup' || t === 'pickup_old' ? [CK.speed] /* לוח ישן (PALS.old): מד אחד */ : [CK.speed, CK.rpm, CK.digits])];
   if (need.some((k) => !tags.has(k))) B.parts.push(t);
   const grp = new THREE.Group(), d = new THREE.Mesh(G.detail), c = createCockpit();
   grp.add(d);

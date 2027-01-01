@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// "סוד המבצר" — צילומי הסיום בקצב אמיתי (kslow). node tests/escape/fort_end_shots.mjs <dist> <תיקייה>
+import path from 'node:path'; import fs from 'node:fs'; import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
+const [dist, out] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const server = await serve(path.resolve(dist), 0), browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 1366, height: 768 } }); page.setDefaultTimeout(180000);
+page.on('pageerror', (e) => console.log('!', e.stack.slice(0, 500))); page.on('console', (m) => { if (/סוד המבצר/.test(m.text())) console.log('!', m.text().slice(0, 500)); });
+await page.goto(server.url + '?test&keys&nosave&nomenu&rstill&quality=low&rq=low&tod=12'); await page.waitForFunction(() => ['ready', 'error'].includes(document.body.dataset.state));
+await page.evaluate(async () => { const T = window.__TC3D, k = T.api('city').fortSecret(); let d = 0; k.start({ fresh: true, mode: 'hard' }).then(() => { d = 1; }); while (!d) { T.simOnly(2); await new Promise((r) => setTimeout(r, 6)); } const R = k.run(), G = R.G; for (const id of ['gate', 'plan', 'stores', 'fires', 'water', 'arch', 'table', 'echo', 'nine', 'gears', 'map', 'flow', 'seals']) G.S.solved[id] = 1; G.ls('fires', {}).n = [1, 3, 2, 2, 1]; R.host.sync(); for (const q of R.parts()) if (q.snap) q.snap(G); // הזמן כאן מונע ביד: כל wait מחכה לפקודה
+  window.W = []; R.wait = null; });
+// מצלמים כל קטע לפי שלב: ממשיכים את הזמן בצעדים, והמעבר בין קטעים לפי wait מוזרק
+await page.evaluate(() => { const R = window.__TC3D.api('city').fortSecret().run(); R.wait = (ms) => new Promise((r) => W.push({ ms, r })); R.skip = R.wait; R.G.PUZ.seals.after(R.G).catch((e) => console.error('סוד המבצר ' + e.stack)); });
+for (let i = 0; i < 22; i++) { const q = await page.evaluate(async () => { const T = window.__TC3D; for (let j = 0; j < 400 && !W.length; j++) await new Promise((r) => setTimeout(r, 20)); const w = W.shift(); if (!w) return null; for (let k = 0; k < Math.min(330, w.ms * 0.05); k += 6) { T.stepOnly(6); } T.render(); window.L = w; return w.ms; }); if (q == null) break; if (q >= 1200) await page.screenshot({ path: path.join(out, 'e' + String(i).padStart(2, '0') + '.jpg'), type: 'jpeg', quality: 82 }); await page.evaluate(() => { L.r(); }); }
+await browser.close(); process.exit(0);

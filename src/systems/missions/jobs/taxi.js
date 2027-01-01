@@ -182,7 +182,7 @@ export const ISLE_RIDES = [
     ride: [L('isle.flight.ride1', 'כל הלילה הפנס הסתובב מול החלון. ספרתי סיבובים במקום כבשים.')],
     thanks: L('isle.flight.thanks', 'הספקתי! בפעם הבאה אזמין אותך לפני שאני נרדם.'), late: L('isle.flight.late', 'הדלפק נסגר… אחזור למלון. לפחות המיטה טובה.') },
   { id: 'isle.shop', type: 'rush', from: 'villa', dest: 'old_town_market', looks: ['father', 'avrech'],
-    board: L('isle.shop.board', 'לשוק, בבקשה! יום שישי, אשתי שלחה אותי לחלות, ובאי יש הכול חוץ ממאפייה.'),
+    board: L('isle.shop.board2', 'לשוק, בבקשה! אשתי שלחה אותי להביא חלות, ובאי יש הכול חוץ ממאפייה.'),
     ride: [L('isle.shop.ride1', 'וילה על הים זה נחמד, עד שחסר לך פטרוזיליה.')],
     thanks: L('isle.shop.thanks', 'תודה! עוד נשארו חלות, ניצלתי.'), late: L('isle.shop.late', 'נגמרו החלות עם השומשום. הביתה אחזור עם הסבר ארוך.') },
   { id: 'isle.sunset', type: 'regular', from: 'palm_marina', dest: 'promenade', looks: ['chef', 'bochur'],

@@ -1,0 +1,1 @@
+var e={life:null};export{e as t};

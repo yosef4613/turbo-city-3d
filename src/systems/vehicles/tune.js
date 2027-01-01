@@ -7,8 +7,15 @@
 
 export const SLOTS = ['rim', 'spoiler', 'roof', 'lamps', 'skirt', 'bumper', 'exhaust', 'wrap', 'tint', 'plate'];
 // 8 החישוקים של המשחק הישן (027_D3 · VEHICLE_RIMS): 5 חישורים, רשת, 10 חישורים, טורבינה, פלדה, כוכב, 7 חישורים, דיסק כרום
-export const RIM_IDS = ['five', 'mesh', 'ten', 'turbine', 'steel', 'star', 'seven', 'disc'];
-export const RIM_COLORS = ['silver', 'black', 'graphite', 'bronze', 'gold', 'white'];
+export const RIM_OLD = ['five', 'mesh', 'ten', 'turbine', 'steel', 'star', 'seven', 'disc'];
+// r9-mygarage: הצורות ב-wheels_shop.js. ארבעת האחרונים נפתחים מהישגים (data/economy/tuning.json · goal)
+export const RIM_IDS = [...RIM_OLD, 'blade', 'split', 'vee', 'spider', 'bolt', 'honey', 'petal', 'dish', 'wire', 'shield', 'rally', 'armor', 'saw', 'turbo', 'royal', 'fork', 'gear', 'steelie', 'champ', 'comet', 'crown', 'eagle'];
+export const RIM_COLORS = ['silver', 'black', 'graphite', 'bronze', 'gold', 'white', 'chrome', 'red', 'blue', 'yellow'];
+export const RIM_SIZES = ['s', 'l', 'x']; // בלי — הגודל הרגיל
+export const CAL_COLORS = ['red', 'yellow', 'orange', 'blue', 'green', 'black', 'silver'];
+// מדבקות (stickers.js): עד STK_MAX על רכב. { k — הציור, p — המקום, s — גודל 1–4, c — צבע, f — 1 הפוך, x, y — הזזה ‎-1..1, t — הטקסט }
+export const STK_MAX = 6, STK_PLACES = ['hood', 'roof', 'trunk', 'doorL', 'doorR', 'doors', 'fenderL', 'fenderR', 'rear'], STK_TEXT = 14;
+export const stickerText = (s) => String(s == null ? '' : s).replace(/[^0-9A-Za-zא-ת\-!?.'"&# ]/g, '').replace(/\s+/g, ' ').trim().slice(0, STK_TEXT);
 const WRAPS = ['stripes', 'offset', 'side', 'checker', 'wave', 'slash', 'fade', 'flame', 'camo'];
 const ALL = {
   rim: RIM_IDS, spoiler: ['lip', 'duck', 'wing', 'gt', 'bar', 'deflector', 'screen'], roof: ['black', 'sun', 'rack', 'box', 'light'], lamps: ['ice', 'amber', 'smoke', 'rally'],
@@ -33,7 +40,7 @@ export function fitsOf(info) {
   const f = info.ds.feat || [], has = (k) => f.includes(k), dm = info.d, two = b === 'moto' || b === 'scooter';
   const tall = dm.H > 1.58 && !two, low = !tall && !two, mark = !!(info.livery || info.siren), roofL = dm.roof;
   const sup = has('superFront'), O = {};
-  O.rim = two ? ['five', 'ten', 'star', 'disc'] : RIM_IDS;
+  O.rim = two ? ['five', 'ten', 'star', 'disc'] : b === 'atv' ? RIM_OLD : RIM_IDS;
   O.spoiler = { trunk: ['lip', 'duck', 'wing', 'gt'], hatch: ['lip', 'wing'], open: ['lip', 'duck', 'wing'], van: ['lip'], pickup: has('rollbar') ? [] : ['bar'], truck: ['deflector'], moto: ['screen'], scooter: ['screen'] }[b] || [];
   const R = [];
   if (b === 'trunk' || b === 'hatch' || b === 'pickup') {
@@ -53,11 +60,23 @@ export function fitsOf(info) {
   O.wrap = mark ? [] : two || b === 'atv' ? ['stripes', 'fade', 'camo'] : b === 'truck' ? ['side', 'slash', 'fade', 'camo'] : WRAPS;
   O.tint = two || b === 'atv' || b === 'jeepopen' ? [] : [1, 2, 3];
   O.plate = mark || has('taxiSign') ? [] : [1];
+  O.cal = two || b === 'atv' || b === 'truck' || info.kind !== 'car' ? [] : CAL_COLORS;
+  O.size = two || b === 'atv' ? [] : RIM_SIZES;
+  O.stk = two || b === 'atv' || info.siren || info.kind !== 'car' ? [] : STK_PLACES; // משאית לא נמדדת, ואין לה מקומות; מה מהם באמת קיים — נמדד על הפח (stickers.js · placesOf)
   for (const k of info.ds.nofit || []) O[k] = []; // דגם שאין בו מקום לחלק (looks_c): גג משולש, כלוב, כנף משלו
   return O;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
+/** רק מדבקות תקינות, עד STK_MAX; null — אין */
+export function cleanStickers(L) {
+  if (!Array.isArray(L)) return null; const n = (v) => Math.round(Math.max(-1, Math.min(1, Number(v) || 0)) * 20) / 20, out = [];
+  for (const q of L) {
+    if (out.length >= STK_MAX || !q || typeof q.k !== 'string' || !/^[a-z0-9_:-]{2,40}$/i.test(q.k) || !STK_PLACES.includes(q.p)) continue; const t = q.k === 'text' ? stickerText(q.t) : ''; if (q.k === 'text' && !t) continue;
+    const o = { k: q.k, p: q.p, s: Math.max(1, Math.min(4, Math.round(Number(q.s) || 2))), c: HEX.test(q.c || '') ? q.c.toLowerCase() : '#f1f1ee' }; if (q.f) o.f = 1; if (n(q.x)) o.x = n(q.x); if (n(q.y)) o.y = n(q.y); if (t) o.t = t; out.push(o);
+  }
+  return out.length ? out : null;
+}
 /** טקסט של לוחית אישית: אותיות, ספרות, רווח ומקף, עד 8 */
 export const plateText = (s) => String(s == null ? '' : s).toUpperCase().replace(/[^0-9A-Zא-ת\- ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8);
 
@@ -66,7 +85,9 @@ export function cleanStyle(info, st) {
   const F = st && typeof st === 'object' && fitsOf(info); if (!F) return null;
   const o = {};
   for (const k of Object.keys(ALL)) if (typeof st[k] === 'string' && F[k].includes(st[k])) o[k] = st[k];
-  if (o.rim) o.rimC = RIM_COLORS.includes(st.rimC) ? st.rimC : 'silver';
+  if (o.rim) { o.rimC = RIM_COLORS.includes(st.rimC) && (F.size.length || RIM_COLORS.indexOf(st.rimC) < 6) ? st.rimC : 'silver'; if (F.size.includes(st.rimS)) o.rimS = st.rimS; }
+  if (F.cal.includes(st.calC)) o.calC = st.calC;
+  { const L = F.stk.length ? cleanStickers(st.stk) : null; if (L) o.stk = L; }
   if (o.wrap) o.wrapC = HEX.test(st.wrapC || '') ? st.wrapC.toLowerCase() : '#f1f1ee';
   const t = Math.round(Number(st.tint)); if (F.tint.includes(t)) o.tint = t;
   if (o.roof !== 'black' && !info.form && !info.livery && HEX.test(st.roofC || '')) o.roofC = st.roofC.toLowerCase(); // גג צבוע (נקנה בגרסה 3)
@@ -81,9 +102,9 @@ export function tuneOf(info, st) {
   const s = cleanStyle(info, st); if (!s) return null;
   const pf = s.pf || { e: 0, b: 0, g: 0, n: 0 };
   const bare = s.wrap && (info.ds.feat || []).includes('stripes') ? 'w' : ''; // פסי המפעל יורדים כששמים עטיפה
-  const g = [s.rim ? s.rim + '/' + s.rimC : '', s.spoiler, s.roof, s.lamps, s.skirt, s.bumper, s.exhaust, s.pf ? `${pf.e}${pf.b}${pf.g}${pf.n}` : '', bare].map((x) => x || '').join('.');
+  const g = [s.rim ? s.rim + '/' + s.rimC + (s.rimS || '') : '', s.calC, s.spoiler, s.roof, s.lamps, s.skirt, s.bumper, s.exhaust, s.pf ? `${pf.e}${pf.b}${pf.g}${pf.n}` : '', bare].map((x) => x || '').join('.');
   const gkey = /[^.]/.test(g) ? g : '';
-  return { st: s, gkey, key: [gkey, s.wrap, s.wrapC, s.tint, s.plate, s.roofC].map((x) => x || '').join('|') };
+  return { st: s, gkey, key: [gkey, s.wrap, s.wrapC, s.tint, s.plate, s.roofC, s.stk && JSON.stringify(s.stk)].map((x) => x || '').join('|') };
 }
 
 // מה שיש כבר בדגם באותו מקום יורד כשמתקינים חלק אחר
@@ -100,7 +121,7 @@ export function styled(info, st) {
   if (s.bumper === 'sport' && !feat.includes('diffuser') && bodyOf(info) !== 'pickup') feat.push('diffuser');
   if (s.exhaust) feat = feat.filter((f) => f !== 'quad' && f !== 'centerExhaust');
   const g = (s.pf && s.pf.g) || 0;
-  const rim = s.rim || g > 1 ? `c:${s.rim || ''}:${s.rimC || ''}:${STYLE(info)}:${g}` : info.ds.rim;
+  const rim = s.rim || g > 1 ? `c:${s.rim || ''}:${s.rimC || ''}:${STYLE(info)}:${g}${s.rimS ? ':' + s.rimS : ''}` : info.ds.rim;
   return { ...info, ds: { ...info.ds, feat, rim }, tune: s };
 }
 

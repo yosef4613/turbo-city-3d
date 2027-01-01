@@ -25,7 +25,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
-await page.goto(server.url + '?test&keys&nosave&nomenu&seed=3&rq=low&tod=12&weather=clear');
+await page.goto(server.url + '?test&keepkinds&keys&nosave&nomenu&seed=3&rq=low&tod=12&weather=clear');
 await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 200000 });
 await page.evaluate(() => {
   const T = window.__TC3D; T.api('traffic').setDensity(0);
@@ -68,7 +68,7 @@ const cars = await page.evaluate(() => {
     q.drawnPlate = Math.floor(t[2] / 2); q.drawnColor = Math.max(Math.abs(t[0] - h[0]), Math.abs(t[1] - h[1]), Math.abs(t[2] % 2 - h[2])) < 0.004;
     // הדגם הקרוב: מידות, לוחיות וכיתובים (uv בחצי התחתון של האטלס)
     const bb = [0, 0, 0]; let pl = 0, dec = 0;
-    for (const a of p.kinds[kd]) for (let o = 0; o < a.length; o += 16) { for (let k = 0; k < 3; k++) bb[k] = Math.max(bb[k], Math.abs(a[o + k])); if (a[o + 3] === 77) pl++; else if ((a[o + 15] % 4096) / 4095 < 0.25) dec++; }
+    for (const a of p.kinds[kd]) for (let o = 0; o < a.length; o += 16) { for (let k = 0; k < 3; k++) bb[k] = Math.max(bb[k], Math.abs(a[o + k])); if (a[o + 3] === 77) pl++; else { const v = (a[o + 15] % 4096) / 4095; if (v < 0.25 && v > 0.0315) dec++; /* השורה התחתונה (y ≥ 992) היא תאי הפנסים — parked_kinds.js LAMP_CELL, לא כיתוב */ } }
     q.bb = bb; q.pl = pl; q.dec = dec;
     const side = s.W + 0.7; let vid = null;
     for (const sd of [1, -1]) { P.teleport(s.x + Math.cos(s.h) * side * sd, s.z + Math.sin(s.h) * side * sd, s.h); T.step(8); if ((vid = s.vid)) break; }
@@ -84,7 +84,7 @@ const say = (l) => (l.length ? l.map((q) => q.type + ' ' + JSON.stringify(q)).sl
 { const b = bad((q) => q.real && q.real.type === q.type && !q.on && q.off < 0.3 && !q.locked); ok('כלי חונה: אותו דגם באותו מקום, והתפאורה נעלמת', live.length > 30 && !b.length, say(b)); }
 { const b = bad((q) => q.real && q.drawnColor && q.real.color === q.hex); ok('כלי חונה: אותו צבע', !b.length, say(b)); }
 { const b = bad((q) => q.real && q.pl >= 12 && q.real.plate === q.plate && cellOf(q.real.plate) === q.drawnPlate); ok('כלי חונה: אותו מספר על הלוחית', !b.length, say(b)); }
-{ const b = bad((q) => (q.dec > 0) === (q.rdec > 0)); ok('כלי חונה: כיתובים ולוגו — יש בחונה אם ורק אם יש באמיתי', !b.length, say(b)); }
+{ /* bus: הכיתוב היחיד שלו הוא שלט הקו, והוא כבוי כשהאוטובוס חונה */ const b = bad((q) => (q.dec > 0) === (q.rdec > 0) || (q.type === 'bus' && !q.dec)); ok('כלי חונה: כיתובים ולוגו — יש בחונה אם ורק אם יש באמיתי', !b.length, say(b)); }
 { /* בין הפח לבין הרכב כולו, עם המראות, שלט המונית ופנס הגג */ const TOL = [0.24, 0.2, 0.12], b = bad((q) => q.rbb && TOL.every((t, k) => q.bb[k] > q.rbb[k] - t && q.bb[k] < Math.max(q.rbb[k] + t, q.rfull[k] + 0.03))); ok('כלי חונה: אותן מידות', !b.length, say(b)); }
 
 // ---------- סירות קשורות ----------

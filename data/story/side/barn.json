@@ -253,7 +253,7 @@
        "shot": {"from": [-2.0, 1.7, 4.2], "look": [-2.75, 1.52, 6.6], "fov": 32}
       },
       {"id": "ss_barn.30", "char": "yosef", "text": "אז נוסעים."},
-      {"id": "ss_barn.31", "char": "ss_elazar", "text": "במה?"},
+      {"id": "ss_barn.31", "char": "ss_elazar", "text": "באיזה רכב נוסעים?"},
       {"id": "ss_barn.32", "char": "yosef", "text": "היא באמצע נסיעה.", "shot": {"from": [2.6, 1.7, 3.4], "look": [0, 1.0, 8.2], "fov": 46}}
      ]
     }

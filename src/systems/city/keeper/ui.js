@@ -77,7 +77,7 @@ export function createUi({ onKey, sfx }) {
     hud(html) { hud.style.display = html ? '' : 'none'; if (html !== hudKey) { hudKey = html; hud.innerHTML = html || ''; } },
     /** low — ההודעה למטה: כשהדבר החשוב נמצא למעלה (גלגלים, תוף), ובמרפסת */
     low: false, deck: false,
-    say(text, who, long) { if (!text) return; const lo = U.low || U.deck, pan = lo && document.querySelector('.kpr-ops.on'); say.classList.toggle('low', lo); say.style.bottom = lo ? `${pan ? Math.round(innerHeight - pan.getBoundingClientRect().top) + 12 : 176}px` : ''; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => say.classList.remove('on'), Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
+    say(text, who, long) { if (!text) return; const lo = U.low || U.deck, pan = lo && document.querySelector('.kpr-ops.on'); say.classList.toggle('low', lo); say.style.bottom = lo ? `${pan ? Math.round(innerHeight - pan.getBoundingClientRect().top) + 12 : 176}px` : ''; say.innerHTML = (who ? `<b>${esc(who)}</b>` : '') + esc(text); say.classList.add('on'); clearTimeout(sayT); const off = () => { if (U.talking && U.talking()) { sayT = setTimeout(off, 250); return; } say.classList.remove('on'); }; /* ההקלטה עוד מדברת — הכתובית נשארת */ sayT = setTimeout(off, Math.max(3800, text.length * 78) + (long ? 3000 : 0)); U.last = text; },
     hush() { clearTimeout(sayT); say.classList.remove('on'); },
     stamp(t = 'נפתר!') { done.textContent = t; done.classList.add('on'); clearTimeout(doneT); doneT = setTimeout(() => done.classList.remove('on'), 1250); },
     /** חלון: {title, tag, html, foot, stay (בלי סגירה), onClose, onClick(button, body)} → {body, foot, close, shake} */

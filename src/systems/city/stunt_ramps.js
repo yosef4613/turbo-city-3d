@@ -34,7 +34,7 @@ function one(env, R, { K, col, hash1 }) {
   const lamps = () => { for (const sd of [-1, 1]) { const [x, y, z] = at(e, sd * w, top(e) + 0.12); g.box(x, y, z, 0.32, 0.32, 0.32, 0, AMB, LAMP); } };
   const edges = (c1, t = 0.2) => { for (const sd of [-1, 1]) beam(at(0, sd * w, top(0) + 0.06), at(e, sd * w, top(e) + 0.06), t, c1, GL); };
   // עמודי סימון בשני צדי הדרך אל הרמפה: אדום־לבן, 6–54 מ' לפניה (מחוץ לרוחב הנסיעה)
-  for (const u of [-6, -22, -38, -54]) for (const sd of [-1, 1]) { const y = ground(u, sd * (w + 1.3)); if (env.roadDist && env.roadDist(...rampAt(R, u, sd * (w + 1.3))) < 1.2) continue; box(u, sd * (w + 1.3), y, 0.16, 0.16, 0.5, RED); box(u, sd * (w + 1.3), y + 0.5, 0.17, 0.17, 0.35, WHITE); }
+  for (const u of [-6, -22, -38, -54]) for (const sd of [-1, 1]) { const y = ground(u, sd * (w + 1.3)); const rd = env.roadDist ? env.roadDist(...rampAt(R, u, sd * (w + 1.3))) : null; if (rd && rd.dist < 0.6) continue; /* לא על כביש */ box(u, sd * (w + 1.3), y, 0.16, 0.16, 0.5, RED); box(u, sd * (w + 1.3), y + 0.5, 0.17, 0.17, 0.35, WHITE); }
 
   if (R.type === 'wood') {
     const A = col('#B9713A'), B = col('#9A5C2E'), D = col('#6E4424'), n = Math.round(e / 0.9);

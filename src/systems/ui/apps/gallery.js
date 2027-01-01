@@ -58,8 +58,8 @@ export default function create(K) {
   function stop() { if (!S.play) return false; clearInterval(S.play); S.play = 0; if (on('gphoto')) K.rerender('gx_pic'); return true; }
   // ---------- לתלות בבית ----------
   function hang() {
-    const H = Al().hung(), names = U.api('goals', 'frames') || [], p = Al().pics.get(S.id); if (!p || !names.length) return [empty('home', 'אין כרגע מקום לתמונות בבית.')];
-    return [h('p', { class: 'gl-note', text: 'בוחרים מסגרת על הקיר בבית. בכל מעבר דירה התמונות עוברות איתך.' }), h('div', { class: 'ga-pages' }, ...names.map((n, i) => { const id = H[i], has = id && Al().pics.get(id); return h('button', { class: 'ga-page ga-frame tc-interactive' + (has ? ' on' : ''), data: { nav: '1', id: 'gh_' + i }, on: { click: () => { const off = id === S.id; Al().hang(i, off ? '' : S.id); U.toast(off ? 'התמונה ירדה מהקיר' : 'התמונה תלויה בבית', { kind: 'ok', icon: 'home' }); K.back(); } } }, has ? img(id, 'thumb', '') : h('span', { class: 'ga-img none' }), h('b', { text: n }), h('small', { text: id === S.id ? 'התמונה הזאת. לחיצה מורידה' : has ? 'להחליף' : 'פנוי' })); }))];
+    const H = Al().hung(), names = U.api('goals', 'frames') || [], p = Al().pics.get(S.id); if (!p || !names.length) return [empty('home', 'כל מסגרת על הקיר בבית יכולה להציג צילום שלך. נכנסים הביתה פעם אחת, ואז היא תופיע כאן.')];
+    return [h('p', { class: 'gl-note', text: 'בוחרים מסגרת על הקיר בבית. אפשר גם בבית עצמו: מסתכלים על תמונה ולוחצים F. בכל מעבר דירה התמונות עוברות איתך.' }), h('div', { class: 'ga-pages' }, ...names.map((n, i) => { const id = H[i], has = id && Al().pics.get(id); return h('button', { class: 'ga-page ga-frame tc-interactive' + (has ? ' on' : ''), data: { nav: '1', id: 'gh_' + i }, on: { click: () => { const off = id === S.id; Al().hang(i, off ? '' : S.id); U.toast(off ? 'התמונה ירדה מהקיר' : 'התמונה תלויה בבית', { kind: 'ok', icon: 'home' }); K.back(); } } }, has ? img(id, 'thumb', '') : h('span', { class: 'ga-img none' }), h('b', { text: n }), h('small', { text: id === S.id ? 'התמונה הזאת. לחיצה מורידה' : has ? 'להחליף' : 'פנוי' })); }))];
   }
 
   // המאגר נפתח בפעם הראשונה שנכנסים לגלריה

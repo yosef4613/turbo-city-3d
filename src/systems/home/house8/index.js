@@ -22,6 +22,7 @@ import { createInteriorLoader, settled, warmSteps } from '../../../core/interior
 import { offload } from '../../../core/interior_offload.js';
 import { belongings } from '../../../shared/belongings.js'; // כלי הבית שיוסף קנה (keep8.js)
 import { createHomeLife } from '../life/index.js'; // מטבח, שולחן, אורחים (r8-homelife)
+import { createMine } from '../mine/index.js'; // מה שהשחקן עשה וקנה: תמונות, גביעים (r9-myhome)
 
 // שם המקש של פעולה (מהמיפוי של core/input — אחרי החלפת המקשים E/F הטקסטים מתעדכנים מעצמם)
 const keyOf = (a) => { const k = (ACTIONS[a] || [])[0] || ''; return k.startsWith('Key') ? k.slice(3) : k; };
@@ -37,7 +38,7 @@ const PEEK_S = 14;       // משך ההצצה (שניות) — או E / F לחז
 export function createHouse8(env) {
   const isAirCar = (vid) => { const V = api('vehicles'); return !!(V && V.air && V.air.is && V.air.is(vid)); };
   const { ctx, api, call, hint, say } = env;
-  const life = createHomeLife(env);
+  const life = createHomeLife(env), mine = createMine({ ...env, levels: () => ({ ext, int }) });
   let cfg = null, mat = null, glassMat = null;
   let group = null, near = null, nearGlass = null, far = null, sign = null;
   let layout = null, built = null, Y0 = 0;
@@ -168,6 +169,9 @@ export function createHouse8(env) {
     for (const p of blockW) for (const q of p) r = Math.max(r, Math.hypot(q[0], q[1]));
     farR2 = (r + 14) ** 2;
     life.yard.attach({ layout, built, group, mat, toW, Y0, ground }); // הגינה והבריכה
+    mine.post.attach({ layout, group, mat, toW, ground, door: doorOutW, drive: cfg.drive, right: !inBlocked(doorOutW.x + 1.75, doorOutW.z, 0.3), enter: () => enter() });
+    mine.cars.attach({ group, mat, toW, ground, Y0, door: doorOutW, drive: layout.drive || cfg.drive, court: layout.court, stalls: layout.stalls, free: (x, z) => !inBlocked(x, z, 0.35) && !(layout.trees || []).some((t) => { const w = toW(t.x, t.z); return Math.hypot(w.x - x, w.z - z) < 0.8; }) });
+    mine.days.pantry(life.pantry); life.setRest(mine.days.vigor); mine.days.attach({ group, mat, toW, ground, Y0, door: doorOutW, drive: cfg.drive, trees: layout.trees || [], right: !inBlocked(doorOutW.x + 1.75, doorOutW.z, 0.3), free: (x, z) => !inBlocked(x, z, 0.35) && !(layout.trees || []).concat(layout.plots || []).some((t) => { const w = toW(t.x, t.z); return Math.abs(w.x - x) < (t.w || 1) / 2 + 0.5 && Math.abs(w.z - z) < (t.d || 1) / 2 + 0.5; }) });
     ctx.emit('home8:built', { ext: n, near: stats.near, far: stats.far });
   }
 
@@ -245,7 +249,8 @@ export function createHouse8(env) {
   // מה השעה עכשיו, ומתי קמים — על כל כרטיס
   function sleepOpts() {
     const t = call('core', 'time') || ctx.clock, now = t && Number.isFinite(t.tod) ? t.tod : null, at = (h) => { const m = Math.round((((now + h) % 24) + 24) % 24 * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-    return SLEEP.map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
+    const good = `ומחר יום טוב: +${mine.days.gain()}% על כל עבודה, ורצים מהר יותר`;
+    return SLEEP.map((o) => ({ ...o, ...(o.item && /^(morning|h4|h8)$/.test(o.id) ? { item: { ...o.item, say: good, state: 'יום טוב +' + mine.days.gain() + '%' } } : null) })).map((o) => { const h = o.item && o.item.art.h; return h && now != null ? { ...o, item: { ...o.item, note: `עכשיו ${at(0)}, קמים ב-${at(h)}` } } : o.id === 'save' ? { ...o, item: { ...o.item, note: 'השעה לא משתנה' } } : o; });
   }
   function sleepFor(id) {
     const why = /^(morning|h\d)$/.test(id) ? call('missions', 'noSleep') : null;
@@ -316,28 +321,28 @@ export function createHouse8(env) {
     return { data, rooms, rings };
   }
   // סידור הבית תוך כדי ביקור: הפנים נבנה מחדש ב-Worker ומתחלף בפריים אחד; יוסף נשאר איפה שהוא. הבחירה האחרונה מנצחת
-  let decoSeq = 0;
+  let decoSeq = 0; const mineEnv = () => ({ group, toW, Y0, redeco, near(on) { near.visible = on; if (leaf) leaf.group.visible = on; }, hide(on) { if (view) view.testHide(on); } });
   async function redeco() {
     if (!inside || !I) { LOAD.invalidate(); return false; }
-    const my = ++decoSeq, s = layout.main, hb = built.bases[s.b], own = ownHome(), fish = !!call('fishing', 'hasTrophy'), deco = life.deco();
-    const data = ctx.sync ? buildInterior8(s, hb, int, own, fish, deco) : await offload('house8.int', { cfg, n: layout.n, hb, t: int, own, fish, deco });
+    const my = ++decoSeq, s = layout.main, hb = built.bases[s.b], own = ownHome(), fish = !!call('fishing', 'hasTrophy'), deco = life.deco(), my1 = mine.data();
+    const data = ctx.sync ? buildInterior8(s, hb, int, own, fish, deco, my1) : await offload('house8.int', { cfg, n: layout.n, hb, t: int, own, fish, deco, mine: my1 }); data.wins = my1.ids;
     const V = LOAD.value(); if (my !== decoSeq || !inside || !I || !V) { for (const q of data.meshes) { q.main.dispose(); q.glass.dispose(); } return false; }
     const st = { ...walker.st };
     V.rooms.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); V.g.remove(V.rooms); for (const q of V.rings) if (q) { V.g.remove(q.mesh); q.dispose(); }
     Object.assign(V, assemble(data, V.g)); I = V.data; inner = V.rooms; marks = V.rings;
     mountInside(I.bake, group, I.ceil); walker = createWalker8(I); walker.place(st.x, st.z, Math.min(st.f, I.nf - 1), st.yaw); view.release(); view = makeView();
-    life.redo(I, walker); actKey = ''; actNow = null; LOAD.rekey(); ctx.emit('home:deco', { deco });
+    life.redo(I, walker); mine.enter(I, walker, mineEnv(), true); actKey = ''; actNow = null; LOAD.rekey(); ctx.emit('home:deco', { deco });
     return true;
   }
   function* buildIn(S) {
     if (extJob) yield extJob; // קנו רמת חוץ והיא עוד נבנית — הפנים לפי הבניין החדש
     const s = layout.main, hb = built.bases[s.b], t = peekInt || int, own = ownHome();
     const fish = !!call('fishing', 'hasTrophy'); // קיר שיאים בסלון — רק כשיש מה לתלות
-    const job = S.job('house8.int', { cfg, n: layout.n, hb, t, own, fish, deco: life.deco() }, () => buildInterior8(s, hb, t, own, fish, life.deco()));
+    const my1 = mine.data(), job = S.job('house8.int', { cfg, n: layout.n, hb, t, own, fish, deco: life.deco(), mine: my1 }, () => buildInterior8(s, hb, t, own, fish, life.deco(), my1));
     if (job.catch) job.catch(() => {});
     yield S.CLOSE;
     S.label('גאומטריה (Worker)');
-    const data = yield job;
+    const data = yield job; data.wins = my1.ids;
     const g = new THREE.Group(); g.name = 'house8-inside';
     const { rooms, rings } = assemble(data, g); // interior_surf: חומר הפנים המשותף והאור האפוי
     yield 0.7;
@@ -345,14 +350,14 @@ export function createHouse8(env) {
     if (!S.sync) yield* S.warm(g);
     return { g, data, rooms, rings };
   }
-  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + ':' + ownHome().join() + (call('fishing', 'hasTrophy') ? ':f' : '') + ':' + life.decoKey() });
+  const LOAD = createInteriorLoader(ctx, { id: 'house8', build: buildIn, drop: (V) => { V.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const q of V.rings) if (q) q.dispose(); }, variant: () => ext + ':' + (peekInt || int) + ':' + ownHome().join() + (call('fishing', 'hasTrophy') ? ':f' : '') + ':' + life.decoKey() + ':' + mine.key() });
   function mountInterior(V) {
     I = V.data;
     innerG = V.g; inner = V.rooms; marks = V.rings;
     group.add(innerG);
     mountInside(I.bake, group, I.ceil); // interior_surf
     walker = createWalker8(I);
-    life.enter(I, walker, null, { group, toW, Y0, passTime, redeco });
+    life.enter(I, walker, null, { group, toW, Y0, passTime, redeco, cards: () => mine.cards() }); mine.enter(I, walker, mineEnv());
   }
   // מציירים את הקומה של ההולך, ועוד קומה רק כשהמדרגות אליה קרובות (רואים אותה מבעד לפתח)
   function showFloors(st) {
@@ -364,7 +369,7 @@ export function createHouse8(env) {
     });
   }
   function unmountInterior() {
-    life.leave();
+    life.leave(); mine.leave();
     if (innerG) group.remove(innerG);
     unmountInside(); // interior_surf
     innerG = null; inner = null; marks = null; I = null; walker = null;
@@ -519,8 +524,12 @@ export function createHouse8(env) {
   function doAction(a) {
     if (!a) return;
     ctx.emit('home:action', { act: a.act, k: a.k });
+    if (a.mine) { hint(null); mine.act(a); return; }
     if (life.act(a)) { hint(null); return; }
+    if (a.act === 'aqua') { if (mine.aqua.look(a)) { hint(null); actKey = ''; actNow = null; } return; }
+    if (a.act === 'trophy' && mine.trophy(a)) { hint(null); actKey = ''; return; }
     if (a.act === 'sleep') { call('ui', 'choice', 'home8-door', 'לישון — ' + levelOf(int).inside.split(' — ')[0], sleepOpts(), { shop: 'side' }); ctx.emit('home:door-menu', { ext, int, spot: true }); return; }
+    if (a.act === 'work' && a.k === 'desk' && mine.office) { hint(null); mine.office.open(a); return; }
     if (a.act === 'work' || a.act === 'read') { call('ui', 'openPhone', 'team'); return; }
     if (a.act === 'house' || a.act === 'design') { call('ui', 'openPhone', 'house'); return; }
     if (a.act === 'car') { call('ui', 'openPhone', 'garage'); return; }
@@ -534,6 +543,10 @@ export function createHouse8(env) {
 
   function updateInside(dt, input) {
     if (view) view.step(); // C — מאחור ↔ גוף ראשון
+    mine.tick(dt); if (mine.place.on) { if (actKey) { actKey = ''; actNow = null; } mine.place.step(dt, input); return; }
+    if (mine.days.on) { if (actKey) { actKey = ''; actNow = null; } mine.days.stepIn(dt, input); return; }
+    if (mine.office && mine.office.on) { if (actKey) { actKey = ''; actNow = null; } mine.office.step(dt, input); return; }
+    if (mine.aqua.on) { if (actKey) { actKey = ''; actNow = null; } mine.aqua.step(dt, input); return; }
     life.always(dt); if (leaf && doorOut) leaf.set(Math.max(doorOut.amount, life.door()), true); // אורחים: הדלת נפתחת להם
     const fwd = (input.down('up') ? 1 : 0) - (input.down('down') ? 1 : 0);
     const turnKeys = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
@@ -544,6 +557,7 @@ export function createHouse8(env) {
       return;
     }
     if (life.step(dt, input)) { if (!life.busy()) walker.st.speed = 0; actKey = ''; actNow = null; return; } // מבשלים, אוכלים, או שהתפריט פתוח
+    if (mine.busy()) { walker.st.speed = 0; if (actKey) { actKey = ''; hint(null); } return; }
     walker.step(fwd, 0, input.down('boost') ? 1 : 0, turnKeys * 2.2 * dt, dt);
     if (walker.st.climb) { if (actKey) { actKey = ''; hint(null); } return; }
     const st = walker.st;
@@ -555,14 +569,20 @@ export function createHouse8(env) {
     let best = null, bd = 1e9;
     const sn = walker.stairsNear(1.3);
     if (sn && sn.d < bd) { best = { act: 'stairs', s: sn, label: sn.dir === 'up' ? 'לעלות לקומה ' + (st.f + 2) : 'לרדת לקומה ' + st.f, keys: [AK()] }; bd = sn.d; }
+    const sh = I.shelf, atShelf = sh && sh.f === st.f && !I.cups.length && (() => { const dx = st.x - sh.x, dz = st.z - sh.z, out = dx * sh.nx + dz * sh.nz; return out > 0 && out < 1.45 + (sh.high ? 0.7 : 0) && Math.abs(dx * sh.nz - dz * sh.nx) < sh.w / 2 + 0.3 && -(Math.sin(st.yaw) * sh.nx - Math.cos(st.yaw) * sh.nz) > 0.9; })(); // מסתכלים במדף הגביעים: הכורסה שליד לא מציעה לשבת (goals/shelf.js)
     for (const a of I.actions) {
+      if (atShelf && a.act === 'sit') continue;
       if (a.f !== st.f || a.act === 'exit' || (a.act === 'sleep' && missionOut(dt))) continue;
       const d = Math.hypot(st.x - a.x, st.z - a.z);
       if (d < 0.75 && d < bd) { const label = life.label(a); if (label) { best = { ...a, label, keys: [AK()] }; bd = d; } }
     }
     { const q = life.near(); if (q && q.d < bd) { best = { ...q, keys: [AK()] }; bd = q.d; } } // אורח, דפיקה בדלת, טלפון
+    { const q = mine.days.near(); if (q) { best = { ...q, keys: [AK()] }; bd = q.d; } } // צינור או נתיך
+    if (!best) { const q = mine.near(); if (q) best = { ...q, keys: [AK()] }; } // תמונה על הקיר שמסתכלים בה
+    if (best && best.act === 'aqua') { const q = mine.aqua.label(best); if (q) best = { ...best, label: q.text, sub: q.sub }; }
+    if (best && best.act === 'trophy' && !best.sub) { const q = (call('goals', 'nearest', 1) || [])[0]; if (q) best = { ...best, sub: `הבא: ״${q.name}״. ${q.todo || q.desc || ''}` }; } // איזה גביע חסר, ואיך משיגים
     const key = best ? best.act + ':' + (best.k || '') + ':' + best.label : '';
-    if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : '' } : null); }
+    if (key !== actKey) { actKey = key; hint(best ? { keys: best.keys, text: best.label, sub: best.act === 'sleep' ? 'והמשחק נשמר' : best.sub || '' } : null); }
     actNow = best;
     if (!best) return;
     if (input.pressed('action')) {
@@ -779,7 +799,7 @@ export function createHouse8(env) {
     // ---- בכל צעד (כשהשחקן לא בבית השכן) ----
     update(dt, input, quiet) {
       if (!group) return;
-      life.tick(dt);
+      life.tick(dt); mine.post.tick(dt, inside); mine.days.tick(dt, inside); mine.cars.tick(dt, inside);
       if (peekS) {
         peekS.t += dt;
         if (peekS.t > PEEK_S || (peekS.t > 0.15 && (input.pressed('action') || input.pressed('use')))) endPeek();
@@ -794,6 +814,7 @@ export function createHouse8(env) {
       const p = P && P.position && P.position();
       if (!p) return;
       if (doorOutW) LOAD.approach(Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z)); // הפנים — ברקע, כשמתקרבים
+      if (mine.cars.busy) { mine.cars.step(p, true, input, dt); return; } // רוחצים רכב בחצר, גם ליד השער
       const lx = p.x - cfg.origin[0], lz = p.z - cfg.origin[1];
       if (lx * lx + lz * lz > farR2) {
         if (hintKey) { hintKey = ''; hint(null); }
@@ -814,6 +835,9 @@ export function createHouse8(env) {
       const dDoor = Math.hypot(p.x - doorOutW.x, p.z - doorOutW.z);
       if (hold && (holdT -= dt) <= 0) hold = ''; // holdDoor בלי קריאה חוזרת — נפתחת לבד
       pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
+      if (mine.post.step(p, mode === 'foot', input)) { if (busy || inside) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // ארגזים ליד הדלת
+      if (mine.cars.step(p, mode === 'foot', input, dt)) { if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); if (!mine.cars.busy) doorIn.step(dt, pose); return; } // מפתחות ורחיצה
+      if (mine.days.step(p, mode === 'foot', input)) { if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // דואר, ציפור והשכן
       if (life.yard.step(dt, p, mode === 'foot' && doorIn.amount < 0.05, input)) { if (life.yard.busy()) return; if (hintKey) hintKey = ''; if (leaf) leaf.set(doorIn.amount); doorIn.step(dt, pose); return; } // גינה, עצי פרי, בריכה
       doorIn.step(dt, pose);
       if (busy || inside) return;
@@ -821,15 +845,17 @@ export function createHouse8(env) {
       const key = mode === 'drive' && dDoor < 16 && Math.abs(p.kmh || 0) < 6 ? 'car' : '';
       if (key !== hintKey) { hintKey = key; hint(key ? { keys: [UK()], text: 'לצאת מהרכב', sub: 'הביתה נכנסים ברגל, בדלת' } : null); }
     },
-    life, // המטבח, השולחן והאורחים (home/life)
+    life, mine, // המטבח, השולחן והאורחים (home/life) · תמונות וגביעים (home/mine)
+    frames: () => mine.frames(cfg.origin, Y0), frameNames: () => mine.names(), cupPlaces: () => mine.cups(cfg.origin, Y0),
     onChoice(e) {
+      if (mine.onChoice(e)) return true;
       if (life.onChoice(e)) return true;
       if (e && e.id === 'home8-wear') return e.choice && e.choice !== 'no' ? wear(e.choice) : false;
       if (!e || e.id !== 'home8-door' || e.choice == null || e.choice === 'no') return false;
       return sleepFor(e.choice);
     },
     frame(real) {
-      if (!group) return;
+      if (!group) return; if (!inside) mine.cars.frame(real || 1 / 60);
       HOME_UNIFORMS.uTime.value = (HOME_UNIFORMS.uTime.value + (real || 0.016)) % 1000;
       const cam = call('render', 'camera');
       if (peekS && peekS.kind === 'int') {
@@ -850,6 +876,7 @@ export function createHouse8(env) {
         showFloors(st); // interior_surf
         life.frame(real || 1 / 60, wst, inner.children.map((q) => q.visible)); // לפני המצלמה: האוכל קובע איפה יושבים
         if (view) view.frame(wst, real || 1 / 60);
+        { const pf = mine.frame(real || 1 / 60); if (pf) { inner.children.forEach((L, f) => { L.visible = f === pf - 1; }); if (marks) for (const q of marks) if (q) q.mesh.visible = false; return; } } // מצב ההעמדה: הבית מלמעלה
         if (marks) marks.forEach((q, f) => { if (!q) return; q.mesh.visible = f === st.f && !st.climb; if (q.mesh.visible) q.update(HOME_UNIFORMS.uTime.value, actNow && actNow.k ? I.actions.find((a) => a.f === f && a.k === actNow.k && a.x === actNow.x && a.z === actNow.z) : null); });
         return;
       }
@@ -872,12 +899,12 @@ export function createHouse8(env) {
         }
       }
     },
-    save: () => ({ ext, int, cars: [...parked.keys()], outfit: call('player', 'outfit') || null, life: life.save() }),
+    save: () => ({ ext, int, cars: [...parked.keys()], outfit: call('player', 'outfit') || null, life: life.save(), mine: mine.save() }),
     load(s) {
       if (!s || typeof s !== 'object') return;
       const e = Number(s.ext) || 1, i = Number(s.int) || 1;
       this.setLevels(e, i, true);
-      life.load(s.life);
+      life.load(s.life); mine.load(s.mine);
       call('player', 'setOutfit', typeof s.outfit === 'string' ? s.outfit : 'white'); // home נטענת אחרי player
     },
     dispose() {

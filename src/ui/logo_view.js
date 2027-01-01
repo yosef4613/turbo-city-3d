@@ -4,6 +4,12 @@
 let W = null, dead = false, seq = 0, closeT = 0;
 const live = new Map(); // id → { res }
 
+// הלוגו של מסך הטעינה עובר לתפריט הפתיחה כמו שהוא, באמצע ההנפשה: בלי לפתוח חדש ובלי רגע ריק (loading.js → ui/menus.js).
+let still = null; // { view, taken(el) } — מחכה למי שייקח
+export function offerLogo(view, taken) { still = view ? { view, taken } : null; }
+/** התפריט לוקח: מחזיר את התצוגה כשהיא כבר באלמנט שלו, או null */
+export function takeLogo(el, o) { const s = still; still = null; if (!s || !s.view.move || !s.view.move(el, o)) return null; s.taken(el); return s.view; }
+
 const can = () => !dead && typeof Worker !== 'undefined' && typeof DecompressionStream === 'function' && typeof OffscreenCanvas !== 'undefined'
   && typeof HTMLCanvasElement !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen;
 function worker() {
@@ -15,7 +21,7 @@ function worker() {
 }
 
 export function mountLogoView(el, o = {}) {
-  const fpsOf = () => (o.fps ? o.fps() : 30);
+  let fpsOf = () => (o.fps ? o.fps() : 30);
   const M = { ready: null, stop: () => {} };
   let stopped = false;
   const onMain = async () => {
@@ -52,7 +58,13 @@ export function mountLogoView(el, o = {}) {
   } catch { dead = true; end(); M.stop = () => { stopped = true; }; M.ready = onMain(); return M; }
   // קצב מבחוץ (0 — עצור): נבדק כמה פעמים בשנייה, נשלח רק כשהשתנה
   iv = setInterval(() => { const f = fpsOf(); if (f !== fps) { fps = f; send({ t: 'fps', fps }); } }, 200);
-  try { ro = new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== lastW) { lastW = w; send({ t: 'size', w, dpr }); } }); ro.observe(el); } catch { /* */ }
+  const size = () => { const w = el.clientWidth; if (w && w !== lastW) { lastW = w; send({ t: 'size', w, dpr }); } };
+  try { ro = new ResizeObserver(size); ro.observe(el); } catch { /* */ }
+  M.move = (to, p = {}) => {
+    if (stopped || !c.isConnected) return false;
+    if (ro) ro.disconnect();
+    el = to; if (p.fps) fpsOf = p.fps; el.appendChild(c); size(); if (ro) ro.observe(el); return true;
+  };
   M.ready = first.then((ok) => { if (ok || stopped) return ok; dead = true; end(); return onMain(); });
   return M;
 }

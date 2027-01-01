@@ -35,7 +35,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
   let cfg = null, Hb = 0, group = null, far = null, near = null, win = null, entrance = null, innerG = null;
   let map = null, field = null, nearOn = 0, readyAt = 0, lod = 'far', LOAD = null, pre = null, dead = false; // nearOn: 0 עוד לא, 1 נטען, 2 מוכן
   let inside = false, entering = false, leaving = null, V = null, walker = null, view = null, savedNear = null, stateNow = null, tT = 0;
-  let exits = [], at = 0, pathStart = null, lastVeh = null, acts = null, hintKey = '';
+  let exits = [], at = 0, pathStart = null, lastVeh = null, acts = null, hintKey = '', fails = 0, stale = false; // fails — כמה פעמים ברצף הבית לא נטען; stale — לבקש את הקבצים מהרשת ולא מהמטמון
   const stats = { far: 0, near: 0, interior: 0 }, _pos = {}, pose = { x: 0, z: 0, y: 0, foot: true }, poseIn = { x: 0, z: 0, y: 0 }, tmp = new THREE.Vector3();
   const wst = { x: 0, z: 0, y: 0, eyeY: 0, yaw: 0, pitch: 0, speed: 0, run: 0, seated: false, seatH: 0.46, seatBack: 0 };
 
@@ -112,21 +112,29 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     nearOn = 2;
   }
   // הרשת הקרובה ומפת ההליכה: אחרי העלייה, ב-Worker, ורק כשלא נוהגים (בנסיעה לא נטען ולא נבנה כלום)
+  // עד שהיא כאן: המגרש סגור בקו שלו (waitField), עם הסבר על המסך. קודם מי שנכנס לשביל הוחזר לרחוב בלי מילה, שוב ושוב
+  const RETRY = [1500, 3000, 6000, 12000, 20000];
+  const waitField = () => ({ id: POI.id, minX: cfg.origin[0] - 16, maxX: cfg.origin[0] + 15, minZ: cfg.origin[1] - 18, maxZ: cfg.origin[1] + 14, field: {
+    floor: (x, z, y, b) => b, ray: () => Infinity,
+    move(x0, z0, x, z, y, r, out) {
+      out.x = x; out.z = z; if (!inLot(x, z, 0.3) || inLot(x0, z0, 0.3)) return; // מי שכבר בפנים (טעינת שמירה) — stepOut
+      if (!inLot(x, z0, 0.3)) out.z = z0; else if (!inLot(x0, z, 0.3)) out.x = x0; else { out.x = x0; out.z = z0; }
+    } } });
   async function loadNear() {
     nearOn = 1;
     try {
-      const [a, b] = await Promise.all([ctx.data.text('home/n7_near.nv'), ctx.data.text('home/n7_walk.nv')]); if (!a || !b) throw new Error('חסר קובץ');
+      const o = { fresh: stale }, [a, b] = await Promise.all([ctx.data.text('home/n7_near.nv', o), ctx.data.text('home/n7_walk.nv', o)]); if (!a || !b) throw new Error('חסר קובץ');
       const G = await offload('n7.near', { text: a }), W = await openPack(b);
       const wait = async () => { while (!dead && driving(ctx)) await new Promise((r) => setTimeout(r, 300)); };
       await wait(); if (dead) return;
       const r = call('render', 'renderer'); if (r) for (const g of [G.near, G.glass]) { uploadGeometry(r, g); await new Promise((q) => setTimeout(q, 30)); await wait(); }
-      mountNear(G, W);
-    } catch (e) { nearOn = 0; readyAt = performance.now() + 20000; ctx.warn('home', 'n7: ' + (e && e.message)); }
+      mountNear(G, W); fails = 0; stale = false;
+    } catch (e) { nearOn = 0; stale = true; readyAt = performance.now() + RETRY[Math.min(fails++, RETRY.length - 1)]; ctx.warn('home', 'n7: ' + (e && e.message)); }
   }
 
   // ---------- מבפנים ----------
   function* buildIn(S) {
-    const get = (n) => ctx.data.text('home/n7_' + n + '.nv');
+    const o = { fresh: stale }, get = (n) => ctx.data.text('home/n7_' + n + '.nv', o);
     let B, G, T;
     if (S.sync) { B = floorNow(pre.B); G = floorNow(pre.G); T = pre.T; } else {
       const t = yield Promise.all(['basement', 'ground', 'tex'].map(get)); if (t.some((x) => !x)) throw new Error('חסרים נתוני הפנים');
@@ -166,13 +174,18 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     if (!v) return false;
     mount(v, t0); call('ui', 'fade', false, 500); return true;
   }
+  // הפנים: קובץ שהגיע פגום — עוד ניסיון אחד מאחורי אותו מסך, ישר מהרשת
+  async function build(ov) {
+    try { return await LOAD.ensure({ onProgress: ov.progress }); } catch (e) { if (dead || (e && e.late)) throw e; ctx.warn('בניית הפנים: ניסיון נוסף', e && e.message); stale = true; return LOAD.ensure({ onProgress: ov.progress }); }
+  }
   async function enterSoon(t0) {
     entering = true; hint('', null); call('player', 'setControlEnabled', false);
     const ov = showOverlay('בית השכן', 'הבית של יוסף · נכנסים…', 0.1, { quick: LOAD.ready() && nearOn === 2, engine: ctx.engine, row: ['סלון', 'מטבח', 'ספרייה', 'חדרי שינה'], icon: '🏠', bg: OV_BG });
     let v = null;
-    try { if (!nearOn) loadNear(); for (let k = 0; k < 200 && nearOn !== 2 && !dead; k++) await new Promise((r) => setTimeout(r, 100)); if (nearOn === 2) v = await LOAD.ensure({ onProgress: ov.progress }); await ov.shown; } catch (e) { ctx.warn('בניית הפנים נכשלה', e && e.message); }
+    try { if (!nearOn) loadNear(); for (let k = 0; k < 200 && nearOn !== 2 && !dead; k++) { await new Promise((r) => setTimeout(r, 100)); if (!nearOn && performance.now() > readyAt) loadNear(); } if (nearOn === 2) v = await build(ov); await ov.shown; } catch (e) { stale = true; ctx.warn('בניית הפנים נכשלה', e && e.message); }
     entering = false;
-    if (!v || !group) { if (v) LOAD.release(); ov.close(0); call('player', 'setControlEnabled', true); if (group) say('אי אפשר להיכנס כרגע', 'home'); return false; }
+    if (!v || !group) { if (v) LOAD.release(); ov.close(0); call('player', 'setControlEnabled', true); if (group) say('הבית עוד לא נטען מהרשת. עומדים ליד הדלת רגע, והולכים שוב פנימה', 'home', 6000); return false; }
+    stale = false;
     mount(v, t0); ov.uncover(); await settled(ctx); ov.close(Math.max(0, MIN_SHOW - (performance.now() - t0)));
     return true;
   }
@@ -236,7 +249,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
     pose.x = p.x; pose.z = p.z; pose.y = p.y; pose.foot = mode === 'foot';
     for (const e of exits) { e.dIn.step(dt, pose); if (entering || inside) return; e.locked = !!e.dIn.locked; if (e.lm) e.lm.set(e.dIn.amount); }
     const dd = Math.hypot(p.x - exits[0].stand.x, p.z - exits[0].stand.z);
-    if (mode === 'drive' && dd < CAR_R && Math.abs(p.kmh || 0) < 6) hint('car', { keys: ['E'], text: 'לצאת מהרכב', sub: 'לבית השכן נכנסים ברגל, בדלת' }); else if (hintKey) hint('', null);
+    if (mode === 'drive' && dd < CAR_R && Math.abs(p.kmh || 0) < 6) hint('car', { keys: ['E'], text: 'לצאת מהרכב', sub: 'לבית השכן נכנסים ברגל, בדלת' }); else if (nearOn !== 2 && mode === 'foot' && inLot(p.x, p.z, 1.6)) hint(fails > 1 ? 'wait2' : 'wait', fails > 1 ? { keys: [], text: 'הבית לא מגיע מהרשת', sub: 'מנסים שוב לבד · אפשר לחכות כאן' } : { keys: [], text: 'בית השכן נטען…', sub: 'עוד רגע השביל נפתח' }); else if (hintKey) hint('', null);
   }
   function stepIn(dt) {
     const input = ctx.input, st = walker.st; if (view) view.step();
@@ -258,7 +271,7 @@ export function createNeighbor({ ctx, api, call, say, setHint, mat }) {
         return { ...e, stand: { x: s.x, z: s.z, y: Hb + e.y, heading: headingWorld(Math.atan2(e.out[0], -e.out[1])) }, sill: { x: w.x, z: w.z, out: [n.x - w.x, n.z - w.z] }, locked: false,
           dIn: walkDoor(ctx, { id: 'neighbor_home' + (i ? '-' + e.id : ''), name: 'בית השכן', at: [w.x, w.z], out: [n.x - w.x, n.z - w.z], halfW: e.halfW, y: w.y, vis: e.leaf ? e.leaf.w : 0, spots: () => exits.map((q) => q.sill), side: 'enter', go: () => { enter(i); } }),
           dOut: walkDoor(ctx, { id: 'neighbor_home-exit' + (i ? '-' + e.id : ''), at: e.at, out: e.out, halfW: e.halfW, y: e.y, side: 'exit', go: () => { exit({ smooth: true, door: i }); } }) }; });
-      buildFar(await openPack(farText));
+      buildFar(await openPack(farText)); if (!ctx.sync) addVolume(waitField());
       LOAD = createInteriorLoader(ctx, { id: 'home', build: buildIn, drop });
       if (ctx.sync) { // בדיקות דטרמיניסטיות: הכול מוכן כבר בעלייה, והכניסה סינכרונית
         const [n, w, b, g, t] = await Promise.all(['near', 'walk', 'basement', 'ground', 'tex'].map((k) => ctx.data.text('home/n7_' + k + '.nv').then((x) => (k === 'tex' ? texData(x) : openPack(x)))));

@@ -1,0 +1,6 @@
+// השורות המדוברות של "המתכון האבוד", עם המזהה של כל אחת: node tests/escape/choco_lines.mjs → טבלה למסמך
+import fs from 'node:fs'; import { CUBES, lineId } from '../../src/systems/escape/choco/data.js';
+const s = fs.readFileSync(new URL('../../src/systems/escape/choco/game.js', import.meta.url), 'utf8'), out = new Map(), add = (who, t) => { if (/[א-ת]/.test(t)) out.set(lineId(who, t), [who, t]); }, strs = (t) => [...t.matchAll(/'((?:[^'\\]|\\.)*[א-ת](?:[^'\\]|\\.)*)'/g)].map((m) => m[1]);
+for (const m of s.matchAll(/sub\('([^']+)', '(נחי|הדוד הגדול|לוי השוקולטייר)'/g)) add(m[2], m[1]); for (const m of s.matchAll(/\['([^']+)', '(נחי|הדוד הגדול|לוי השוקולטייר)'\]/g)) add(m[2], m[1]);
+const cut = (a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a))); for (const t of strs(cut('const HINT = {', '\n};'))) add('נחי', t); for (const t of strs(cut('const FOODSAY = {', '};'))) add('נחי', t); for (const t of strs(cut('function enter(id)', 'if (L)'))) if (!/^רצפה/.test(t)) add('נחי', t); for (const t of strs(cut("sub(['הממ", "'הדוד הגדול'"))) add('הדוד הגדול', t);
+for (const c of CUBES) add(c[4], c[5]); console.log('| מזהה | מי | השורה |\n|---|---|---|'); for (const [id, [w, t]] of out) console.log(`| \`${id}\` | ${w} | ${t} |`);

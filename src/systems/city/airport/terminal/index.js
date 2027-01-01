@@ -13,7 +13,7 @@ import { farSleep } from '../../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { AIR_NAME, AIRCO, isOurs } from '../../../../shared/turbo_air.js';
 import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
-import { createWalker, LOWER_Y } from './walker.js';
+import { createWalker, rampY, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, enterSay } from '../../../../core/interior_loader.js';
 import { seeThrough } from '../../../../shared/see_through.js';
@@ -27,14 +27,14 @@ import { makeArrivals, LOW, XBC, ZB, beltOfGate } from './arrivals/plan.js';
 let LIBT = null;
 async function loadInterior() {
   if (LIBT) return LIBT;
-  const [m, l, pe, o, al, ad] = await Promise.all([
-    import('./material.js'), import('./labels.js'), import('./people.js'), import('./outside.js'), import('./arrivals/labels.js'), import('./arrivals/belts.js'),
+  const [m, l, pe, o, al, ad, pr, tr] = await Promise.all([
+    import('./material.js'), import('./labels.js'), import('./people.js'), import('./outside.js'), import('./arrivals/labels.js'), import('./arrivals/belts.js'), import('./props.js'), import('./trip.js'),
   ]);
   LIBT = {
     CHUNK: m.CHUNK, createTermMats: m.createTermMats, bakeMap: m.bakeMap, bindTerm: m.bindTerm, lightTerm: m.lightTerm, nightFactor: m.nightFactor, // interior_surf
     labelSteps: l.labelSteps, createBoard: l.createBoard, signGeometry: l.signGeometry, peopleSteps: pe.peopleSteps,
     createSky: o.createSky, createBridges: o.createBridges, skyColors: o.skyColors, arrivalsLabelSteps: al.arrivalsLabelSteps,
-    opsPlaced: al.opsPlaced, createArrivalsDynamic: ad.createArrivalsDynamic, makePropRaw: ad.makeProp, propFactory: ad.propFactory,
+    opsPlaced: al.opsPlaced, createArrivalsDynamic: ad.createArrivalsDynamic, makePropRaw: ad.makeProp, propFactory: ad.propFactory, createHeld: pr.createHeld, soloBag: pr.soloBag, createSecurity: pr.createSecurity, createTrip: tr.createTrip, createTripFx: tr.createTripFx,
   };
   return LIBT;
 }
@@ -99,7 +99,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
 
   // ================= כניסה =================
   // door — באיזו דלת (DOORS; בלי — הראשית)
-  async function enter(door = DOORS[0]) {
+  async function enter(door = DOORS[0], spot = null) { // spot — [x, z, yaw] במקום הסף (חזרה מהטיסה)
     if (state !== 'out') return false;
     if ((call('police', 'wanted') || 0) > 0) { toast('לא עכשיו — המשטרה מחפשת אותך', 'badge'); return false; }
     state = 'entering';
@@ -134,13 +134,24 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     else { const cam = call('render', 'camera'); if (cam) cam.layers.set(TERMINAL_LAYER); }
     const cam = call('render', 'camera');
     if (cam) { T.savedNear = cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
-    { const a = arrive(door.in, N, 'enter'); T.walker.place(a.x, a.z, Math.PI, door.lv); }
+    { const a = arrive(door.in, N, 'enter'); if (spot) T.walker.place(spot[0], spot[1], spot[2], door.lv); else T.walker.place(a.x, a.z, Math.PI, door.lv); }
     // r3-interior-cam: מצלמה מאחורי יוסף. שני מפלסים (צד הנחיתה): הקירות והתקרה לפי המפלס של הנקודה (y מתחת לחצי — מפלס הנחיתות)
-    const lvAt = (y) => (y != null && y < LOWER_Y / 2 ? 1 : 0);
+    const YC = LOWER_Y + LOW.h; // תקרת מפלס הנחיתות
+    T.tilt = 0;
     T.view = createInteriorView(ctx, {
       toWorld: (x, y, z, out) => out.set(P.OX + x, P.G + y, P.OZ + z),
-      block: (x, z, y) => T.walker.camBlocked(x, z, 0.2, lvAt(y)),
-      ceiling: (x, z, y) => (lvAt(y) ? LOWER_Y : 0) + 3.3, // התקרה הנמוכה ביותר (חנויות/חדרים) — האולם עצמו 16 מ'
+      // בבאר של מדרגות נעות: מעל המדרגות ומעל המעקות; מחוץ לבאר — לא בעובי הרצפה שבין המפלסים
+      block: (x, z, y) => {
+        for (const k in A.wells) {
+          const w = A.wells[k]; if (x < w.x0 || x > w.x1 || z < w.z0 || z > w.z1) continue;
+          const r = A.ramps.find((q) => q.well === k), on = A.ramps.some((q) => q.well === k && z > q.z0 + 0.34 && z < q.z1 - 0.34);
+          return y < rampY(r, x) + (on ? 0.35 : 1.35);
+        }
+        if (y > YC - 0.15 && y < 0.3) return true;
+        const lv = y < YC ? 1 : 0; return T.walker.camBlocked(x, z, 0.2, lv, y - (lv ? LOWER_Y : 0));
+      },
+      ceiling: (x, z, y) => (y < YC && !(x > A.wells.A.x0 && x < A.wells.A.x1 && z > A.wells.A.z0 && z < A.wells.A.z1) && !(x > A.wells.B.x0 && x < A.wells.B.x1 && z > A.wells.B.z0 && z < A.wells.B.z1) ? YC : 3.3), // למעלה — התקרה הנמוכה ביותר (חנויות, חדרים); האולם עצמו 16 מ'
+      get steer() { return !!(T && T.walker.st.ramp); }, // על המדרגות: כשמביטים הצדה המצלמה בוחרת זווית פנויה, ולא נכנסת למעקה
       layer: TERMINAL_LAYER,
     });
     T.people.place(T.walker.st.x, T.walker.st.z, door.lv);
@@ -151,7 +162,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const wait = Math.max(0, MIN_SHOW - (performance.now() - t0));
     ov.close(wait); if (!T) return true; // יצאו כבר בזמן הפריימים הראשונים
     ctx.emit('terminal:entered', { ms: buildMs, tris: T.tris });
-    setTimeout(() => toast('ברוכים הבאים לטרמינל · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד דלפק או חנות', 'plane', 5200), wait + 300);
+    if (!spot) setTimeout(() => toast('ברוכים הבאים לטרמינל · חצים/WASD — הליכה, Shift — ריצה, F — פעולה ליד דלפק או חנות', 'plane', 5200), wait + 300);
     return true;
   }
 
@@ -173,7 +184,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const lib = loadInterior(); lib.catch(() => {});
     yield S.CLOSE; // מכאן — עבודה בחוט הראשי: ברקע רק כשהשחקן באמת ליד הטרמינל
     const { labelSteps, createBoard, signGeometry, peopleSteps, createTermMats, bakeMap, bindTerm,
-      createSky, createBridges, arrivalsLabelSteps, createArrivalsDynamic, makePropRaw, propFactory } = yield lib;
+      createSky, createBridges, arrivalsLabelSteps, createArrivalsDynamic, makePropRaw, propFactory, createHeld, soloBag, createSecurity, createTripFx } = yield lib;
     const group = new THREE.Group();
     group.name = 'airport-terminal-interior';
     group.position.set(P.OX, P.G, P.OZ);
@@ -229,29 +240,31 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     group.add(main, glass, signs, boards, sky.mesh, bridges.group, hemi, sun, sun.target, lower, lowerGlass, esc, escGlass, arrSigns, lowerGroup, doorsUp.group);
     ms.labels = Math.round(performance.now() - tA) - ms.geo;
     yield;
-    const colliders = { segs: G.colliders.segs.concat(AR.colliders.segs), boxes: G.colliders.boxes.concat(AR.colliders.boxes) };
+    const colliders = { segs: G.colliders.segs.concat(AR.colliders.segs), boxes: G.colliders.boxes.concat(AR.colliders.boxes), cams: G.colliders.cams.concat(AR.colliders.cams) };
+    const trays = createSecurity(group, P.lanes), held = createHeld(group);
     const walker = createWalker(colliders, P.walkways, (x, z, lv) => (lv === 0 ? !loungePaid && Math.abs(x - P.rooms.lounge.door) < 1.5 && Math.abs(z - P.rooms.lounge.z1) < 0.45 : arrDyn.flapBlocks(x, z)),
       { bounds: [HALL, LOW], ramps: A.ramps });
     const routeSpots = A.routes.map((r, k) => ({ kind: 'route', x: r.path[0][0], z: r.path[0][1], yaw: 0, tag: 'route', path: r.path, carry: r.carry || null, y: LOWER_Y, lv: 1, id: 9000 + k }));
     yield 0.55;
     S.label('דמויות');
     const q = call('render', 'quality');
-    const makeProp = (kind, color, idx) => (kind === 'none' ? null : makePropRaw(kind, color, kind === 'sign' ? arrLabels.uvOf('greet-' + (idx % 8)) : null));
-    const people = yield* peopleSteps(S, group, G.spots.concat(AR.spots, routeSpots), { quality: q === 'low' ? 'low' : 'high', layer: TERMINAL_LAYER, makeProp,
+    const makeProp = (kind, color, idx) => (kind === 'none' ? null : held.make(kind, color) || makePropRaw(kind, color, kind === 'sign' ? arrLabels.uvOf('greet-' + (idx % 8)) : null));
+    const people = yield* peopleSteps(S, group, G.spots.concat(AR.spots, routeSpots), { quality: q === 'low' ? 'low' : 'high', layer: TERMINAL_LAYER, makeProp, batch: held, onArch: (i) => archPass(i),
       spotActive: (sp) => sp.kind !== 'bagwait' || arrDyn.activeBelt(sp.belt) });
     ms.people = Math.round(performance.now() - tA) - ms.geo - ms.labels;
     yield 0.75;
     // החפצים שביד (מזוודה, עגלה, שלט): אחד מכל סוג, מוסתר — כדי שהמאגרים והתוכניות שלהם יהיו מוכנים לפני שדמות מופיעה איתם
     const propWarm = new THREE.Group(); propWarm.name = 'terminal-prop-warm'; propWarm.visible = false;
-    for (const k of ['suitcase', 'trolley', 'sign']) propWarm.add(makeProp(k, '#c2333a', 0));
+    for (const k of ['sign']) propWarm.add(makeProp(k, '#c2333a', 0));
     group.add(propWarm);
+    getTrip(); const tripBag = soloBag('#ff5a24'); const tripFx = createTripFx(group, tripBag);
     const actions = makeActions(); for (const a of actions) { a.y = a.lv ? LOWER_Y : 0; a.mark = a.menu !== 'exit' && a.menu !== 'taxi'; } // interior_surf
     const marks = createActionMarks(actions, { layer: TERMINAL_LAYER, y: 0.03 }); group.add(marks.mesh); // interior_surf
     group.traverse((obj) => { obj.layers.set(TERMINAL_LAYER); if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = false; obj.userData.shadow = false; obj.userData.tcShadowSet = true; } });
     group.updateMatrixWorld(true);
     yield;
     const V = { group, G, AR, U, mat, glassMat, main, glass, labels, board, signs, boards, signMat, boardMat, sky, bridges, hemi, sun, walker, people, ms, tris: G.tris + AR.tris,
-      lower, lowerGlass, esc, escGlass, arrLabels, arrSigns, arrDyn, lowerGroup, beltBoards, doorsUp, doorsTaxi, jobs: [], actions, parts, marks, bake }; // interior_surf
+      lower, lowerGlass, esc, escGlass, arrLabels, arrSigns, arrDyn, lowerGroup, beltBoards, doorsUp, doorsTaxi, jobs: [], actions, parts, marks, bake, trays, held, tripFx }; // interior_surf
     yield* boardSteps(V);
     applyLight(V, tod());
     // הכרטיס: מאגרים, אטלסים ברצועות, תוכניות (גם של המטוסים בחוץ)
@@ -263,13 +276,15 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   }
   function* boardSteps(V) { const it = V.board.updateSteps(nowMin()); if (it) yield* it; }
   // המטוסים בחוץ: הצי של התנועה (InstancedMesh) — גם בשכבה שלנו
-  let fleet = null;
+  let fleet = null, apron = null, apronOn = false, fleetOn = false;
   function findFleet() {
     if (!fleet || !fleet.parent) { const sc = call('render', 'scene'); fleet = (sc && sc.getObjectByName('airport-fleet')) || null; }
     return fleet;
   }
   function showFleet() {
-    if (findFleet()) fleet.traverse((o) => o.layers.enable(TERMINAL_LAYER));
+    const sky = !T || T.sky.mesh.visible; if (findFleet() && (sky || fleetOn)) { fleetOn = sky; fleet.traverse((o) => { if (sky) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // במפלס הנחיתות אין חלונות — המטוסים לא מצוירים
+    if (!apron || !apron.parent) { const sc = call('render', 'scene'); apron = (sc && sc.getObjectByName('airport-ground')) || null; } // רכבי השירות: עגלות המזוודות, המסוע, הגורר
+    const on = !!T && T.walker.st.lv === 0 && T.walker.st.z > 38; if (apron && (on || apronOn)) { apronOn = on; apron.traverse((o) => { if (on) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // נראים רק מצד החלונות
   }
 
   // שחרור מהזיכרון (המקום הישן ביותר, או איכות אחרת). החומרים עצמם נשמרים (MATS)
@@ -277,7 +292,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     try { V.people.detach(); } catch { /* */ }
     for (const m of [V.main, V.glass, V.signs, V.boards, V.lower, V.lowerGlass, V.esc, V.escGlass, V.arrSigns, V.beltBoards]) if (m && m.geometry) m.geometry.dispose();
     for (const m of V.parts) m.geometry.dispose(); V.marks.dispose(); V.bake.dispose(); // interior_surf
-    for (const x of [V.arrLabels, V.arrDyn, V.labels, V.board, V.sky, V.bridges, V.doorsUp, V.doorsTaxi]) x.dispose();
+    for (const x of [V.arrLabels, V.arrDyn, V.labels, V.board, V.sky, V.bridges, V.doorsUp, V.doorsTaxi, V.trays, V.held, V.tripFx]) x.dispose();
   }
   const LOAD = createInteriorLoader(ctx, { id: 'terminal', build, drop: dropAll, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') });
   // היציאה: יורד מהסצנה, ונשאר בזיכרון לכניסה הבאה
@@ -311,6 +326,29 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     for (const q of [DOORS[0], TAXI]) if (!SEE.has(seeKey(q))) SEE.inside(seeKey(q), { objs: [V.group], layer: TERMINAL_LAYER, x: P.OX + q.in[0], y: P.G + (q.lv ? LOWER_Y : 0), z: P.OZ + q.in[1] - 0.6, nx: N[0], nz: N[1], w: 3.96, h: 2.98, box: [-26, 26, q.lv ? 4.2 : 12, q.lv ? 18 : 26], skip: 0.7, alive: () => state === 'out' && LOAD.ready(), pose: () => { applyLight(V, tod()); } });
   }
 
+  // ================= הטיול (trip.js): כרטיס, מזוודה, בידוק, שער, טיסה, וחזרה דרך הכבודה והמוניות =================
+  let trip = null, tripSaved = null;
+  function getTrip() {
+    if (trip || !LIBT) return trip;
+    trip = LIBT.createTrip({ ctx, P, A, L, call, toast, nowMin, skip, flights: getFlights, lowY: LOWER_Y, belts: () => (T ? T.arrDyn : null), pay: (item, price) => buy('trip', item, price), reset: () => { secPassed = false; } });
+    if (tripSaved) { trip.load(tripSaved); tripSaved = null; }
+    return trip;
+  }
+  // עולים למטוס: יורדים מהסצנה של הטרמינל (המטוס ממריא בעולם האמיתי), ובסוף נכנסים אל מפלס הנחיתות
+  async function boardPlane() {
+    const why = call('missions', 'noSleep'); if (why) { toast(why, 'plane', 3600); return; }
+    state = 'flying'; hint(null); closeMenu();
+    const cover = (sub) => showOverlay('נמל התעופה טורבו סיטי', sub, 0.4, { quick: false, engine: ctx.engine, row: ['עלייה למטוס', 'המראה', 'נחיתה', 'מזוודות'] });
+    await trip.board(async () => {
+      const ov = cover('עולים למטוס…'); if (!ctx.sync) await ov.shown;
+      const R = api('render'), cam = call('render', 'camera'); SEE.panes(null); if (R && typeof R.setInterior === 'function') R.setInterior(0); else if (cam) cam.layers.set(0);
+      if (cam && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
+      trip.hide(); leave(); call('player', 'teleport', doorW.x, doorW.z, 0); call('player', 'setControlEnabled', false); ov.close(700);
+    }, async () => {
+      state = 'out'; const ok = await enter(TAXI, [46, 38.4, Math.PI / 2]); if (!ok) { call('render', 'setCameraOverride', null); call('player', 'setControlEnabled', true); }
+    });
+  }
+
   // ================= יציאה =================
   // to: 'door' (הדלת הראשית) | 'taxi' (דלתות "יציאה · מוניות" של אולם הנחיתות → תחנת המוניות שבחוץ)
   // smooth — הדלת או המקש: קודם המסך נסגר ורק אז מחליפים מקום. בלי — מיד (קפיצה במפה, משימה: מי שקורא מזיז את השחקן אחר כך)
@@ -325,6 +363,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     swapOut(ov, door);
     return true;
   }
+  const to0 = (door) => door.to;
   function swapOut(ov, door) {
     leaving = null;
     const R = api('render');
@@ -334,6 +373,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     call('render', 'setCameraOverride', null);
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
+    if (trip) { if (to0(door) === 'taxi') trip.event('exit'); trip.hide(); }
     leave();
     const o = arrive([P.OX + door.x, SILL], N, 'exit'), to = door.to; // מעבר לסף, בכיוון ההליכה החוצה
     call('player', 'teleport', o.x, o.z, 0);
@@ -382,6 +422,13 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (free) { T.walker.place(free.x, free.z, free.yaw); T.walker.sit(true); }
   };
 
+  // הדלפק: כרטיס, ואחר כך מסירת המזוודה
+  function tripDesk(id) {
+    const tp = getTrip(); if (!tp) return []; const a = tp.active(), c = AIRLINES[id] && AIRLINES[id].color;
+    if (a && a.airline === id && a.step === 'bag') return [{ label: 'למסור את המזוודה ולקבל כרטיס עלייה', item: { note: `${a.code} ${a.num} ל${a.city} · שער ${a.gate}`, verb: 'למסור', art: { kind: 'suitcase', c } }, run: () => tp.dropBag() }];
+    if (a) return []; const f = tp.next(id); if (!f) return [];
+    return [{ label: `לטוס ל${f.city} · הלוך וחזור · ₪${tp.TICKET}`, item: { name: `לטוס ל${f.city}`, price: tp.TICKET, note: `${f.code} ${f.num} · ${hhmm(f.t + f.late)} · שער ${f.gate} · הלוך וחזור`, verb: 'לקנות כרטיס', art: { kind: 'plane', c } }, run: () => tp.buy(id) }];
+  }
   const airlineOf = (id) => (isOurs(id) ? { ...AIRLINES[id], name: AIR_NAME, code: AIRCO.code } : AIRLINES[id]);
   function makeActions() {
     const AC = [];
@@ -404,6 +451,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       add('ck-' + ck.airline, ck.x, 17.6, 5.5, `צ'ק-אין ${a.name}`, () => ({
         title: `${a.name} (${a.code}) · צ'ק-אין`, opts: [
           { label: 'לבדוק את הטיסה הבאה', item: { note: flightLine(nextOf((f) => f.airline === ck.airline)), verb: 'לבדוק', art: { kind: 'plane', c: AIRLINES[ck.airline] && AIRLINES[ck.airline].color } }, run: () => toast(`${a.name}: ` + flightLine(nextOf((f) => f.airline === ck.airline)), 'plane', 5200) },
+          ...tripDesk(ck.airline),
           { label: 'כמה מותר במזוודה?', item: { note: 'מזוודה אחת ותיק יד', verb: 'לשאול', art: { kind: 'suitcase', c: AIRLINES[ck.airline] && AIRLINES[ck.airline].color } }, run: () => toast('מזוודה אחת עד 23 ק"ג, ותיק יד עד 8 ק"ג. נסיעה טובה!', 'briefcase', 4200) },
         ],
       }));
@@ -441,6 +489,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
       add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => ({
         title: `שער ${g.gate} · ${(airlineOf(g.airline) || { name: '' }).name}`, opts: [
+          ...(trip && trip.atGate(g.gate) ? [{ label: `לעלות למטוס ל${trip.active().city}`, item: { note: 'סורקים את כרטיס העלייה, והולכים בשרוול', verb: 'לעלות', art: { kind: 'plane', c: AIRLINES[g.airline] && AIRLINES[g.airline].color } }, run: () => { boardPlane(); } }] : []),
           { label: `לבדוק את הטיסה משער ${g.gate}`, item: { note: T.board.nextFor(g.gate, nowMin()) ? flightLine(T.board.nextFor(g.gate, nowMin()).f) : '', verb: 'לבדוק', art: { kind: 'plane', c: AIRLINES[g.airline] && AIRLINES[g.airline].color } }, run: () => toast(`שער ${g.gate}: ` + flightLine(T.board.nextFor(g.gate, nowMin()) && T.board.nextFor(g.gate, nowMin()).f), 'plane', 5200) },
           { label: 'לשבת ולחכות לטיסה (חצי שעה)', item: { name: 'לשבת ולחכות לטיסה', note: 'חצי שעה ליד החלון', verb: 'לשבת', art: { kind: 'chair' } }, run: () => { sitAtGate(g.gate); skip(30, 'חצי שעה ליד החלון — המטוסים בחוץ'); } },
         ],
@@ -486,6 +535,11 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     });
     L1('staff-kitchen', A.rooms.staff.x1 - 1.6, 11.5, 2.0, 'מטבחון העובדים', () => ({ title: 'מטבחון · לעובדים', opts: [{ label: 'כוס קפה (5 דקות)', run: () => skip(5, 'קפה של עובדים — חזק במיוחד') }] }));
     for (const rk of ['wcBag', 'wcArr']) { const r = A.rooms[rk]; L1(rk, rk === 'wcBag' ? r.x0 - 1.0 : r.door, rk === 'wcBag' ? r.door : r.z1 + 1.0, 2.0, 'שירותים', () => ({ title: 'שירותים', opts: [{ label: 'להיכנס (כמה דקות)', run: () => skip(3, 'רעננת · אפשר להמשיך') }] })); }
+  }
+  // מישהו עבר בגלאי: האור נדלק ירוק וצפצוף קצר (כששומעים)
+  function archPass(i) {
+    if (!T) return; T.trays.pass(i); const st = T.walker.st, d = Math.hypot(st.x - P.lanes[i].arch, st.z - ZSEC);
+    if (st.lv === 0 && d < 20) call('audio', 'play', 'ding', { volume: 0.32 * (1 - d / 22) });
   }
   function nearestAction(x, z) {
     let best = null, bd = 1e9;
@@ -544,7 +598,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (state !== 'in') return;
     DOORS.forEach((d, i) => { if (i < 3) T.doorsUp.set(i, d.exit.amount); else { T.doorsTaxi.set(0, d.exit.amount); T.doorsTaxi.set(1, d.exit.amount); } });
     // הבידוק: מעבר בגלאי המתכות
-    if (st.lv === 0 && !secPassed && lastZ < ZSEC && st.z >= ZSEC && Math.abs(st.x) < 22) { secPassed = true; toast('ביפ… הבידוק עבר בהצלחה ✓ · נסיעה טובה', 'check', 3000); ctx.emit('terminal:security', {}); }
+    if (st.lv === 0 && !secPassed && lastZ < ZSEC && st.z >= ZSEC && Math.abs(st.x) < 22) { secPassed = true; { let b = 0; P.lanes.forEach((q, i) => { if (Math.abs(q.arch - st.x) < Math.abs(P.lanes[b].arch - st.x)) b = i; }); archPass(b); } if (trip) trip.event('security'); toast('ביפ… הבידוק עבר בהצלחה ✓ · נסיעה טובה', 'check', 3000); ctx.emit('terminal:security', {}); }
     if (st.lv === 1) {
       // ביקורת הגבולות: חוצים את הקו (בתא או בשער האוטומטי)
       if (lastX < XBC && st.x >= XBC && !bcPassed) {
@@ -557,17 +611,19 @@ export function withTerminal(lm, { L, ctx, world, env }) {
         const lane = st.x < 163 ? 'green' : 'red';
         if (lane === 'green' || !cusPassed) toast(lane === 'green' ? 'מכס · "אין מה להצהיר" ✓ · ברוכים הבאים!' : 'מכס · הנתיב האדום ✓ · ברוכים הבאים!', 'check', 3200);
         cusPassed = cusPassed || lane;
-        ctx.emit('terminal:customs', { lane, exit: true });
+        ctx.emit('terminal:customs', { lane, exit: true }); if (trip) trip.event('customs');
       }
+      if (bcPassed && trip) trip.event('border');
       T.arrDyn.near(st.x, st.z);
     }
     lastZ = st.z; lastX = st.x;
     T.people.update(dt, st.x, st.z, Math.sin(st.yaw), -Math.cos(st.yaw), st.lv);
-    stepArrivals(dt);
+    stepArrivals(dt); T.trays.update(dt, st.lv === 0 && Math.abs(st.x) < 48);
     for (const d of DOORS) d.exit.step(dt, st);
     if (state !== 'in') return;
     DOORS.forEach((d, i) => { if (i < 3) T.doorsUp.set(i, d.exit.amount); else { T.doorsTaxi.set(0, d.exit.amount); T.doorsTaxi.set(1, d.exit.amount); } });
     if (menu) { if (hintKey) hint(null); return; }
+    if (trip && trip.nearBag(st)) { hint({ keys: ['F'], text: 'לקחת את המזוודה שלך', sub: '' }); if (input.pressed('action')) { input.consume('action'); trip.takeBag(); } return; }
     const a = nearestAction(st.x, st.z);
     if (a) {
       hint({ keys: a.keys, text: a.text, sub: '' });
@@ -590,8 +646,11 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const lowOn = st.lv === 1 || onRamp || nearWell(st, 16);
     const upOn = st.lv === 0 || onRamp || nearWell(st, 9);
     T.main.visible = T.glass.visible = T.signs.visible = T.sky.mesh.visible = T.bridges.group.visible = T.doorsUp.group.visible = upOn;
+    T.trays.mesh.visible = upOn && Math.abs(st.x) < 36 && (st.z < 25 ? st.z > 8 && Math.cos(st.yaw) < 0.4 : st.z < 38 && Math.cos(st.yaw) > -0.4);
     for (const m of T.parts) { const a = LIBT.CHUNK.x0 + m.userData.i * LIBT.CHUNK.w; m.visible = upOn && Math.max(a - st.x, st.x - a - LIBT.CHUNK.w, 0) < LIBT.CHUNK.far; } // interior_surf
+    if (fleet && upOn !== fleetOn) showFleet();
     T.lower.visible = T.lowerGlass.visible = T.lowerGroup.visible = lowOn;
+    T.arrDyn.show(st.lv === 1 && st.x > 55 && st.z > 17); // המזוודות — רק מאולם הכבודה
     if (lowOn && !T.prefilled) { T.prefilled = true; T.arrDyn.prefill(nowMin()); }
     // האור: במפלס הנחיתות (בלי חלונות) — בלי "שמש"
     const target = st.y < LOWER_Y * 0.5 ? 1 : 0;
@@ -620,12 +679,14 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (m && (m.dx || m.dy)) W.look(m.dx * 0.0025, -m.dy * 0.0022);
     const st = W.st;
     levelVis(st, dt);
-    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch; // eyeY של ההולך — יחסי למפלס
+    wst.x = st.x; wst.z = st.z; wst.y = st.y + (st.belt ? 0.07 : 0); wst.eyeY = st.y + st.eyeY; wst.yaw = st.yaw; wst.pitch = st.pitch;
+    { const r = st.ramp, mid = r ? Math.max(0, Math.min(1, (st.x - r.x0 - 0.6) / 1.4, (r.x1 - 0.6 - st.x) / 1.4)) : 0, s = r ? Math.sin(st.yaw) * Math.sign(r.yA - r.yB) : 0; T.tilt += ((s > 0 ? 0.44 : 0.12) * s * mid - T.tilt) * Math.min(1, (dt || 1 / 60) * 4); wst.tilt = T.tilt; } // eyeY של ההולך — יחסי למפלס
     wst.speed = st.speed; wst.run = st.speed > 3.5 ? 1 : 0; wst.seated = !!st.seated; wst.seatH = 0.46;
     if (T.view) T.view.frame(wst, dt || 1 / 60);
     T.sky.mesh.position.set(st.x, 0, st.z);
+    if (trip) trip.frame(dt || 1 / 60, T.tripFx, st, menu);
     T.marks.update(ctx.clock ? ctx.clock.t : 0, menu ? null : nearestAction(st.x, st.z)); // interior_surf
-    T.people.frame();
+    T.people.frame(T.view ? T.view.camera() : null, st);
   }
 
   const prevStep = lm.step, prevFrame = lm.frame;
@@ -635,11 +696,13 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     try {
       if (state === 'out') stepOut(dt);
       else if (state === 'in' && T) stepIn(dt);
+      else if (state === 'flying' && trip) trip.flyStep();
     } catch (e) { ctx.warn('הטרמינל: ' + (e && e.message)); }
   };
   lm.frame = function (night, t, cam, ...rest) {
     if (prevFrame) prevFrame.call(lm, night, t, cam, ...rest);
     const now = performance.now(), dt = Math.min(0.1, (now - lastFrameT) / 1000); lastFrameT = now;
+    if (state === 'flying' && trip) { try { trip.flyFrame(dt); } catch (e) { ctx.warn('הטיול: ' + (e && e.message)); trip.skipFly(); } }
     if (state === 'in' && T) { try { frameIn(dt); } catch (e) { ctx.warn('הטרמינל: ' + (e && e.message)); } }
   };
 
@@ -678,8 +741,10 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     board: (kind = 'dep', n = 8) => (T ? T.board.rows(nowMin(), kind, n) : []),
     bought: () => bought.slice(),
     shopName: (id) => [...SHOPS, ...FOOD, CAFE, HOTEL].find((s) => s && s.id === id)?.name || (id === 'lounge' ? 'טרקלין עסקים' : null),
-    save: () => ({ bag: bought.slice(-200) }),
-    load(s) { bought.length = 0; for (const it of (s && Array.isArray(s.bag) ? s.bag : [])) if (it && it.item) bought.push({ shop: String(it.shop || ''), item: String(it.item), price: Number(it.price) || 0 }); },
+    trip: () => (getTrip() ? { active: trip.active(), target: trip.target(), flying: trip.flying() } : null),
+    skipFlight: () => { if (trip) trip.skipFly(); },
+    save: () => ({ bag: bought.slice(-200), trip: trip ? trip.save() : tripSaved }),
+    load(s) { tripSaved = (s && s.trip) || null; if (trip) { trip.load(tripSaved); tripSaved = null; } bought.length = 0; for (const it of (s && Array.isArray(s.bag) ? s.bag : [])) if (it && it.item) bought.push({ shop: String(it.shop || ''), item: String(it.item), price: Number(it.price) || 0 }); },
     // ---- צד הנחיתה ----
     arrivals: () => A,
     level: () => (T ? T.walker.st.lv : null),

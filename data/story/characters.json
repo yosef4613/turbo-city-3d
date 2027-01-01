@@ -586,6 +586,90 @@
    },
    "geminiVoice": "Achird",
    "style": "a calm kind veterinarian in his forties, gentle, a little tired and smiling"
+  },
+  {
+   "id": "tr_tzadok",
+   "name": "צדוק",
+   "short": "צדוק",
+   "role": "קברניט ספינת הדיג \"אורות הים\"",
+   "personality": "קברניט רגוע וחם, מדבר עם המנוע ונותן לו קרדיט על כל דבר.",
+   "color": "#1c5c9c",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 98,
+    "range": 6,
+    "rate": 4.1,
+    "wave": "triangle",
+    "vibrato": 0.14,
+    "timbre": "עמוק, רגוע",
+    "pattern": "rolling"
+   },
+   "geminiVoice": "Alnilam",
+   "style": "a calm, warm trawler captain in his fifties, slow and steady, talks about his engine as if it were an old friend, dry smile"
+  },
+  {
+   "id": "tr_tanchum",
+   "name": "תנחום",
+   "short": "תנחום",
+   "role": "דייג ותיק ב\"אורות הים\"",
+   "personality": "מספר סיפורים שגדלים מיום ליום, וידיים שלא טועות.",
+   "color": "#c96a1c",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 108,
+    "range": 9,
+    "rate": 4.4,
+    "wave": "triangle",
+    "vibrato": 0.18,
+    "timbre": "מחוספס, משועשע",
+    "pattern": "storyteller"
+   },
+   "geminiVoice": "Algenib",
+   "style": "an old fisherman in his late sixties, gravelly and playful, exaggerates every story with a perfectly straight face"
+  },
+  {
+   "id": "tr_yinon",
+   "name": "ינון",
+   "short": "ינון",
+   "role": "דייג חדש ב\"אורות הים\"",
+   "personality": "בחור צעיר, מתלהב מהכול, ומפחד רק מסרטנים.",
+   "color": "#2f8a62",
+   "symbol": "⚓",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 150,
+    "range": 11,
+    "rate": 5.4,
+    "wave": "triangle",
+    "vibrato": 0.08,
+    "timbre": "צעיר, מתלהב",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Puck",
+   "style": "an eager young deckhand of nineteen, quick, bright, easily amazed, a little panicky about crabs"
+  },
+  {
+   "id": "tr_matanya",
+   "name": "מתניה",
+   "short": "מתניה",
+   "role": "שוק הדגים של הנמל",
+   "personality": "סוחר זריז ועליז, מכיר כל דייג בשם.",
+   "color": "#2c7a9c",
+   "symbol": "₪",
+   "icon": "anchor",
+   "gameVoice": {
+    "pitch": 118,
+    "range": 8,
+    "rate": 5.2,
+    "wave": "triangle",
+    "vibrato": 0.1,
+    "timbre": "עליז",
+    "pattern": "plain"
+   },
+   "geminiVoice": "Achird",
+   "style": "a cheerful fish market seller in his forties, quick and warm, calls out like a man who loves his stall"
   }
  ]
 }

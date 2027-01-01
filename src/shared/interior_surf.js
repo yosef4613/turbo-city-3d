@@ -20,6 +20,8 @@ export const SURF = {
   paint: 0, concrete: 1, epoxy: 2, plaster: 3, wood: 4, metal: 5, tile: 6, brick: 7, fabric: 8, carpet: 9, rubber: 10,
   glass: 11, marble: 12, carpaint: 13, planks: 14, block: 15, rib: 16, leaf: 17, card: 18, peg: 19, glow: 20, stone: 21,
   facade: 22, asphalt: 23, terrazzo: 24, leather: 25, skin: 26, chrome: 27, books: 28, sky: 29, gold: 30, grass: 31, mirror: 32,
+  polish: 33, // רצפת אבן מלוטשת בלוחות 1.2×0.6 מ': משתקפים בה המנורות (מהמפה) ושורת החלונות האמיתית (uBkF.z — קו החלון הדרומי; 0 — אין)
+  goods: 41, // מוצרים על מדף בצללית אמיתית: aPar.w = סוג + רוחב (0.05–0.49): 1 בקבוקים · 2 צעצועים · 3 קופסאות מוצר · 4 קופסאות ובקבוקונים · 5 מתנות (ספלים, אגרטלים) · 6 מאפים
   packs: 40, // אריזות מוצרים צמודות על מדף (חנויות): aPar.w — רוחב אריזה במטרים (0.05–0.49)
 };
 
@@ -154,7 +156,7 @@ export function createSurfUniforms() {
     uBkR: { value: new THREE.Vector4(0, 0, 1, 1) }, uBkF: { value: new THREE.Vector4(1, 3, 0, 0) }, // (מספר הקומות, גובה התקרה, -, -)
     uBkY: { value: new Float32Array(10) },
     uInv: { value: new THREE.Matrix4() },                       // עולם → מקומי של המבנה
-    uDay: { value: 1 }, uTime: { value: 0 },
+    uDay: { value: 1 }, uTime: { value: 0 }, uYard: { value: new THREE.Vector3(65, 0, 0) }, // עמודי תאורה בחוץ: מרווח x, קו z, עוצמה (0 — אין)
     uAmb: { value: new THREE.Color(0.55, 0.555, 0.57) },          // אור כללי מלמעלה
     uAmbG: { value: new THREE.Color(0.34, 0.315, 0.285) },         // אור חוזר מהרצפה
     uLampC: { value: new THREE.Color(1.0, 0.86, 0.66) },
@@ -202,6 +204,7 @@ uniform sampler2D uDt;
 uniform vec4 uBkR;
 uniform vec4 uBkF;
 uniform float uDay;
+uniform vec3 uYard;
 uniform float uTime;
 uniform float uGain;
 uniform vec3 uAmb;
@@ -271,7 +274,7 @@ else if (k < 21.5) { // אבן ירושלמית
   float r = floor(uv.y / 0.3), len = 0.45 + 0.3 * sh1(vec2(r, 3.1)), s = sh1(vec2(r, 9.7)) * len; base *= 0.84 + 0.26 * sh1(vec2(floor((uv.x + s) / len), r)); base *= 0.8 + 0.3 * ta.r + 0.14 * ta.g; base *= 1.0 - 0.35 * seam(vec2(uv.x + s, uv.y), vec2(len, 0.3), 0.012, px);
 } else if (k < 22.5) { // חזית ממול (מבעד לדלת): חלונות
   vec2 q = uv / vec2(2.6, 3.0), w = fract(q); float win = step(0.28, w.x) * step(w.x, 0.72) * step(0.3, w.y) * step(w.y, 0.78); base *= 0.85 + 0.25 * ta.r; base *= mix(0.12, 1.0, uDay); base = mix(base, vec3(0.13, 0.19, 0.24) * uDay, win); emis = vec3(1.0, 0.75, 0.42) * win * (1.0 - uDay) * step(0.5, sh1(floor(q))) * 0.8 + base * 0.75;
-} else if (k < 23.5) { base *= 0.8 + 0.3 * ta.r + 0.25 * (ta.g - 0.5); base *= mix(0.12, 1.0, uDay); emis = base * 0.7; }
+} else if (k < 23.5) { base *= 0.8 + 0.3 * ta.r + 0.25 * (ta.g - 0.5); vec2 yd = vec2(mod(vLoc.x + uYard.x * 0.5, uYard.x) - uYard.x * 0.5, (vLoc.z - uYard.y) * 0.62); vec3 yl = vec3(1.0, 0.8, 0.54) * uYard.z * (1.0 - uDay) / (1.0 + dot(yd, yd) * 0.0045); emis = base * 0.7 * (vec3(mix(0.12, 1.0, uDay)) + yl); base *= mix(0.12, 1.0, uDay); }
 else if (k < 24.5) { // טרצו
   float c = ta.g; base *= 0.93 + 0.1 * ta.r; base *= 1.0 - 0.3 * smoothstep(0.62, 0.7, c); base *= 1.0 + 0.14 * smoothstep(0.38, 0.3, c); base *= 1.0 - 0.3 * seam(uv, vec2(1.2), 0.006, px); gl = 0.55;
 } else if (k < 25.5) { base *= 0.82 + 0.3 * ta.g; gl = 0.24; }
@@ -282,11 +285,27 @@ else if (k < 28.5) { // גבי ספרים: רוחב וגוון לכל ספר, פ
 } else if (k < 29.5) { emis = mix(vec3(0.02, 0.035, 0.07), uSkyC * (0.75 + 0.35 * clamp(1.0 - vLoc.y / 40.0, 0.0, 1.0)), uDay); }
 else if (k < 30.5) { gl = 0.8; mt = 1.0; base *= 0.9 + 0.2 * ta.a; }
 else if (k < 31.5) { base *= 0.6 + 0.6 * ta.r + 0.3 * ta.g; base *= mix(0.12, 1.0, uDay); emis = base * 0.6; }
-else if (k > 39.5 && k < 40.5) { // מדף מוצרים: גוון, תווית וגובה לכל אריזה; ביניהן — צל המדף
+else if (k > 32.5 && k < 33.5) { // אבן מלוטשת: לוחות בחצי הזזה, גוון קל לכל לוח
+  float r = floor(uv.y / 0.6), u = uv.x + mod(r, 2.0) * 0.6; base *= 0.95 + 0.09 * sh1(vec2(floor(u / 1.2), r)); base *= 0.95 + 0.1 * ta.r; base *= 1.0 - 0.2 * seam(vec2(u, uv.y), vec2(1.2, 0.6), 0.005, px);
+} else if (k > 39.5 && k < 40.5) { // מדף מוצרים: גוון, תווית וגובה לכל אריזה; ביניהן — צל המדף
   float w = max(vPar.w, 0.05), c = floor(uv.x / w), r = floor(vLoc.y * 3.0), h = sh1(vec2(c, r)), h2 = sh1(vec2(floor(c / 3.0), r + 7.0)), f = fract(uv.x / w), v = vPar.z > 0.05 && abs(N.y) < 0.6 ? vFac.y / vPar.z : 0.5, near = 1.0 - smoothstep(0.35, 0.9, px / w);
   base = mix(base, base.brg, step(0.62, h2)); base = mix(base, vec3(0.62, 0.58, 0.5), step(0.82, h2)); base *= 0.75 + 0.5 * h;
   float lab = step(0.16, f) * step(f, 0.84) * step(0.3, v) * step(v, 0.62); base = mix(base, mix(vec3(0.7, 0.67, 0.6), base.gbr * 0.6, step(0.5, h)), lab * 0.75 * near);
   base *= mix(0.85, 0.55 + 0.6 * sin(f * 3.1416), near); base *= mix(1.0, 0.12, max(step(0.78 + 0.24 * h, v), 1.0 - step(0.05, f)) * near); gl = 0.2;
+}
+else if (k > 40.5) { // מוצרים: לכל תא על המדף צללית, צבע ותווית; סביבם — גב המדף
+  float ty = floor(vPar.w + 0.001), w = max(vPar.w - ty, 0.05); vec2 ug = uv.yx; float c = floor(ug.x / w), r = floor(vLoc.y * 3.0), f = fract(ug.x / w) - 0.5, hh = max(vPar.z, 0.06), v = abs(N.y) < 0.6 ? vFac.y / hh : 0.4, h = sh1(vec2(c, r)), h2 = sh1(vec2(c * 1.7 + 3.0, r + 7.0));
+  float aa = clamp(px / w, 0.02, 0.5), a = abs(f), y1 = v * hh / w, hw = 0.4, top = 0.55 + 0.35 * h, lab = 0.0, cap = 0.0; vec3 g0 = base;
+  g0 = mix(g0, g0.brg, step(0.6, h2)); g0 = mix(g0, g0.gbr, step(0.8, h)); g0 = mix(g0, vec3(0.55, 0.5, 0.4), step(0.86, h2)) * (0.8 + 0.5 * h);
+  if (ty < 1.5) { hw = v < top * 0.62 ? 0.36 : v < top * 0.7 ? 0.36 - (v - top * 0.62) / (top * 0.08) * 0.22 : 0.13; cap = step(top * 0.86, v); lab = step(0.12, v) * step(v, top * 0.42); }
+  else if (ty < 2.5) { top = 0.92; if (h2 < 0.36) { vec2 b = vec2(f, y1 - 0.34); hw = 0.0; float d = min(length(b) - 0.32, min(length(vec2(a - 0.0, y1 - 0.82)) - 0.22, length(vec2(a - 0.2, y1 - 1.0)) - 0.09)); hw = d < 0.0 ? 1.0 : 0.0; g0 = vec3(0.36, 0.2, 0.09) * (0.8 + 0.5 * h); lab = 1.0 - smoothstep(0.12, 0.17, length(vec2(f, y1 - 0.32))); } else if (h2 < 0.6) { hw = length(vec2(f, y1 - 0.42)) < 0.42 ? 1.0 : 0.0; lab = step(abs(y1 - 0.42 + f * 0.5), 0.1); } else { top = 0.85; hw = 0.45; lab = step(a, 0.3) * step(0.22, v) * step(v, 0.66); } }
+  else if (ty < 3.5) { hw = 0.45; top = 0.7 + 0.25 * h; lab = step(a, 0.26) * step(0.3, v) * step(v, 0.58); cap = step(v, 0.12); }
+  else if (ty < 4.5) { if (h2 < 0.55) { hw = 0.44; top = 0.5 + 0.4 * h; lab = step(0.34 * top, v) * step(v, 0.66 * top); } else { hw = v < top * 0.7 ? 0.32 : 0.2; cap = step(top * 0.72, v); lab = step(0.14, v) * step(v, top * 0.5); } }
+  else if (ty < 5.5) { if (h2 < 0.4) { top = 0.42; hw = a > 0.3 && f > 0.0 ? (abs(v - 0.22) < 0.11 ? 0.42 : 0.3) : 0.3; lab = step(abs(v - 0.2), 0.05); } else if (h2 < 0.7) { top = 0.86; float q = v / top; hw = 0.16 + 0.2 * sin(q * 4.2 + 0.4); } else { hw = length(vec2(f, y1 - 0.55)) < 0.33 ? 1.0 : (y1 < 0.24 ? 0.24 : 0.0); g0 = mix(g0, vec3(0.2, 0.42, 0.6), step(0.24, y1)); lab = step(0.24, y1) * step(0.55, sh1(floor(vec2(f, y1) * 9.0) + c)) * 0.6; } }
+  else { top = 0.4 + 0.2 * h; hw = 0.46 * sqrt(max(0.0, 1.0 - pow(v / top, 2.0))); g0 = vec3(0.52, 0.27, 0.1) * (0.75 + 0.5 * h2); lab = step(0.5, fract(f * 7.0 + v * 3.0)) * 0.25; }
+  float ins = (1.0 - smoothstep(hw - aa * 0.4, hw + aa * 0.4, a)) * step(v, top), rd = 0.55 + 0.55 * sqrt(max(0.0, 1.0 - pow(min(a / max(hw, 0.05), 1.0), 2.0)));
+  g0 = mix(g0, vec3(0.72, 0.68, 0.58), clamp(lab, 0.0, 1.0) * 0.85); g0 = mix(g0, vec3(0.5, 0.36, 0.12), cap); vec3 bk0 = vec3(0.2, 0.15, 0.1) * (0.45 + 0.7 * v);
+  float near = 1.0 - smoothstep(0.28, 0.6, px / w); base = mix(mix(bk0, g0, 0.55), mix(bk0, g0 * rd, ins), near); if (N.y > 0.6) base = bk0; gl = 0.12;
 }
 else { gl = 1.0; mt = 1.0; }
 
@@ -318,16 +337,37 @@ vec3 c = base * E * ao;
 c *= 1.0 + 0.5 * ed * (0.35 + max(up, 0.0));
 c += ed * 0.02 * E;
 // ---- השתקפות: התקרה והמנורות (קרן מוחזרת → נקודה על התקרה → צורת המנורות במפה) ----
-if (gl > 0.16) {
+if (k > 32.5 && k < 33.5) { // רצפה מלוטשת: הקרן המוחזרת עד התקרה, או עד קיר החלונות
+  vec3 V = normalize(vEye - vLoc), R = reflect(-V, N);
+  float fr = 1.0 - clamp(dot(N, V), 0.0, 1.0); fr *= fr; fr *= fr;
+  float tc = (uBkF.y - y) / max(R.y, 0.02);
+  vec4 hb = bk(vLoc.xz + R.xz * tc);
+  float lr = hb.a * (1.0 - smoothstep(18.0, 60.0, tc));
+  vec3 env = uAmb * (0.5 + 0.9 * hb.r) * (0.75 + 0.35 * uDay);
+  if (uBkF.z > 0.0) {
+    float so = step(0.0, R.z), tw = (so * uBkF.z - vLoc.z) / (abs(R.z) > 1e-4 ? R.z : 1e-4);
+    if (tw > 0.0 && tw < tc) { // שורת החלונות: מוטות כל 3 מ' ושתי קורות רוחב; הקצוות מתרככים עם המרחק
+      vec2 h = vec2(vLoc.x + R.x * tw, y + R.y * tw); float air = step(24.5, vLoc.z), sf = 0.08 + tw * 0.014;
+      float on = mix(1.0 - air, max(air, step(abs(vLoc.x + R.x * tw * 0.4), 20.0)), so);
+      float mb = 1.5 - abs(fract((h.x + mix(150.0, 207.5, so)) / 3.0) - 0.5) * 3.0, hb2 = min(abs(h.y - mix(4.2, 5.2, so)), abs(h.y - mix(8.2, 10.4, so)));
+      float bar = 1.0 - smoothstep(0.06, 0.06 + sf, min(mb, hb2)); lr = 0.0;
+      on *= 1.0 - smoothstep(-0.4, 0.4, h.y - mix(12.0, 15.4, so));
+      env = mix(uAmbG * vec3(0.95, 0.85, 0.7), mix(mix(vec3(0.04, 0.06, 0.1), uSkyC * 1.1, uDay), uAmbG * 0.45, bar * 0.8), on);
+    }
+  }
+  c = mix(c, env, clamp(0.05 + 0.62 * fr, 0.0, 1.0) * (0.55 + 0.45 * ao));
+  c += uLampC * lr * (0.07 + 0.5 * fr);
+} else if (gl > 0.16) {
   vec3 V = normalize(vEye - vLoc);
   vec3 R = reflect(-V, N);
   float fr = 1.0 - clamp(dot(N, V), 0.0, 1.0); fr *= fr; fr *= fr;
   float F = mt > 0.0 ? mix(0.5, 1.0, fr) : 0.05 + 0.75 * fr;
   vec3 env; float lr = 0.0;
   if (R.y > 0.02) {
-    vec2 hit = vLoc.xz + R.xz * min((uBkF.y - y) / R.y, 14.0);
+    float th = (uBkF.y - y) / R.y; vec2 hit = vLoc.xz + R.xz * min(th, 14.0);
     vec4 hb = bk(hit);
-    lr = hb.a; env = uAmb * (0.55 + 0.5 * hb.r * 2.0) * (0.8 + 0.4 * uDay) + uDayC * hb.b * 0.4 * uDay;
+    lr = hb.a * (1.0 - smoothstep(9.0, 14.0, th)); // מעבר ל-14 מ' הפגיעה מקורבת — בלי השתקפות מנורות (אחרת פסים מעוקלים)
+    env = uAmb * (0.55 + 0.5 * hb.r * 2.0) * (0.8 + 0.4 * uDay) + uDayC * hb.b * 0.4 * uDay;
     env = mix(uAmb * 0.75, env, smoothstep(0.02, 0.3, R.y));
   } else env = uAmbG * 0.8;
   vec3 tint = mix(vec3(1.0), base * 1.7 + 0.04, mt);
