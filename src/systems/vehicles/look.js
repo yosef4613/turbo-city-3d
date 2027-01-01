@@ -83,7 +83,7 @@ export function vehicleHook(mat, scene, camera, obj) {
     if (!yosef || !yosef.parent) {
       if (--yosefScan <= 0) { yosef = scene && scene.getObjectByName ? scene.getObjectByName('yosef-root') || null : null; yosefScan = 90; }
     }
-    if (yosef && yosef.visible !== false) {
+    if (yosef && yosef.visible !== false && !yosef.userData.rider) { // rider — יושב מאחור במונית: הנהג נשאר
       const s = mat.userData.seat; // מושב הנהג במערכת המקומית [x, y, z]
       if (s) {
         const wx = e[0] * s[0] + e[4] * s[1] + e[8] * s[2] + e[12];
