@@ -6,7 +6,7 @@ import { createStanders } from '../peds/standers.js';
 import { makeLook } from '../peds/sim.js';
 import { buildBarriers } from '../city/airport/landside/barrier.js';
 import { createWash } from './wash.js';
-import { BUSES, GATE_ARMS, STATION, TRUCKS, bayU, stW } from '../../shared/depots.js';
+import { BUSES, GATE_ARMS, GATE_GUESTS, STATION, TRUCKS, bayU, stW } from '../../shared/depots.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), cl = (v, a, b) => (v < a ? a : v > b ? b : v), D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const g = (u, v) => stW(u, v), GZ = BUSES.gate.z, TX = TRUCKS.gate.x;
@@ -43,14 +43,14 @@ const plain = (V, vid) => { const o = vid && V.object3d ? V.object3d(vid) : null
 const cars = (V, buf) => { if (V.listInto) return V.listInto(buf); const L = V.list() || []; buf.length = 0; buf.push(...L); return buf; };
 /** המחסומים: נפתחים כשרכב נע (או השחקן, גם ברגל) מתקרב לצד שלהם, ונסגרים כשהוא התרחק */
 function createGates(ctx, call) {
-  let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: [false, false], move: true }; }), buf = []; let t = 0;
+  let mat = null; const L = GATE_ARMS.map((q) => { const B = buildBarriers(q.arms.map((a) => ({ ...a, y: call('world', 'heightAt', a.x, a.z) + 1.18 })), { len: q.len, mat }); mat = B.mat; B.group.name = 'depot-barriers'; B.group.visible = false; call('render', 'add', B.group); return { q, B, want: q.arms.map(() => false), move: true }; }), buf = []; let t = 0;
   // הזרוע פונה לנתיב שלה: פתוחה למי שנמצא בנתיב הזה עד 7 מ' ממנה, ומרחוק יותר (לפי המהירות) רק למי שנוסע אליה — לא למי שעובר ברחוב מול השער
   const hit = (a, x, z, sp, h) => { const s = Math.sin(a.yaw), c = Math.cos(a.yaw), dx = x - a.x, dz = z - a.z, v = dx * s + dz * c, w = dx * c - dz * s, u = Math.abs(w); if (v < -1.2 || v > 7.5) return false; if (u < 7) return true; if (h == null || u > 11 + Math.min(12, Math.abs(sp) * 0.9)) return false; const go = (Math.sin(h) * c + Math.cos(h) * s) * Math.sign(sp); return go * Math.sign(w) < -0.6; };
   return {
     mat, state: () => L.map((g) => ({ id: g.q.id, open: g.B.state() })),
     update(dt) {
-      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; g.B.group.visible = d < 210; if (d > 230) { g.want.fill(false); continue; } list = list || cars(ctx.api('vehicles'), buf); g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0); for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, v.speed, v.heading); } g.want[i] = on; }); } }
-      for (const g of L) { const w = g.want[0] || g.want[1]; if (g.move || w) g.move = g.B.update(dt, 0, 0, g.want) || w; } // סגור ואין מי שמגיע — לא נוגעים
+      if ((t -= dt) <= 0) { t = 0.15; const p = call('player', 'position'), inV = !!call('player', 'vehicle'); let list = null; for (const g of L) { const d = p ? Math.hypot(p.x - g.q.x, p.z - g.q.z) : 1e9; const far = g.q.far || 230; g.B.group.visible = d < far - 20; if (d > far) { g.want.fill(false); continue; } list = list || cars(ctx.api('vehicles'), buf); g.q.arms.forEach((a, i) => { let on = !inV && hit(a, p.x, p.z, 0); for (let k = 0; k < list.length && !on; k++) { const v = list[k]; on = (Math.abs(v.speed) > 0.4 || v.driver === 'player') && hit(a, v.x, v.z, v.speed, v.heading); } for (const f of GATE_GUESTS) { if (on) break; for (const v of f()) if (hit(a, v.x, v.z, v.speed, v.heading)) { on = true; break; } } g.want[i] = on; }); } }
+      for (const g of L) { const w = g.want.includes(true); if (g.move || w) g.move = g.B.update(dt, 0, 0, g.want) || w; } // סגור ואין מי שמגיע — לא נוגעים
     },
     dispose() { for (const g of L) { call('render', 'remove', g.B.group); for (const m of g.B.group.children) { m.geometry.dispose(); m.dispose(); } } if (mat) mat.dispose(); },
   };
@@ -119,7 +119,7 @@ export function createLive(ctx) {
       time += dt; gates.update(dt); wash.update(dt); if (site !== last) { if (last && !site && !runs.length) clear(); last = site; next = Math.min(next, 5); }
       if (runs.length) { if (--seenT <= 0) { seenT = 5; cars(V(), buf); } /* מי בדרך: פעם ב-5 צעדים */ const list = buf, p = call('player', 'position'), foot = p && !call('player', 'vehicle') ? p : null; for (const r of runs.slice()) { if (p && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 > 19600) { r.lag = (r.lag || 0) + dt; if (r.lag < dt * 1.5) continue; const d = r.lag; r.lag = 0; step(r, d, list, foot); } else { r.lag = 0; step(r, dt, list, foot); } } } // מעל 140 מ' — כל צעד שני
       if (!site || off) return; if (site === STATION.id && !folk) people();
-      if ((next -= dt) <= 0) { const p = call('player', 'position'); const A = RUN_AT[site]; if (p && Math.hypot(p.x - A[0], p.z - A[1]) > A[2]) { next = 1; return; } const S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
+      if ((next -= dt) <= 0) { const p = call('player', 'position'); const A = RUN_AT[site]; if (!A) { next = 1; return; } /* שער בלבד (אזור התובלה) */ if (p && Math.hypot(p.x - A[0], p.z - A[1]) > A[2]) { next = 1; return; } const S = SITES[site], mine = runs.filter((r) => r.id === site), E = empty[site] || (empty[site] = []); next = rnd(...S.every); seenT = 0; if (mine.length) { next = 6; return; }
         const dir = E.length && (E.length > 1 || rng.next() < 0.6) ? 'in' : 'out', f = SITES[site].in({ x: 0, z: 0, h: 0, L: 6 })[0].p[0]; if (dir === 'in' && p && Math.hypot(p.x - f[0], p.z - f[1]) < 45) { next = 8; return; } send(site, dir, p); }
     },
     frame() { wash.frame(); if (!folk) return; const cam = call('render', 'camera'), d = cam ? Math.hypot(cam.position.x - SX, cam.position.z - SZ) : 1e9, near = last === STATION.id && d < FOLK_R && cam.layers.isEnabled(0), was = folk.group.visible; folk.group.visible = near; if (near && (d < 70 || !was || ++folkN % 4 === 0)) folk.frame( /* רחוק: פעם ב-4 פריימים */call('render', 'isNight') ? 1 : 0, time % 1000, cam.position); },

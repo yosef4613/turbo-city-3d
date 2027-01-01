@@ -26,8 +26,11 @@ export const CARGO = {
   // המסוף שנכנסים אליו (במקום ההאנגר 1405–1475): רציפי משאיות בצפון, רחבת המטוסים בדרום
   hall: { bld: 19, x0: 1403, x1: 1477, z0: 3421, z1: 3469, h: 13, docks: [1411, 1419, 1427, 1435, 1443, 1451], dockW: 4.2, doorN: [1465, 3421], doorS: [1465, 3469], ramps: [1416, 1434, 1452] },
   office: { bld: 18, poly: rect(1222, 3352, 1238, 3361), h: 7.5 }, // המשרד שבשער (במקום ההאנגר 1295–1365, שהשטח שלו הפך לעמדות)
-  // חצר המכולות: ממערב לשער. ‏rows — מרכזי השורות (המכולות לאורך x), ‏slots — מרכזי המקומות
-  yard: { x0: 1078, x1: 1196, z0: 3357, z1: 3415, rows: [3366, 3369, 3372, 3375], slots: [1092, 1106, 1120, 1134, 1148, 1162], tiers: 3, tractorZ: 3379.5, truckZ: 3361.5, span: 26 },
+  exit: { x: 1050, z: 3353, half: 6 },                         // שער היציאה למשאיות: מהחצר צפונה אל הכביש, בכיוון אחד
+  // חצר המכולות: ממערב לשער. ‏rows — מרכזי השורות (המכולות לאורך x), ‏slots — מרכזי המקומות, rails — מסילות המנוף (railX — מאיפה עד איפה)
+  yard: { x0: 1052, x1: 1216, z0: 3355, z1: 3408, rows: [3376, 3379, 3382, 3385], slots: [1092, 1106, 1120, 1134, 1148, 1162], tiers: 3, tractorZ: 3389.5, truckZ: 3371.5, rails: [3368, 3394], railX: [1078, 1200], span: 26 },
+  // עמודי התאורה הגבוהים: ברווחים שבין הכנפיים ומחוץ לכל נתיב (הבדיקה: tests/airport/cargo_hall.mjs)
+  masts: [[1072, 3360], [1072, 3401], [1130, 3412], [1186, 3360], [1177, 3424], [1247, 3424], [1318, 3424], [1396.5, 3418], [1493, 3424], [1588, 3424]],
   crane: { x: 1560, z: 3393, drop: 3402.7, legOut: 16.5 },     // עגורן הרכבת (traffic/port): מוריד אל הדרך הפנימית. הרגל הדרומית ב-3409.5
   staging: { x0: 1403, x1: 1477, z0: 3471, z1: 3496 },         // רחבת ההמתנה למשטחים ולכלים, מדרום למסוף
   types: { nose: NOSE, side: SIDE, small: SMALL },
@@ -119,10 +122,11 @@ export function extendAirport(L, F) {
     rect(P.box.x0, P.box.z0, P.box.x1, P.box.z1),
   );
   L.ga = GA_STANDS; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS };
-  // הגדר: מצפון למסילה (היא נכנסת לשדה בשער הרכבת), ודרומה עד אחרי החניון
+  // הגדר: מצפון למסילה, ודרומה עד אחרי החניון. ‏gap — פתוחה עד הנקודה הבאה: המסילה, שער הכניסה ושער היציאה של התובלה
+  const gap = (x, z) => { const p = [x, z]; p.gap = true; return p; };
   const f = FENCE, t = L.terminal, e = L.field.x1;
   L.field = { ...L.field, x0: f.x0, z1: f.z1 };
-  L.fence = [[t.x0, 3400], [1666, 3400], [1645, f.zN], [1312, f.zN], [1282, 3377], [1243, 3344], [1206, 3350], [1192, 3346], [1160, 3352], [1012, 3355], [970, 3372], [940, 3406], [f.x0, 3446], [f.x0, 3864], [934, 3884], [958, 3906], [990, f.z1], [e, f.z1], [e, 3400], [t.x1, 3400]];
+  L.fence = [[t.x0, 3400], [1666, 3400], [1645, f.zN], [1312, f.zN], [1282, 3377], gap(1248.8, 3347), [1238.4, 3345.2], gap(1211.6, 3346.8), [1200.4, 3353.2], [1190, 3348.6], [1160, 3352], gap(1056.5, 3353), [1043.5, 3353], [1012, 3355], [970, 3372], [940, 3406], [f.x0, 3446], [f.x0, 3864], [934, 3884], [958, 3906], [990, f.z1], [e, f.z1], [e, 3400], [t.x1, 3400]];
   return L;
 }
 
@@ -161,7 +165,7 @@ export function applyAirfield(world) {
   const B = world && world.buildings; if (!Array.isArray(B) || !B[19] || B[19].style !== 'hangar' || !Array.isArray(world.areas) || world.airfieldExt) return world;
   const H = CARGO.hall, O = CARGO.office, field = world.areas.find((a) => a.id === 'airport');
   Object.assign(B[H.bld], { poly: rect(H.x0, H.z0, H.x1, H.z1), h: H.h, floors: 2, style: 'depot', use: 'landmark', poi: CARGO.id }); delete B[H.bld].brand;
-  Object.assign(B[O.bld], { poly: O.poly, h: O.h, floors: 2, style: 'office', use: 'office' }); delete B[O.bld].brand;
+  Object.assign(B[O.bld], { poly: O.poly, h: O.h, floors: 2, style: 'depot', use: 'office' }); delete B[O.bld].brand;
   if (field) field.poly = [[FENCE.x0, 3372], [2790, 3372], [2790, FENCE.z1], [FENCE.x0, FENCE.z1]];
   const edges = world.roads && Array.isArray(world.roads.edges) ? addRoads(world) : null, lines = edges ? roadLines() : [];
   // בלי עצים, פנסים ושלטים על הדרכים, בחצר ובחניון. פנסים לאורך הדרכים

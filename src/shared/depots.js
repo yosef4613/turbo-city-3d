@@ -2,6 +2,7 @@
 // הציור (city/depots/exterior.js), האוטובוסים והמשאיות שיוצאים ונכנסים (city/depots/live.js) והבדיקות קוראים מכאן. data/world לא משתנה.
 // הרכבים החונים נכנסים ל-world.spawns.parked עם type ו-place: אותו מנגנון של כל רכב חונה (city/street/parked.js) — תפאורה מאוחדת
 // מרחוק, ורכב אמיתי שנכנסים אליו ונוהגים מקרוב. הדגמים עצמם תמיד מ-vehicles, לפי השם.
+import { CARGO } from './airfield_ext.js';
 const PI = Math.PI, r2 = (v) => Math.round(v * 100) / 100;
 const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
@@ -76,7 +77,15 @@ export const DEPOT_MOUTHS = [[1044, 2498, 8], [1984.5, 1095.5, 7.5], [1990, 1095
 export const GATE_ARMS = [
   { id: TRUCKS.id, x: TRUCKS.gate.x, z: TRUCKS.gate.z, arms: [[1, 2.6, PI / 2], [-1, -2.6, -PI / 2]].map(([s, u, yaw]) => ({ x: TRUCKS.gate.x + s * 0.8, z: TRUCKS.gate.z + u, yaw })), len: TRUCKS.gate.half - 0.6 },
   { id: BUSES.id, x: BUSES.gate.x, z: BUSES.gate.z, arms: [[1, -2.6, 0], [-1, 2.6, PI]].map(([s, u, yaw]) => ({ x: BUSES.gate.x + u, z: BUSES.gate.z + s * 0.8, yaw })), len: BUSES.gate.half - 0.6 },
+  cargoArms(),
 ];
+/** אזור התובלה בשדה (r10-cargo), רשומה אחת לשני השערים (קריאת ציור אחת): [0] נכנסים, [1] יוצאים בשער הראשי · [2], [3] שער היציאה, נפתחות לצדדים */
+function cargoArms() {
+  const q = CARGO.gate, e = CARGO.exit, f = [Math.sin(q.h), -Math.cos(q.h)], r = [-f[1], f[0]], P = (u, v) => ({ x: r2(q.x + f[0] * u + r[0] * v), z: r2(q.z + f[1] * u + r[1] * v) }), yaw = Math.atan2(r[0], r[1]);
+  return { id: CARGO.id, x: (q.x + e.x) / 2, z: q.z, far: 260, len: q.half - 0.6, arms: [{ ...P(-2.6, 0.8), yaw }, { ...P(2.6, -0.8), yaw: yaw + PI }, { x: e.x - e.half + 0.35, z: e.z, yaw: PI / 2 }, { x: e.x + e.half - 0.35, z: e.z, yaw: -PI / 2 }] };
+}
+/** מי שנוסע ואינו ברשימת הרכבים (משאיות התובלה): פונקציות שמחזירות [{ x, z, speed, heading }], והמחסומים נפתחים גם להם */
+export const GATE_GUESTS = new Set();
 /** האזורים הסלולים: [מזהה, שם, מצולע] */
 export const lots = () => {
   const a = TRUCKS, b = BUSES, s = STATION.lot, q = (l) => [l.x0, l.z0, l.x1, l.z1];

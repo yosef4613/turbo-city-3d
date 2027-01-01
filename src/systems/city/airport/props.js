@@ -214,7 +214,7 @@ export function buildFence(L, env) {
     }
     // עמודים כל ~6 מ' + זרוע לתיל — באותה רשת (שני מלבנים מצטלבים לעמוד, אחד לזרוע; ה-v בפס האטום שבתחתית הטקסטורה)
     for (let k = 0; k <= n; k++) {
-      if (k === n && i + 2 < F.length) continue;
+      if (k === n && i + 2 < F.length && !F[i + 1].gap) continue;
       const s = (len * k) / n, x = ax + tx * s, z = az + tz * s, y = env.H(x, z);
       const w = 0.05, top = y + HF + 0.15;
       quad([x - tx * w, y - 0.1, z - tz * w], [x + tx * w, y - 0.1, z + tz * w], [x + tx * w, top, z + tz * w], [x - tx * w, top, z - tz * w], 0, 0.01, 0.002, 0.004, [ox, 0, oz]);
