@@ -198,13 +198,13 @@ export function createDriver(env) {
         }
       }
     }
-    // מי שמחכה הרבה זמן במחבר מתנגש — קודם לו (אלא אם אני כבר לא יכול לעצור)
+    // מי שמחכה הרבה זמן במחבר מתנגש — קודם לו (אלא אם אני כבר לא יכול לעצור). מי שעומד באדום לא מתחרה: בלי זה עבר רכב אחד בכל ירוק
     const committed = dEnd < (a.v * a.v) / (2 * 4.5) + 0.3;
     if (!committed) {
       for (let k = 0; k < conf.length; k++) {
         const C = L[conf[k].c];
         const w = C.waiter;
-        if (w && w !== a && !behindMe(w, a) && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
+        if (w && w !== a && w.jrr !== 'signal' && !behindMe(w, a) && C.waitStep >= step - 1 && w.waitT > 2.5 && (w.waitT > a.waitT + 0.5 || (Math.abs(w.waitT - a.waitT) <= 0.5 && w.id < a.id))) {
           a.jrr = 'junction'; a.jBlock = w; return false;
         }
       }
