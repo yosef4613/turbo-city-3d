@@ -9,7 +9,9 @@ import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
 import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
+import { withPax } from './pax.js';
 import { createNoseLoad } from './bigload.js';
+import { PORT } from '../../../shared/portstate.js';
 
 /** משחק חדש מתחיל ליד הרחבה (core/main.js): השורות הגמורות של אטלס הצי (עם הלוגואים) מצוירות ב-Worker מתחילת העלייה */
 let early = null;
@@ -31,7 +33,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad({ ctx, root, layout })) });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? withPax(ground.sim, { emit: (type, p) => ctx.emit(type, p) }) : null, nose: (nose = createNoseLoad()) });
+    PORT.airport = { layout, planes: ops.atc.live }; // אזור התובלה (airport/cargo) רץ עם הנמל
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }

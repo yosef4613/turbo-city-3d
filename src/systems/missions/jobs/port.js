@@ -15,10 +15,11 @@ import { listPanel, cranePanel, hidePanel } from './port_hud.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const LTR = (s) => '\u2066' + String(s).replace(/ /g, '\u00a0') + '\u2069'; // מספר מכולה: משמאל לימין, בלי לישבר בין שורות
-export const PORT_KINDS = ['haul', 'count', 'cars', 'dealer', 'fork', 'crane', 'heavy'];
-const NAME = { cars: 'רכבים מהאונייה', dealer: 'משלוח לסוכנות', heavy: 'הובלה כבדה', haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
-const OPT = { cars: 'רכבים מהאונייה — להוריד רכבים חדשים אל השורות, בלי שריטה', dealer: 'משלוח לסוכנות — מוביל עמוס ממגרש היבוא', heavy: 'הובלה כבדה — ראש תורן ומכולת 40 רגל', haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
+export const PORT_KINDS = ['haul', 'count', 'cars', 'dealer', 'fork', 'crane', 'heavy', 'air'];
+const NAME = { air: 'מהנמל למטוס', cars: 'רכבים מהאונייה', dealer: 'משלוח לסוכנות', heavy: 'הובלה כבדה', haul: 'הובלה', count: 'ספירת מכולות', fork: 'מלגזה', crane: 'מנוף' };
+const OPT = { air: 'מהנמל למטוס — מכולה דחופה אל מסוף המטען של שדה התעופה', cars: 'רכבים מהאונייה — להוריד רכבים חדשים אל השורות, בלי שריטה', dealer: 'משלוח לסוכנות — מוביל עמוס ממגרש היבוא', heavy: 'הובלה כבדה — ראש תורן ומכולת 40 רגל', haul: 'הובלה — משאית מכולות אל העיר', count: 'ספירה — למצוא מכולות לפי המספר', fork: 'מלגזה — להעביר משטחים', crane: 'מנוף — להפעיל מהתא' };
 const WHAT = {
+  air: 'מכולה דחופה לטיסת מטען. מעמיסים בנמל, נוסעים ב"דרך המטענים" אל שער המסוף האווירי, ועוצרים מתחת למנוף של חצר המכולות, עם הפנים מערבה. משם היא ממשיכה בלעדיכם: גורר, מעמיס, ומטוס.',
   cars: 'רכבים חדשים יורדים מ"גלי הכרמל". לוקחים אחד מהרמפה, עוברים את רחוב הרציף, ומחנים במקום המסומן בשורה שלו, החזית אל המעבר. ההסעה מחזירה אתכם לרכב הבא. כל שריטה יורדת מהשכר.',
   dealer: 'מוביל רכבים עמוס מחכה במגרש היבוא. נוהגים בו לאט אל סוכנות הרכב, עוצרים לצד המגרש שלה, והרכבים יורדים אחד אחד.',
   heavy: 'נוהגים בראש תורן עם נגרר ארוך: פונים רחב, כי הנגרר חותך את הפינה. עוצרים ישר בנתיב ההעמסה, מקבלים מכולת 40 רגל, ופורקים לאורך המרכז הלוגיסטי, מול הדלת הרחבה.',
@@ -27,7 +28,7 @@ const WHAT = {
   fork: 'נוהגים במלגזה: השיניים נכנסות לפתחים של המשטח, F מרים, ו-F מניח על הסימון הצהוב. כל המשטחים — והמשמרת הסתיימה.',
   crane: 'עולים בסולם לתא של המנוף: חיצים מזיזים, Shift מעלה, רווח מוריד, ו-F נועל או משחרר כשהתופסן יושב על המכולה. שלוש הרמות.',
 };
-const RANK = { cars: 1, dealer: 2, heavy: 4, haul: 1, count: 1, fork: 2, crane: 3 };
+const RANK = { air: 1, cars: 1, dealer: 2, heavy: 4, haul: 1, count: 1, fork: 2, crane: 3 };
 const COLOR_HE = ['אדומה', 'כחולה', 'ירוקה', 'כתומה', 'צהובה', 'בורדו', 'טורקיז', 'אפורה', 'שמנת', 'כחול כהה', 'לבנה'];
 const FINE = 30, STRIKES = 3, LIFTS = 3;
 const TIME = { count: 330, fork: 330, crane: 480 };
@@ -80,9 +81,11 @@ const haul = {
   start(M, s, st, E) {
     const heavy = st.heavy = st.kind === 'heavy', H = st.H = PORT.shift.haul(heavy);
     const ds = H.dests(), n = (M.def.shiftN || 0) % Math.max(1, ds.length);
-    st.dest = s.dest && ds.find((d) => d.id === s.dest) ? s.dest : ds[n] && ds[n].id;
+    const air = st.kind === 'air' && ds.find((d) => d.id === 'air');
+    st.dest = air ? 'air' : s.dest && ds.find((d) => d.id === s.dest) ? s.dest : ds[n] && ds[n].id;
     const d = ds.find((q) => q.id === st.dest) || { go: 1500, back: 1500, name: '' };
     st.dName = d.name;
+    if (air) d.back = 0; // נגמר בשדה התעופה: לא חוזרים עם המשאית לנמל
     st.T = Math.round((heavy ? 280 + (d.go + d.back) / 9.5 : 210 + (d.go + d.back) / 11) / 10) * 10;
     st.slack = heavy ? 150 : 120; // על השעון, לא בשכר: נסיעה ישרה בלי שום טעות הגיעה לשער בשנייה האחרונה
     st.dist = Math.round(d.go + d.back + 700);
@@ -126,7 +129,7 @@ const haul = {
     if (st.sub === 'unload') {
       const r = H.unloading();
       if (!T.cargo && !st.off) { st.off = true; E.notify('המכולה ירדה מהמשאית', { kind: 'ok' }); E.stepChanged(M); }
-      if (r === 'done') { st.sub = 'back'; E.stepChanged(M); }
+      if (r === 'done') { if (st.kind === 'air') { PORT.watch = H.box ? H.box.num : null; st.park = { x: 1230, z: 3366, h: Math.PI }; return 'done'; } st.sub = 'back'; E.stepChanged(M); }
       return null;
     }
     H.pad({ ...st.park, ok: D(T, st.park) < 5 });
@@ -150,8 +153,8 @@ const haul = {
     const fix = { turn: st.heavy ? 'ישר את המשאית והנגרר: קצת אחורה, ואז ישר קדימה' : 'ישר את המשאית לכיוון החץ', side: 'המשאית עומדת הצידה מהסימון — ישר אותה', back: 'עברת את הסימון — קצת אחורה', fwd: 'עוד קצת קדימה, עד הסימון' }[st.hint];
     if (st.sub === 'lane') return !H.req ? 'ממתינים להזמנה מהמחשב של הנמל…' : fix || (st.hint === 'hold' ? `עמוד במקום — המנוף מוריד את ${num}` : st.hint === 'stop' ? 'עצור כאן' : `הזמנה ${num} · היכנס לנתיב ההעמסה ועצור על הסימון הצהוב`);
     if (st.sub === 'up') return 'המנוף מתרחק — רגע';
-    if (st.sub === 'go') return fix || (st.hint === 'busy' ? 'המלגזה עסוקה במשאית אחרת — חכה על הסימון' : st.hint === 'stop' ? 'עצור על הסימון' : `הבא את ${num} אל ${st.dName}`);
-    if (st.sub === 'unload') return st.off ? 'המלגזה מתרחקת — רגע' : 'פורקים את המכולה — לא לזוז';
+    if (st.sub === 'go') return fix || (st.hint === 'busy' ? (st.dest === 'air' ? 'חצר המכולות מלאה — חכה על הסימון' : 'המלגזה עסוקה במשאית אחרת — חכה על הסימון') : st.hint === 'stop' ? 'עצור על הסימון' : `הבא את ${num} אל ${st.dName}`);
+    if (st.sub === 'unload') return st.off ? (st.dest === 'air' ? 'המנוף מתרחק — רגע' : 'המלגזה מתרחקת — רגע') : 'פורקים את המכולה — לא לזוז';
     return 'המכולה נמסרה · החזר את המשאית לשער הנמל';
   },
   keys: (M, s, st) => (st.inside ? [['W S', 'גז / בלם ורוורס'], ['A D', 'היגוי'], ['C', 'מצלמה'], ['E', 'יציאה מהמשאית']] : [['E', 'עלייה למשאית', true], ['Shift', 'ריצה']]),
@@ -479,7 +482,7 @@ const dealer = {
   debug: (st) => ({ sub: st.sub, vid: st.vid, inside: st.inside, stop: st.stop, left: st.left, hint: st.hint }),
 };
 const D2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
-const KIND = { haul, heavy: haul, count, fork, crane, cars, dealer };
+const KIND = { haul, air: haul, heavy: haul, count, fork, crane, cars, dealer };
 
 // ---------- השלב: יעקב בשער, בחירת המשמרת, והמשמרת ----------
 let last = null; // ?test — המצב לבדיקות (tests/port/shifts.mjs)

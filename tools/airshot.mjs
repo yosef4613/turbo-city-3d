@@ -1,0 +1,17 @@
+// צילומים של השדה ממצלמות חופשיות, בעלייה אחת (189). TC3D_DIST=<בנייה> node tools/airshot.mjs <תיקייה> [--tod 11] [--warm צעדים] [--player x,z] [--w 1280 --h 720] שם:x,y,z,lx,ly,lz[,fov[,צעדים לפני]] …
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { serve } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright'), av = process.argv.slice(2), out = av.shift(), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av.splice(i, 2)[1]; };
+const tod = opt('tod', '11'), warm = +opt('warm', 60), pl = opt('player', ''), w = +opt('w', 1280), h = +opt('h', 720), scale = +opt('scale', 1), ev = opt('eval', ''), until = opt('until', ''); fs.mkdirSync(out, { recursive: true });
+const S = await serve(path.resolve(process.env.TC3D_DIST || 'dist'), 0), B = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = await B.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), errs = [];
+page.on('console', (m) => { if (m.type() === 'error' || /warn/.test(m.type())) errs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => errs.push(e.message));
+await page.goto(`${S.url}?test&tod=${tod}`); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 420000 }); await page.waitForTimeout(800);
+if (pl) await page.evaluate(([x, z]) => { const T = window.__TC3D, P = T.api('player'); P.teleport(x, z, 0); }, pl.split(',').map(Number));
+const shots = av.map((a) => { const [n, r] = a.split(':'); return [n, ...r.split(',').map(Number)]; });
+await page.evaluate(([s, n]) => { const T = window.__TC3D; T.api('render').setCameraOverride({ x: s[1], y: s[2], z: s[3], lx: s[4], ly: s[5], lz: s[6], fov: s[7] || 50 }); for (let i = 0; i < 6; i++) T.step(4); T.step(n); }, [shots[0], warm]);
+if (until) console.log('until', await page.evaluate((x) => { const T = window.__TC3D, P = T.api('traffic').port(), C = P.cargo(), f = new Function('T', 'P', 'C', 'return ' + x); let n = 0; while (n < 3600 && !f(T, P, P.cargo())) { T.simOnly(30); n++; } void C; return n / 2; }, until), 'שנ\''); // --until "C.S…" — מריץ עד שהתנאי מתקיים
+for (const s of shots) {
+  const url = await page.evaluate(async (s) => { const T = window.__TC3D, h = Math.atan2(s[4] - s[1], -(s[6] - s[3])); if (!s[9]) { try { T.api('player').teleport(s[1] + Math.sin(h) * 4, s[3] - Math.cos(h) * 4, h); } catch { /* */ } } /* השחקן עומד ליד המצלמה ופונה לשם: מה שמאחוריו לא מצויר */ T.api('render').setCameraOverride({ x: s[1], y: s[2], z: s[3], lx: s[4], ly: s[5], lz: s[6], fov: s[7] || 50 }); if (s[8]) T.step(s[8]); for (let i = 0; i < 5; i++) { T.step(2); await new Promise((r) => setTimeout(r, 60)); } T.render(); const q = T.api('render').stats(); return [T.api('render').canvas().toDataURL('image/jpeg', 0.86), q.calls, q.triangles]; }, s);
+  fs.writeFileSync(path.join(out, s[0] + '.jpg'), Buffer.from(url[0].split(',')[1], 'base64')); console.log(s[0], 'קריאות', url[1], 'משולשים', url[2]);
+}
+console.log(JSON.stringify(await page.evaluate(() => { const t = window.__TC3D.state().traffic.transit; return { air: t.harbor && t.harbor.air, freight: t.freight }; })).slice(0, 2500)); if (ev) console.log('eval', JSON.stringify(await page.evaluate(ev)).slice(0, 3000)); if (errs.length) console.log('שגיאות:', [...new Set(errs)].slice(0, 6).join('\n'));
+await B.close(); await S.close(); process.exit(0);

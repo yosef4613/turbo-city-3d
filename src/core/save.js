@@ -88,6 +88,7 @@ export function createSaveManager({ storage, systems, clock, bus }) {
     t(() => { const C = A('city').cablecar(); if (C && C.riding()) C.abort('load'); });
     t(() => { const K = A('city').funpark(); if (K && K.riding()) K.abort('load'); });
     t(() => { const S = A('sky'); if (S.busy && S.busy()) S.abort('load'); });
+    t(() => { const X = A('taxi'); if (X.busy && X.busy()) X.abort('load'); });
     t(() => { if (A('npc').conversing()) A('npc').converse(null); });
     t(() => A('economy').endPreview());
     t(() => A('ui').setGps(null)); // יעד שסומן במפה לפני הטעינה; היעד של המשימה שנטענה נקבע אחריה

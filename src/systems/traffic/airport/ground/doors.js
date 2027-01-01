@@ -55,3 +55,14 @@ export function slab(id, d, k, out) {
   else { const a = Math.min(1, k * 4), m = Math.max(0, (k - 0.25) / 0.75), e = m * m * (3 - 2 * m), dz = e * (d.hw * 2 + 0.14), xn = S.X(am - dz, (d.y0 + d.y1) / 2) - S.X(am, (d.y0 + d.y1) / 2); out.x = d.sd * (ox + a * 0.13 + Math.max(xn, -0.06) * 0.6); out.y = oy; out.z = d.z - dz; out.roll = 0; }   // דלת נוסעים: החוצה ואז קדימה
   return out;
 }
+
+/** שני המושבים בתא הטייס, על פני השמשה: [{ x, y, z, yaw, pitch }] (במערכת המטוס) — לצלליות של הטייסים */
+const SEATS = new Map();
+export function seats(id) {
+  let q = SEATS.get(id); if (q) return q;
+  const { F, yN } = SHAPES[id], [kx, , kz] = F.ck, C0 = F.cab, zs = F.zc + C0.zs * kz, zh = F.zc + C0.zh * kz, k = Math.min(1, (zh - zs) / 0.42), y = zs + 0.02, ym = (zs + zh) / 2, x = 0.46 * Math.min(1, kx);
+  const g = (X, Y, a) => { const r = F(a); return (X / r.rs) ** 2 + ((Y - r.zm) / r.rv) ** 2; }, on = (X, Y) => { let a = 0.02, b = F.xN; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (g(X, Y, m) > 1) a = m; else b = m; } return b; };
+  const a0 = on(x, y), a1 = on(x, zh - 0.02), am = on(x, ym), e = 0.05, side = on(x + e, ym) - on(x - e, ym);
+  q = [-1, 1].map((sd) => ({ x: sd * x, y, z: a0 - yN - 0.035, yaw: -sd * Math.atan2(side, 2 * e), pitch: Math.atan2(a1 - a0, zh - y), k }));
+  void am; SEATS.set(id, q); return q;
+}

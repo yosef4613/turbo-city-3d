@@ -13,6 +13,6 @@ export const belt = {
   },
   step(G, v, dt, up) { up('ramp', 0.3); },
   ride(v) { return rampTop(v); },                  // גובה העובד שעומד על הכלי
-  // המסוע נשאר עד שההעמסה נגמרת
-  done: (ta, sv) => ta.t >= sv.end && (ta.done.load || ta.t > sv.end + 40) && !(ta.veh.load && ta.veh.load.state === 'work'),
+  // המסוע נשאר עד שההעמסה נגמרה והרכבת יצאה
+  done: (ta) => ta.done.load && !(ta.veh.load && ta.veh.load.state === 'work'),
 };
