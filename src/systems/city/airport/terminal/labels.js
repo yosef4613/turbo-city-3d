@@ -274,8 +274,8 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
       text(g, String(gt.gate), x + w - 25, y + h / 2, 44, 44, '#111', 'center', 800);
       if (r) {
         const st = STATUS[r.st];
-        text(g, (r.f.kind === 'arr' ? 'הבא: מ' : 'ל') + r.f.city, x + w - 60, y + 30, w - 70, 30, '#ffffff');
-        text(g, `${r.f.code} ${r.f.num} · ${hhmm(r.f.t + r.f.late)}`, x + w - 60, y + 68, w - 70, 22, '#ffc34d', 'right', 600);
+        text(g, (r.f.kind !== 'arr' ? 'ל' : r.st === 'atgate' ? 'הגיע מ' : 'הבא: מ') + r.f.city, x + w - 60, y + 30, w - 70, 30, '#ffffff');
+        text(g, `${r.f.code} ${r.f.num}${r.f.t == null ? '' : ' · ' + hhmm(r.f.t + r.f.late)}`, x + w - 60, y + 68, w - 70, 22, '#ffc34d', 'right', 600);
         text(g, st.he, x + w - 60, y + 102, w - 70, 22, st.c, 'right', 700);
       } else text(g, 'אין טיסה כרגע', x + w - 60, y + h / 2, w - 70, 22, '#9aa3ad');
   }

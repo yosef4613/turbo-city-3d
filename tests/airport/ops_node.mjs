@@ -15,7 +15,7 @@ const only = opt('seed', 0);   // --seed N — הגרלה אחת (להרצה ב�
 let rate = 1e9, maxWait = 0, maxAir = 0, arounds = 0;
 for (let seed = only || 1; seed <= (only || opt('seeds', 6)); seed++) {
   let n = 0; const F = { add: () => ++n, remove() {}, set() {}, liveries: () => ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'skyline:0', 'crateway:0', 'boxline:0', 'mirage:0', 'confetti:0', 'swiftpak:0', 'pelicarga:0'] };
-  const nose = createNoseSim(L), ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose }), ph = {}, since = {}, stand = {}, n0 = moves.length; let last = 0, dt = 1 / 20;
+  const nose = createNoseSim(L, { seed, emit() {} }), ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose }), ph = {}, since = {}, stand = {}, n0 = moves.length; let last = 0, dt = 1 / 20;
   for (let t = 0; t < opt('min', 40) * 60; t += dt) {
     ops.update(dt); if (Math.round(t / dt) % 10) continue; const P = ops.atc.live(); let on = 0; if (n > 0 && Math.round(t / dt) % 200 === 0) for (const a of P) for (const b of P) if (a.id < b.id && a.type === b.type && String(a.livery) === String(b.livery) && a.stand && b.stand && Math.hypot(a.stand.x - b.stand.x, a.stand.zNose - b.stand.zNose) < 90) { twins++; twin.add(`${a.type} ${a.livery} ${a.stand.id}/${b.stand.id}`); }
     for (const p of P) {

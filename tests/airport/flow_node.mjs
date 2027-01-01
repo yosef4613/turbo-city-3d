@@ -12,7 +12,7 @@ const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'sk
 const MIN = opt('min', 60), q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]) : null; };
 for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) : opt('seeds', 2)); seed++) {
   let n = 0; const F = { add: () => ++n, remove() {}, set() {}, liveries: () => LIV };
-  const ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L) });
+  const ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L, { seed, emit() {} }) });
   const dt = 1 / 20, ph = {}, since = {}, dur = {}, occ = {}, wait = {}; let arr = 0, dep = 0, around = 0, cpu = process.hrtime.bigint();
   for (let t = 0; t < MIN * 60; t += dt) {
     ops.update(dt);
@@ -26,7 +26,7 @@ for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) 
   cpu = Number(process.hrtime.bigint() - cpu) / 1e6 / (MIN * 60 / dt);
   console.log(`זרע ${seed}: נחיתות ${arr}, המראות ${dep} · ב-30 דק׳: ${((arr + dep) * 30 / MIN).toFixed(1)} · צעד ${cpu.toFixed(3)} מ"ש`);
   const W = (k) => Object.entries(wait).filter((e) => e[0].startsWith(k)).map((e) => e[1]);
-  console.log(`  עמידה בהסעה (שנ', לכל מטוס): ליציאה 90% ${q(W('out'), 0.9)} מקס׳ ${q(W('out'), 1)} · לעמדה 90% ${q(W('in'), 0.9)} מקס׳ ${q(W('in'), 1)} · סיבובים נוספים ${around}`);
+  console.log(`  עמידה בהסעה (שנ', לכל מטוס): ליציאה 90% ${q(W('out'), 0.9)} מקס׳ ${q(W('out'), 1)} · לעמדה 90% ${q(W('in'), 0.9)} מקס׳ ${q(W('in'), 1)} · סיבובים נוספים ${around} · לחניון ${ops.moves ? ops.moves.stats.out : 0}, ממנו ${ops.moves ? ops.moves.stats.in : 0}`);
   for (const k in dur) console.log(`  ${k.padEnd(9)} n=${String(dur[k].length).padStart(3)}  חציון ${q(dur[k], 0.5)}  90% ${q(dur[k], 0.9)}  מקס׳ ${q(dur[k], 1)}`);
   console.log('  עמדות (% תפוס / % שמור לנוחת / ביקורים): ' + L.stands.map((s) => { const o = occ[s.id]; return `${s.id} ${o ? Math.round(o.on / MIN / 0.6) : 0}/${o ? Math.round(o.held / MIN / 0.6) : 0}/${o ? o.ids.size : 0}`; }).join(' · '));
 }

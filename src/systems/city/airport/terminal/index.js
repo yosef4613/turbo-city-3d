@@ -493,7 +493,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     for (const g of P.gates) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
       // הטיסה שהשער מציג עכשיו — מתחלפת עם המטוס
-      add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => { const q = T.board.nextFor(g.gate, nowMin()), f = q && q.f, air = f && airlineOf(f.airline), c = f && AIRLINES[f.airline] && AIRLINES[f.airline].color, line = !f ? 'אין טיסה כרגע' : f.kind === 'dep' ? flightLine(f) : `מחכים למטוס מ${f.city} · ${f.code} ${f.num} · ${hhmm(f.t + f.late)}`, soon = trip && trip.waitGate(g.gate); return {
+      add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => { const q = T.board.nextFor(g.gate, nowMin()), f = q && q.f, air = f && airlineOf(f.airline), c = f && AIRLINES[f.airline] && AIRLINES[f.airline].color, line = !f ? 'אין טיסה כרגע' : f.kind === 'dep' ? flightLine(f) : f.st === 'atgate' ? `המטוס מ${f.city} הגיע (${f.code} ${f.num}) · אין ממנו המראה עכשיו` : `מחכים למטוס מ${f.city} · ${f.code} ${f.num} · ${hhmm(f.t + f.late)}`, soon = trip && trip.waitGate(g.gate); return {
         title: `שער ${g.gate}${air ? ' · ' + air.name : ''}`, opts: [
           ...(trip && trip.atGate(g.gate) ? [{ label: `לעלות למטוס ל${trip.active().city}`, item: { note: 'סורקים את כרטיס העלייה, והולכים בשרוול', verb: 'לעלות', art: { kind: 'plane', c } }, run: () => { boardPlane(); } }] : []),
           ...(soon ? [{ label: 'מתי עולים למטוס?', item: { note: soon, verb: 'לשאול', art: { kind: 'plane', c } }, run: () => toast(soon, 'plane', 4200) }] : []),

@@ -109,7 +109,8 @@ export function createShift({ ctx, sim, road, groundAt }) {
     };
     const stopAt = () => ({ x: LANE_OUT, z: req.z - cz(), h: 0 });
     const destStop = () => {
-      const D = dest.D; if (D.kind === 'yard') return { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) };
+      const D = dest.D; if (D.kind === 'air') return { x: D.x - cz(), z: D.z, h: 1.5 * Math.PI }; // מתחת למנוף החצר של שדה התעופה, פונים מערבה
+      if (D.kind === 'yard') return { x: D.x, z: D.z, h: Math.atan2(D.ux, -D.uz) };
       // לאורך המחסן עומדים לשני הכיוונים: ה-GPS מגיע לפעמים מהצד השני, ופנייה לאחור עם משאית ברחוב הזה כמעט בלתי אפשרית
       const s = Math.sin(t.h) > 0 ? 1 : -1;
       return { x: D.kind === 'bay' ? D.x + s * cz() : D.d1 + s * DECK.z, z: D.face + DOOR_Z, h: s * Math.PI / 2 };
@@ -151,7 +152,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
       unload() {
         if (leg) return true;
         const D = dest.D;
-        if (D.kind === 'yard' || D.kind === 'bay') { const st = dest.leg.st || dest.leg.bay; if (!st || st.t >= 0) return false; st.t = 0; st.truck = t; leg = { st }; } else { if (un) return false; leg = { un: unloadStart(D, t) }; }
+        if (D.kind === 'air') { const q = PORT.airCargo && PORT.airCargo.truckIn(D.x); if (!q) return false; leg = { air: 1, t: 0 }; const y = groundAt(D.x, D.z) + cy; q.run(t.cargo, { get x() { return bx(0); }, get z() { return bx(1); }, y, ready: () => true, gone() { t.cargo.truck = null; t.cargo = null; sfx('clank', D.x, 3, D.z); } }); } else if (D.kind === 'yard' || D.kind === 'bay') { const st = dest.leg.st || dest.leg.bay; if (!st || st.t >= 0) return false; st.t = 0; st.truck = t; leg = { st }; } else { if (un) return false; leg = { un: unloadStart(D, t) }; }
         held = { t: 0, x: t.x, z: t.z, h: t.h, q: destStop() };
         return true;
       },
@@ -159,6 +160,7 @@ export function createShift({ ctx, sim, road, groundAt }) {
       unloading() {
         if (!leg) return null;
         if (t.cargo) return 'work';
+        if (leg.air) { leg.t += 1 / 60; if (leg.t < 2.5) return 'work'; if (held) { held = null; V().carry(t.vid, null); } return 'done'; }
         const T = leg.st ? leg.st.t : leg.un.t;
         if (T < (heavy ? 14 : 12.4) && T >= 0) return 'work'; // עד שהמלגזה התרחקה עם המכולה
         if (held) { held = null; V().carry(t.vid, null); }

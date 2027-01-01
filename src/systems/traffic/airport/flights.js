@@ -72,21 +72,24 @@ export function createFlights({ clock }) {
     return f;
   }
   /** טיסת נחיתה למטוס שנוצר בגישה (etaSec — עד הנגיעה). planKey — הנחיתה המתוכננת שכבר על הלוח (אותה טיסה) */
-  function arrival(p, etaSec, planKey = null) {
+  // noDep — אחרי הפריקה המטוס הולך לחניון: אין לו המראה על הלוח (היא תיווצר כשיחזור משם — departure)
+  function arrival(p, etaSec, planKey = null, noDep = false) {
     const pl = planKey ? byPlane.get(planKey) : null;
     if (pl && pl.arr) {
       byPlane.delete(planKey);
       const A = pl.arr; A.plane = p.id; A.id = p.id + 'arr'; A.est = nowMin() + etaSec * rate(); A.gate = gateOf(p.stand); A.st = 'ontime';
       const rec = { arr: A, dep: null };
       byPlane.set(p.id, rec);
-      rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), A.num);
+      if (!noDep) rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), A.num);
       return rec;
     }
     const rec = { arr: make(p, 'arr', nowMin() + etaSec * rate()), dep: null };
     byPlane.set(p.id, rec);
-    rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), rec.arr.num);
+    if (!noDep) rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), rec.arr.num);
     return rec;
   }
+  /** מטוס שבא מהחניון לעמדה: רק המראה */
+  function departure(p, etaSec) { const rec = { arr: null, dep: make(p, 'dep', nowMin() + etaSec * rate()) }; byPlane.set(p.id, rec); return rec; }
   /** נחיתה מתוכננת (המטוס עוד לא בגישה): pseudo = { id, type, livery, stand } */
   function planned(key, pseudo, etaSec) {
     const rec = { arr: make(pseudo, 'arr', nowMin() + etaSec * rate()), dep: null, planned: true };
@@ -114,7 +117,7 @@ export function createFlights({ clock }) {
   let acc = 0, lastNow = null, lastSim = 0, drift = 0;
   const depIn = new Map();
   // שלב של ההמראה: לפני שהמטוס נחת (0) · נחת ומסיע לשער (1) · בעמדה (2) · יצא (3) — row.pos: למי שצריך לעלות למטוס (הטרמינל)
-  const IN = new Set(['rollout', 'taxi_in', 'gatewait']), AT = new Set(['docking', 'parked']), OUT = new Set(['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup']), UP = new Set(['roll', 'rotate', 'climb']);
+  const IN = new Set(['rollout', 'taxi_in', 'gatewait']), AT = new Set(['docking', 'parked']), OUT = new Set(['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup']), UP = new Set(['roll', 'rotate', 'climb']), TOW = new Set(['park_push', 'park_start', 'tow_in', 'ring_hold']);   // TOW — בא מהחניון לעמדה (moves.js)
   const happened = (f, now) => { if (Math.abs(now - f.t) >= 5) f.t = r5(now); f.est = now; f.late = 0; };   // זה קרה: השעה שעל הלוח — השעה האמיתית
   const lateOf = (f, min) => (f.est > f.t + min ? Math.max(5, r5(f.est) - f.t) : 0);
   /** קפיצה של השעון, בלי שהמטוסים זזו: כל השעות זזות איתה */
@@ -159,10 +162,10 @@ export function createFlights({ clock }) {
         else if (AT.has(p.phase)) { if (A.st !== 'landed') happened(A, now); A.st = 'atgate'; A.until = now + KEEP.arr; }
       }
       if (D) {
-        const air = p.phase === 'approach' || p.phase === 'flare' || (p.phase === 'climb' && p.around);
+        const tow = TOW.has(p.phase), air = tow || p.phase === 'approach' || p.phase === 'flare' || (p.phase === 'climb' && p.around);
         D.pos = air ? 0 : IN.has(p.phase) ? 1 : AT.has(p.phase) ? 2 : 3;
         D.min = now + (D.pos === 2 ? info.readyIn(p) * R : D.pos < 2 ? 400 * R : 0);   // לפני זה הוא בטוח לא יוצא (הסבב בעמדה)
-        if (D.pos < 2) { D.est = Math.max(D.est, now + (D.pos ? 480 : 600) * R); D.t = r5(D.est); }   // עוד לא בעמדה: סבב שלם לפניו
+        if (D.pos < 2) { D.est = Math.max(D.est, now + (D.pos ? 480 : tow ? 780 : 600) * R); D.t = r5(D.est); }   // עוד לא בעמדה: סבב שלם לפניו
         else if (p.phase === 'docking') D.st = 'ontime';
         else if (p.phase === 'parked') {
           // "קריאה אחרונה" — הסבב גמור והתור למסלול הגיע (מי שגמור ומחכה לתור ארוך — עדיין לא)
@@ -177,6 +180,7 @@ export function createFlights({ clock }) {
     for (const [id, rec] of byPlane) if (!rec.planned && !planes.some((p) => p.id === id)) {
       if (rec.arr && rec.arr.st !== 'landed' && rec.arr.st !== 'atgate') { drop(id); continue; }
       if (rec.arr && !rec.arr.until) rec.arr.until = now;
+      if (!rec.arr && !rec.dep) byPlane.delete(id);
       if (rec.dep) { rec.dep.st = 'dep'; rec.dep.pos = 3; rec.dep.late = 0; if (!rec.dep.until) rec.dep.until = now + KEEP.dep; }
     }
     // ניקוי: מה שעבר את until (בשער / המריא), ומה שמעבר לשתי השורות הישנות האחרונות
@@ -186,20 +190,21 @@ export function createFlights({ clock }) {
     }
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i];
-      if (f.until != null && now > f.until) { flights.splice(i, 1); const rec = byPlane.get(f.plane); if (rec) { if (rec.arr === f) rec.arr = null; if (rec.dep === f) rec.dep = null; if (!rec.arr && !rec.dep) byPlane.delete(f.plane); } }
+      if (f.until != null && now > f.until) { flights.splice(i, 1); const rec = byPlane.get(f.plane); if (rec) { if (rec.arr === f) { rec.arr = null; rec.was = f; } if (rec.dep === f) rec.dep = null; } }   // was — לשלט של השער, כשהמטוס עוד עומד שם
     }
     return true;
   }
   // ---------- השערים ----------
   const HERE = new Set(['docking', 'parked', 'undock', 'pushback']);
-  /** מה כל שער מציג עכשיו (השלט מעל השרוול, הדלפק): ההמראה של המטוס שבעמדה; עמדה ריקה — הנחיתה הבאה שכבר שובצה אליה.
+  /** מה כל שער מציג עכשיו (השלט מעל השרוול, הדלפק): ההמראה של המטוס שבעמדה (מי שהולך משם לחניון — הנחיתה
+   *  שלו, st 'atgate'); עמדה ריקה — הנחיתה הבאה שכבר שובצה אליה.
    *  kind: 'dep' | 'arr' | null (אין טיסה: כל השדות ריקים). [{ gate, stand, kind, airline, name, code, num, flight, city, plane, type, st }] */
   function gates(planes, stands) {
     const out = [];
     for (const s of stands) {
       if (!s.gate) continue;
       let f = null;
-      for (const p of planes) if (p.stand === s && HERE.has(p.phase)) { const rec = byPlane.get(p.id); if (rec && rec.dep) f = rec.dep; }
+      for (const p of planes) if (p.stand === s && HERE.has(p.phase)) { const rec = byPlane.get(p.id); if (rec) f = rec.dep || rec.arr || rec.was || null; }   // (בלי המראה — מי שפורק והולך לחניון: הטיסה שבה הגיע)
       if (!f) { const g = String(s.gate); for (const a of flights) if (a.kind === 'arr' && a.until == null && a.gate === g && (!f || a.est < f.est)) f = a; }
       out.push(f ? { gate: s.gate, stand: s.id, kind: f.kind, airline: f.airline, name: f.name, code: f.code, num: f.num, flight: f.flight, city: f.city, plane: f.plane, type: f.type, st: f.st }
         : { gate: s.gate, stand: s.id, kind: null, airline: null, name: '', code: '', num: null, flight: '', city: '', plane: null, type: null, st: null });
@@ -224,5 +229,5 @@ export function createFlights({ clock }) {
     }
     return out;
   }
-  return { rename, arrival, planned, regate, drop, parked, update, rows, gates, gateNews, flights: () => flights, of: (id) => byPlane.get(id) || null };
+  return { rename, departure, arrival, planned, regate, drop, parked, update, rows, gates, gateNews, flights: () => flights, of: (id) => byPlane.get(id) || null };
 }

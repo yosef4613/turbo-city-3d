@@ -182,7 +182,7 @@ export function gateFlight(list, gt) {
   const q = gt && gt.now; if (!q || !q.plane) return null;
   let a = null;
   for (const f of list) if (f.plane === q.plane) { if (f.kind === 'dep') return f; a = f; }
-  return a;
+  return a || { ...q, t: null, late: 0 };   // הנחיתה כבר ירדה מהלוח, והמטוס עוד בעמדה
 }
 /** טיסה שנוסע יכול עוד לעלות אליה, משער עם שרוול: need(שער) — כמה דקות הוא צריך עד אליו. קודם מטוס שכבר נחת או עומד בשער
  *  ובטוח לא יוצא בזמן הזה; אחריו מי שנוחת ממש עכשיו, ויהיה בשער קצת אחרי הנוסע. הקרובה ביותר; airline — רק של החברה הזאת. null — אין */

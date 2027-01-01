@@ -12,15 +12,15 @@ const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'wo
 const L = airportLayout(w), P = makePlan(L), mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'skyline:0', 'crateway:0', 'boxline:0', 'mirage:0', 'confetti:0', 'swiftpak:0', 'pelicarga:0'];
 const MIN = opt('min', 30), res = [], ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
-const ARR = { approach: ['ontime', 'approach', 'late'], flare: ['approach'], climb: ['late'], rollout: ['landed'], taxi_in: ['landed'], gatewait: ['landed'], docking: ['atgate'], parked: ['atgate'] };
-const DEP = { approach: ['ontime'], flare: ['ontime'], rollout: ['ontime'], taxi_in: ['ontime'], docking: ['ontime'], parked: ['ontime', 'board', 'final', 'late'], undock: ['gone'], pushback: ['gone'], start: ['gone'], taxi_out: ['gone'], hold: ['gone'], lineup: ['gone'], roll: ['dep'], rotate: ['dep'], climb: ['dep'] };
-const HERE = ['docking', 'parked', 'undock', 'pushback'], STAND = new Map(L.stands.map((s) => [s.id, s.gate ? String(s.gate) : s.cargo ? 'מטען' : s.ga ? 'פרטי' : /\d+/.exec(s.name)[0]]));
+const ARR = { approach: ['ontime', 'approach', 'late'], flare: ['approach'], climb: ['late'], rollout: ['landed'], taxi_in: ['landed'], gatewait: ['landed'], docking: ['atgate'], parked: ['atgate'], undock: ['atgate'], pushback: ['atgate'], start: ['atgate'], tow_out: ['atgate'], ring_hold: ['atgate'] };
+const DEP = { park_push: ['ontime'], park_start: ['ontime'], tow_in: ['ontime'], ring_hold: ['ontime'], approach: ['ontime'], flare: ['ontime'], rollout: ['ontime'], taxi_in: ['ontime'], docking: ['ontime'], parked: ['ontime', 'board', 'final', 'late'], undock: ['gone'], pushback: ['gone'], start: ['gone'], taxi_out: ['gone'], hold: ['gone'], lineup: ['gone'], roll: ['dep'], rotate: ['dep'], climb: ['dep'] };
+const HERE = ['docking', 'parked', 'undock', 'pushback'], label = (s) => (s.gate ? String(s.gate) : s.cargo ? 'מטען' : s.ga ? 'פרטי' : (/\d+/.exec(s.name || '') || [s.id])[0]);
 const pct = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)];
 
 for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) : opt('seeds', 3)); seed++) {
   let n = 0, rows = null, sim = 0; const news = [], clock = { tod: 10, day: 1, scale: 1 };
   const F = { add: () => ++n, remove() {}, set() {}, liveries: () => LIV };
-  const ops = createOps({ ctx: { rng: () => mul(seed), clock }, layout: L, fleet: F, emit: (t, e) => { if (t === 'airport:flights') rows = e; else if (t === 'airport:gate') news.push(e); }, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L) });
+  const ops = createOps({ ctx: { rng: () => mul(seed), clock }, layout: L, fleet: F, emit: (t, e) => { if (t === 'airport:flights') rows = e; else if (t === 'airport:gate') news.push(e); }, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L, { seed, emit() {} }) });
   const bad = {}, hit = (k, v) => { (bad[k] = bad[k] || []).push(v); }, seen = new Map(), sign = new Map(), kinds = {}, arrUp = [], depUp = [], oldN = [], lastGate = new Map(), sale = [], air = [], trips = [];
   let gateN = 0, same = 0, parked2 = 0, jumps = 0, offJump = 0, lateRows = 0, allRows = 0, rebook = 0, missed = 0;
   const dt = 1 / 20, now = () => (clock.day - 1) * 1440 + clock.tod * 60, jump = (m) => { clock.tod += m / 60; while (clock.tod >= 24) { clock.tod -= 24; clock.day++; } };
@@ -39,12 +39,12 @@ for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) 
       if (p) {
         const A = String(p.livery).split(':')[0];
         if (A !== r.airline || p.type !== r.type) hit('חברה וסוג', `${r.flight} ${r.airline}/${r.type} — ${p.livery}/${p.type}`);
-        if (p.stand && STAND.get(p.stand.id) !== r.gate) hit('שער', `${r.flight} ${r.gate} — ${p.stand.id}`);
+        if (p.stand && label(p.stand) !== r.gate) hit('שער', `${r.flight} ${r.gate} — ${p.stand.id}`);
         const phase = p.phase === 'climb' && p.around && kind === 'dep' ? 'approach' : p.phase;
         if (!((kind === 'arr' ? ARR : DEP)[phase] || []).includes(r.st)) hit('סטטוס', `${kind} ${r.flight} ${r.st} — ${p.phase}`);
-        if (kind === 'dep' && r.pos !== (['approach', 'flare'].includes(phase) ? 0 : ['rollout', 'taxi_in', 'gatewait'].includes(phase) ? 1 : ['docking', 'parked'].includes(phase) ? 2 : 3)) hit('pos', `${r.flight} ${r.pos} — ${phase}`);
+        if (kind === 'dep' && r.pos !== (['approach', 'flare', 'park_push', 'park_start', 'tow_in', 'ring_hold'].includes(phase) ? 0 : ['rollout', 'taxi_in', 'gatewait'].includes(phase) ? 1 : ['docking', 'parked'].includes(phase) ? 2 : 3)) hit('pos', `${r.flight} ${r.pos} — ${phase}`);
       } else if (q) {
-        if (kind !== 'arr' || q.liv.split(':')[0] !== r.airline || q.type !== r.type || STAND.get(q.s.id) !== r.gate) hit('מתוכננת', `${r.flight} ${r.airline} ${r.gate} — ${q.liv} ${q.s.id}`);
+        if (kind !== 'arr' || q.liv.split(':')[0] !== r.airline || q.type !== r.type || label(q.s) !== r.gate) hit('מתוכננת', `${r.flight} ${r.airline} ${r.gate} — ${q.liv} ${q.s.id}`);
         if (Math.abs(r.estT - now() - (q.tt - sim)) > 4) hit('שעה', `${r.flight} ${Math.round(r.estT - now())} — ${Math.round(q.tt - sim)}`);
       } else if (!(kind === 'dep' ? r.st === 'dep' : r.st === 'atgate')) hit('אין מטוס', `${kind} ${r.flight} ${r.st}`);
       if (r.late ? r.estT < r.t : r.estT > r.t + 47 && ['ontime', 'late'].includes(r.st)) hit('עיכוב לא מסומן', `${r.flight} ${r.time} ${r.est} ${r.st}`);
@@ -55,12 +55,12 @@ for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) 
     for (const [f, q] of seen) if (!q.done && !ids.has(f) && !q.gone) { q.gone = true; hit('נעלמה', f); }
     // ---------- השערים ----------
     for (const e of news.splice(0)) { gateN++; const o = sign.get(e.gate); if (o && JSON.stringify(o) === JSON.stringify(e)) same++; sign.set(e.gate, e); if (Object.keys(e).filter((x) => !['gate', 'stand', 'kind', 'airline', 'name', 'code', 'num', 'flight', 'city', 'plane', 'type', 'st'].includes(x)).length) hit('שדות', Object.keys(e).join()); }
-    for (const s of L.stands) {
+    for (const s of new Set([...L.stands, ...live.map((p) => p.stand).filter(Boolean)])) {
       const at = live.filter((p) => p.stand === s && HERE.includes(p.phase)); if (at.length > 1) parked2++;
       if (!s.gate) continue;
       const g = sign.get(s.gate), p = at[0]; if (!g) { hit('שלט', 'אין ' + s.gate); continue; }
-      if (p ? g.kind !== 'dep' || g.plane !== p.id || g.airline !== String(p.livery).split(':')[0] : g.kind === 'dep') hit('שלט', `${s.gate} ${g.kind} ${g.plane} — ${p && p.id + ' ' + p.phase}`);
-      const src = g.plane && rows[g.kind].find((r) => r.plane === g.plane); if (g.plane && (!src || src.flight !== g.flight || src.st !== g.st || src.city !== g.city || src.gate !== String(g.gate))) hit('שלט מול לוח', `${s.gate} ${g.flight} ${g.st} — ${src && src.flight + ' ' + src.st}`);
+      if (p ? g.kind !== (p.visit === 'in' ? 'arr' : 'dep') || g.plane !== p.id || g.airline !== String(p.livery).split(':')[0] : g.kind === 'dep') hit('שלט', `${s.gate} ${g.kind} ${g.plane} — ${p && p.id + ' ' + p.phase}`);
+      const src = g.plane && rows[g.kind].find((r) => r.plane === g.plane); if (g.plane && !(p && p.visit === 'in' && !src) && (!src || src.flight !== g.flight || src.st !== g.st || src.city !== g.city || src.gate !== String(g.gate))) hit('שלט מול לוח', `${s.gate} ${g.flight} ${g.st} — ${src && src.flight + ' ' + src.st}`);
       P.gates.find((q) => q.gate === s.gate).now = g;
     }
     // ---------- הלוח של הנוסעים: 7 שורות בחזית ובמגדל, 8 בטרמינל ----------
