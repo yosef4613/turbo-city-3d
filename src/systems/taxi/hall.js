@@ -40,7 +40,7 @@ export function createHall({ ctx, call, quote, reason, order, store }) {
     if (win) return true; if (!U) return false; S = { items: [], quick: [], cat: 'all', q: '', cur: null, at: 'list', rows: [], shown: 0, busy: false }; read(o);
     E = { list: h('div', { class: 'tx-list', on: { scroll: () => { const e = E.list; if (e.scrollTop + e.clientHeight > e.scrollHeight - 500) more(); }, wheel: (e) => e.stopPropagation() } }), chips: h('div', { class: 'tx-chips' }), cash: h('div', { class: 'tx-cash' }), logo: h('canvas', { class: 'tx-logo', width: 300, height: 110 }),
       input: h('input', { class: 'tx-q tc-interactive', type: 'text', placeholder: 'חיפוש מקום: פשוט להקליד', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'חיפוש מקום' }), hero: h('canvas', { class: 'tx-hero', width: 960, height: 600 }), name: h('h3'), facts: h('div', { class: 'tx-facts' }), why: h('div', { class: 'tx-why' }), map: h('button', { type: 'button', class: 'tx-map tc-interactive', data: { nav: '1', id: 'map' }, on: { click: toMap } }, iconEl('map', 20, '#ffe08a', 'ico', 2.2), 'לבחור נקודה במפה') };
-    E.input.addEventListener('input', () => { S.q = E.input.value; S.at = 'list'; fill(true); }); E.input.addEventListener('keydown', (e) => { if (/^(Arrow(Up|Down)|Enter|NumpadEnter|Escape)$/.test(e.code)) return; e.stopPropagation(); });
+    E.input.addEventListener('input', () => { S.q = E.input.value; S.at = 'list'; fill(true); }); E.input.addEventListener('keydown', (e) => { e.stopPropagation(); if (/^(Arrow(Up|Down)|Enter|NumpadEnter|Escape|Tab)$/.test(e.code) && onKey(e.code, e)) e.preventDefault(); }); // הממשק לא שולח למסך מקשים של שדה כתיבה
     const go = (id, icon, title) => { const b = { price: h('strong'), sub: h('small') }; b.el = h('button', { type: 'button', class: 'tx-go tc-interactive ' + id, data: { nav: '1', id }, on: { click: () => ride(id) } }, h('span', { class: 'ic' }, iconEl(icon, 34, id === 'now' ? '#171204' : '#ffe08a', 'ico', 2)), h('span', { class: 'tx' }, h('b', { text: title }), b.sub), b.price); return b; };
     E.watch = go('watch', 'eye', 'לשבת ולצפות בנסיעה'); E.now = go('now', 'bolt', 'להגיע מיד');
     root.replaceChildren(h('div', { class: 'tx-band' }), h('header', null, E.logo, h('div', { class: 'tt' }, h('small', { text: 'מוניות טורבו' }), h('h2', { text: 'לאן נוסעים?' })), E.cash, h('button', { type: 'button', class: 'tx-exit tc-interactive', on: { click: () => close() } }, key('Esc'), 'לצאת')),
@@ -90,13 +90,24 @@ export function createHall({ ctx, call, quote, reason, order, store }) {
   const shake = () => { E.why.classList.remove('shake'); void E.why.offsetWidth; E.why.classList.add('shake'); };
   function toMap() { close(); call('ui', 'openMap'); call('ui', 'toast', 'לוחצים על מקום במפה, ואז "מונית לכאן"', { kind: 'info', icon: 'taxi', ms: 4200 }); }
 
+  /** לאן זז המיקוד: בתוך הכרטיסים — לפי השורות שלהם; מהכרטיס השמאלי — אל הכפתורים; מהשורה העליונה — אל הסינון, ומשם אל החיפוש */
+  function step(code, c) {
+    const up = code === 'ArrowUp', dn = code === 'ArrowDown', lf = code === 'ArrowLeft', cards = [...E.list.querySelectorAll('.tx-card')], home = S.cur && S.cur.el && S.cur.el.isConnected ? S.cur.el : cards[0];
+    if (!c || !root.contains(c)) return home; const go = [E.watch.el, E.now.el, E.map];
+    if (go.includes(c)) return up || dn ? go[go.indexOf(c) + (dn ? 1 : -1)] || null : lf ? null : home;
+    if (c.dataset.cat) { const L = [...E.chips.children], i = L.indexOf(c); return dn ? home : up ? null : L[i + (lf ? 1 : -1)] || (lf ? go[0] : null); }
+    const a = c.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, H2 = a.height / 2; let best = null, bd = 1e9;
+    for (const q of cards) { if (q === c) continue; const b = q.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, same = Math.abs(dy) < H2; if (up ? dy > -H2 : dn ? dy < H2 : !same || (lf ? dx > -4 : dx < 4)) continue; const d = up || dn ? Math.abs(dy) * 4 + Math.abs(dx) : Math.abs(dx); if (d < bd) { bd = d; best = q; } }
+    return best || (up ? E.chips.querySelector('.on') : lf ? go.find((b) => !b.classList.contains('dis')) || null : null);
+  }
+
   function onKey(code, e) {
     if (e && (e.ctrlKey || e.metaKey || e.altKey)) return false; const typing = document.activeElement === E.input, rep = !!(e && e.repeat);
     if (code === 'Escape') { if (rep) return true; if (S.at === 'go') { S.at = 'list'; if (S.cur && S.cur.el) nav.focus(S.cur.el); } else if (S.q) { E.input.value = S.q = ''; E.input.blur(); fill(true); } else close(); return true; }
     if (/^Arrow/.test(code)) {
       if (typing && /Left|Right/.test(code)) return false; if (typing) E.input.blur();
       if (code === 'ArrowUp' && nav.current() && nav.current().dataset.cat) { E.input.focus({ preventScroll: true }); return true; }
-      nav.key(code); const c = nav.current(); if (c && c._r) { S.at = 'list'; pick(c._r); if (c._r === S.rows[S.shown - 1] || S.rows.indexOf(c._r) > S.shown - 8) more(); } else S.at = c && /^(watch|now|map)$/.test(c.dataset.id || '') ? 'go' : 'list'; return true;
+      const c = step(code, nav.current()); if (!c) return true; nav.focus(c); if (c._r) { S.at = 'list'; pick(c._r); if (S.rows.indexOf(c._r) > S.shown - 8) more(); } else S.at = /^(watch|now|map)$/.test(c.dataset.id || '') ? 'go' : 'list'; return true;
     }
     if (code === 'Enter' || code === 'NumpadEnter') { if (rep) return true; if (typing) E.input.blur(); const c = nav.current(); if (!c) return true; if (c._r) { pick(c._r); if (!focusGo()) shake(); } else c.click(); return true; }
     if (code === 'Tab' || (!typing && e && e.key && e.key.length === 1 && code !== 'Space')) { E.input.focus({ preventScroll: true }); return code === 'Tab'; }

@@ -116,16 +116,17 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     if (S.cut > 0 && (S.cut -= dt) <= 0) { hop(); return; } if (S.mode === 'now') return;
     if ((S.tick = (S.tick || 0) + 1) % 6) return; const i = T.driveInfo(S.vid, S.to, di), dd = dt * 6;
     if (!i) { if (!T.driveTo(S.vid, S.to)) hop(); return; }
-    if (i.left != null) S.left = Math.min(i.left, S.left + 400); else if (i.last) S.left = Math.hypot(S.to.x - v.x, S.to.z - v.z);
+    const past = i.last && i.kind === 'road' && (i.left == null || i.left < -4 - (S.plan ? S.plan.pts[S.plan.pts.length - 1].d || 0 : 0)); // to — תחילת הבלימה, והמקום עצמו מעט אחריו
+    if (i.left != null) S.left = Math.max(0, Math.min(i.left, S.left + 400)); else if (i.last) S.left = Math.hypot(S.to.x - v.x, S.to.z - v.z);
     // לעצור כאן: המקום הפנוי הראשון בהמשך הרחוב
     if (S.stop) { const s = Math.max(1, v.speed), need = (s * s) / 5 + 5, pl = i.kind === 'road' ? K().ahead({ ...v }, TYPE, S.vid, need, need + 34) : null; if (pl) { pullIn(pl, v); return; } }
     // היעד קרוב: נצמדים למדרכה
     else if (S.plan && S.left < 130) {
       if (!S.fresh) { S.fresh = true; const pl = kerbAt(S.road); if (pl && Math.hypot(pl.s.x - S.plan.s.x, pl.s.z - S.plan.s.z) < 40 && Math.abs(wrapAngle(pl.s.h - S.plan.s.h)) < 0.6) S.plan = pl; } // מי חונה שם עכשיו
-      let b = null, bd = 2.6; for (const q of S.plan.pts) { const e = Math.hypot(q.x - v.x, q.z - v.z); if (e < bd) { bd = e; b = q; } }
+      let b = null, bd = 5; /* גם מהנתיב השני */ for (const q of S.plan.pts) { const e = Math.hypot(q.x - v.x, q.z - v.z); if (e < bd) { bd = e; b = q; } }
       if (b && Math.abs(wrapAngle(b.h - v.heading)) < 0.45 && b.d > 3 && ((v.speed * v.speed) / (2 * b.d) > 1.5 || b.d < 9 || v.speed < 5)) { pullIn(S.plan, v); return; }
     }
-    if (i.last && !S.stop) { S.miss = (S.miss || 0) + dd; if (S.miss > 7) { S.miss = 0; S.round = (S.round || 0) + 1; if (S.round > 1 || !T.driveTo(S.vid, S.to)) S.stop = 2; } } // עבר את המקום: סיבוב אחד, ואז עוצר במקום הראשון שיש
+    if (past && !S.stop) { S.miss = (S.miss || 0) + dd; if (S.miss > 7) { S.miss = 0; S.round = (S.round || 0) + 1; if (S.round > 2 || !T.driveTo(S.vid, S.to)) S.stop = 2; } } // עבר את המקום: סיבוב אחד, ואז עוצר במקום הראשון שיש
     // פקק שלא נפתר
     if (S.left < S.best - 4) { S.best = S.left; S.bestT = 0; } else if (i.reason !== 'signal') S.bestT += dd; if (S.left > S.best + 60) S.best = S.left;
     if (S.bestT > 9 && !S.cleared) { S.cleared = true; const [fx, fz] = fwd(v.heading); T.clearArea(v.x + fx * 14, v.z + fz * 14, 9); }

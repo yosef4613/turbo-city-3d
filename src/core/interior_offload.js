@@ -15,7 +15,7 @@ export const offloadStats = { jobs: 0, main: 0, ms: 0, last: null, slow: null, s
 async function onMain(job, args) {
   offloadStats.main++;
   const { JOBS } = await import('./interior_jobs.js');
-  return JOBS[job](args);
+  const v = await JOBS[job](args); return v && v.__raw ? v.__raw : v; // כמו unpack. בלי זה ה-Worker נפל והעיר כולה עברה לגיבוי: הכבישים הגיעו בתוך המעטפת
 }
 function fail(why) {
   if (dead) return;

@@ -133,6 +133,7 @@ export function createPlaces(U, env) {
     if (Math.abs(p.kmh || 0) > SHOW_KMH) return null;
     if (missionWantsF()) return null;
     if (safe('fishing', 'onTrawl')) return null; // r9-trawler: על ספינת הדיג ה-F שייך להפלגה
+    if (safe('taxi', 'busy')) return null; // במונית: F הוא "להגיע עכשיו"
     if (safe('sky', 'busy')) return null; // r9-sky: באוויר — ה-F שייך למצנח, לסל או לסיפון
     { const a = safe('vehicles', 'airState'); if (a) return null; } // r5-fly: במסוק / במטוס — F לא פותח תפריט של מקום שמתחתיו
     // בפנים של המוסך (growth — הליכה ברגל): ה-F שייך לפעולות שבפנים
