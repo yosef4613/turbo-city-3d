@@ -130,7 +130,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       // מקום לנוחתים: לפחות 4 עמדות רגילות ואחת רחבה פנויות
       for (const [cls, n] of [['C', 4], ['E', 1]]) {
-        const all = L.stands.filter((q) => q.cls === cls && !q.cargo);
+        const all = L.stands.filter((q) => q.cls === cls && !q.cargo), xg = (q) => +((standBusy.get(q.id) || {}).type === 'AC-XG-01');
+        if (all.some(xg)) { all.sort((a, b) => xg(b) - xg(a)); const p = standBusy.get(all[0].id); standBusy.delete(all[0].id); p.stand = null; p.phase = 'gone'; if (all[0].bridge) emitB({ stand: all[0].id, dock: false, instant: true, door: doorOf(p) }); }   // הענק — כדי שיוכל לנחות במשמרת
         for (const q of all) {
           if (all.filter((x) => !standBusy.has(x.id)).length >= n) break;
           const p = standBusy.get(q.id); if (!p) continue;
@@ -385,7 +386,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       case 'undock': {
         p.lights.nav = true; p.lights.beacon = p.t > 8;
-        if (p.t > (p.stand && p.stand.bridge && !p.atc ? 18 : 6) && (p.atc || laneFree(p))) { p.phase = 'pushback'; p.t = 0; p.path = pushPath(p); p.s = 0; p.v = 0; }
+        if (p.t > (p.stand && p.stand.bridge && !p.atc ? 18 : 6) && (p.atc ? !planes.some((q) => q !== p && !q.ga && ['pushback', 'start', 'taxi_out'].includes(q.phase) && q.nz < T.zH + 5 && Math.abs(q.x - p.x) < (p.info.span + q.info.span) / 2 + 12) : laneFree(p))) { p.phase = 'pushback'; p.t = 0; p.path = pushPath(p); p.s = 0; p.v = 0; }
         break;
       }
       case 'pushback': {

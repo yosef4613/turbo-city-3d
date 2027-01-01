@@ -22,7 +22,7 @@ export function buildGround(L, world, env) {
   for (const ring of L.paved) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    const isApron = x0 >= L.apron.x0 - 1 && x1 <= L.apron.x1 + 1 && z0 <= L.apron.z0 + 1;
+    const isApron = x0 >= L.apron.x0 - 1 && x1 <= L.apron.x1 + 1 && z0 <= L.apron.z0 + 1 || (L.ga && x0 === L.ga.x0 && x1 === L.ga.x1);   // (וגם הרחבה של התעופה הכללית — בטון)
     const g = env.geo((x0 + x1) / 2, (z0 + z1) / 2, 'base');
     flatRect(g, x0, z0, x1, z1, yPave, isApron ? concrete : asphalt, [isApron ? K.CONCRETE : K.ASPHALT, 0, 3, 0]);
   }
@@ -86,7 +86,7 @@ export function buildGround(L, world, env) {
     const vert = Math.abs(a[0] - b[0]) < 0.01;
     // כיוון "פנימה" — אל ציר ההסעה/הקישור הקרוב
     let ix = 0, iz = 0;
-    if (vert) { const lx = Math.abs(a[0] - (L.taxi.x0)) < 20 ? L.taxi.x0 : L.taxi.x1; ix = Math.sign(lx - a[0]); }
+    if (vert) { const lx = [L.taxi.x0, L.taxi.xM, L.taxi.x1].reduce((p, q) => (Math.abs(q - a[0]) < Math.abs(p - a[0]) ? q : p)); ix = Math.sign(lx - a[0]); }
     else iz = Math.sign(tz - a[1]);
     for (const off of [0.45, 0.9]) {
       const g = mg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
@@ -96,7 +96,7 @@ export function buildGround(L, world, env) {
 
   // ---- סימוני המתנה לפני המסלול (2 רצופים בצד ההסעה + 2 מקווקווים בצד המסלול) ----
   const rwN = L.runway.z - L.runway.w / 2;
-  for (const xL of [L.taxi.x0, L.taxi.x1]) {
+  for (const xL of [L.taxi.x0, L.taxi.xM, L.taxi.x1]) {
     const hw = L.taxi.w / 2, zH = rwN - 13;
     const g = mg(xL, zH);
     stripe(g, xL - hw + 0.4, zH - 1.35, xL + hw - 0.4, zH - 1.35, 0.15, yMark, yellow);
@@ -121,7 +121,7 @@ export function buildGround(L, world, env) {
   }
 
   // ---- החניות ----
-  const W = { C: 43, E: 67 };
+  const W = { A: 28, C: 43, E: 67 };
   for (const s of L.stands) {
     const g = mg(s.x, s.zNose + 20);
     const half = W[s.cls] / 2;
@@ -134,6 +134,7 @@ export function buildGround(L, world, env) {
     }
     // מספר החנייה על הבטון, לקריאה מתא הטייס של מטוס שנכנס צפונה
     paintText(g, s.id, s.x + 5.2, L.taxi.z - 33, 3.2, 1, 0, 0, -1, yMark, yellow);
+    if (s.ga) { for (const x of [s.x - 14, s.x + 14]) stripe(g, x, L.ga.z0 + 2, x, s.zNose + 24, 0.16, yMark, white); continue; }   // תעופה כללית: קווים בין העמדות
     // אזור ציוד הקרקע (לבן מקווקו) מזרחית לאף, ליד החזית
     const ex0 = s.x + 6.5, ex1 = s.x + half - 2.4, ez0 = L.terminal.zFace + 2, ez1 = L.terminal.zFace + 9;
     if (ex1 - ex0 > 3) {
