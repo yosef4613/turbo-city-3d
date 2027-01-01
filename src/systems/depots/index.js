@@ -1,9 +1,9 @@
 // החניונים החיים (r9-depots): אוטובוסים ומשאיות שיוצאים ונכנסים, ונוסעים שמחכים ברציפים — רק כשהשחקן קרוב (עד 230 מ').
 // הקוד עצמו (live.js) נטען בהתקרבות הראשונה; רחוק משם — בדיקת מרחק אחת בשנייה, בלי קריאות ציור. ‏?depots=0 — כבוי.
 // api: runs() — מי זז עכשיו · gates() — המחסומים (0 סגור, 1 פתוח) · washing() — השטיפה (wash.js) · send(site, dir) — לבדיקות: 'out' / 'in' מיד · people() — כמה מחכים · setEnabled
-import { BUSES, STATION, TRUCKS, stW } from '../../shared/depots.js';
+import { BUSES, GATE_ARMS, STATION, TRUCKS, stW } from '../../shared/depots.js';
 
-const MID = [[TRUCKS.id, 1040, 2436], [BUSES.id, 2060, 1080], [STATION.id, ...stW(20, 24)]], NEAR = 230;
+const MID = [[TRUCKS.id, 1040, 2436], [BUSES.id, 2060, 1080], [STATION.id, ...stW(20, 24)], ...GATE_ARMS.filter((g) => g.far).map((g) => [g.id, g.x, g.z])], NEAR = 230;
 export default function create() {
   let ctx = null, live = null, loading = null, t = 0, on = true, site = null;
   const call = (id, fn, ...a) => { const A = ctx.api(id); return A && typeof A[fn] === 'function' ? A[fn](...a) : undefined; };

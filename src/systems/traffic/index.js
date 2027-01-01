@@ -8,6 +8,8 @@ import { VIEW } from '../../shared/view_focus.js';
 import { flightView as FV } from '../../shared/flight_view.js';
 import * as THREE from 'three';
 import { HARBOR, TB } from '../../shared/bigbridges.js';
+import { XING } from '../../shared/crossing.js';
+import { ROADS } from '../../shared/airfield_ext.js';
 import { buildNetSteps, pointAt, project } from './lanes.js';
 import { createDriver, sigState, idm } from './drive.js';
 import { createTransitSteps } from './transit.js';
@@ -315,6 +317,7 @@ export default function create() {
     if (excluded(slot.x, slot.z)) return false;
     const lane = net.lanes[slot.lane];
     if (lane.blocked || (lane.gateS !== undefined && HARBOR.closed)) return false;
+    if (lane.xingS !== undefined && (XING.closed ? slot.s < lane.xingS + XING.line * 2 : Math.abs(slot.s - lane.xingS - XING.line) < 12)) return false; // לא על הפסים, ולא לפני מחסום סגור
     if (maxDistW < 0) { maxDistW = 0; for (const k in cfg.districts) maxDistW = Math.max(maxDistW, cfg.districts[k]); }
     const maxW = maxDistW;
     const w = cfg.districts[lane.district] ?? 1;
@@ -1307,6 +1310,7 @@ export default function create() {
       await breathe(); // בין השלבים הכבדים — הדפדפן מצייר את מסך הטעינה
       markBlocked(net, ctx.api('city'));
       markHarborGate(net, roads.roads);
+      markCrossing(net, roads.roads);
       for (let i = 0; i < net.signals.length; i++) {
         const sg = net.signals[i];
         const cyc = sg.g[0] + sg.g[1] + 10;
@@ -1475,6 +1479,15 @@ function markHarborGate(net, roads) {
   if (ei < 0) return;
   const o = { s: 0, d: 0, i: 0, dist: 0 };
   for (const ln of net.lanes) if (ln.edge === ei && ln.kind === 'road') ln.gateS = project(ln, TB.x, ln.dir > 0 ? TB.stopN : TB.stopS, null, o).s;
+}
+
+// מחסום הרכבת (shared/crossing.js): xingS — קו העצירה על כל נתיב של דרך המטענים שעובר במעבר
+function markCrossing(net, roads) {
+  const o = { s: 0, d: 0, i: 0, dist: 0 };
+  roads.edges.forEach((e, ei) => {
+    if (e.name !== ROADS.cargo.name) return;
+    for (const ln of net.lanes) if (ln.edge === ei && ln.kind === 'road') { const q = project(ln, XING.x, XING.z, null, o); if (q.dist < 6 && q.s > XING.line && q.s < ln.L - 2) ln.xingS = q.s - XING.line; }
+  });
 }
 
 function markBlocked(net, city) {

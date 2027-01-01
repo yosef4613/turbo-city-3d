@@ -53,9 +53,9 @@ export function createBags(G) {
   function plan(ta) {
     const nB = nOf(ta.plane), U = ta.P.svc.unload, Ld = ta.P.svc.load; ta.bags.nDown = U ? nB : 0; ta.bags.nUp = Ld ? nB : 0;
     const B = bayOf(ta.stand.id); ta.bay = B;
-    if (!U || !Ld || !B) return;   // מטען: לא דרך הטרמינל — מהחניון ואליו
+    if (!B) return;   // מטען: לא דרך הטרמינל — מהחניון ואליו
     // הפריקה — אל המסוע של הנחיתות; ההעמסה — מהמפרץ, וחזרה אליו. הדרך ביניהם: depot.js
-    U.home = world(pathToInb()); Ld.from = world(pathFromBay(B.k)); Ld.home = world(pathToBay(B.k));
+    if (U) U.home = world(pathToInb()); if (Ld) { Ld.from = world(pathFromBay(B.k)); Ld.home = world(pathToBay(B.k)); }
   }
   // כמה שניות מהיציאה מהמפרץ עד המטוס (כמו ב-sim.js · begin)
   const goAt = (ta) => { const sv = ta.P.svc.load; return Math.max(0, sv.at - (Math.abs(sv.xl - OX - LANE.out) + 120) / 5.6 - 8); };

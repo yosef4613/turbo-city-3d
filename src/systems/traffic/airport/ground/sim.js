@@ -363,7 +363,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       return {
         stats: { ...stats },
         active: vehicles.map((v) => [v.kind, v.state, r1(v.x), r1(v.z)]),
-        stands: [...tas.values()].map((ta) => ({ stand: ta.stand.id, plane: ta.id, t: r1(ta.t), ready: ta.ready, done: Object.keys(ta.done).sort(), bags: [ta.bags.down, ta.bags.up, ta.bags.nDown], items: ta.items.filter((i) => i.on).length })),
+        stands: [...tas.values()].map((ta) => ({ stand: ta.stand.id, plane: ta.id, t: r1(ta.t), ready: ta.ready, done: Object.keys(ta.done).sort(), bags: [ta.bags.down, ta.bags.up, Math.max(ta.bags.nDown, ta.bags.nUp)], items: ta.items.filter((i) => i.on).length })),
         workers: workers.length,
       };
     },

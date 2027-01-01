@@ -213,7 +213,7 @@ function makePlan(s, type, oz, C0, visit) {
   if (S.rear) add('cater', { kind: 'cater', at: 30, dur: 84, ...aft(-1, xA, R + 0.9 + 4.6, S.rear.z), lift: Math.max(1.1, S.rear.y - 1.55) });
   if (S.rear) {
     if (big) add('clean', { kind: 'clean', at: 25, dur: wide ? 110 : 88, ...side(1, xR, R + 0.9 + 4, S.door1.z, 4), lift: Math.max(0.9, S.door1.y - 1.45) });
-    else { add('clean', { kind: 'clean', at: 22, dur: 62, ...aft(-1, xA, R + 0.9 + 4.2, S.rear.z), lift: Math.max(0.9, S.rear.y - 1.45) }); svc.cater.at = 110; }
+    else { add('clean', { kind: 'clean', at: 22, dur: 62, ...aft(-1, xA, R + 0.9 + 4.2, S.rear.z), lift: Math.max(0.9, S.rear.y - 1.45) }); if (svc.cater && svc.clean) svc.cater.at = 110; }
   }
   // ---- מים ושירותים, מאחורי הכנף: צר־גוף — שירותים משמאל ומים מימין; רחב־גוף — שניהם משמאל (מימין מעמיס המטען); מטען — שניהם מימין ----
   {

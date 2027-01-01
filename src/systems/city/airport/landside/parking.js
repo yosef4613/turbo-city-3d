@@ -118,7 +118,7 @@ export function buildParking(Z) {
   R.yTop = yR;
   slab(gg(R.x0, R.z0), R.x0, R.z0, R.x1, R.z1, yR, col('#363a3f'), ASP, G, C.curb, [1, 1, 0, 1]);
   const dr = S.drive;
-  // הדרך אל ההשכרה והמלון: המשך דרך הטרמינל מערבה (אספלט, בגובה הכביש)
+  // הדרך אל ההשכרה והמלון היא עכשיו כביש אמיתי (דרך המטענים, shared/airfield_ext.js) — כאן רק הרמפה מהמגרש, על המדרכה, אל שפת הכביש
   const yD = G + 0.12;
   if (!dr.road) slab(gg(dr.x0, dr.z), dr.x0, dr.z - dr.w / 2, S.road.x0 + 2, dr.z + dr.w / 2, yD, asp, ASP, null);
   if (!dr.road) for (let x = dr.x0 + 2; x < S.road.x0; x += 7) stripe(gm(x, dr.z), x, dr.z, x + 3.5, dr.z, 0.18, yD + 0.03, col('#F2C230'));
