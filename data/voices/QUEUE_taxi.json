@@ -1,0 +1,220 @@
+{
+ "version": 1,
+ "note": "תור ההקלטות של נהג המונית (src/systems/taxi/talk.js). נהג אחד, גבר. עד ההקלטה — כתוביות בלבד. אחרי ההקלטה המפתחות נכנסים ל-index.json ול-durations.json כמו כל שורה. status: todo / done / skip.",
+ "total": 21,
+ "byChar": {
+  "taxi_driver": 21
+ },
+ "queue": [
+  {
+   "key": "taxi.hi.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "שלום וברכה! תתרווח, החלון שלך, והדרך עליי.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.hi.2",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "ברוך הבא למוניות טורבו. חוגרים, ויוצאים.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.hi.3",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "שלום, צדיק. את הכתובת כבר קיבלתי, אז רק תיהנה מהנוף.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.hi.4",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "אהלן וסהלן. המזגן על נעים, והרדיו עליך.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "עשרים שנה אני על ההגה, ועדיין כל בוקר העיר הזאת מפתיעה אותי.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.2",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "אתה יודע מה הסוד של נהג טוב? הוא תמיד יוצא חמש דקות קודם.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.3",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "את הרכב של זאב מהמוסך תיקנתי פעם אחת. מאז הוא מתקן את שלי.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.4",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "יש נהגים שממהרים. אני מגיע. זה לא אותו דבר.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.5",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "פעם שכח אצלי נוסע עוגת דבש. החזרתי לו אותה שלמה. כמעט שלמה.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.6",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "שמע, אם אתה רעב, ליד השוק יש פלאפל ששווה בשבילו לעצור מונית.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.7",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "הילדים שלי שואלים למה המונית צהובה. אמרתי להם: כדי שתראו מהחלון שאבא כבר הגיע.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.way.8",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "בכל פעם שאני עובר ליד המגדלור, אני מאט קצת. הרגל.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.red.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "רמזור אדום. הזדמנות טובה לנשום.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.red.2",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "אדום זה אדום. גם כשממהרים.",
+   "status": "todo",
+   "prio": 2,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.now.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "ממהרים? אין בעיה. אני מכיר קיצור.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.now.2",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "קיבלתי. תחזיק חזק, ואנחנו שם.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.stop.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "לעצור כאן? בשמחה. רק אמצא מקום ליד המדרכה.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.pier.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "עד הרציף זה אני. מכאן ממשיכים במעבורת, והים היום יפה.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.bye.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "הגענו. יום נפלא, ותשמור על עצמך!",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.bye.2",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "זהו, הגענו. היה לי לכבוד.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.bye.3",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "הגענו בשלום, ברוך השם. להתראות בנסיעה הבאה!",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  }
+ ]
+}

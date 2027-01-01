@@ -99,7 +99,7 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
         for (const off of lanes) {
           if (off < w + 0.1) continue; const s = lane(q.x, q.z, h0, off, 4); if (!s) continue;
           const d = Math.hypot(s.x - P.x, s.z - P.z), y = ground(s.x, s.z); if (d > 48 || Math.abs(y - P.y) > 1.6 + d * 0.12 || !free(s.x, s.z, s.h, L, w)) continue;
-          out.push({ ...s, off, rx: q.x, rz: q.z, y, d, c: d + (off === curb ? 0 : 7) + (hits(P.x, eye, P.z, s.x, y + 1.2, s.z) ? 18 : 0) + (onCamera(s.x, s.z) ? 0 : 9) });
+          out.push({ ...s, off, inner: off !== curb, rx: q.x, rz: q.z, y, d, c: d + (off === curb ? 0 : 7) + (hits(P.x, eye, P.z, s.x, y + 1.2, s.z) ? 18 : 0) + (onCamera(s.x, s.z) ? 0 : 9) });
         }
       }
     }
@@ -115,7 +115,7 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
     const sp = call('vehicles', 'spec', type) || {}, L = (sp.len || 4.5) / 2, w = (sp.w || 1.9) / 2; look(P, self, away);
     const list = spots(P, L, w); let best = null;
     // ליעד רחוק: המקום הקרוב ביותר שיש לפניו דרך ישרה לעצור בה, וכל הדרך (עוצרים לאט)
-    if (away) for (const s of list.slice(0, 10)) { const pts = path(s, L, w), c = s.d + Math.max(0, 20 - (pts[pts.length - 1].d || 0)) * 0.8; if (!best || c < best.c) best = { c, s, pts, hid: true }; }
+    if (away) for (const s of list.slice(0, 10)) { const pts = path(s, L, w), c = s.d + (s.inner ? 14 : 0) + Math.max(0, 20 - (pts[pts.length - 1].d || 0)) * 0.8; if (!best || c < best.c) best = { c, s, pts, hid: true }; }
     if (away && best) return best;
     for (const s of list.slice(0, 7)) {
       const pts = path(s, L, w), D = pts[pts.length - 1].d; let i = pts.length - 1, hid = false;
