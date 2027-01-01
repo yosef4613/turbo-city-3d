@@ -119,8 +119,11 @@ export function createBags(G) {
   const limit = (v) => (locZ(v) < 53 && Math.abs(locX(v) + 178) < 32 ? 4 : 99);
   /** בתור לאולם ובתוכו לא עוקפים רכבת שעומדת, ושומרים מרחק גם מהעגלות שלה */
   const strict = (v) => v.kind === 'train' && locZ(v) < 124 && Math.abs(locX(v) + 178) < 32;
+  const togo = (v) => { const P = v.legs[v.li] && v.legs[v.li].path; return P ? Math.round(P[P.length - 1].s - v.s) : 0; };
   /** הטרקטור או אחת העגלות של o לפני v, בתוך מרחק הבלימה? */
   function ahead(v, o, fx, fz) {
+    // נכנסו לתור זו על זו (בכביש השירות עוקפים אחרי המתנה): מי שנשארה לה פחות דרך עוברת, והשנייה מחכה עד שהיא מתרחקת
+    if (Math.hypot(o.x - v.x, o.z - v.z) < 4.6 && Math.cos(o.h - v.h) > 0 && o.state !== 'inb') { const a = togo(v), b = togo(o); return a > b || (a === b && +v.id.slice(2) > +o.id.slice(2)); }
     cartPoses(o, _c); const need = 4.6 + v.v * v.v / 4;
     for (let i = -1; i < _c.length; i++) { const p = i < 0 ? o : _c[i], dx = p.x - v.x, dz = p.z - v.z, f = dx * fx + dz * fz; if (f > 0.5 && f < need && Math.abs(dx * fz - dz * fx) < 1.9) return true; }
     return false;
