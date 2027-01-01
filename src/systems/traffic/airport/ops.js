@@ -256,7 +256,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (out >= 5 && p.visit !== 'in') continue;
       if (keep && !p.ga && p.x > keep.x - 60) continue;
       if (!laneFree(p, 30)) { if (!keep && !p.ga && !laneWhy && simT - p.readyT > 75) keep = p; continue; }
-      if (p.visit === 'in') { if (tow < 2) { undock(p); return; } continue; }   // לחניון — לא צריך תור למסלול
+      if (p.visit === 'in') { if (tow < 2 && out < 3) { undock(p); return; } continue; }   // לחניון — לא צריך תור למסלול
       const q = sched.slotFor(p, toHold);
       if (!pref(p) && (simT + toHold(p) + 12 < q.at - (p.ga ? 8 : 36) || (q.delay > 12 && simT - p.readyT < 240))) continue;
       undock(p); return;
@@ -316,11 +316,11 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q === p || q.phase === 'gone' || q.y - gY > 30) continue;
       // r9-planes: במשמרת — מי שאושרה לו דחיפה עומד להיכנס לציר: עוצרים לפני המקום שבו יעמוד, ולא רק כשהוא כבר על הציר
       // r10-flights: וכך גם מחוץ למשמרת, מרגע שהדחיפה התחילה (היא לא מתחילה כשמישהו קרוב — laneFree)
-      if ((p.phase === 'taxi_in' || p.phase === 'taxi_out' || p.phase === 'tow_out') && !q.back && p.nz < RW.z - RW.w / 2 && p.nz > T.z - 8 && (q.phase === 'pushback' || (q.phase === 'undock' && atc && q.atc && p.atc))) {
+      if ((p.phase === 'taxi_in' || p.phase === 'taxi_out' || p.phase === 'tow_out') && !q.back && p.nz < RW.z - RW.w / 2 && p.nz > T.z - 8 && ((q.phase === 'pushback' && !q.stuck) || (q.phase === 'undock' && atc && q.atc && p.atc))) {
         const ex = q.phase === 'pushback' ? q.path[q.path.length - 1].x : q.x + 44, gap = p.nx - ex - q.info.L * 0.5 - 22;
         if (p.nx > ex && !(p.stand && p.stand.x > ex + q.info.L * 0.5 + p.info.span * 0.5)) v = Math.min(v, Math.sqrt(2 * TAXI_DEC * 0.7 * Math.max(0, gap)));
       }
-      if (q.phase === 'parked' || q.phase === 'docking' || q.phase === 'undock') continue;
+      if (q.phase === 'parked' || q.phase === 'docking' || q.phase === 'undock' || q.stuck) continue;
       if (q.back && !p.back && !q.mok && q.nz < T.z - 10) continue;   // קל שעומד בקישור שלו מחכה לנו, לא להפך
       const dx = q.x - p.nx, dz = q.z - p.nz;
       const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
@@ -431,6 +431,12 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         const end = p.path[p.path.length - 1].s;
         let target = Math.min(p.ga ? 2 : PUSH_V, Math.sqrt(Math.max(0, 2 * 0.4 * (end - p.s))));
         if (ground && !ground.clearFor(p)) target = 0;      // כלי שירות מאחור — עוצרים עד שיפנה
+        // נעצר עוד לפני כביש השירות: לא סוגר בינתיים את הציר למי שעובר, וממשיך כשגם הציר וגם הכביש פנויים (אחרי דקה וחצי — נותנים לו)
+        if (!p.atc) {
+          if (!target && p.v < 0.05 && p.s < 9 && p.t > 2 && p.t < 90) p.stuck = true;
+          else if (p.stuck && (p.t >= 90 || laneFree(p))) p.stuck = false;
+          if (p.stuck) target = 0;
+        }
         p.v = towards(p.v, target, dt, 0.5, 0.6);
         p.s += p.v * dt;
         const q = sampleAt(p.path, p.s, _q);
@@ -638,7 +644,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     return w;
   }
   let easeT = -9, easeK = 0.88;
-  const LINE_T = 14, LINE_M = -1;
+  const LINE_T = 14, LINE_M = 1;
   /** קו ההמתנה → המסלול (בשגרה): הנוחת כבר עבר, ויש זמן לרוץ ולהתנתק לפני הנוחת הבא */
   function mayLineup(p) {
     if (playerOnRunway()) return false;
