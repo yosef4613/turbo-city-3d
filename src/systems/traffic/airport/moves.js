@@ -8,7 +8,7 @@ import { filletPath, sampleAt, PLANE_INFO } from './layout.js';
 import { parkIn, parkPush, parkOut, parkPose } from '../../../shared/airfield_ext.js';
 
 const TAU = Math.PI * 2, wrapA = (a) => ((a % TAU) + TAU) % TAU;
-const PERIOD = 255;            // שנ' בין מטוס למטוס שבא מהחניון (12 בשעה)
+const PERIOD = 285;            // שנ' בין מטוס למטוס שבא מהחניון (12 בשעה)
 const EVERY = 2;               // כל נחיתה שנייה של צר־גוף בעמדה רגילה — ממשיכה לחניון
 
 /** רשימת החניון כשהמודול של 189 לא מחובר: מי חונה איפה. אותו ממשק */
@@ -56,7 +56,7 @@ export function createMoves(H) {
     const now = H.now(); if (now < next) return;
     next = now + 10;
     if (planes.some((p) => p.phase === 'park_push' || p.phase === 'park_start' || (p.phase === 'tow_out' && p.nz > L.ring.holdW.z))) return;
-    const ok = STANDS.filter((s) => !s.ga && !s.cargo && s.id !== 'W3' && !standBusy.has(s.id) && !sched.plans.some((q, i) => i < 3 && q.s === s));
+    const ok = STANDS.filter((s) => !s.ga && !s.cargo && s.id !== 'W3' && !standBusy.has(s.id) && !sched.plans.some((q, i) => i < 5 && q.s === s));
     if (!ok.length) return;
     const s = ok[Math.floor(rand() * ok.length)], q = park.take(s.types.filter((t) => PLANE_INFO[t] && PLANE_INFO[t].span < 50));
     if (!q) return;
