@@ -234,7 +234,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (keep && !p.ga && p.x > keep.x - 60) continue;
       if (!laneFree(p, 30)) { if (globalThis.WHY) globalThis.WHY(p, 'lane', out); if (!keep && !p.ga && !laneWhy && simT - p.readyT > 75) keep = p; continue; }
       const q = sched.slotFor(p, toHold);
-      if (!pref(p) && (simT + toHold(p) + 12 < q.at - (p.ga ? 8 : 40) || (q.delay > 12 && simT - p.readyT < 240))) { if (globalThis.WHY) globalThis.WHY(p, 'slot', out); continue; }
+      if (!pref(p) && (simT + toHold(p) + 12 < q.at - (p.ga ? 8 : 30) || (q.delay > 12 && simT - p.readyT < 240))) { if (globalThis.WHY) globalThis.WHY(p, 'slot', out); continue; }
       undock(p); return;
     }
   }
@@ -590,7 +590,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function rollWait(p) {
     let w = 0;
     for (const q of planes) {
-      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 2 : Math.max(2, clearT(q.info) + 1 - q.t));
+      if (q.phase === 'flare') w = Math.max(w, etaT(q) + clearT(q.info) + 1);
+      else if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 2 : Math.max(2, clearT(q.info) + 1 - q.t));
       else if (q.phase === 'roll' || q.phase === 'rotate') w = Math.max(w, Math.max(0, (q.info.vr - q.v) / (q.info.acc * 0.85)) + 7 + (isBig(q.info) ? 8 : 0), q.info.vr < p.info.vr - 20 ? (AHEAD - q.x + T.x0) / (q.info.vr + 10) : 0);
       else if (q.phase === 'climb' && !q.around) { w = Math.max(w, 3 + (isBig(q.info) ? 8 : 0) - (q.tAir || 0)); if (slowAhead(q, p)) w = Math.max(w, (AHEAD - q.x + T.x0) / q.v); }
     }
