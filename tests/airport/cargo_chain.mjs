@@ -19,6 +19,16 @@ await p.evaluate((at) => {
   };
   window.__sum = () => { for (const b of boxes.values()) { const h = b.hist.join('>'); if (/plane/.test(h)) out.paths[h] = (out.paths[h] || 0) + 1; } out.C = !!P.cargo(); out.air = P.cargo() && P.cargo().snapshot(); out.port = P.sim.S.stats; return out; };
 }, at);
+// משמרת השחקן "מהנמל למטוס": המשאית שלו מקבלת מכולה בנמל, עומדת מתחת למנוף של שדה התעופה, והמכולה עולה לערימה (המקומות — אלה שהמשימה מסמנת)
+const portGone = await p.evaluate(() => !window.__TC3D.api('traffic').port()); if (portGone) { console.log('הנמל נפל:', errs.slice(0, 5).join(' | ')); process.exit(1); }
+const h = await p.evaluate(() => {
+  const T = window.__TC3D, P = T.api('traffic').port(), V = T.api('vehicles'), H = P.shift.haul(false), out = {}; for (let i = 0; i < 60 && !H.dests().length; i++) T.simOnly(30);
+  out.dests = H.dests().map((d) => d.id); for (let i = 0; i < 90 && !H.order('air'); i++) T.simOnly(30); if (!H.box) return { ...out, why: 'אין הזמנה' };
+  const q = H.stopAt(), vid = V.spawn('conttruck', { x: q.x, z: q.z, heading: q.h }, { driver: 'none' }); H.bind(vid); out.num = H.box.num; const run = (n, f) => { for (let i = 0; i < n * 60; i++) { H.step(1 / 60); T.simOnly(1); if (f()) return Math.round(i / 60); } return -1; };
+  out.at = H.at(q); H.load(); out.loaded = run(120, () => H.t.cargo); if (out.loaded < 0) { H.end(); return out; }
+  const d = H.destStop(); V.teleport(vid, d); H.step(1 / 60); out.stop = [d.x, d.z].map(Math.round); out.began = run(30, () => H.unload()); out.off = run(120, () => H.unloading() === 'done'); const b = P.sim.find(out.num); out.stage = b && b.u.stage; out.hist = b && b.b.hist.slice(-4).join('>'); H.end(); V.despawn(vid); return out;
+});
+ok('משמרת "מהנמל למטוס": נטען בנמל ונפרק בחצר האווירית', h.loaded >= 0 && h.off >= 0 && h.stage === 'airyard', JSON.stringify(h));
 for (let i = 1; i <= min; i++) { const q = await p.evaluate(() => window.__minute()); if (i % 3 === 0 || i === min) console.log(i + ':', q); }
 const r = await p.evaluate(() => window.__sum());
 console.log('משאיות:', JSON.stringify(r.trucks)); console.log(Object.entries(r.paths).map(([k, n]) => `${n}× ${k}`).join('\n')); console.log('נמל', JSON.stringify(r.port), Math.round(r.ms / min) + ' מ"ש לדקה');
