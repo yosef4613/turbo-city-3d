@@ -194,7 +194,7 @@ export function createVoices(o) {
       if (isRecorded(v.lineId)) note('game', v);
     } else { v.dur = v.opts.duration || readTime(v.text); v.left = v.dur; v.silent = true; stats.silent++; }
     if (v.ch === 'dialog' && v.lineId) ahead(v.lineId);
-    o.emit('audio:voice-start', { id: v.id, who: v.who, name: preset(v.who).name || v.who, text: v.text, lineId: v.lineId || null, duration: Math.round(v.dur * 100) / 100, recorded: !!v.recorded, channel: v.ch });
+    o.emit('audio:voice-start', { id: v.id, who: v.who, name: preset(v.who).name || v.who, text: v.text, lineId: v.lineId || null, duration: Math.round(v.dur * 100) / 100, recorded: !!v.recorded, channel: v.ch, ...(v.opts.sub === false ? { sub: false } : null) });
     speakNow();
   }
   function held(v) { v.state = 'held'; v.heldAt = clock(); v.cut = null; o.emit('audio:voice-hold', { id: v.id, on: true }); speakNow(); }

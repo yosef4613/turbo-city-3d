@@ -1,6 +1,7 @@
 // "סוד המבצר" (r9-escape-hard) — הלילה עצמו: כניסה, מקומות, מצלמה, מעברים, סוף, ומה שקורה כשיוצאים באמצע.
 // העולם האמיתי לא משתנה: השעה היא תצוגה בלבד (clock.view), הסיפור עומד (ESC.on), ונפח ההליכה של המבצר חוזר ב-end(), מכל מצב.
 import { ESC } from '../../../shared/escape_state.js';
+import { oneVoice } from '../../../shared/onevoice.js';
 import { addVolume } from '../../../shared/volumes.js';
 import { fortVolume, fortW, fortL, fortHeading, FORT } from '../../../shared/fortress.js';
 import { createEngine, freshState } from './engine.js';
@@ -16,7 +17,7 @@ import * as palace from './palace.js';
 
 const PARTS = [top, water, works, deep, palace], TOD = 22.4, START = { a: 14, b: -43.3, y: Y, d: [0, 1] };
 export function createRun({ ctx, env, lm, call, mem, onEnd }) {
-  const quick = !!ctx.test && !ctx.params.has('kslow'), wait = (ms) => new Promise((r) => setTimeout(r, quick ? Math.min(ms, 30) : ms)), P = {};
+  const quick = !!ctx.test && !ctx.params.has('kslow'), wait = (ms) => new Promise((r) => setTimeout(r, quick ? Math.min(ms, 30) : ms)), P = {}, V = oneVoice(call);
   let G = null, kit = null, vol = null, over = false, faults = 0, back = null, wx = 'clear', frozen0 = false, scene = null, moving = false, cam = null, sweep = null, skipF = 0, objT = '', hintKey = '', posT = 0, B = [], L = { a: 0, b: 0, y: 0, h: 0 }, t = 0, meshes = {}, Z = {};
   const pos = () => { const p = ctx.api('player'); return p.positionInto ? p.positionInto(P) || P : p.position(); };
   const local = () => { const p = pos(), q = fortL(p.x, p.z); L.a = q[0]; L.b = q[1]; L.y = p.y; L.h = p.heading || 0; return L; };
@@ -37,7 +38,7 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
     let S = !o.fresh && mem.S && !mem.S.done ? mem.S : null; const fresh = !S; if (!S) S = freshState(MODES[o.mode] ? o.mode : 'hard');
     const p = pos(); back = { x: p.x, z: p.z, h: p.heading || 0, y: p.y, vid: call('player', 'vehicle') || null }; mem.back = { x: back.x, z: back.z, h: back.h, y: back.y }; ESC.on = 'fort'; call('player', 'setControlEnabled', false);
     const PUZ = {}, ITEMS = {}, spots = []; for (const m of PARTS) { Object.assign(PUZ, m.PUZ); Object.assign(ITEMS, m.ITEMS); spots.push(...m.spots(self)); }
-    G = createEngine({ S, PUZ, ITEMS, spots, host }); self.G = G; mem.S = S; G.ui.shade(true, fresh ? 'לילה במבצר הצוק' : 'חוזרים אל המבצר…'); await wait(520); if (over) return;
+    G = createEngine({ S, PUZ, ITEMS, spots, host }); self.G = G; G.ui.talking = V.on; mem.S = S; G.ui.shade(true, fresh ? 'לילה במבצר הצוק' : 'חוזרים אל המבצר…'); await wait(520); if (over) return;
     try { if (lm.rooms && lm.rooms.state() !== 'out') lm.rooms.exit(); } catch { /* */ } if (back.vid) call('player', 'exit');
     frozen0 = ctx.clock.frozen; ctx.clock.view(TOD); ctx.clock.frozen = true; wx = mem.wx = call('render', 'weather') || 'clear'; call('render', 'setWeather', 'clear', 0);
     put(START); lm.fortress.load(); const t0 = performance.now(); while (!lm.fortress.near() && performance.now() - t0 < 25000) await new Promise((r) => setTimeout(r, 60)); if (over) return; if (!lm.fortress.near()) throw new Error('המבצר הקרוב לא נטען');
@@ -48,8 +49,8 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
     host.sync(); for (const q of B) if (q.snap) q.snap(G); put(S.pos || START); await wait(500); if (over) return;
     if (fresh) { await intro(); if (over) return; } G.shown = true; G.hud(); call('player', 'setControlEnabled', true); G.ui.shade(false);
   }
-  const line = async (id) => { const l = LINES[id]; if (!l || over || !G || G.dead) return; G.say(l[1], l[0]); if (call('audio', 'recorded', id)) call('audio', 'say', l[0], l[1], { lineId: id }); await skip(l[2]); };
-  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { if (over || performance.now() - t0 > (quick ? 30 : ms) || (skipF && performance.now() - t0 > 350)) { skipF = 0; r(); } else setTimeout(f, 40); }; skipF = 0; f(); });
+  const line = async (id) => { const l = LINES[id]; if (!l || over || !G || G.dead) return; G.say(l[1], l[0]); V.say(l[0], l[1], id, { sub: false }); await skip(l[2]); };
+  const skip = (ms) => new Promise((r) => { const t0 = performance.now(), f = () => { const d = performance.now() - t0, F = skipF && d > 350; if (over || d > (quick ? 30 : ms) && (quick || d > ms + 12000 || !V.on()) || F) { if (F) V.stop(); skipF = 0; r(); } else setTimeout(f, 40); }; skipF = 0; f(); });
   /** קטע מצולם: fn(play) — בלי שליטה; play(t => מצלמה) */
   async function cine(name, fn) { scene = name; call('player', 'setControlEnabled', false); call('ui', 'prompt', null); hintKey = ''; ctx.emit('scene:cine', { on: true }); try { await fn((f) => { sweep = f ? { f, t: 0 } : null; if (f) apply(0); }); } finally { sweep = null; scene = null; ctx.emit('scene:cine', { on: false }); if (!over) { call('render', 'setCameraOverride', null); call('player', 'setControlEnabled', true); } } }
   const apply = (dt) => { if (sweep) { sweep.t += dt; const c = sweep.f(sweep.t); if (c) call('render', 'setCameraOverride', c.x != null ? c : camOf(c, c.l)); } };
@@ -83,7 +84,7 @@ export function createRun({ ctx, env, lm, call, mem, onEnd }) {
 
   // ---------- הסוף: מכל מצב, פעם אחת, והכול חוזר ----------
   function end(why) {
-    if (over) return; if (G && !G.S.done) host.save(); over = true; const T = (f) => { try { f(); } catch (e) { ctx.warn('סוד המבצר, יציאה: ' + (e && e.message)); } }; if (scene) ctx.emit('scene:cine', { on: false }); scene = null;
+    if (over) return; if (G && !G.S.done) host.save(); over = true; V.stop(); const T = (f) => { try { f(); } catch (e) { ctx.warn('סוד המבצר, יציאה: ' + (e && e.message)); } }; if (scene) ctx.emit('scene:cine', { on: false }); scene = null;
     T(() => { if (G) G.dispose(); host.hideMe(false); }); for (const q of B) T(() => q.dispose && q.dispose()); T(() => { if (kit) { call('render', 'remove', kit.root); kit.dispose(); } }); T(() => addVolume(fortVolume())); T(() => { ESC.on = ''; });
     T(() => { ctx.clock.view(null); ctx.clock.frozen = frozen0; }); T(() => { if (mem.wx && why !== 'load') { call('render', 'setWeather', wx, 0); delete mem.wx; } if (why !== 'load') delete mem.back; }); T(() => { call('render', 'setCameraOverride', null); call('ui', 'prompt', null); if (objT) call('ui', 'showObjective', ''); });
     T(() => { if (meshes.main) meshes.main.visible = true; }); T(() => { call('player', 'setControlEnabled', true); if (back && why !== 'load') call('player', 'teleport', back.x, back.z, back.h, back.y); });

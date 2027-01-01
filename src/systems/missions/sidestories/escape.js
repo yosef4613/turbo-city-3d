@@ -12,6 +12,7 @@
 //     pay: 2500,                         // כמה החדר משלם בפעם הראשונה (החדר משלם, כאן רק מראים במסך הסיום). או state().paid
 //   }
 // המצב (באמצע, הושלם, כוכבים) נקרא תמיד מ-state() של החדר, ולכן לא משנה אם נכנסו מהדמות, מהמפה, מהטלפון או מהתפריט.
+import { oneVoice } from '../../../shared/onevoice.js';
 import { ESCAPE_ROOMS, escapeRoom, roomsApi, shutWhy } from '../../escape/rooms.js';
 
 const PRE = 'esc_', SHOW = 80, HIDE = 110, NEAR = 2.5, CALL = 150, ASK = 'side:esc:', DIFF = ['', 'קל', 'בינוני', 'מאתגר'];
@@ -22,7 +23,7 @@ export function createEscapeSides(E, h) {
   // h: { ctx, isDone(id), finish(def, pay, quiet), calm(), active(), told(key), tell(key), refresh() }
   const { ctx } = h, call = (id, fn, ...a) => { try { const s = ctx.api(id); return s && typeof s[fn] === 'function' ? s[fn](...a) : undefined; } catch { return undefined; } };
   const defs = ESCAPE_ROOMS.filter((r) => r.side).map((r) => ({ id: PRE + r.id, escape: r.id, kind: 'side', title: r.name, chapter: 0, giver: null, start: { after: afterOf(r) }, steps: [{ id: PRE + r.id + '.s1', type: 'escape_room', objective: r.name }], reward: {}, done: [] }));
-  const S = { npc: null, talk: null, prompt: '', wins: new Map(), t: 0, out: 0, hooks: new Map(), pick: null };
+  const V = oneVoice(call), S = { npc: null, talk: null, prompt: '', wins: new Map(), t: 0, out: 0, hooks: new Map(), pick: null };
   const roomOf = (d) => escapeRoom(d.escape), stOf = (r) => { try { return r.state(ctx) || {}; } catch { return {}; } };
   const open = (r) => afterOf(r).every((m) => h.isDone(m));
   const spotC = new Map();
@@ -55,8 +56,7 @@ export function createEscapeSides(E, h) {
     const T = S.talk; if (!T) return; const q = T.L[++T.i];
     if (!q) { ask(); return; }
     T.t = Math.max(2.8, q.text.length / 13); const who = T.r.side.who || {};
-    if (q.id && call('audio', 'recorded', q.id)) call('audio', 'say', who.name || 'client', q.text, { lineId: q.id, kind: 'scene' });
-    else call('ui', 'subtitle', who.name || null, q.text, T.t * 1000);
+    if (!V.say(who.name || 'client', q.text, q.id, { kind: 'scene' })) call('ui', 'subtitle', who.name || null, q.text, T.t * 1000);
     if (T.P && T.P.anim) { T.P.anim.talk(true); T.P.talkT = T.t; T.P.faceT = T.R ? { x: T.R.st.x, z: T.R.st.z } : null; } else if (S.npc) call('npc', 'talk', S.npc.id, true);
   }
   function quiet() { if (S.npc) call('npc', 'talk', S.npc.id, false); }
@@ -64,7 +64,7 @@ export function createEscapeSides(E, h) {
     const T = S.talk, r = T.r; quiet(); T.asked = true; T.t = 26;
     call('ui', 'choice', ASK + r.id, `${r.name} · חדר בריחה ${DIFF[r.diff] || ''}`, [{ id: 'go', label: T.st.run ? 'להמשיך' : 'להיכנס' }, { id: 'no', label: 'לא עכשיו' }], { shop: null });
   }
-  function end() { const T = S.talk; S.talk = null; quiet(); if (T && T.R) T.R.locked = false; S.cool = 1.2; }
+  function end() { const T = S.talk; S.talk = null; quiet(); V.stop(); if (T && T.R) T.R.locked = false; S.cool = 1.2; }
   ctx.on('ui:choice', (e) => {
     if (!e || !S.talk || e.id !== ASK + S.talk.r.id) return; const T = S.talk, r = T.r, go = e.choice === 'go' || e.choice === 0 || e.index === 0; end(); if (!go) return;
     if (T.st.run) enter(r, {}); else if (r.modes && r.modes.length > 1) call('ui', 'escapeHall', { pick: r.id, modes: true }); else enter(r, { fresh: true });
@@ -117,7 +117,7 @@ export function createEscapeSides(E, h) {
     start(id, o = {}) { const d = defs.find((q) => q.id === id); return d ? begin(roomOf(d), { quick: true, ...o }) : false; },
     tick(dt) {
       if (S.cool > 0) S.cool -= dt; const p = E.pos(); if (!p) return;
-      if (S.talk) { const T = S.talk; T.t -= dt; if (T.R && T.R.st && !inside()) { end(); return; } if (T.asked) { if (T.t <= 0) end(); return; } if (ctx.input.pressed('action')) { ctx.input.consume('action'); T.t = 0; } if (T.t <= 0) next(); return; }
+      if (S.talk) { const T = S.talk; T.t -= dt; if (T.R && T.R.st && !inside()) { end(); return; } if (T.asked) { if (T.t <= 0) end(); return; } if (ctx.input.pressed('action')) { ctx.input.consume('action'); T.t = 0; V.stop(); } if (T.t <= 0 && (T.t < -12 || !V.on())) next(); return; }
       near(dt, p); if ((S.t += dt) < 0.5) return; S.t = 0; hookIn(); if (!inside()) people(p); else leaveNpc(); wins(); invite(p);
     },
     reset() { S.wins.clear(); S.talk = null; S.out = 0; leaveNpc(); prompt(null); },

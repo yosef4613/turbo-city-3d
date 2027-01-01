@@ -730,7 +730,7 @@ export default function create() {
       st.subId = e.id;
       if (kind === 'radio') { hud.setTicker(e.text, nameOf(e.who)); subtitle(e.who, e.text, ms + 400, st.lineSrc.get(e.lineId) || 'ברדיו'); return; }
       if (kind === 'call') { if (st.call && e.lineId && st.lastCallLine === e.lineId) { st.subId = e.id; callLive(); if (st.callNow) st.callNow.live = true; return; } st.lastCallLine = e.lineId || null; callLine(e.who, e.text, ms); callLive(); callSub(e.who, e.text, ms + 400); st.callNow.live = true; return; }
-      subtitle(e.who, e.text, ms + 400, st.lineSrc.get(e.lineId));
+      if (e.sub !== false) subtitle(e.who, e.text, ms + 400, st.lineSrc.get(e.lineId)); // sub: false — למי שמדבר יש כתובית משלו (חדרי הבריחה)
     });
     on('audio:voice-end', (e) => {
       if (e && e.id === st.subId) st.callNow = null;
