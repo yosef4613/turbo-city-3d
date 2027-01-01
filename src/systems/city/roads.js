@@ -178,7 +178,7 @@ export function* prepareRoadsSteps(world, env) { // (r4-load) yield בלולאו
       const straight = a.dx * b.dx + a.dz * b.dz < -0.55; // הכיוונים כמעט מנוגדים
       if (straight && Math.abs(qa.hw - qb.hw) < 0.5 && Math.abs(qa.sw - qb.sw) < 0.5 && !n.signal) type = 'smooth';
     } else if (list.length === 0) type = 'none';
-    return { n, ni, list, type, R: 0, island: n.r || 0, corners: [] };
+    return { n, ni, list, type, R: 0, island: n.r || 0, corners: [], bulb: type === 'end' ? n.bulb : 0 };
   });
   // (סבב 5) כביש מהיר שנכנס לגשר: השוליים (1.6 מ') והמעקה מצטמצמים בהדרגה לרצועת השפה של הגשר — בלי "מדרגה" במעקה
   for (const j of J) {
@@ -1473,6 +1473,7 @@ function endCap(j, E, g, env, ctx) {
   const seg = 10;
   const yc = yAt(env, it.deck, cx, cz);
   const own = { n: j.ni };
+  if (j.bulb) { bulbCap(j, q, it, env, g, ctx, own); return; }
   for (let i = 0; i < seg; i++) {
     const a0 = base + Math.PI / 2 + (i / seg) * Math.PI, a1 = base + Math.PI / 2 + ((i + 1) / seg) * Math.PI;
     const p0 = [cx + Math.cos(a0) * r, cz + Math.sin(a0) * r], p1 = [cx + Math.cos(a1) * r, cz + Math.sin(a1) * r];
@@ -1486,6 +1487,20 @@ function endCap(j, E, g, env, ctx) {
       const yo0 = it.deck != null ? y0 : Math.max(y0, yAt(env, null, o0[0], o0[1])), yo1 = it.deck != null ? y1 : Math.max(y1, yAt(env, null, o1[0], o1[1]));
       ctx.walks.push(walkRec(g, p0, p1, o0, o1, y0, y1, yo0, yo1, sc, sk, 0.5, own, { corner: true, style: paveStyle(q) }));
     }
+  }
+}
+
+// מבוי סתום עם רחבת פנייה (node.bulb — רדיוס): עיגול אספלט שמעבר לקצה, עם מדרכה צרה סביבו; הפתח — ברוחב הכביש
+function bulbCap(j, q, it, env, g, ctx, own) {
+  const R = j.bulb, hw = q.hw, sw = Math.min(q.sw, 1.6), d = Math.sqrt(R * R - hw * hw);
+  const cx = it.px - it.tx * d, cz = it.pz - it.tz * d, base = Math.atan2(it.tz, it.tx), m = Math.asin(hw / R), seg = 22;
+  const P = (a, r) => [cx + Math.cos(a) * r, cz + Math.sin(a) * r], V = (p) => [p[0], yAt(env, null, p[0], p[1]), p[1]];
+  const tri = (a, b) => { const c = V([cx, cz]); up(g, c, V(a), V(b), q.color, [q.surf, 0, 3, 0]); ctx.FP.add(c, V(a), V(b), own); };
+  tri(P(base - m, R), [it.px, it.pz]); tri([it.px, it.pz], P(base + m, R));
+  for (let i = 0; i < seg; i++) {
+    const a0 = base + m + (i / seg) * (Math.PI * 2 - 2 * m), a1 = base + m + ((i + 1) / seg) * (Math.PI * 2 - 2 * m), p0 = P(a0, R), p1 = P(a1, R);
+    tri(p0, p1);
+    if (sw > 0) { const o0 = P(a0, R + sw), o1 = P(a1, R + sw); ctx.walks.push(walkRec(g, p0, p1, o0, o1, V(p0)[1], V(p1)[1], V(o0)[1], V(o1)[1], C.pavers, K.PAVERS, 0.5, own, { corner: true, style: paveStyle(q) })); }
   }
 }
 
