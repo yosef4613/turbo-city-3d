@@ -116,14 +116,14 @@ export function buildParking(Z) {
   const R = S.rentLot;
   const yR = hMaxOf(env, R.x0, R.x1, R.z0, R.z1) + 0.07, yRL = yR + 0.032;
   R.yTop = yR;
-  slab(gg(R.x0, R.z0), R.x0, R.z0, R.x1, R.z1, yR, col('#4b4e51'), ASP, G, C.curb, [1, 1, 0, 1]);
+  slab(gg(R.x0, R.z0), R.x0, R.z0, R.x1, R.z1, yR, col('#363a3f'), ASP, G, C.curb, [1, 1, 0, 1]);
   const dr = S.drive;
   // הדרך אל ההשכרה והמלון: המשך דרך הטרמינל מערבה (אספלט, בגובה הכביש)
   const yD = G + 0.12;
   if (!dr.road) slab(gg(dr.x0, dr.z), dr.x0, dr.z - dr.w / 2, S.road.x0 + 2, dr.z + dr.w / 2, yD, asp, ASP, null);
   if (!dr.road) for (let x = dr.x0 + 2; x < S.road.x0; x += 7) stripe(gm(x, dr.z), x, dr.z, x + 3.5, dr.z, 0.18, yD + 0.03, col('#F2C230'));
   // חיבור המגרש לדרך (רמפה קצרה בצד הדרומי)
-  rampZ(gg(R.x0, R.z1), R.x0, R.x1, R.z1, dr.z - dr.w / 2, yR, yD, col('#4b4e51'), ASP);
+  rampZ(gg(R.x0, R.z1), R.x0, R.x1, R.z1, dr.z - (dr.road ? 5.4 : dr.w / 2), yR, yD, col('#363a3f'), ASP);
   // קווי חנייה בהשכרה
   const rrows = new Map();
   for (const s of R.stalls) { if (!rrows.has(s.row)) rrows.set(s.row, []); rrows.get(s.row).push(s); }

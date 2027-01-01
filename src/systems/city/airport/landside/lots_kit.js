@@ -16,6 +16,8 @@ export function createKit(Z, env0) {
   const env = Z.env, H = env0.H, board = env0.signBoard, Y = (x, z) => H(x, z) + 0.08;
   const geo = (x, z, l = 'walls') => env.geo(x, z, l);
   const box = (x, z, y, w, d, h, c, par = M.PL, o) => geo(x, z).box(x, y, z, w, d, h, 0, c3(c), par, o && o.topCol ? { ...o, topCol: c3(o.topCol) } : o);
+  // נמוך ודק (גדרות חיות, איים, שיחים, גדר רשת): שכבה שלא מטילה צל — חצי מהמשולשים
+  const low = (x, z, y, w, d, h, c, par = M.PL, o) => geo(x, z, 'marks').box(x, y, z, w, d, h, 0, c3(c), par, o && o.topCol ? { ...o, topCol: c3(o.topCol) } : o);
   const rbox = (x, z, y, w, d, h, ang, c, par = M.PL, o) => geo(x, z).box(x, y, z, w, d, h, ang, c3(c), par, o);
   const cyl = (x, z, y, r0, r1, h, c, n = 8, par = M.PL, o) => geo(x, z).cyl(x, y, z, r0, r1, h, n, c3(c), par, o);
   const rod = (a, b, t, c, par = M.PL) => geo((a[0] + b[0]) / 2, (a[2] + b[2]) / 2).beam(a[0], a[1], a[2], b[0], b[1], b[2], t, c3(c), par);
@@ -38,19 +40,19 @@ export function createKit(Z, env0) {
     solid(x - 0.36, z - 0.36, x + 0.36, z + 0.36, 3, 'mast'); spot(x, z, 30, h); Z.halos.push([x, y + h - 0.1, z, 0xeaf2ff, 2.2]);
   };
   // שיח עגול: שתי מדרגות, עם הטיה קטנה, שלא ייראו כולם אותו דבר
-  const bush = (x, z, y, r, i = 0) => { const g = geo(x, z), a = c3(i % 3 ? C.green : C.green2), b = c3(i % 3 ? C.green2 : C.lawn), h = r * 1.25; g.cyl(x, y, z, r * 0.85, r, h * 0.42, 6, a, M.PL, { noTop: true }); g.cyl(x, y + h * 0.42, z, r, r * 0.3, h * 0.5, 6, b, M.PL, { noTop: true }); g.cyl(x, y + h * 0.91, z, r * 0.3, 0.02, h * 0.06, 4, b, M.PL, { noTop: true }); };
+  const bush = (x, z, y, r, i = 0) => { const g = geo(x, z, 'marks'), a = c3(i % 3 ? C.green : C.green2), b = c3(i % 3 ? C.green2 : C.lawn), h = r * 1.25; g.cyl(x, y, z, r * 0.85, r, h * 0.42, 6, a, M.PL, { noTop: true }); g.cyl(x, y + h * 0.42, z, r, r * 0.3, h * 0.5, 6, b, M.PL, { noTop: true }); g.cyl(x, y + h * 0.91, z, r * 0.3, 0.02, h * 0.06, 4, b, M.PL, { noTop: true }); };
   // עוצר גלגלים: גג קטן משופע לשני הצדדים (4 משולשים — יש יותר מאלף)
   const stop = (x, z, w, c) => { const y = Y(x, z), g = geo(x, z), a = x - w / 2, b = x + w / 2; g.quadAuto([a, y, z + 0.13], [b, y, z + 0.13], [b, y + 0.13, z], [a, y + 0.13, z], c3(c), M.CONC); g.quadAuto([b, y, z - 0.13], [a, y, z - 0.13], [a, y + 0.13, z], [b, y + 0.13, z], c3(c), M.CONC); };
   // גדר חיה בתוך אדנית נמוכה; הולכת לאורך x או z
   const hedge = (x0, z0, x1, z1, h = 0.75, step = 8) => {
     const al = x1 - x0 > z1 - z0; if (al) step = 16; const L = al ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / step));
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = al ? x0 + L * t : (x0 + x1) / 2, z = al ? (z0 + z1) / 2 : z0 + L * t, y = H(x, z), w = al ? L / n : x1 - x0, d = al ? z1 - z0 : L / n; box(x, z, y - 0.3, w, d, 0.52, C.curb, M.CONC, { topCol: C.soil, topPar: M.PL }); const hh = h * (0.92 + ((i * 7) % 5) * 0.04), ww = al ? w - 0.1 : w * 0.7, dd = al ? d * 0.7 : d - 0.1; box(x, z, y + 0.2, ww, dd, hh, C.green, M.PL, { topCol: i % 2 ? C.lawn : C.green2 }); }
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = al ? x0 + L * t : (x0 + x1) / 2, z = al ? (z0 + z1) / 2 : z0 + L * t, y = H(x, z), w = al ? L / n : x1 - x0, d = al ? z1 - z0 : L / n; low(x, z, y - 0.3, w, d, 0.52, C.curb, M.CONC, { topCol: C.soil, topPar: M.PL }); const hh = h * (0.92 + ((i * 7) % 5) * 0.04), ww = al ? w - 0.1 : w * 0.7, dd = al ? d * 0.7 : d - 0.1; low(x, z, y + 0.2, ww, dd, hh, C.green, M.PL, { topCol: i % 2 ? C.lawn : C.green2 }); }
     solid(x0, z0, x1, z1, 0.9, 'hedge');
   };
   // גדר רשת דקה
   const fence = (ax, az, bx, bz, h = 1.9, tone = C.steel) => {
     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 6.5)), al = Math.abs(bx - ax) > Math.abs(bz - az);
-    for (let k = 0; k < n; k++) { const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n, X = ax + ((bx - ax) * (k + 1)) / n, Q = az + ((bz - az) * (k + 1)) / n, y = H(x, z), y2 = H(X, Q); box(x, z, y - 0.2, 0.08, 0.08, h + 0.25, tone, M.PL, { noTop: true }); for (const q of [h * 0.5, h]) rod([x, y + q, z], [X, y2 + q, Q], q === h ? 0.06 : 0.035, tone); if (k === n - 1) box(X, Q, y2 - 0.2, 0.08, 0.08, h + 0.25, tone, M.PL, { noTop: true }); }
+    for (let k = 0; k < n; k++) { const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n, X = ax + ((bx - ax) * (k + 1)) / n, Q = az + ((bz - az) * (k + 1)) / n, y = H(x, z), y2 = H(X, Q); low(x, z, y - 0.2, 0.08, 0.08, h + 0.25, tone, M.PL, { noTop: true }); for (const q of [h * 0.5, h]) geo((x + X) / 2, (z + Q) / 2, 'marks').beam(x, y + q, z, X, y2 + q, Q, q === h ? 0.06 : 0.035, c3(tone), M.PL); if (k === n - 1) low(X, Q, y2 - 0.2, 0.08, 0.08, h + 0.25, tone, M.PL, { noTop: true }); }
     const e = 0.1; solid(Math.min(ax, bx) - (al ? 0 : e), Math.min(az, bz) - (al ? e : 0), Math.max(ax, bx) + (al ? 0 : e), Math.max(az, bz) + (al ? e : 0), h, 'fence');
   };
   // ---------- שלטים ----------
@@ -62,5 +64,5 @@ export function createKit(Z, env0) {
   const letters = new Map(), letter = (t, bg, fg = '#ffffff', px = 192) => { const k = t + bg + fg; if (!letters.has(k)) letters.set(k, cell(px, px, (g, W, Q) => { g.fillStyle = bg; g.fillRect(0, 0, W, Q); g.strokeStyle = fg; g.lineWidth = W * 0.035; g.strokeRect(W * 0.05, Q * 0.05, W * 0.9, Q * 0.9); txt(g, t, W / 2, Q / 2 + Q * 0.04, Q * 0.72, fg, 900, W * 0.8); }, px)); return letters.get(k); };
   /** הכניסה לרכב חוצה את המדרכה: אספלט מונמך בין הכביש למגרש, ושני פסים צהובים בצדדים. הנסיעה לאורך z */
   const cross = (x0, x1, z0, z1) => { const k = CURB_H + 0.045; rect(x0, z0, x1, z1, C.asph, k, M.ASPH, 'marks', 2); for (const x of [x0 + 0.16, x1 - 0.16]) rect(x - 0.1, z0, x + 0.1, z1, C.yellow, k + 0.012, M.MARK, 'marks', 2); };
-  return { bush, stop, Z, env, env0, H, Y, board, box, rbox, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, txt, cell, sign, floor, letter, cross, geo, c3 };
+  return { low, bush, stop, Z, env, env0, H, Y, board, box, rbox, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, txt, cell, sign, floor, letter, cross, geo, c3 };
 }

@@ -154,7 +154,7 @@ try {
     perf[v] = { on, off };
     console.log(`  ${v}: קריאות ${on.calls} (בלי: ${off.calls}), משולשים ${on.tris} (בלי: ${off.tris})`);
   }
-  ok('קריאות ציור שהצד של העיר מוסיף (עצמאי, בלי אריחים) ≤ 4', Object.values(perf).every((p) => p.on.calls - p.off.calls <= 4), Object.entries(perf).map(([k, p]) => `${k} +${p.on.calls - p.off.calls}`).join(' '));
+  ok('קריאות ציור שהצד של העיר מוסיף (עצמאי, בלי אריחים) ≤ 5 (r10-landside: והרכבים מרחוק)', Object.values(perf).every((p) => p.on.calls - p.off.calls <= 5), Object.entries(perf).map(([k, p]) => `${k} +${p.on.calls - p.off.calls}`).join(' '));
   if (baseServer) {
     // השוואה הוגנת: שני הדפים נפתחים טריים ועוברים את אותו רצף (מצלמה → מדידה) — מדידה בדף שכבר עבר פעולות אחרות מעלה את הספירה
     const measure = async (url) => {
