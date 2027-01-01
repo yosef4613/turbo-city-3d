@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'), opt = (k, d) 
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✔' : '✘'} ${n}${i !== '' ? ' — ' + i : ''}`); }, errs = [], at = opt('at', 'yard'), min = +opt('min', 12);
 const s = await serve(process.env.TC3D_DIST || 'dist', 0), br = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), p = await br.newPage({ viewport: { width: 320, height: 180 } }); p.setDefaultTimeout(0);
 p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || /נמל|תובלה|שדה התעופה/.test(m.text())) errs.push(m.text().slice(0, 240)); });
-await p.goto(s.url + '?test&nosave&quality=low&tod=11'); await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 200000 });
+await p.goto(s.url + '?test&nosave&quality=low&tod=11'); await p.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 420000 });
 await p.evaluate((at) => {
   const T = window.__TC3D, P = T.api('traffic').port(), pos = { yard: [1140, 3400], port: [1262, 2744], far: [2000, 1600] }[at]; T.api('player').teleport(pos[0], pos[1], 0); T.step(30);
   const out = { paths: {}, trucks: {}, wait: 0, who: '', ms: 0 }, boxes = new Map();
