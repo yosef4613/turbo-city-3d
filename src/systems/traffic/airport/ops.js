@@ -481,9 +481,9 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         const near = atc && p.atc && p.around; // סיבוב נוסף במשמרת: סיבוב קצר
         if ((near ? p.x > 4300 : Math.hypot(p.x - 1900, p.z - 3600) > (I.vr < 45 ? 5000 : 11000)) || p.y > 2200) {
           if (p.around) { // סיבוב נוסף: חוזרים לתחילת הגישה (11 ק"מ מכאן — לא נראה)
-            p.around = false; p.phase = 'approach'; p.t = 0; p.roll = 0; p.x = (p.tdz || RW.tdz) - 9000; if (!near) again(p); p.z = RW.z; p.heading = Math.PI / 2;
+            p.around = false; p.phase = 'approach'; p.t = 0; p.roll = 0; p.x = (p.tdz || RW.tdz) - 9000; p.v = I.vapp + 16; if (!near) again(p); p.z = RW.z; p.heading = Math.PI / 2;
             if (near) { p.x = RW.tdz - 5600; for (let k = 0; k < 6; k++) for (const q of planes) if (q !== p && q.phase === 'approach' && Math.abs(q.x - p.x) < 2600) p.x = q.x - 2600; } // לא על מטוס אחר שבגישה
-            p.v = I.vapp + (near ? 4 : 16); p.y = rY + ((p.tdz || RW.tdz) - p.x) * GLIDE; p.vy = -p.v * GLIDE; p.pitch = 2.5 * D2R; p.gear = I.fixed ? 1 : 0; p.lights.landing = true;
+            if (near) p.v = I.vapp + 4; p.y = rY + ((p.tdz || RW.tdz) - p.x) * GLIDE; p.vy = -p.v * GLIDE; p.pitch = 2.5 * D2R; p.gear = I.fixed ? 1 : 0; p.lights.landing = true;
           } else { p.phase = 'gone'; p.t = 0; stats.takeoffs++; }
         }
         break;
@@ -491,7 +491,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       case 'approach': case 'flare': {
         // מהירות: יורדת ל-Vapp עד 4 ק"מ מהמגע; הגלגלים יורדים ב-~5 ק"מ (בערך 260 מ')
         const dist = (p.tdz || RW.tdz) - p.x;
-        const ease = simT - (p.ease ?? -9) < 1 && !p.atc ? 0.9 : 1, vT = p.slow ? I.vapp - 9 : ease * (dist > 4000 ? I.vapp + 16 * Math.min(1, (dist - 4000) / 4000) : I.vapp);
+        const vT = p.slow ? I.vapp - 9 : dist > 4000 ? I.vapp + 16 * Math.min(1, (dist - 4000) / 4000) : I.vapp;
         p.v = towards(p.v, vT, dt, 1, 0.9);
         if (dist < 5200) p.gear = Math.min(1, p.gear + dt / 10);
         const hAGL = p.y - rY;
@@ -570,7 +570,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q.phase !== 'roll' && q.phase !== 'rotate') continue;
       // עד הנגיעה הוא כבר באוויר, רחוק לפנינו — אפשר לנחות
       const up = q.phase === 'rotate' ? 2.5 : Math.max(0, q.info.vr - q.v) / (q.info.acc * 0.76) + 3.5;
-      if (p.atc || up > t || q.x < p.x + 700) return false;
+      if (p.atc || up > t || q.x < p.x + (p.info.vapp < 45 ? 150 : 700)) return false;
     }
     return true;
   }
@@ -581,13 +581,13 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function rollWait(p) {
     let w = 0;
     for (const q of planes) {
-      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 3 : q.info.vapp < 45 ? Math.max(3, ((q.xe || T.xM) - q.nx) / 28 + 4) : Math.max(3, ((q.xe || T.x1) - q.nx) / Math.max(18, q.v * 0.62) + 10));
+      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 2 : Math.max(2, clearT(q.info) + 1 - q.t));
       else if (q.phase === 'roll' || q.phase === 'rotate') w = Math.max(w, Math.max(0, (q.info.vr - q.v) / (q.info.acc * 0.85)) + 7 + (isBig(q.info) ? 8 : 0));
       else if (q.phase === 'climb' && !q.around) { w = Math.max(w, 3 + (isBig(q.info) ? 8 : 0) - (q.tAir || 0)); if (slowAhead(q, p)) w = Math.max(w, (AHEAD - q.x + T.x0) / q.v); }
     }
     return w;
   }
-  const LINE_T = 14, LINE_M = 3;
+  const LINE_T = 14, LINE_M = -3;
   /** קו ההמתנה → המסלול (בשגרה): הנוחת כבר עבר, ויש זמן לרוץ ולהתנתק לפני הנוחת הבא */
   function mayLineup(p) {
     if (playerOnRunway()) return false;
@@ -599,7 +599,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if ((q.phase === 'taxi_out' || q.phase === 'hold') && q.ga !== p.ga && q.nz > holdZ - 30 && q.nx < T.x0 + 15 && holdS(q.path) - q.s < holdS(p.path) - p.s) return false;
       if ((q.phase === 'roll' || q.phase === 'rollout') && q.x < T.x0 + 420) return false;
       if (q.phase === 'flare' && q.x < T.x0 + 420) return false;
-      if (q.phase === 'approach' && etaT(q) < need) { if (etaT(q) > need - 12) q.ease = simT; return false; }   // חסרות שניות — הנוחת מאט מעט
+      if (q.phase === 'approach' && etaT(q) < need) { if (globalThis.WHY && rollWait(p) < 29 && etaT(q) > 40) globalThis.LU = [p, need, etaT(q), rollWait(p), q]; return false; }
       // שני רחבים במקביל, אחד על הציר — הכנפיים כמעט נוגעות. מותר רק אם הוא יפנה לעמדה שלו לפני שנגיע אליו
       if (isBig(q.info) && isBig(p.info) && (q.phase === 'pushback' || onRunway(q) || (q.phase === 'taxi_in' && q.nz > T.z + 4 && (q.nx - q.stand.x) / 11 + 14 > 18 + Math.sqrt(Math.max(0, q.stand.x - T.x0 - 130) / 1.2)))) return false;
     }
@@ -612,7 +612,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q === p) continue;
       if (onRunway(q) || q.phase === 'roll' || q.phase === 'rotate' || q.phase === 'flare') return false;
       if (q.phase === 'climb' && !q.around && ((q.tAir || 0) < 3 + (isBig(q.info) ? 8 : 0) || slowAhead(q, p))) return false;
-      if (q.phase === 'approach' && etaT(q) < rollT(p.info) - 3) return false;
+      if (q.phase === 'approach' && etaT(q) < rollT(p.info) - 8) return false;
     }
     return true;
   }
@@ -620,8 +620,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function again(p) {
     let last = 0;
     for (const q of planes) if (q !== p && (q.phase === 'approach' || q.phase === 'flare')) last = Math.max(last, etaT(q));
-    const d = last + 66 - approachT(p.info); if (d > 0) p.x -= d * (p.info.vapp + 16);
-    sched.shift(66);
+    const D = finalOf(p.info); let d = D;
+    while (etaFrom(p.info, d) < last + 74) d += 100;
+    p.x = p.tdz - d; p.v = p.info.vapp + (d > 8000 ? 16 : 0);
+    if (d > D) sched.skip();
   }
   function holdS(path) { for (const q of path) if (q.z >= holdZ) return q.s; return path[path.length - 1].s; }
   // המסלול תפוס: מטוס נוחת שיגיע לנגיעה בתוך 100 שנ׳, או מטוס על המסלול (גלגול/נחיתה), או מטוס אחר שכבר עלה למסלול
