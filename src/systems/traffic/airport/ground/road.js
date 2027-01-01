@@ -193,7 +193,8 @@ export function createRoad(G) {
     const s = sAt(R, R.tt), vn = Math.max(0.3, (sAt(R, R.tt + 0.3) - s) / 0.3); let lim = INF; v.why = null;
     for (const h of R.holds) { if (h.x && !h.R) h.R = R; if (h.at - s > 30) break; if (!met(h)) { if (h.at > s - 1.2) { lim = h.at - s; v.why = h.fn ? 'האולם' : h.x ? h.x.p.id : h.o.v.id; } break; } }
     if (v.kind === 'train' && G.bags.red) { const r = G.bags.red(v); if (r < lim) { lim = r; v.why = 'רמזור'; } }
-    lim = Math.min(lim, follow(v, R, s));
+    if (!(R.ft > G.simT)) { const w = v.why; v.why = null; R.ft = G.simT + 0.1; R.fl = s + follow(v, R, s); R.fw = v.why; v.why = w; }   // מי לפניי: עשר פעמים בשנייה
+    if (R.fl - s < lim) { lim = Math.max(0, R.fl - s); v.why = R.fw; }
     const allow = lim > 60 ? 9 : Math.sqrt(2 * 2.4 * Math.max(0, lim - 0.05)), want = Math.min(1, allow / vn);
     R.rate = want < R.rate ? Math.max(want, R.rate - 2.2 * dt, want > 0.02 ? 0 : 0) : Math.min(want, R.rate + 0.7 * dt); if (want < 0.02) R.rate = 0; else if (want < R.rate) R.rate = want;
     if (R.rate < 0.5) { stats.held += dt; v.blocked = (v.blocked || 0) + dt; } else v.blocked = 0;
@@ -215,7 +216,7 @@ export function createRoad(G) {
     if (taxiing.length && v.z > C.ZE - 5 && v.z < C.ZE + 12 && !(R.wing > 25) && !(v.kind === 'push' && v.z > C.ZE + 4)) for (const g of taxiing) {
       if (Math.abs(g.p.nx - v.x) > 125) continue; let hit = false;
       for (const e of [0, 3, 6, 9, 12, 15]) { const sk = Math.min(R.len, s + e); let on = false; for (const p of R.pieces) if (p.T && sk >= p.a && sk <= p.b) on = true; if (on) continue; pose(R, sk, _p); const q = rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)); if (g.P.some((w) => polyHit(w, q, 0.25))) { if (e > 0 || R.rate < 0.3) { hit = true; lim = Math.min(lim, e - 5.5); v.why = g.p.id; } break; } }
-      if (hit) { R.wing = (R.wing || 0) + G.dt; break; }
+      if (hit) { R.wing = (R.wing || 0) + Math.max(0.1, G.dt); break; }
     }
     const J = G.job && G.job.veh(); if (J && J.ta !== undefined) {
       const dx = J.x - v.x, dz = J.z - v.z; if (dx * dx + dz * dz < 625) { const hr = [rectOf(J.x, J.z, J.h, lenOf(J) + 0.6, widOf(J) + 0.6)]; for (let e = 0; e < 11; e += 1.5) { pose(R, Math.min(R.len, s + hl * 0 + e), _p); if (polyHit(rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)), hr[0], 0)) { if (e > 0) { lim = Math.min(lim, e - 2); v.why = 'השחקן'; } break; } } }
