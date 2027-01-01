@@ -21,6 +21,7 @@ const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240; // המעברים בין �
 const KITS = ['big', 'bits', 'shadows', 'glow'];
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const BAGS = BAG_COLORS.map(lin);
+const MINE = lin('#ff5a24');
 const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
 const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
@@ -42,7 +43,8 @@ export function createGround({ ctx, root, layout }) {
   const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _base = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0);
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 9);
-  const _box = new THREE.Box3(new THREE.Vector3(L.apron.x0 - 120, L.ground - 2, L.apron.z0 - 10), new THREE.Vector3(L.apron.x1 + 20, L.ground + 20, L.apron.z1 + 30));
+  // z — גם אולם המיון שבטרמינל (52 מ' צפונה מהחזית): הרכבות נוסעות לתוכו (bags.js)
+  const _box = new THREE.Box3(new THREE.Vector3(L.apron.x0 - 120, L.ground - 2, L.apron.z0 - 54), new THREE.Vector3(L.apron.x1 + 20, L.ground + 20, L.apron.z1 + 30));
   let cam = null, useFr = false, testCam = null, last = {}, night = 0, T = 0, dt = 0, scroll = 0;
   let bagsAt = [], busy = new Map();
 
@@ -181,8 +183,8 @@ export function createGround({ ctx, root, layout }) {
     if (b.y < -10) return;
     bagsAt.push(b.x, b.z);
     if (!near(b.x, b.z)) return;
-    const c = b.c % BAGS.length;
-    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), BAGS[c]);
+    const c = b.c % BAGS.length, mine = b.c === 8;   // 8 — המזוודה של השחקן
+    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), mine ? MINE : BAGS[c]);
   }
   const person = { x: 0, y: 0, z: 0, h: 0, pose: 'stand', t: 0, look: 0, pax: false, role: '' };
   const putBit = (part, m, c) => K.bits.add(part, m, c);
