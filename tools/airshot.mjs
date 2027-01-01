@@ -4,7 +4,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'), av = process.
 const tod = opt('tod', '11'), warm = +opt('warm', 60), pl = opt('player', ''), w = +opt('w', 1280), h = +opt('h', 720), scale = +opt('scale', 1), ev = opt('eval', ''), until = opt('until', ''); fs.mkdirSync(out, { recursive: true });
 const S = await serve(path.resolve(process.env.TC3D_DIST || 'dist'), 0), B = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] }), page = await B.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), errs = [];
 page.on('console', (m) => { if (m.type() === 'error' || /warn/.test(m.type())) errs.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => errs.push(e.message));
-await page.goto(`${S.url}?test&tod=${tod}`); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 200000 }); await page.waitForTimeout(800);
+await page.goto(`${S.url}?test&tod=${tod}`); await page.waitForFunction(() => document.body.dataset.state === 'ready', null, { timeout: 420000 }); await page.waitForTimeout(800);
 if (pl) await page.evaluate(([x, z]) => { const T = window.__TC3D, P = T.api('player'); P.teleport(x, z, 0); }, pl.split(',').map(Number));
 const shots = av.map((a) => { const [n, r] = a.split(':'); return [n, ...r.split(',').map(Number)]; });
 await page.evaluate(([s, n]) => { const T = window.__TC3D; T.api('render').setCameraOverride({ x: s[1], y: s[2], z: s[3], lx: s[4], ly: s[5], lz: s[6], fov: s[7] || 50 }); for (let i = 0; i < 6; i++) T.step(4); T.step(n); }, [shots[0], warm]);

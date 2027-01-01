@@ -5,6 +5,7 @@
 // החוזה: PLAN.md, סעיף 12.10. המספרים: data/police/config.json.
 import { AIR } from '../../shared/air_plan.js';
 import { gateAhead } from '../../shared/bigbridges.js';
+import { xingAhead } from '../../shared/crossing.js';
 import { clamp, lerp, wrapAngle, headingOf, angleLerp } from '../../core/util.js';
 import { createRoadNet } from './graph.js';
 import { near8 } from '../../shared/north8.js';
@@ -768,7 +769,7 @@ export default function create() {
       } else u.waitP = 0;
     }
     // (r4-bridges) גשר המגדלים סגור לתנועה: ניידת עוצרת בקו כמו כולם
-    const gate = gateAhead(v.x, v.z, v.heading) - (u.spec.len || 4.8) / 2;
+    const gate = Math.min(gateAhead(v.x, v.z, v.heading), xingAhead(v.x, v.z, v.heading)) - (u.spec.len || 4.8) / 2;
     if (gate < 1e6) {
       const sp = Math.abs(v.speed), need = (sp * sp) / (2 * Math.max(0.3, gate - 0.5)); // ההאטה הדרושה (מ"ש²)
       if (gate < 1.5 || (sp < 0.5 && gate < 5)) { V().setControls(u.vid, sp > 0.6 ? { brake: 1 } : { handbrake: 1 }); u.progT = u.goalT = t; return; } // goalT: היעד של הסיור לא מתחלף בזמן ההמתנה — אחרת היא מסתובבת על הגשר וחוסמת את התור

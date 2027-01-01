@@ -18,6 +18,8 @@ import { PullSet } from '../pull.js';
 import { withTerminal } from './terminal/index.js';
 import { buildLandsideSteps } from './landside/index.js';
 import { buildAircenter } from './aircenter.js';
+import { buildCargoSteps } from './cargo/index.js';
+import { buildCrossing } from './crossing.js';
 import { buildMaintSteps } from './maint/index.js';
 import { AIR } from '../../../shared/air_plan.js';
 
@@ -67,6 +69,8 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     let landside = null;
     try { landside = yield* buildLandsideSteps(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
     yield; safe('aircenter', () => buildAircenter(L, env)); // מרכז התעופה הפרטי (r5-air-shop)
+    yield; try { parts.cargo = yield* buildCargoSteps(L, env, ctx); } catch (e) { ctx.warn('שדה התעופה: cargo — ' + (e && e.message)); if (ctx.test) console.error(e); } // אזור התובלה (r10-cargo)
+    yield; safe('crossing', () => buildCrossing(env, world, ctx)); // מחסום הרכבת של דרך המטענים (189)
     yield; try { parts.maint = yield* buildMaintSteps(L, env, ctx); } catch (e) { ctx.warn('שדה התעופה: maint — ' + (e && e.message)); if (ctx.test) console.error(e); } // תחזוקה ותיקונים (r10-cargo)
     if (landside) L.extraHalos = landside.halos;
     if (parts.maint) L.extraHalos = [...(L.extraHalos || []), ...parts.maint.halos];
@@ -76,7 +80,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     yield;
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
-    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs', 'maint']) if (parts[k]) group.add(parts[k].group || parts[k].object);
+    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs', 'maint', 'cargo']) if (parts[k]) group.add(parts[k].group || parts[k].object);
     if (parts.lights) group.add(parts.lights.object);
     let ownTris = 0;
     group.traverse((o) => {
@@ -95,6 +99,8 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     lm.step = function (dt) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
+      if (parts.cargo) parts.cargo.step(dt);
+      if (parts.crossing) parts.crossing.step(dt);
       if (parts.maint) parts.maint.step(dt);
     };
     const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
@@ -139,6 +145,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       if (parts.tower) parts.tower.frame(night);
       if (parts.windsock) parts.windsock.frame(night, t, sockOn);
       if (parts.view) parts.view.frame(night);
+      if (parts.cargo) parts.cargo.frame(night, t, cam);
       if (parts.maint) parts.maint.frame(night, t, cam);
       const ts2 = MK ? performance.now() : 0;
       if (parts.signs) parts.signs.frame(night, nearTerminal(px, pz), d, nearTerminal(px, pz, D_BOOT));
@@ -148,9 +155,11 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       layout: L,
       force: null, // לבדיקות: true/false — מציג/מסתיר בכוח (null — לפי המרחק)
       bridges: () => (parts.bridges ? parts.bridges.list() : []),
+      crossing: () => (parts.crossing ? parts.crossing.info() : null),
       lights: () => (parts.lights ? parts.lights.count : 0),
       signs: () => (parts.signs ? parts.signs.count() : null),
       landside: landside,
+      cargo: parts.cargo || null,
       maint: parts.maint || null,
       stats: () => ({ tileTris: Math.round(tileTris), ownTris: Math.round(ownTris), lights: parts.lights ? parts.lights.count : 0, fresh }),
     };
