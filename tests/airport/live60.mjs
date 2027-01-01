@@ -110,9 +110,9 @@ function run({ seed, min, hz, quiet = false }) {
     // --- המסלול (כלל הישן: תפוס כשמטוס עליו ונמוך מ-4 מ') ---
     const on = P.filter((p) => p.phase !== 'gone' && p.y - RW.y < 4 && Math.abs(p.z - RW.z) < RW.w / 2 && p.x > RW.x0 - 20 && p.x < RW.x1 + 20);
     if (on.length) occ += every * dt; if (on.length > 1) for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
-      // מותר כמו במגדל אמיתי: אחד עולה לקו הזינוק לאט, והקודם כבר מתפנה בקצה השני (600 מ' לפחות). כל השאר — הפרה
+      // מותר כמו במגדל אמיתי ("עלה לקו והמתן"): האחורי עולה לקו לאט, והקדמי כבר 250 מ' לפניו ומתרחק. ריצת המראה או נחיתה כשמישהו עוד על המסלול — הפרה
       const a = on[i], b = on[j], lo = a.x < b.x ? a : b, hi = lo === a ? b : a, id = [a.id, b.id].sort().join('+');
-      if (hi.x - lo.x >= 600 && lo.v < 10 && hi.v < 25) { rwLine.add(id); continue; } rwBoth += every * dt; rwPairs.add(id);
+      if (hi.x - lo.x >= 250 && lo.v < 10 && hi.phase !== 'lineup' && !['approach', 'flare'].includes(lo.phase)) { rwLine.add(id); continue; } rwBoth += every * dt; rwPairs.add(`${id} ${lo.phase}/${hi.phase} ${r0(hi.x - lo.x)}מ׳`);
     }
     // --- מטוס במטוס ---
     const G = P.filter((p) => p.phase !== 'gone' && p.y - L.ground < 4).map((p) => { const q = planePolys(p.type); return { p, q, body: place(q.body, p.nx, p.nz, p.heading), wings: q.wings.map((x) => place(x, p.nx, p.nz, p.heading)), tail: place(q.tail, p.nx, p.nz, p.heading) }; });
@@ -153,7 +153,7 @@ function run({ seed, min, hz, quiet = false }) {
     for (const q of depotBusy.values()) { q.max = Math.max(q.max, q.now || 0); q.n = q.cnt; q.now = q.cnt = 0; }
   }
   const sn = ops.snapshot();
-  return { visits, cargoEv, cross: [...cross.values()], face: [...face.values()], lot, holds: Object.fromEntries(holds), R, moves, hits: [...hits.values()], bagEv, paxEv, occ, rwBoth, rwPairs: [...rwPairs], rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
+  return { visits, cargoEv, cross: [...cross.values()], face: [...face.values()], lot, holds: Object.fromEntries(holds), R, moves, hits: [...hits.values()], bagEv, paxEv, occ, rwBoth, rwPairs: [...rwPairs].filter((q, i, A) => A.findIndex((z) => z.split(' ')[0] === q.split(' ')[0]) === i), rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
 }
 
 // ---------- הדוח ----------
@@ -166,7 +166,7 @@ if (want('flights')) {
   const gaps = X.moves.slice(1).map((m, i) => m.t - X.moves[i].t), air = all.filter((f) => f.airWait != null).map((f) => f.airWait), late = all.filter((f) => (f.taxi.in || 0) > LIMIT.taxi || (f.taxi.out || 0) > LIMIT.taxi);
   J.gaps = stat(gaps); J.air = stat(air); J.taxiIn = stat(all.filter((f) => f.tDock).map((f) => f.taxi.in || 0)); J.taxiOut = stat(all.filter((f) => f.tOut).map((f) => f.taxi.out || 0)); J.push = stat(all.filter((f) => f.tUndock).map((f) => f.taxi.push || 0)); J.runway = r0((X.occ / X.T) * 100);
   ok(`טיסות: ${r0(LIMIT.moves)} תנועות לפחות`, X.moves.length >= LIMIT.moves, `${J.moves} (${J.arr} נחיתות, ${J.dep} המראות); ב-30 דקות מתוכן ${J.half}; פער חציוני ${J.gaps.med}, הגדול ${J.gaps.max} שנ׳; המסלול תפוס ${J.runway}%`);
-  ok('אף פעם לא שניים על המסלול (נמוך מ-4 מ׳)', !X.rwPairs.length, `${X.rwPairs.length} זוגות, ${r0(X.rwBoth)} שנ׳ ${X.rwPairs.slice(0, 4).join(' ')}; עלו לקו כשהקודם מתפנה בקצה: ${X.rwLine}`);
+  ok('אף פעם לא שניים על המסלול (נמוך מ-4 מ׳)', !X.rwPairs.length, `${X.rwPairs.length} זוגות, ${r0(X.rwBoth)} שנ׳ ${X.rwPairs.slice(0, 4).join(' ')}; עלו לקו והמתינו: ${X.rwLine}`);
   ok(`המתנה באוויר עד ${LIMIT.air} שנ׳`, Math.max(J.air.max, X.airWorst) <= LIMIT.air, `חציון ${J.air.med}, הגדולה ${r0(Math.max(J.air.max, X.airWorst))}`);
   ok(`עמידה בהסעה עד ${LIMIT.taxi} שנ׳ (סך הכול, לכל כיוון)`, !late.length, `פנימה: חציון ${J.taxiIn.med}, הגדולה ${J.taxiIn.max}; החוצה: ${J.taxiOut.med}, ${J.taxiOut.max}; אישור דחיפה: ${J.push.med}, ${J.push.max}${late.length ? '; חרגו: ' + late.slice(0, 5).map((f) => `${f.id} ${f.type} ${r0(f.taxi.in || 0)}/${r0(f.taxi.out || 0)}`).join(', ') : ''}`);
   const pp = X.hits.filter((h) => h.kind === 'מטוס במטוס'); J.planeHits = pp.length; ok('מטוסים לא נכנסים זה בזה (גוף, כנף, זנב)', !pp.length, `${pp.length} ${ex(pp)}`);

@@ -26,6 +26,7 @@ export function createSurface(ctx) {
     species = sp; const Q = lifeSites({ world, plan: planParks(world), spots, SEA_Y, depthAt });
     sites = Q.sites; turtles = Q.turtles;
     for (let i = 0; i < FISH; i++) M.top(i, 0, 0); for (let i = 0; i < TURTLES; i++) { M.paint(T0 + i, '#3a3a1e', '#5d6b52', 1, 1); M.top(T0 + i, 0, 0); } for (let i = 0; i < FX; i++) M.top(X0 + i, 0, 0);
+    call('render', 'add', M.mesh); // מוסתרת: התוכנית נבנית במסך הטעינה, ולא בפעם הראשונה שמתקרבים למים (עצירה של 150 מ"ש ויותר במחשב אמיתי)
     if (ctx.sync) show();
   }
   // הרשת והשיידר: רק כשמתקרבים למים שיש בהם דגים (MESH_R), והידור ברקע — הרבה לפני שרואים אותם

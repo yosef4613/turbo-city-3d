@@ -452,7 +452,7 @@ export default function create() {
       for (const a of W.areas || []) if ((a.kind === 'pier' || a.kind === 'breakwater') && a.poly) call('vehicles', 'addStatic', a.poly, 4.2, 'dock:' + a.id, -3);
       B.FINGERS.forEach((f, i) => call('vehicles', 'addStatic', [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]], 4, 'dock:finger' + i, -3));
       dock = createDock(ctx, { call }); fleet = createFleet({ call });
-      attach = () => { dock.attach(); if (fleetOn) call('render', 'add', fleet.root); }; attach();
+      attach = () => { dock.attach(); call('render', 'add', fleet.root); }; attach(); // גם כשרחוקים (מוסתר, fleet.js): התוכניות נבנות במסך הטעינה ולא בתחילת נסיעה
       ctx.on('core:system-fallback', (e) => { if (e.id === 'render') attach(); });
       loaded = true;
     },

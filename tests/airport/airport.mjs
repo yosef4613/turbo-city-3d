@@ -71,7 +71,7 @@ try {
       for (let sec = 0; sec < N; sec += 2) {
         T.step(120);
         const s = T.state().traffic.transit.airport;
-        let onRw = 0;
+        let onRw = 0, lineup = 0;   // r10: "עלה לקו והמתן" מותר — מי שעולה לקו לאט ועומד. שניים שרצים (המראה או נחיתה) יחד — לא
         for (const p of s.planes) {
           if (!seq[p.id]) seq[p.id] = { type: p.type, list: [] };
           const L = seq[p.id].list;
@@ -88,7 +88,7 @@ try {
           maxV[p.id] = Math.max(maxV[p.id] || 0, p.v);
           if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) info.bad.push(p.id);
         }
-        if (onRw > 1) info.runwayBoth++;
+        if (onRw > 1 || lineup > 1) info.runwayBoth++;
         if (sec % 30 === 0) {
           const arr = T.api('traffic').transit().planes;
           info.arrays.push(Array.isArray(arr) && arr.every((q) => typeof q.id === 'string' && ['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(q[k])) && typeof q.phase === 'string'));
