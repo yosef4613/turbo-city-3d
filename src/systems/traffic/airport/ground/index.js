@@ -210,7 +210,7 @@ export function createGround({ ctx, root, layout }) {
     shadow(w.x, w.z, 0, 0.95, 0.95);
   }
 
-  // ---------- השמות על האספלט במגרשי הכלים: שם לכל שורה, לפניה ----------
+  // ---------- הסימונים על האספלט במגרשי הכלים: שני קווים לכל מקום, ושם הכלי לפני החזית. לפי המקומות שהסדרן באמת חונה בהם (sim.depot) ----------
   let signs = null, signsOf = null;
   function floorNames() {
     const g = L.gse || null;
