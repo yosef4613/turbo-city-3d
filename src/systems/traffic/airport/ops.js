@@ -366,6 +366,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         continue;
       }
       if (q.back && q.nz < T.z - 15) continue;
+      if (p.ga && q.phase === 'tow_in' && q.v < 0.5 && q.nx > T.x1 + 50) continue;   // עומד בקו שלו ונותן לנו לצאת
       if (!p.atc && p.x < T.x0 + 130 && ['taxi_out', 'tow_out', 'hold', 'lineup'].includes(q.phase) && q.nx < p.x + 90 && q.nx > T.x0 - 80 && q.nz < holdZ + 24) return false;   // העמדה הכי מערבית: לא לתוך התור שבקישור
       // סילוני המנהלים: הדחיפה שלהם סוגרת את היציאה המזרחית — רק כשאף אחד לא עומד לצאת בה
       if (p.ga && q.phase === 'taxi_in' && q.nx > p.x - 20 && q.nz > T.z - 8) return false;
@@ -391,7 +392,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (!p.back || p.mok || p.nz > T.z - 24) return null;
     const left = T.z - 32 - p.nz;   // קצה הכנף של רחב על הציר מגיע עד כאן
     if (left > 30) return null;
-    for (const q of planes) if (q !== p && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
+    for (const q of planes) if (q !== p && !(q.back && q.phase === 'taxi_in' && q.v < 0.5) && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
     p.mok = true; return null;
   }
   /** על הציר, ממזרח ליציאה האמצעית: נותנים לעבור למי שיוצא (או עומד לצאת) בה — שם אין איפה לחכות. מחזיר מהירות מותרת */

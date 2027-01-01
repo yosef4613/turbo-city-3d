@@ -94,7 +94,7 @@ export function createMoves(H) {
   /** הקישור המערבי תפוס במי שמחכה להמראה — לא עוברים מאחוריו */
   function linkBusy(p) { return planes.some((q) => q !== p && ['taxi_out', 'hold', 'lineup'].includes(q.phase) && q.nx < T.x0 + 26 && q.nz < RW.z - 4 && q.nx > T.x0 - 20); }
   /** היציאה המזרחית: נותנים לעבור למי שיוצא מהמסלול, ולסילונים שנדחפים שם */
-  function eastBusy(p) { return planes.some((q) => q !== p && ((q.xe === T.x1 && ((q.phase === 'rollout' && q.nx > T.x1 - 620) || (q.phase === 'taxi_in' && q.nx > T.x1 - 90 && q.nz > T.z - 8))) || (q.ga && !q.back && ['undock', 'pushback', 'start'].includes(q.phase)))); }
+  function eastBusy(p) { return planes.some((q) => q !== p && ((q.xe === T.x1 && ((q.phase === 'rollout' && q.nx > T.x1 - 620) || (q.phase === 'taxi_in' && q.nx > T.x1 - 90 && q.nz > T.z - 8))) || (q.ga && !q.back && ['pushback', 'start'].includes(q.phase)))); }
 
   function step(p, dt) {
     const end = p.path[p.path.length - 1].s;
