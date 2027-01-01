@@ -6,23 +6,26 @@ export const WALK = 1.7;           // מהירות הליכה של עובד (074
 
 export function createRamp(G) {
   const { C, tas, stats, newWorker, walkTo, setTimeoutW } = G;
-  // ---------- איש הרחבה: סדים וקונוסים ----------
-  function rampAgent(ta, mode) {
-    const P = ta.P, D = P.staffDoor;
-    const w = newWorker('ground', D.x, D.z, { speed: mode === 'place' ? WALK : 2.4 });
-    ta.workers.push(w);
-    const seq = mode === 'place' ? P.order : P.order.slice().reverse().concat([0, 1]);
+  // ---------- אנשי הרחבה: סדים וקונוסים ----------
+  /** מניח הכול אחרי העצירה (איש אחד) */
+  function placeItems(ta) { agent(ta, ta.P.place, true, WALK, (w) => goHome(ta, w)); }
+  /** אוסף הכול לפני הדחיפה: שני אנשים, כל אחד בצד שלו; האחרון — סדי האף, והוא נשאר עם האוזניות */
+  function clearItems(ta) {
+    if (ta.clearing) return; ta.clearing = true; const t0 = G.simT;
+    ta.cleared = false; let n = 0;
+    const fin = (w) => { if (++n < 2) { goHome(ta, w); return; } agent(ta, [0, 1], false, 2.4, (q) => { ta.cleared = true; q.pose = 'stand'; ta.headset = q; stats.clearWait = Math.round(G.simT - t0); }, w); };
+    agent(ta, [8, 7, 3, 5], false, 2.4, fin); agent(ta, [2, 4, 6], false, 2.4, fin);
+  }
+  const goHome = (ta, w) => { const D = ta.P.staffDoor; walkTo(w, [[D.x, D.z]], () => { w.gone = true; }); };
+  function agent(ta, seq, put, speed, end, same) {
+    const D = ta.P.staffDoor, w = same || newWorker('ground', D.x, D.z, { speed }); if (!same) ta.workers.push(w);
     let i = 0;
     const next = () => {
-      if (ta.gone && mode === 'place') { walkTo(w, [[D.x, D.z]], () => { w.gone = true; }); return; }
-      if (i >= seq.length) {
-        if (mode === 'place') walkTo(w, [[D.x, D.z]], () => { w.gone = true; });
-        else { ta.cleared = true; w.pose = 'stand'; ta.headset = w; stats.clearWait = Math.round(G.simT - (ta.tReq || G.simT)); }
-        return;
-      }
+      if (ta.gone && put) { goHome(ta, w); return; }
+      if (i >= seq.length) { end(w); return; }
       const it = ta.items[seq[i++]];
       // ניגשים מבחוץ (לא מתחת לגוף): לנקודה במרחק 0.7 מ' מהפריט
-      walkTo(w, [[it.x + (it.x > ta.P.o[0] ? 0.7 : -0.7), it.z]], () => { it.on = mode === 'place'; w.pose = 'bend'; w.t = 0; setTimeoutW(w, 1.2, next); });
+      walkTo(w, [[it.x + (it.x > ta.P.o[0] ? 0.7 : -0.7), it.z]], () => { it.on = put; w.pose = 'bend'; w.t = 0; setTimeoutW(w, 1.2, next); });
     };
     next();
   }
@@ -67,5 +70,5 @@ export function createRamp(G) {
       } else if (p.phase === 'gone' || !p.stand) { w.gone = true; }
     }
   }
-  return { rampAgent, call, step };
+  return { placeItems, clearItems, call, step };
 }
