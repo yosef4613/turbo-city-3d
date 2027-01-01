@@ -9,8 +9,8 @@ function stepBus(G, v, dt) {
   if (!st || st.state !== 'work' || st.anim.lift < 0.99) return;
   if (v.pax == null) { v.pax = 8 + Math.floor(rand() * 7); v.sent = 0; v.pt = 0; }
   v.pt += dt;
-  if (v.sent < v.pax && v.pt >= 1.4 && ta.t < v.sv.end - 12) {
-    v.pt = 0; v.sent++;
+  if (v.sent < v.pax && v.pt >= 1.4) {
+    v.pt = 0; v.sent++; v.last = v.t;
     const D = st.sv.door, foot = { x: st.x - Math.sin(st.h) * (VEH.stairs.L / 2 + 0.6), z: st.z + Math.cos(st.h) * (VEH.stairs.L / 2 + 0.6) };
     const B = v.sv.door;
     if (v.sv.dir === 'in') {
@@ -25,8 +25,9 @@ function stepBus(G, v, dt) {
   }
 }
 
-export const stairs = { step(G, v, dt, up) { up('lift', 0.5); } };
+// המדרגות נשארות עד שהאחרון עלה
+export const stairs = { lower: 'lift', step(G, v, dt, up) { up('lift', 0.5); }, done: (ta) => !ta.P.svc.busOut || !!ta.done.busOut };
 export const bus = {
   step: stepBus,
-  done: (ta, sv, v) => ta.t >= sv.end && v.pax != null && v.sent >= v.pax,   // מחכים שכל הנוסעים ירדו/עלו
+  done: (ta, sv, v) => v.pax != null && v.sent >= v.pax && v.t > v.last + (sv.dir === 'in' ? 13 : 9),   // מחכים שכל הנוסעים ירדו/עלו
 };
