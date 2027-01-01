@@ -7,7 +7,7 @@ import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 import { FONT } from '../../brands.js';
 import { stripe } from '../util.js';
-import { PL, MET, ASP, PAV, C, slab, block, bollard, man } from '../landside/prims.js';
+import { PL, MET, ASP, PAV, C, slab, block, bollard } from '../landside/prims.js';
 import { buildBarriers } from '../landside/barrier.js';
 import { buildParkGround } from './ground.js';
 import { plan } from './plan.js';
@@ -83,7 +83,6 @@ export function buildAirpark(L, env, ctx) {
   const view = buildLookout({ L, env, ctx, w, gr, mk, solid, sign, cell });
   // ---------- המחסומים: נפתחים לשחקן (ברכב או ברגל) משני הצדדים ----------
   const B = buildBarriers([{ x: g.x + 0.35, z: g.z + 1, yaw: Math.PI / 2, y: G + 1.35 }, { x: g.x - 0.35, z: g.z - 1, yaw: -Math.PI / 2, y: G + 1.35 }], { len: g.half - 0.65 }); B.group.name = 'airpark-barriers'; B.group.visible = false; const want = [false, false];
-  void man;
   return {
     object: B.group, masts, view, barriers: B.state,
     step(dt) {
