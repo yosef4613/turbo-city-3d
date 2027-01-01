@@ -187,7 +187,7 @@ export function createShift({ atc, cfg, v, rng, say, onTruck, ground = null, boa
     if (opt.id === 'fuel' || opt.id === 'fix') {
       if (opt.id === 'fuel' && !opt.good) { S.wrong++; opt.off = true; it.hold = 2; note(false, -cfg.wrong, `${opt.s.name}: ${opt.why}. צריך מכלית של מי שיוצא מאוחר`, it); return true; }
       it.sent = S.t; it.req = null; const fix = opt.id === 'fix';
-      it.need = fix ? 75 : 14 + Math.abs(opt.s.x - it.tp.stand.x) / 9; it.dep.due += Math.min(20, S.t - it.reqT) + Math.min(45, it.need);
+      it.need = fix ? 75 : 14 + Math.abs(opt.s.x - it.tp.stand.x) / 9; it.dep.due += Math.min(20, S.t - it.reqT) + it.need;
       S.extra.set(it.tp.id, { key: 'fuel', state: 'way' });
       if (fix) { S.svcLate = (S.svcLate || 0) + 1; note(true, 0, `המכונאי מתקן את המכלית — ${it.tpName} יחכה`, it); } else { S.good++; note(true, cfg.ok, `המכלית מ${opt.s.name} נוסעת אל ${it.tpName}`, it); if (ground && ground.priority) { try { ground.priority(it.tp.stand.id, 'fuel'); } catch { /* */ } } }
       ev('tanker', { it, from: fix ? null : opt.s, to: it.tp.stand, sec: it.need }); return true;

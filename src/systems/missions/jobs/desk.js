@@ -78,7 +78,7 @@ export function createDesk(ctx, eng, lic, careers) {
       return true;
     },
     reason, start,
-    update(dt) { t -= dt; if (t <= 0) { t = 2; places(); } },
+    update(dt) { t -= dt; if (t <= 0) { t = 2; places(); } for (const c of careers) if (c.world) c.world(ctx, dt); },
     save: () => JSON.parse(JSON.stringify(S)),
     load(s) { S = { arm: {}, sp: {}, ...(s || {}) }; },
   };

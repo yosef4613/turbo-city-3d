@@ -4,13 +4,13 @@
 // ground.snapshot().stands (מה גמור) ו-ground.debug().vehicles (מי בדרך ומי עובד), עם ready / readyIn. בלי שירותי קרקע — רק הטיסות.
 // ועוד: הנקודות שמסתכלים עליהן מהתא (pointsOf) — מהפריסה שבנתונים, כך שאזור חדש בשדה מופיע לבד.
 
-export const SVC_HE = { stairs: 'מדרגות', busIn: 'הורדת נוסעים', busOut: 'העלאת נוסעים', belt: 'מסוע', unload: 'פריקה', load: 'העמסה', fuel: 'דלק', cater: 'אוכל', water: 'מים', lav: 'שירותים', clean: 'ניקיון', loader: 'מטען', crew: 'צוות', gpu: 'חשמל', push: 'גורר' };
+export const SVC_HE = { stairs: 'מדרגות', busIn: 'ירידה', busOut: 'עלייה', paxIn: 'ירידה', paxOut: 'עלייה', belt: 'מסוע', unload: 'פריקה', load: 'העמסה', fuel: 'דלק', cater: 'אוכל', water: 'מים', lav: 'שירותים', clean: 'ניקיון', loader: 'מטען', crew: 'צוות', gpu: 'חשמל', push: 'גורר' };
 export const STATE_HE = { wait: 'מחכה', way: 'בדרך', work: 'עובד', done: 'גמור' };
 const KEYS = ['stairs', 'busIn', 'unload', 'belt', 'cater', 'fuel', 'load', 'busOut', 'gpu'];
 const AT = new Set(['parked', 'docking', 'undock']), COMING = new Set(['approach', 'flare', 'rollout', 'taxi_in', 'gatewait']);
 const hhmm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 /** הסימן הקצר של עמדה: מספר השער, או אות ומספר */
-export const tagOf = (s) => (s.gate ? String(s.gate) : s.cargo ? 'מ' + (/\d+/.exec(s.name || s.id) || [''])[0] : s.ga ? 'פ' + (/\d+/.exec(s.name || s.id) || [''])[0] : (/\d+/.exec(s.name || '') || [s.id])[0]);
+export const tagOf = (s) => (s.gate ? String(s.gate) : s.remote ? 'ר' + (/\d+/.exec(s.name || s.id) || [''])[0] : s.cargo ? 'מ' + (/\d+/.exec(s.name || s.id) || [''])[0] : s.ga ? 'פ' + (/\d+/.exec(s.name || s.id) || [''])[0] : (/\d+/.exec(s.name || '') || [s.id])[0]);
 
 export function createBoard({ atc, ground = null, over = null, allowGa = true }) {
   const seen = new Map();          // plane|key → נספר כבר
@@ -35,7 +35,7 @@ export function createBoard({ atc, ground = null, over = null, allowGa = true })
       const left = here ? (ground && ground.readyIn ? safe(() => ground.readyIn(p)) || 0 : Math.max(0, 180 - p.t)) : 0;
       let svc = [], late = 0;
       if (tn) {
-        svc = tn.services.filter((q) => q.state).map((q) => { if (q.state !== 'done' && q.t1 != null && tn.t > q.t1 + 10) late = Math.max(late, tn.t - q.t1); return { key: q.key, he: q.he || SVC_HE[q.key] || q.key, state: q.state, t1: q.t1 }; });
+        svc = tn.services.filter((q) => q.state).map((q) => { if (q.state !== 'done' && q.t1 != null && tn.t > q.t1 + 10) late = Math.max(late, tn.t - q.t1); return { key: q.key, he: SVC_HE[q.key] || q.he || q.key, state: q.state, t1: q.t1 }; });
         if (tn.dwell && tn.t > tn.dwell + 10 && !ready) late = Math.max(late, tn.t - tn.dwell);
       } else if (sn) {
         const done = new Set(sn.done || []), remote = !s.bridge;
@@ -47,7 +47,7 @@ export function createBoard({ atc, ground = null, over = null, allowGa = true })
         }
       }
       const ov = over && over.get(p.id); if (ov) { const q = svc.find((x) => x.key === ov.key); if (q) q.state = ov.state; else svc.push({ key: ov.key, he: SVC_HE[ov.key], state: ov.state }); if (ov.state !== 'done') late = Math.max(late, 30); }
-      if (f.st === 'late') late = Math.max(late, 20);
+      if (f.st === 'late' && f.kind === 'dep' && here) late = Math.max(late, 20);
       out.push({ id: s.id, stand: s, tag: tagOf(s), name: s.name, plane: p.id, p, flight: f.flight || p.id, air: f.name || '', city: f.city || '', here, coming, ready: ready && !(ov && ov.state !== 'done'), left, late, time: Number.isFinite(f.t) ? hhmm(f.t) : '', svc, leaving: p.phase === 'undock' });
       if (here) count(p, tn, sn, left);
     }

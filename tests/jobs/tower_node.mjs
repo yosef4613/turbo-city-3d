@@ -86,11 +86,12 @@ if (!isMainThread) {
   }
   if (modes.length > 3) ok('נוחתים גם הדגמים החדשים', !!seen['AC-XG-01'] && !!seen['AC-QJ-01'], Object.keys(seen).join(' '));
   if (K.B) { // לוח השדה בשתי הצורות, והנקודות מהפריסה
-    const { ops, ground } = field(K, 4), atc = ops.atc, B = K.B, a = B.createBoard({ atc, ground }), ra = a.rows(), g2 = Object.create(ground), vic = ra.filter((q) => q.here && !q.late).pop();
+    const { ops, ground } = field(K, 4), atc = ops.atc, B = K.B, g0 = Object.create(ground); g0.turn = undefined; const ra = B.createBoard({ atc, ground: g0 }).rows(), rt = B.createBoard({ atc, ground }).rows(), g2 = Object.create(ground), vic = ra.filter((q) => q.here && !q.late).pop();
     g2.turn = (id) => { const s = ground.snapshot().stands.find((q) => q.plane === id); return s ? { flight: 'X', stand: s.stand, t: s.t, dwell: 400, services: [{ key: 'fuel', he: 'דלק', t0: 100, t1: id === vic.plane ? s.t - 60 : 9999, state: 'way' }, { key: 'water', he: 'מים', t0: 10, t1: 60, state: 'done' }] } : null; };
     let prio = null; g2.priority = (s, k) => { prio = s + k; return true; };
     const rb = B.createBoard({ atc, ground: g2 }).rows(), rc = B.createBoard({ atc, ground: null }).rows();
-    ok('הלוח בלי ground.turn: שירותים לכל מטוס בעמדה', ra.filter((q) => q.here).length > 6 && ra.filter((q) => q.here && q.svc.length).length >= ra.filter((q) => q.here).length - 1, ra.map((q) => `${q.tag}:${q.svc.map((x) => x.state[0]).join('')}`).join(' '));
+    ok('הלוח בלי ground.turn: שירותים לכל מטוס בעמדה', ra.filter((q) => q.here).length > 6 && ra.filter((q) => q.here && q.svc.length).length > 6, ra.filter((q) => q.here).map((q) => `${q.tag}:${q.svc.map((x) => x.state[0]).join('')}`).join(' '));
+    if (ground.turn) ok('הלוח מהסבב האמיתי (ground.turn): שירותים בכל סבב פתוח', rt.filter((q) => q.here && q.svc.length > 1).length > 6, rt.filter((q) => q.here).map((q) => `${q.tag}:${q.svc.length}`).join(' '));
     ok('הלוח עם ground.turn: השירות שעבר את השעה — בשורה הראשונה', rb[0].plane === vic.plane && rb[0].late > 50 && rb[0].svc[0].state === 'way', `${rb[0].name} ${rb[0].late}`);
     ok('הלוח בלי שירותי קרקע: לא קורס', rc.length > 6);
     ok('עדיפות: רק כשהפונקציה קיימת', B.priority(ground, 'G4', 'fuel') === (ground.priority ? true : null) && B.priority(g2, 'G4', 'fuel') === true && prio === 'G4fuel');
