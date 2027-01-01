@@ -21,7 +21,7 @@ const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240, FULL = 2000; // המעבר
 const KITS = ['big', 'bits', 'shadows', 'glow'];
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const BAGS = BAG_COLORS.map(lin), MINE = lin('#ff5a24');   // MINE — המזוודה של השחקן
-const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
+const REEL = { water: [DIM.water.W / 2 + 0.08, 0.72, -0.86], lav: [-DIM.lav.W / 2 + 0.12, 0.77, -0.42] };   // מאיפה הצינור יוצא: הכלי עומד עם החזית למטוס, והצינור מתחיל בצד
 const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
 export function createGround({ ctx, root, layout }) {
@@ -228,7 +228,7 @@ export function createGround({ ctx, root, layout }) {
     if (!o) { open.set(p.id, o = {}); if (p.phase === 'parked' && p.t > 30) o.fresh = true; }
     const ready = parked && sim.ready(p), bridge = p.stand && p.stand.bridge, Q = busy.get(p.id) || NONE, W = (n) => { const v = Q[n]; return v && v.state !== 'gone' ? v : null; };
     const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), bags = W('belt') || W('unload') || W('load'), cl = W('clean'), ld = W('loader'), right = (v) => !!v && (v.x - p.nx) * Math.cos(p.heading) + (v.z - p.nz) * Math.sin(p.heading) > 0;
-    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), R1: parked && right(cl) && up(cl, 'lift'), L2: parked && (up(W('cater'), 'lift') || (!right(cl) && up(cl, 'lift'))),
+    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), R1: parked && right(cl) && up(cl, 'lift'), A1: parked && !ready && p.phase === 'parked' && p.t > 10, L2: parked && (up(W('cater'), 'lift') || (!right(cl) && up(cl, 'lift'))),
       C1: parked && !!bags && !(W('belt') && W('belt').lowering), C2: parked && right(ld) && !ld.lowering, M: parked && !(p.stand && p.stand.load) && ((!!ld && !right(ld) && !ld.lowering) || (!ld && !!bags && p.type === 'AC-TB-01')) };
     let any = false;
     for (const d of D) { const k = o.fresh ? (o[d.key] = to[d.key] ? 1 : 0) : ease(o, d.key, to[d.key] ? 1 : 0, d.top ? 0.22 : 0.3); if (k > 0) any = true; }
@@ -300,7 +300,7 @@ export function createGround({ ctx, root, layout }) {
     /** משולשים בדגם של כל כלי (מלא, בינוני, רחוק), וגודל המנה (tests/airport/ground.mjs) */
     detail: () => { const q = K.big.kindTris(); return { kinds: Object.fromEntries(KINDS.map((k) => [k, q[k]])), mid: Object.fromEntries(KINDS.map((k) => [k, q[k + '~']])), far: Object.fromEntries(KINDS.map((k) => [k, q[k + '^']])), bytes: K.big.bytes + K.bits.bytes }; },
     /** דלתות פתוחות עכשיו: plane.id → { L1, L2, C1, M } (0–1) */
-    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LRCM]\d?$/.test(q)))])),
+    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LRCMA]\d?$/.test(q)))])),
     dispose() {
       root.remove(group); snd.silence();
       if (canvas && canvas.removeEventListener) canvas.removeEventListener('webglcontextrestored', back);
