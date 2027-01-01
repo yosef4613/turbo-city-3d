@@ -362,7 +362,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     for (const q of planes) {
       if (q === p) continue;
       if (p.back) {   // הקלים: נתיב משלהם, דו־כיווני — אחד בכל פעם
-        if (q.back && q.phase !== 'parked' && q.phase !== 'docking' && (['rollout', 'flare', 'taxi_in', 'pushback', 'start'].includes(q.phase) || (q.phase === 'taxi_out' && q.nz < T.z - 6) || (q.phase === 'approach' && etaT(q) < 75))) return false;
+        if (q.back && q.phase !== 'parked' && q.phase !== 'docking' && (['rollout', 'flare', 'taxi_in', 'pushback', 'start'].includes(q.phase) || (q.phase === 'taxi_out' && q.nz < T.z - 6) || (q.phase === 'approach' && etaT(q) < 150))) return false;
         continue;
       }
       if (q.back && q.nz < T.z - 15) continue;
@@ -392,7 +392,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (!p.back || p.mok || p.nz > T.z - 24) return null;
     const left = T.z - 32 - p.nz;   // קצה הכנף של רחב על הציר מגיע עד כאן
     if (left > 30) return null;
-    for (const q of planes) if (q !== p && !(q.back && q.phase === 'taxi_in' && q.v < 0.5) && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
+    for (const q of planes) if (q !== p && !(q.phase === 'taxi_in' && q.v < 0.5 && q.nx > L.ga.linkX + 22) && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
     p.mok = true; return null;
   }
   /** על הציר, ממזרח ליציאה האמצעית: נותנים לעבור למי שיוצא (או עומד לצאת) בה — שם אין איפה לחכות. מחזיר מהירות מותרת */
@@ -648,7 +648,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q.phase === 'flare' && q.x < T.x0 + 420) return false;
       if (q.phase === 'approach' && etaT(q) < need) { if (etaT(q) > 38 && need - etaT(q) < (p.stood > 45 ? 14 : 7)) { easeT = simT; easeK = p.stood > 45 ? 0.8 : 0.88; } return false; }   // חסרות שניות ספורות: כל מי שבגישה מאט מעט, יחד, והמרווחים ביניהם נשמרים
       // שני רחבים במקביל, אחד על הציר — הכנפיים כמעט נוגעות. מותר רק אם הוא יפנה לעמדה שלו לפני שנגיע אליו
-      if (isBig(q.info) && isBig(p.info) && (q.phase === 'pushback' || onRunway(q) || (q.phase === 'taxi_in' && q.nz > T.z + 4 && (q.nx - q.stand.x) / 11 + 14 > 18 + Math.sqrt(Math.max(0, q.stand.x - T.x0 - 130) / 1.2)))) return false;
+      if (isBig(q.info) && isBig(p.info) && (q.phase === 'pushback' || onRunway(q) || (q.phase === 'taxi_in' && q.nz > T.z + 4 && (q.nx - q.stand.x) / 11 + 32 > 18 + Math.sqrt(Math.max(0, q.stand.x - T.x0 - 130) / 1.2)))) return false;
     }
     return true;
   }
