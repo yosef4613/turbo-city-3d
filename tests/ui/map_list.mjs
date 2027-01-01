@@ -39,7 +39,10 @@ async function open(viewport) {
   await page.waitForFunction(() => document.body.dataset.state === 'ready' || document.body.dataset.state === 'error', null, { timeout: 180000 });
   return page;
 }
-let page = await open({ width: 1366, height: 768 });
+// רק ההליכה אל הדלתות, בחלקים במקביל: ‎--walk-part=1/3, ‏2/3, ‏3/3
+const PART = (process.argv.find((a) => a.startsWith('--walk-part=')) || '').slice(12).split('/').map(Number).filter(Boolean).slice(0, 2).length === 2
+  ? process.argv.find((a) => a.startsWith('--walk-part=')).slice(12).split('/').map(Number) : null;
+let page = await open(PART ? { width: 800, height: 450 } : { width: 1366, height: 768 });
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const tick = (n = 1) => ev((k) => { const T = window.__TC3D; for (let i = 0; i < k; i++) T.input.tap('_'); }, n);
 const step = (n = 1) => ev((k) => { window.__TC3D.step(k); }, n);
@@ -65,6 +68,12 @@ const S = () => ev(() => {
     gps: g && { x: g.x, z: g.z, label: g.label, user: g.user }, open: T.state().ui.open,
   };
 });
+if (PART) { // הרשימה נבנית כשפותחים את המפה בפעם הראשונה
+  await key('KeyM');
+  for (let i = 0; i < 100 && !(await ev(() => window.__TC3D.api('ui').places().some((p) => p.src === 'shop'))); i++) { await step(2); await page.waitForTimeout(100); }
+  await key('KeyM');
+  await walk(); await finish();
+}
 // המקום קיים ברישום של המשחק — כלומר באמת נכנסים אליו
 const registry = () => ev(() => {
   const T = window.__TC3D, C = T.api('city'), R = C.rooms(), shops = new Set(C.inside().open().map((d) => d.bid));
@@ -120,7 +129,8 @@ ok('פתיחת הסניפים: כל הדלתות ברשימה', s.rows.length ==
 const res = new Map();
 const ALL = s.rows;
 // בכל שורה שרואים בלי לפתוח סניפים (כל מבנה, וכל מותג) — לחיצה אמיתית בעכבר. בשאר הסניפים — אותה לחיצה דרך ה-DOM, במנה אחת
-const real = ALL.filter((id, i) => ALL.findIndex((q) => byId.get(q).group === byId.get(id).group) === i);
+// (עם 247 שורות כאלה הבדיקה עברה עשר דקות: לחיצה אמיתית על כל שורה רביעית, וכל השאר דרך ה-DOM)
+const real = ALL.filter((id, i) => ALL.findIndex((q) => byId.get(q).group === byId.get(id).group) === i).filter((id, i) => i % 4 === 0);
 const read = (id) => ev((i) => { const p = window.__TC3D.api('ui').places().find((q) => q.id === i), g = window.__TC3D.api('ui').gps(); if (!g) return null; const end = g.pts[g.pts.length - 1];
   return { set: g.user && Math.hypot(g.x - p.x, g.z - p.z) < 0.5 && g.label === p.name, end: Math.hypot(end[0] - p.x, end[1] - p.z), road: g.n !== 0 && g.pts.length > 2 }; }, id);
 for (const id of real) {
@@ -259,7 +269,7 @@ await shot('07_picked_1920');
 await key('Escape');
 
 // ===== באמת נכנסים: עומדים מול הדלת והולכים במקש אמיתי =====
-if (!process.argv.includes('--no-walk')) {
+async function walk() {
   const inside = () => ev(() => { const C = window.__TC3D.api('city'), T = window.__TC3D; const f = (x) => { try { return !!x(); } catch { return false; } };
     return f(() => C.rooms().inside()) || f(() => C.inside().inside()) || f(() => C.mall().inside()) || f(() => C.terminal().inside()) || f(() => C.skytower().inside()) || f(() => C.synagogue().inside()) || f(() => T.api('home').inside()) || f(() => T.api('growth').interior().inside()); });
   const list = await ev(() => window.__TC3D.api('ui').places());
@@ -267,6 +277,7 @@ if (!process.argv.includes('--no-walk')) {
   const pick = [...list.filter((p) => p.src === 'rooms'), ...list.filter((p) => ['mall', 'terminal', 'synagogue', 'skytower', 'player_home', 'neighbor_home'].includes(p.id) || p.id.startsWith('garage_')),
     ...[0, 1, 2, 3, 4].map((i) => shops[Math.floor((i * shops.length) / 5)])];
   const only = (process.argv.find((a) => a.startsWith('--walk=')) || '').slice(7); if (only) pick.splice(0, pick.length, ...pick.filter((p) => p.id === only)); // ‎--walk=room_cruise — מקום אחד
+  if (PART) pick.splice(0, pick.length, ...pick.filter((p, i) => i % PART[1] === PART[0] - 1));
   let walked = 0;
   const failed = [];
   for (const p of pick) {
@@ -307,10 +318,12 @@ if (!process.argv.includes('--no-walk')) {
       await ev(() => { const T = window.__TC3D, C = T.api('city'); for (const f of [() => C.rooms().exit(), () => C.inside().exit(), () => C.mall().exit(), () => C.terminal().exit(), () => C.skytower().exit(), () => C.synagogue().exit(), () => T.api('home').exit(), () => T.api('growth').interior().exit()]) { try { f(); } catch { /* */ } } T.step(30); });
       for (let i = 0; i < 60 && (await inside()); i++) { await step(10); await page.waitForTimeout(60); }
     } else failed.push(`${p.name} (${p.id})${ready === true ? '' : ' ' + ready}`);
+    if (PART) console.log(`  ${isIn ? '·' : '✗'} ${p.id} [${Math.round((Date.now() - T0) / 1000)}s]`);
   }
   ok('מדגם: הולכים אל הדלת ונכנסים באמת', !failed.length, `${walked}/${pick.length}` + (failed.length ? ' · ' + failed.join(' | ') : ''));
 
   // מקומות בלי מסך מעבר (לובי פתוח, מגדל, אולם תחנה): הולכים מהדלת ובודקים שעברנו אותה פנימה. המבצר — שטח פתוח, לא נבדק כאן
+  if (PART && PART[0] !== PART[1]) return;
   const bad = [], open2 = ['hotel', 'clocktower', 'cable_top', 'cable_bottom', 'baylight'];
   for (const id of open2) {
     const d = await ev((id) => { const T = window.__TC3D, C = T.api('city'), P = T.api('player'), q = T.api('ui').places().find((p) => p.id === id);
@@ -333,10 +346,14 @@ if (!process.argv.includes('--no-walk')) {
   }
   ok('מלון, מגדל השעון, תחנות הרכבל ופנס המפרץ: הולכים מהדלת פנימה', !bad.length, `${open2.length - bad.length}/${open2.length}` + (bad.length ? ' · ' + bad.join(',') : ''));
 }
+if (!process.argv.includes('--no-walk')) await walk();
+await finish();
 
+async function finish() {
 ok('בלי שגיאות בקונסול', !errors.length, errors.slice(0, 4).join(' | '));
 await browser.close();
 server.close?.();
 const fail = results.filter((r) => !r.pass).length;
 console.log(`\n${results.length - fail}/${results.length} עברו · צילומים: ${SHOTS}`);
 process.exit(fail ? 1 : 0);
+}

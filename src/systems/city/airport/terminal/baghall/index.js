@@ -42,7 +42,7 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
   }
   async function drain(it) { let v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return; if (r.value && typeof r.value.then === 'function') v = await r.value; } }
 
-  const info = (k, B) => { const q = B && B.bay(k); if (!q) return null; const f = flights().find((r) => r.kind === 'dep' && r.plane === q.plane); return { k, n: q.n, done: q.done, city: f ? f.city : '', code: f ? `${f.code} ${f.num}` : '', name: BAYS[k].name }; };
+  const info = (k, B) => { const q = B && B.bay(k); if (!q) return null; const f = flights().find((r) => r.kind === 'dep' && r.plane === q.plane); return { k, n: q.n, done: q.done, out: q.out, city: f ? f.city : '', code: f ? `${f.code} ${f.num}` : '', name: BAYS[k].name }; };
   const api = {
     ready: () => !!H, ensure: () => { if (run) run.fast = true; return load(true); },
     /** חוסם הליכה: דלת שעוד לא נפתחה, או רכבת */
@@ -71,7 +71,7 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
       if (!H) return; const near = st.lv === 0 && gap(st.x, st.z) < (H.dyn.open[0] > 0 || H.dyn.open[1] > 0 ? 30 : 0.5); H.group.visible = near || (st.lv === 0 && gap(st.x, st.z) < 12); if (!H.group.visible) return;
       const B = ground(); H.dyn.setDoors(); H.dyn.update(B ? B.now() : 0, B ? B.each : null);
       if ((labT -= dt) > 0) return; labT = 0.12;   // תא חי אחד בכל פעם
-      if (labK < BAYS.length) H.labels.paintBay(labK, info(labK, B)); else if (B) H.labels.paintBoard(BAYS.map((b) => info(b.k, B)).filter(Boolean).sort((p, q) => q.done / q.n - p.done / p.n), { delivered: B.flow.total.delivered, sorted: B.flow.total.sorted, left: B.flow.total.left });
+      if (labK < BAYS.length) H.labels.paintBay(labK, info(labK, B)); else if (B) H.labels.paintBoard(BAYS.map((b) => info(b.k, B)).filter(Boolean).sort((p, q) => p.out - q.out || q.done / q.n - p.done / p.n), { delivered: B.flow.total.delivered, sorted: B.flow.total.sorted, left: B.flow.total.left });
       labK = (labK + 1) % (BAYS.length + 1);
     },
     /** יצאו מהטרמינל: האולם משתחרר, חוץ ממי שיצא לרחבה וכנראה יחזור (away — כשהוא מתרחק) */

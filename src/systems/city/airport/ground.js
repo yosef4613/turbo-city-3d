@@ -86,7 +86,7 @@ export function buildGround(L, world, env) {
     const vert = Math.abs(a[0] - b[0]) < 0.01;
     // כיוון "פנימה" — אל ציר ההסעה/הקישור הקרוב
     let ix = 0, iz = 0;
-    if (vert) { const lx = Math.abs(a[0] - (L.taxi.x0)) < 20 ? L.taxi.x0 : L.taxi.x1; ix = Math.sign(lx - a[0]); }
+    if (vert) { const lx = [L.taxi.x0, L.taxi.xM, L.taxi.x1].reduce((p, q) => (Math.abs(q - a[0]) < Math.abs(p - a[0]) ? q : p)); ix = Math.sign(lx - a[0]); }
     else iz = Math.sign(tz - a[1]);
     for (const off of [0.45, 0.9]) {
       const g = mg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
@@ -96,7 +96,7 @@ export function buildGround(L, world, env) {
 
   // ---- סימוני המתנה לפני המסלול (2 רצופים בצד ההסעה + 2 מקווקווים בצד המסלול) ----
   const rwN = L.runway.z - L.runway.w / 2;
-  for (const xL of [L.taxi.x0, L.taxi.x1]) {
+  for (const xL of [L.taxi.x0, L.taxi.xM, L.taxi.x1]) {
     const hw = L.taxi.w / 2, zH = rwN - 13;
     const g = mg(xL, zH);
     stripe(g, xL - hw + 0.4, zH - 1.35, xL + hw - 0.4, zH - 1.35, 0.15, yMark, yellow);
@@ -121,7 +121,7 @@ export function buildGround(L, world, env) {
   }
 
   // ---- החניות ----
-  const W = { C: 43, E: 67 };
+  const W = { A: 28, C: 43, E: 67 };
   for (const s of L.stands) {
     const g = mg(s.x, s.zNose + 20);
     const half = W[s.cls] / 2;
@@ -164,7 +164,8 @@ export function buildGround(L, world, env) {
     S.forEach((s, i) => {
       const half = W[s.cls] / 2;
       if (i === 0) xs.push(s.x - half + 1);
-      xs.push(i + 1 < S.length ? (s.x + half + S[i + 1].x - W[S[i + 1].cls] / 2) / 2 : s.x + half - 1);
+      const nx = S[i + 1]; if (nx && nx.x - s.x > half + W[nx.cls] / 2 + 30) xs.push(s.x + half - 1, nx.x - W[nx.cls] / 2 + 1); // מבנה ביניהן (מסוף המטען): קו לכל צד
+      else xs.push(nx ? (s.x + half + nx.x - W[nx.cls] / 2) / 2 : s.x + half - 1);
     });
     let zTail = 0;
     for (const s of S) for (const t of s.types) zTail = Math.max(zTail, s.zNose + PLANE_INFO[t].L);

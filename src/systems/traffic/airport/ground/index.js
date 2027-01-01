@@ -44,7 +44,8 @@ export function createGround({ ctx, root, layout }) {
   const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _base = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0);
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 9);
-  const _box = new THREE.Box3(new THREE.Vector3(B.x0 - 20, L.ground - 2, B.z0), new THREE.Vector3(B.x1 + 20, L.ground + 20, B.z1));
+  // z — גם אולם המיון שבטרמינל (52 מ' צפונה מהחזית): הרכבות נוסעות לתוכו (bags.js)
+  const _box = new THREE.Box3(new THREE.Vector3(B.x0 - 20, L.ground - 2, Math.min(B.z0, L.apron.z0 - 54)), new THREE.Vector3(B.x1 + 20, L.ground + 20, B.z1));
   let cam = null, useFr = false, testCam = null, last = {}, night = 0, T = 0, dt = 0, scroll = 0;
   let crowd = 1;              // עומס: כשיש הרבה אנשים וכלים בתמונה, הפירוט המלא נשמר רק לקרובים יותר (0.3–1)
   let bagsAt = [], busy = new Map();

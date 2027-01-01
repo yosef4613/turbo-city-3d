@@ -40,7 +40,7 @@ const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:0', 'mi
 function build(seed, emit) {
   const hub = createRngHub(seed), ctx = { rng: (n) => hub('traffic:' + n), warn: (m) => { throw new Error(m); } }; let h = 0;
   const fleet = { add: () => ++h, remove() {}, set() {}, liveries: () => LIV, brand: () => false };
-  const nose = createNoseSim(L), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
+  const nose = createNoseSim(L, { seed, emit }), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
   return { ops: createOps({ ctx, layout: L, fleet, emit, ground, nose }), ground, nose };
 }
 
@@ -110,9 +110,9 @@ function run({ seed, min, hz, quiet = false }) {
     // --- המסלול (כלל הישן: תפוס כשמטוס עליו ונמוך מ-4 מ') ---
     const on = P.filter((p) => p.phase !== 'gone' && p.y - RW.y < 4 && Math.abs(p.z - RW.z) < RW.w / 2 && p.x > RW.x0 - 20 && p.x < RW.x1 + 20);
     if (on.length) occ += every * dt; if (on.length > 1) for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
-      // מותר כמו במגדל אמיתי: אחד עולה לקו הזינוק לאט, והקודם כבר מתפנה בקצה השני (600 מ' לפחות). כל השאר — הפרה
+      // מותר כמו במגדל אמיתי ("עלה לקו והמתן"): האחורי עולה לקו לאט, והקדמי כבר 250 מ' לפניו ומתרחק. ריצת המראה או נחיתה כשמישהו עוד על המסלול — הפרה
       const a = on[i], b = on[j], lo = a.x < b.x ? a : b, hi = lo === a ? b : a, id = [a.id, b.id].sort().join('+');
-      if (hi.x - lo.x >= 600 && lo.v < 10 && hi.v < 25) { rwLine.add(id); continue; } rwBoth += every * dt; rwPairs.add(id);
+      if (hi.x - lo.x >= 250 && lo.v < 10 && hi.phase !== 'lineup' && !['approach', 'flare'].includes(lo.phase)) { rwLine.add(id); continue; } rwBoth += every * dt; rwPairs.add(`${id} ${lo.phase}/${hi.phase} ${r0(hi.x - lo.x)}מ׳`);
     }
     // --- מטוס במטוס ---
     const G = P.filter((p) => p.phase !== 'gone' && p.y - L.ground < 4).map((p) => { const q = planePolys(p.type); return { p, q, body: place(q.body, p.nx, p.nz, p.heading), wings: q.wings.map((x) => place(x, p.nx, p.nz, p.heading)), tail: place(q.tail, p.nx, p.nz, p.heading) }; });
@@ -153,7 +153,7 @@ function run({ seed, min, hz, quiet = false }) {
     for (const q of depotBusy.values()) { q.max = Math.max(q.max, q.now || 0); q.n = q.cnt; q.now = q.cnt = 0; }
   }
   const sn = ops.snapshot();
-  return { visits, cargoEv, cross: [...cross.values()], face: [...face.values()], lot, holds: Object.fromEntries(holds), R, moves, hits: [...hits.values()], bagEv, paxEv, occ, rwBoth, rwPairs: [...rwPairs], rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
+  return { visits, cargoEv, cross: [...cross.values()], face: [...face.values()], lot, holds: Object.fromEntries(holds), R, moves, hits: [...hits.values()], bagEv, paxEv, occ, rwBoth, rwPairs: [...rwPairs].filter((q, i, A) => A.findIndex((z) => z.split(' ')[0] === q.split(' ')[0]) === i), rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
 }
 
 // ---------- הדוח ----------
@@ -166,7 +166,7 @@ if (want('flights')) {
   const gaps = X.moves.slice(1).map((m, i) => m.t - X.moves[i].t), air = all.filter((f) => f.airWait != null).map((f) => f.airWait), late = all.filter((f) => (f.taxi.in || 0) > LIMIT.taxi || (f.taxi.out || 0) > LIMIT.taxi);
   J.gaps = stat(gaps); J.air = stat(air); J.taxiIn = stat(all.filter((f) => f.tDock).map((f) => f.taxi.in || 0)); J.taxiOut = stat(all.filter((f) => f.tOut).map((f) => f.taxi.out || 0)); J.push = stat(all.filter((f) => f.tUndock).map((f) => f.taxi.push || 0)); J.runway = r0((X.occ / X.T) * 100);
   ok(`טיסות: ${r0(LIMIT.moves)} תנועות לפחות`, X.moves.length >= LIMIT.moves, `${J.moves} (${J.arr} נחיתות, ${J.dep} המראות); ב-30 דקות מתוכן ${J.half}; פער חציוני ${J.gaps.med}, הגדול ${J.gaps.max} שנ׳; המסלול תפוס ${J.runway}%`);
-  ok('אף פעם לא שניים על המסלול (נמוך מ-4 מ׳)', !X.rwPairs.length, `${X.rwPairs.length} זוגות, ${r0(X.rwBoth)} שנ׳ ${X.rwPairs.slice(0, 4).join(' ')}; עלו לקו כשהקודם מתפנה בקצה: ${X.rwLine}`);
+  ok('אף פעם לא שניים על המסלול (נמוך מ-4 מ׳)', !X.rwPairs.length, `${X.rwPairs.length} זוגות, ${r0(X.rwBoth)} שנ׳ ${X.rwPairs.slice(0, 4).join(' ')}; עלו לקו והמתינו: ${X.rwLine}`);
   ok(`המתנה באוויר עד ${LIMIT.air} שנ׳`, Math.max(J.air.max, X.airWorst) <= LIMIT.air, `חציון ${J.air.med}, הגדולה ${r0(Math.max(J.air.max, X.airWorst))}`);
   ok(`עמידה בהסעה עד ${LIMIT.taxi} שנ׳ (סך הכול, לכל כיוון)`, !late.length, `פנימה: חציון ${J.taxiIn.med}, הגדולה ${J.taxiIn.max}; החוצה: ${J.taxiOut.med}, ${J.taxiOut.max}; אישור דחיפה: ${J.push.med}, ${J.push.max}${late.length ? '; חרגו: ' + late.slice(0, 5).map((f) => `${f.id} ${f.type} ${r0(f.taxi.in || 0)}/${r0(f.taxi.out || 0)}`).join(', ') : ''}`);
   const pp = X.hits.filter((h) => h.kind === 'מטוס במטוס'); J.planeHits = pp.length; ok('מטוסים לא נכנסים זה בזה (גוף, כנף, זנב)', !pp.length, `${pp.length} ${ex(pp)}`);
@@ -181,7 +181,7 @@ if (want('flights')) {
 if (want('svc')) {
   const KEYS = Object.keys(HE), rows = [], holes = {}; let full = 0, lies = [];
   for (const f of done) {
-    const need = needOf(f, f.st), got = (k) => (k === 'marshal' || k === 'chocks' ? !!f.seen[k] : k === 'nose' ? (X.nose.n || 0) > 0 : (f.work[k] || (k === 'busIn' || k === 'busOut' ? f.work.bus : 0) || 0) >= (MIN_WORK[k] || MIN_WORK.def)), miss = need.filter((k) => !got(k));
+    const need = needOf(f, f.st), ext = f.turn && (f.turn.services || []).some((q) => q.key === 'loader' && q.ext), got = (k) => (k === 'loader' && ext ? X.cargoEv.some((e) => e.plane === f.id) /* המעמיס הקבוע של העמדה: airport/cargo */ : k === 'marshal' || k === 'chocks' ? !!f.seen[k] : k === 'nose' ? (X.nose.n || 0) > 0 : (f.work[k] || (k === 'busIn' || k === 'busOut' ? f.work.bus : 0) || 0) >= (MIN_WORK[k] || MIN_WORK.def)), miss = need.filter((k) => !got(k));
     for (const k of miss) holes[k] = (holes[k] || 0) + 1; if (!miss.length) full++;
     const claim = f.turn && Array.isArray(f.turn.services) ? f.turn.services : null; if (claim) for (const s of claim) { const k = String(s.key).replace(/[\d_]+$/, ''); if (s.state === 'done' && KEYS.includes(k) && !got(k) && k !== 'push') lies.push(`${f.id}:${k}`); if (s.state !== 'done' && !['push', 'gpu'].includes(k)) lies.push(`${f.id}:${k} יצא כש־${s.state}`); }
     rows.push({ f, need, got, miss, claim: !!claim });
@@ -202,7 +202,7 @@ if (want('bags')) {
   const wUp = some.filter((f) => f.visit !== 'in' && f.bags.up !== f.bags.n), wIn = some.filter((f) => f.visit !== 'out' && f.bags.down !== f.bags.n), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   J.bags = { down: X.stats.bagsDown, up: X.stats.bagsUp, evIn: sum(inN), evOut: sum(outN) };
   ok('כל המזוודות של טיסה ירדו ועלו לפני הדחיפה', some.length > 0 && !wUp.length && !wIn.length, `${some.length} טיסות; ירדו ${J.bags.down}, עלו ${J.bags.up}${wUp.length ? '; לא עלו הכול: ' + wUp.slice(0, 5).map((f) => `${f.id} ${f.bags.up}/${f.bags.n}`).join(', ') : ''}`);
-  const inBad = some.filter((f) => f.visit !== 'out' && f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
+  const inBad = some.filter((f) => f.visit !== 'out' && f.bags.n > 0 && f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
   const oBad = some.filter((f) => f.visit !== 'in' && f.st && !f.st.cargo && (outN[f.id] || 0) !== f.bags.n); ok('כל מה שעלה יצא מאולם המיון (airport:bags out)', some.some((f) => !f.st.cargo) && !oBad.length, `${J.bags.evOut} מזוודות; חסרות ${oBad.length} מתוך ${some.filter((f) => !f.st.cargo).length} טיסות נוסעים`);
 }
 if (!ONLY || ONLY === 'pax') {
