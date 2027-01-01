@@ -14,12 +14,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const argv = process.argv.slice(2), FAST = argv.includes('--fast'), NODE_ONLY = argv.includes('--node-only');
+const argv = process.argv.slice(2), FAST = argv.includes('--fast'), NODE_ONLY = argv.includes('--node-only'), WEB_ONLY = argv.includes('--web-only');
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 // ---------- חלק א׳: node ----------
-{
+if (!WEB_ONLY) {
   const { airportLayout, standOriginZ, PLANE_INFO, filletPath, sampleAt } = await import(path.join(ROOT, 'src/systems/traffic/airport/layout.js'));
   const { createGroundSim } = await import(path.join(ROOT, 'src/systems/traffic/airport/ground/sim.js'));
   const { shapeOf } = await import(path.join(ROOT, 'src/systems/traffic/airport/ground/plan.js'));
@@ -200,9 +200,11 @@ if (!NODE_ONLY) {
       return r;
     });
     ok('תקציב ליד הרחבה: ≤ 7 קריאות, ≤ 75 אלף משולשים', budget.apron.calls <= 7 && budget.apron.tris <= 75000 && budget.depot.calls <= 7 && budget.depot.tris <= 75000, JSON.stringify({ apron: [budget.apron.calls, budget.apron.tris], depot: [budget.depot.calls, budget.depot.tris] }));
-    // r8-story-c: דגמים מפורטים באותה עלות — כל כלי 500+ משולשים, והכרטיס מעבד למופע לא יותר מקודם (792+964+708)
+    // r10-ramp: ערכה אחת במנות — 14 כלים מפורטים מקרוב, ובמרחק מעט משולשים; והנתונים לא גדולים
     const det = await page.evaluate(() => window.__TC3D.api('render').scene().getObjectByName('airport-ground').userData.ground.detail());
-    ok('כל כלי: 500+ משולשים בדגם, ועיבוד למופע (3 ערכות) ≤ 2464', Object.keys(det.kinds).length === 8 && Object.values(det.kinds).every((n) => n >= 500) && det.per.vehS + det.per.vehL + det.per.big <= 2464, JSON.stringify(det));
+    const all = (o, f) => Object.values(o).every(f);
+    ok('13 כלים ועגלה: 1,100–4,000 משולשים מקרוב, עד 850 בינוני, עד 384 רחוק; הנתונים עד 2.8 מ"ב', Object.keys(det.kinds).length === 13 && all(det.kinds, (n) => n >= 1100 && n <= 4000) && all(det.mid, (n) => n <= 850) && all(det.far, (n) => n <= 384) && det.bytes < 2.8e6, JSON.stringify(det));
+    ok('שום דגם לא נשמט (המקום בערכות מספיק)', budget.apron.st.dropped === 0, JSON.stringify(budget.apron.st));
     ok('רחוק מהרחבה: שירותי הקרקע מוסתרים', budget.far.visible === false, JSON.stringify(budget.far));
     ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();

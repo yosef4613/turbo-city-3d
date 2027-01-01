@@ -220,12 +220,12 @@ export function createBags(G) {
   function loader(cb, B, F) {
     const t = G.simT, b = F.bags[F.picked - 1], u = b && b.tl != null ? t - b.tl : 9, far = F.picked > CART_CAP ? 4.2 : 1.2;
     const z = u < 0.3 ? 13.1 : u < 1 ? 13.1 - (u - 0.3) / 0.7 * far : u < 1.9 ? 13.1 - far * (1 - (u - 1) / 0.9) : 13.1;
-    cb('worker', { role: 'loader', x: OX + B.x + 1.22, y: 0, z: OZ + z, h: u < 0.3 ? Math.PI / 2 : u < 1 ? (u < 0.75 ? 0 : 1.5 * Math.PI) : u < 1.9 ? Math.PI : Math.PI / 2, pose: u < 0.3 || (u > 0.75 && u < 1) ? 'bend' : u < 1.9 && far > 2 ? 'walk' : 'stand', t: t + B.k, look: 0 });
+    cb('worker', { id: 'HL' + B.k, role: 'loader', x: OX + B.x + 1.22, y: 0, z: OZ + z, h: u < 0.3 ? Math.PI / 2 : u < 1 ? (u < 0.75 ? 0 : 1.5 * Math.PI) : u < 1.9 ? Math.PI : Math.PI / 2, pose: u < 0.3 || (u > 0.75 && u < 1) ? 'bend' : u < 1.9 && far > 2 ? 'walk' : 'stand', t: t + B.k, look: 0 });
   }
   /** הרכבות שעומדות במפרצים — רק כשמישהו באולם */
   function visit(cb) {
     if (!api.view) return;
-    for (const v of G.vehicles) if (v.state === 'inb') cb('worker', { role: 'loader', x: v.x - 5.2 + Math.sin(G.simT * 0.9), y: 0, z: v.z + 1.15, h: Math.sin(G.simT * 2.8) > 0 ? 0 : Math.PI, pose: Math.sin(G.simT * 2.8) > 0.4 ? 'bend' : 'stand', t: G.simT, look: 0 });
+    for (const v of G.vehicles) if (v.state === 'inb') cb('worker', { id: 'HI', role: 'loader', x: v.x - 5.2 + Math.sin(G.simT * 0.9), y: 0, z: v.z + 1.15, h: Math.sin(G.simT * 2.8) > 0 ? 0 : Math.PI, pose: Math.sin(G.simT * 2.8) > 0.4 ? 'bend' : 'stand', t: G.simT, look: 0 });
     for (const B of BAYS) {
       if (G.vehicles.some((v) => v.bay === B.k && v.state !== 'gone')) continue;
       const F = flow.bay(B.k), n = F ? flow.carts(F.plane, G.simT) : [0, 0]; cb('veh', { kind: 'tug', x: OX + B.x, z: OZ + BAY_TUG, h: Math.PI });
