@@ -7,17 +7,17 @@
 import { PLANE_INFO } from './layout.js';
 
 export const PLAN_N = 8;
+const EARLY = 12, GAP_M = 7;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
 const DEP_T = 40, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
-const BACK = 9, BIG_X = 8;
 const BIG_GAP = 290;                            // בין רחב לרחב: שני רחבים לא עוברים זה ליד זה, אחד על המסלול ואחד על הציר
 const TURN = { A: 250, C: 430, E: 510 };        // סבב משוער בעמדה, כשעוד אין מטוס שאפשר לשאול עליו
 const ONE = new Set(['AC-LG-01', 'AC-HC-01', 'AC-XG-01']);   // הענקים — אחד מכל סוג בשדה
 export const isBig = (I) => I.span > 58;
 /** מאיפה מתחילה הגישה (מ' לפני נקודת המגע), וכמה זמן היא נמשכת עד הנגיעה */
 export const finalOf = (I) => (I.vapp < 45 ? 4200 : 9000);
-export const approachT = (I) => { const d = finalOf(I), a = Math.min(d, 4000), b = Math.max(0, Math.min(4000, d - 4000)), c = Math.max(0, d - 8000); return a / I.vapp + b / (I.vapp + 8) + c / (I.vapp + 16) + 2 + flareT(I); };
-/** היישור: המטוסים האיטיים מרחפים יותר מעל המסלול (נמדד: 1.5 שנ' ברחב, 7.5 בטורבו־פרופ) */
-export const flareT = (I) => (I.vapp < 45 ? 0 : Math.max(1, (78 - I.vapp) * 0.43));
+/** כמה שניות עד הנגיעה, ממרחק d: המהירות יורדת עד 4 ק"מ לפני המגע, ובסוף היישור מאריך במעט */
+export const etaFrom = (I, d) => { const c = Math.max(0, Math.min(4000, d - 4000)); return Math.max(0, Math.min(d, 4000)) / I.vapp + (c > 0 ? c / (I.vapp + c / 500) : 0) + Math.max(0, d - 8000) / (I.vapp + 16) + Math.max(0.5, 1.7 + (69 - I.vapp) * 0.13 * (I.vapp > 45)); };
+export const approachT = (I) => etaFrom(I, finalOf(I));
 /** כמה זמן המסלול תפוס אחרי הנגיעה, וכמה בהמראה (מתחילת הריצה ועד אחרי הניתוק) */
 export const clearT = (I) => (I.vapp < 45 ? 18 : isBig(I) ? 38 : 30);
 export const rollT = (I) => I.vr / (I.acc * 0.9) + 6;
@@ -28,7 +28,7 @@ export const rollT = (I) => I.vr / (I.acc * 0.9) + 6;
 export function createSchedule(H) {
   const { stands, planes, standBusy, rand, flights } = H;
   const plans = [];
-  let serial = 0, lastTt = H.now() - 30, lastBig = -1e9, bigAt = -1e9, lastClear = 30, sinceTwo = 1, sinceGA = 2, sinceCargo = 1, lateBy = 0;
+  let serial = 0, lastTt = H.now() - 30, lastBig = -1e9, bigAt = -1e9, lastClear = 30, sinceGA = 2, sinceCargo = 1, lateBy = 0;
 
   /** מתי העמדה צפויה להתפנות (זמן סימולציה), כולל הביקורים שכבר מתוכננים בה */
   function freeAt(s, skip = null) {
@@ -94,13 +94,11 @@ export function createSchedule(H) {
     fill();
     const now = H.now();
     let q = plans[0];
-    if (now < q.tt - approachT(q.I)) return;
-    // מרווח מהנוחת שלפניו: שתיכנס ביניהם המראה (רחב שכבר יצא לדרך — עוד 9 שנ')
-    let need = 0, back = 0, way = 0; for (const p of planes) { if (p.phase === 'parked' && p.readyT != null) back++; if (OUT.has(p.phase)) way++; }
-    const two = back >= BACK && way >= 2 && sinceTwo > 0 ? 35 : 0;   // הצטברו מוכנים בשערים — מרווח אחד לשתי המראות
-    const dep = DEP_T - 2 + two + (planes.some((p) => isBig(p.info) && (OUT.has(p.phase) || (p.phase === 'parked' && p.readyT != null && now - p.readyT > 20))) ? BIG_X : 0);
-    for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare' || p.phase === 'rollout') need = Math.max(need, (p.phase === 'rollout' ? -p.t : H.eta(p)) + clearT(p.info) + dep - approachT(q.I));
-    if (need > 0) { shift(Math.min(1, need)); return; }
+    if (now < q.tt - approachT(q.I) - EARLY) return;
+    // המרווח מהנוחת שלפניו: הוא מפנה (clearT), ואז ממריא מי שתורו בין שניהם — לפי הסוג שלו
+    let last = null, tl = -1e9;
+    for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare' || p.phase === 'rollout') { const e = p.phase === 'rollout' ? -p.t : H.eta(p); if (e > tl) { tl = e; last = p; } }
+    if (last && tl + clearT(last.info) + depAfter(tl) + GAP_M > approachT(q.I)) return;
     let a = place(q);
     if (!a) {
       // אין לה עמדה: הבאה בתור שיש לה — נוחתת קודם (השעות מתחלפות), והתור לא נעצר
@@ -115,32 +113,44 @@ export function createSchedule(H) {
       q.s = a; flights.regate(q.key, a);
     }
     if (isBig(q.I)) bigAt = now;
-    lateBy = 0; plans.shift(); sinceTwo = two ? 0 : sinceTwo + 1;
+    lateBy = 0; plans.shift(); shift(now + approachT(q.I) - q.tt);   // השעות של הבאים — לפי מה שקרה באמת
+
     H.spawn(q);
   }
 
   // ---------- התור למסלול ----------
   const OUT = new Set(['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup']);
   const arrT = [], outQ = [];
+  /** כמה זמן צריכה ההמראה שתיכנס אחרי הנגיעה שבעוד tl שנ' */
+  function depAfter(tl) {
+    queue();
+    for (const q of outQ) if (q.d0 - H.now() > tl) return rollT(q.info);
+    return 36;
+  }
   /** מתי המטוס p (שעוד בעמדה) יכול להתחיל לרוץ על המסלול, אחרי כל מי שכבר יצא לדרך; hold(p) — בעוד כמה שניות הוא בקו ההמתנה */
   function slotFor(p, hold) {
-    const now = H.now(); arrT.length = outQ.length = 0;
-    let t = now;
-    for (const q of planes) {
-      if (q.phase === 'approach' || q.phase === 'flare') arrT.push([now + H.eta(q), clearT(q.info), isBig(q.info)]);
-      else if (q.phase === 'rollout') t = Math.max(t, now + Math.max(2, clearT(q.info) - q.t));
-      else if (q.phase === 'roll' || q.phase === 'rotate') t = Math.max(t, now + Math.max(3, rollT(q.info) - q.t));
-      else if (OUT.has(q.phase)) outQ.push(q);
-    }
+    const now = H.now(), t = queue(hold);
     for (const q of plans) arrT.push([q.tt, clearT(q.I), isBig(q.I)]);
-    arrT.sort((a, b) => a[0] - b[0]);
-    for (const q of outQ) q.toH = hold(q);
     p.toH = hold(p);
     run(t, now, 'd0');                               // בלי p
     outQ.push(p); run(t, now, 'd1');
     let delay = 0;
     for (const q of outQ) if (q !== p) delay = Math.max(delay, q.d1 - q.d0);
     return { at: p.d1, n: outQ.length - 1, delay };  // delay — בכמה p דוחה את מי שכבר בדרך
+  }
+  /** מי שבדרך למסלול (outQ), והנוחתים שבאוויר (arrT); מחזיר מתי המסלול מתפנה */
+  function queue() {
+    const now = H.now(), hold = H.toHold; arrT.length = outQ.length = 0;
+    let t = now;
+    for (const q of planes) {
+      if (q.phase === 'approach' || q.phase === 'flare') arrT.push([now + H.eta(q), clearT(q.info), isBig(q.info)]);
+      else if (q.phase === 'rollout') t = Math.max(t, now + Math.max(2, clearT(q.info) - q.t));
+      else if (q.phase === 'roll' || q.phase === 'rotate') t = Math.max(t, now + Math.max(3, rollT(q.info) - q.t));
+      else if (OUT.has(q.phase)) { q.toH = hold(q); outQ.push(q); }
+    }
+    arrT.sort((a, b) => a[0] - b[0]);
+    run(t, now, 'd0');
+    return t;
   }
   function run(t, now, key) {
     outQ.sort((a, b) => a.toH - b.toH);              // מי שמגיע ראשון לקו ההמתנה — ראשון על המסלול

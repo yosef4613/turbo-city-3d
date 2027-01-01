@@ -9,7 +9,7 @@
 import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
 import { createFlights } from './flights.js';
 import { shapeOf } from './ground/plan.js';
-import { createSchedule, finalOf, approachT, flareT, clearT, rollT, isBig } from './schedule.js';
+import { createSchedule, finalOf, approachT, etaFrom, clearT, rollT, isBig } from './schedule.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const GLIDE = Math.tan(3 * D2R);
@@ -196,8 +196,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   const TUG_LEAD = 70;      // שנ' לפני סוף הסבב — הגורר יוצא לדרך
   const readyIn = (p) => (ground ? ground.readyIn(p) : Math.max(0, 180 - p.t));
   const ready = (p) => (ground ? ground.ready(p) : p.t > 180);
-  const etaT = (p) => Math.max(0, ((p.tdz || RW.tdz) - p.x) / Math.max(25, (p.v + p.info.vapp) / 2)) + 2 + flareT(p.info);
-  const sched = createSchedule({ stands: L.stands, planes, standBusy, rand, flights, livery: liveryFor, readyIn, eta: etaT, now: () => simT, spawn: (q) => startArrival(q.type, q.s, q) });
+  const etaT = (p) => (p.phase === 'flare' ? Math.max(1, (p.y - rY) / 2 + 1) : etaFrom(p.info, (p.tdz || RW.tdz) - p.x));
+  const sched = createSchedule({ stands: L.stands, planes, standBusy, rand, flights, livery: liveryFor, readyIn, eta: etaT, toHold: (p) => toHold(p), now: () => simT, spawn: (q) => startArrival(q.type, q.s, q) });
   /** בעוד כמה שניות המטוס יהיה בקו ההמתנה, אם יוצא עכשיו (או ממשיך, אם כבר יצא) */
   function toHold(p) {
     if (p.phase === 'taxi_out' || p.phase === 'hold' || p.phase === 'lineup') return p.phase === 'taxi_out' ? Math.max(0, holdS(p.path) - p.s) / 11 + 5 : 0;
@@ -491,7 +491,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       case 'approach': case 'flare': {
         // מהירות: יורדת ל-Vapp עד 4 ק"מ מהמגע; הגלגלים יורדים ב-~5 ק"מ (בערך 260 מ')
         const dist = (p.tdz || RW.tdz) - p.x;
-        const vT = p.slow ? I.vapp - 9 : dist > 4000 ? I.vapp + 16 * Math.min(1, (dist - 4000) / 4000) : I.vapp;
+        const ease = simT - (p.ease ?? -9) < 1 && !p.atc ? 0.9 : 1, vT = p.slow ? I.vapp - 9 : ease * (dist > 4000 ? I.vapp + 16 * Math.min(1, (dist - 4000) / 4000) : I.vapp);
         p.v = towards(p.v, vT, dt, 1, 0.9);
         if (dist < 5200) p.gear = Math.min(1, p.gear + dt / 10);
         const hAGL = p.y - rY;
@@ -500,7 +500,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
           p.vy = -p.v * GLIDE + (yG - p.y) * 0.5;
           p.pitch = towards(p.pitch, 2.5 * D2R, dt, 1 * D2R, 1 * D2R);
           // מישהו על המסלול: סיבוב נוסף — מטפסים, מתרחקים וחוזרים לגישה חדשה (סוף climb)
-          if (hAGL > 9 && ((hAGL < (atc && p.atc ? 16 : 45) && (playerOnRunway() || needs(p, 'land'))) || (hAGL < (p.atc ? 16 : Math.max(9.6, p.v * 0.23)) && !runwayFreeFor(p)))) { p.phase = 'climb'; p.t = 0; p.around = true; p.vLift = p.v; if (globalThis.WHY) globalThis.AROUND = [p, planes.filter((q) => q !== p && !['parked', 'docking', 'approach'].includes(q.phase)).map((q) => q.type.slice(3, 5) + ' ' + q.phase + ' ' + Math.round(q.x) + ',' + Math.round(q.z) + ' v' + Math.round(q.v)).join('; ')]; stats.arounds = (stats.arounds || 0) + 1; break; }
+          if (hAGL > 9 && ((hAGL < (atc && p.atc ? 16 : 45) && (playerOnRunway() || needs(p, 'land'))) || (hAGL < (p.atc ? 16 : 10.2) && !runwayFreeFor(p)))) { p.phase = 'climb'; p.t = 0; p.around = true; p.vLift = p.v; if (globalThis.WHY) globalThis.AROUND = [p, planes.filter((q) => q !== p && !['parked', 'docking', 'approach'].includes(q.phase)).map((q) => q.type.slice(3, 5) + ' ' + q.phase + ' ' + Math.round(q.x) + ',' + Math.round(q.z) + ' v' + Math.round(q.v)).join('; ')]; stats.arounds = (stats.arounds || 0) + 1; break; }
           if (hAGL < 9) { p.phase = 'flare'; p.t = 0; p.slow = false; }
         } else {
           p.vy = towards(p.vy, -0.9, dt, 0.65, 0.65);
@@ -562,17 +562,28 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   // המסלול פנוי לנחיתה של p: אף מטוס או רכב עליו. הכלל מהמשחק הקודם: מי שכבר ממריא וגבוה מ-4 מ' — לא תופס אותו
   function runwayFreeFor(p) {
     if (atc && atc.block) return false;
-    for (const q of planes) if (q !== p && (q.phase === 'rollout' || q.phase === 'lineup' || (q.phase === 'roll' && (p.atc || q.v < q.info.vr - (p.ga ? 10 : 4))) || ((q.phase === 'rotate' || q.phase === 'roll') && (p.atc || q.x < p.x + 900)) || (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 && (!p.atc || q.nx < T.x1 - 60)))) return false;
+    const t = 4.2 + Math.max(0, 72 - p.info.vapp) * 0.15;   // היישור: שנ' עד הנגיעה
+    for (const q of planes) {
+      if (q === p) continue;
+      if (q.phase === 'rollout' || q.phase === 'lineup') return false;
+      if (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 && (!p.atc || q.nx < T.x1 - 60)) return false;
+      if (q.phase !== 'roll' && q.phase !== 'rotate') continue;
+      // עד הנגיעה הוא כבר באוויר, רחוק לפנינו — אפשר לנחות
+      const up = q.phase === 'rotate' ? 2.5 : Math.max(0, q.info.vr - q.v) / (q.info.acc * 0.76) + 3.5;
+      if (p.atc || up > t || q.x < p.x + 700) return false;
+    }
     return true;
   }
+  /** מי שכבר באוויר לפנינו, איטי מאיתנו וקרוב — נותנים לו להתרחק */
+  const AHEAD = 2200, slowAhead = (q, p) => q.v < p.info.vr && q.x - T.x0 < AHEAD && q.z < RW.z + 150;
   const onRunway = (q) => (q.phase === 'rollout' || q.phase === 'taxi_in') && q.z > RW.z - RW.w / 2 - 3;
   /** כמה שניות עד שהמסלול פנוי לריצה */
-  function rollWait() {
+  function rollWait(p) {
     let w = 0;
     for (const q of planes) {
-      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 3 : q.info.vapp < 45 ? Math.max(3, ((q.xe || T.xM) - q.nx) / 28 + 4) : Math.max(3, ((q.xe || T.x1) - q.nx) / Math.max(18, q.v * 0.62) + 7));
+      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 3 : q.info.vapp < 45 ? Math.max(3, ((q.xe || T.xM) - q.nx) / 28 + 4) : Math.max(3, ((q.xe || T.x1) - q.nx) / Math.max(18, q.v * 0.62) + 10));
       else if (q.phase === 'roll' || q.phase === 'rotate') w = Math.max(w, Math.max(0, (q.info.vr - q.v) / (q.info.acc * 0.85)) + 7 + (isBig(q.info) ? 8 : 0));
-      else if (q.phase === 'climb' && !q.around) w = Math.max(w, 3 + (isBig(q.info) ? 8 : 0) - (q.tAir || 0));
+      else if (q.phase === 'climb' && !q.around) { w = Math.max(w, 3 + (isBig(q.info) ? 8 : 0) - (q.tAir || 0)); if (slowAhead(q, p)) w = Math.max(w, (AHEAD - q.x + T.x0) / q.v); }
     }
     return w;
   }
@@ -580,14 +591,15 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   /** קו ההמתנה → המסלול (בשגרה): הנוחת כבר עבר, ויש זמן לרוץ ולהתנתק לפני הנוחת הבא */
   function mayLineup(p) {
     if (playerOnRunway()) return false;
-    const need = Math.max(LINE_T, rollWait()) + rollT(p.info) + LINE_M;
+    const need = Math.max(LINE_T, rollWait(p)) + rollT(p.info) + LINE_M;
+
     for (const q of planes) {
       if (q === p) continue;
       if (q.phase === 'lineup') return false;
       if ((q.phase === 'taxi_out' || q.phase === 'hold') && q.ga !== p.ga && q.nz > holdZ - 30 && q.nx < T.x0 + 15 && holdS(q.path) - q.s < holdS(p.path) - p.s) return false;
       if ((q.phase === 'roll' || q.phase === 'rollout') && q.x < T.x0 + 420) return false;
       if (q.phase === 'flare' && q.x < T.x0 + 420) return false;
-      if (q.phase === 'approach' && etaT(q) < need) return false;
+      if (q.phase === 'approach' && etaT(q) < need) { if (etaT(q) > need - 12) q.ease = simT; return false; }   // חסרות שניות — הנוחת מאט מעט
       // שני רחבים במקביל, אחד על הציר — הכנפיים כמעט נוגעות. מותר רק אם הוא יפנה לעמדה שלו לפני שנגיע אליו
       if (isBig(q.info) && isBig(p.info) && (q.phase === 'pushback' || onRunway(q) || (q.phase === 'taxi_in' && q.nz > T.z + 4 && (q.nx - q.stand.x) / 11 + 14 > 18 + Math.sqrt(Math.max(0, q.stand.x - T.x0 - 130) / 1.2)))) return false;
     }
@@ -599,7 +611,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     for (const q of planes) {
       if (q === p) continue;
       if (onRunway(q) || q.phase === 'roll' || q.phase === 'rotate' || q.phase === 'flare') return false;
-      if (q.phase === 'climb' && !q.around && ((q.tAir || 0) < 3 + (isBig(q.info) ? 8 : 0) || (q.v < p.info.vr && q.x - p.x < 2600 && q.z < RW.z + 150))) return false;
+      if (q.phase === 'climb' && !q.around && ((q.tAir || 0) < 3 + (isBig(q.info) ? 8 : 0) || slowAhead(q, p))) return false;
       if (q.phase === 'approach' && etaT(q) < rollT(p.info) - 3) return false;
     }
     return true;
