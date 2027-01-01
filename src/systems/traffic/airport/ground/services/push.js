@@ -82,7 +82,8 @@ export function createPush(G) {
   const BACK = 2.4, HOLD = 16;   // HOLD — הנעת המנועים, הניתוק והסיבוב, עד שהגורר נוסע
   // הביתה: לחניון שהדרך אליו מתפנה קודם (מזרח או מערב)
   function plan(v, x, z, at, max) {
-    const alt = depot.near('push', x, v.ta.stand).find((s) => s.yard !== v.slot.yard), via = v.ta.stand.ga ? v.ta.stand.x : null;   // פרטיים: צפונה דרך העמדה שהתפנתה
+    const alt = depot.near('push', x, v.ta.stand).find((s) => s.yard !== v.slot.yard), sp = v.ta.stand, pv = v.ta.P.svc.push, zr = pv.in[0][1];
+    const via = sp.ga ? [[sp.x, z], [sp.x, zr], [pv.xl, zr]] : null;   // פרטיים: צפונה דרך העמדה שהתפנתה, ואל המסדרון שלה
     const R = [v.slot, alt].filter(Boolean).map((s) => ({ s, route: road.route(v, depot.fromPoint('push', s, x, z, via)) }));
     const b = road.best(v, R, at, max); if (!b || !road.go(v, null, () => { v.state = 'gone'; }, { at, max, route: b.route })) return false;
     if (b.s !== v.slot) { v.slot.busy = 0; v.slot = b.s; b.s.busy = 1; }
@@ -92,7 +93,7 @@ export function createPush(G) {
     const ta0 = tas.get(p.id);
     // המטוס יצא בלי הגורר של השחקן (הדחיפה כבר התחילה לפני שלקחו את העבודה) — לא נחשב שהוא דחף
     if (ta0 && G.job.PJ && G.job.PJ.ta === ta0 && G.job.PJ.kind === 'push') { if (G.job.PJ.phase === 'hooked') { G.job.PJ.phase = 'done'; stats.playerJobs++; } else G.job.PJ.phase = 'lost'; stats.pushes++; ta0.gone = true; const w = ta0.headset; if (w && !w.gone) { w.follow = null; walkTo(w, [...(ta0.stand.ga ? [] : [[w.x, C.ZW - 2]]), [ta0.P.staffDoor.x, ta0.P.staffDoor.z]], () => { w.gone = true; }); } return; }
-    const ta = ta0; if (!ta || !ta.push) return;
+    const ta = ta0; if (!ta) return; if (!ta.push) { ta.gone = true; if (ta.headset) ta.headset.gone = true; return; }   // קל: נדחף ביד
     ta.push.detach = true; ta.push.h0 = p.heading;
     const w = ta.headset;
     if (w && !w.gone) { w.follow = null; const D = ta.P.staffDoor; setTimeoutW(w, 4, () => walkTo(w, ta.stand.ga ? [[ta.stand.x + 2, C.ZE], [D.x, D.z]] : [[w.x, C.ZW - 2], [D.x + 2, C.ZW - 2], [D.x, D.z]], () => { w.gone = true; })); }

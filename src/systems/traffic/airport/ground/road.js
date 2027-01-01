@@ -213,8 +213,8 @@ export function createRoad(G) {
     }
     // מסתובב ליד ציר ההסעה, והכנף של מטוס שמסיע עוברת שם: ממתין שתעבור (עד 25 שנ')
     if (taxiing.length && v.z > C.ZE - 5 && v.z < C.ZE + 12 && !(R.wing > 25) && !(v.kind === 'push' && v.z > C.ZE + 4)) for (const g of taxiing) {
-      if (Math.abs(g.p.nx - v.x) > 75) continue; let hit = false;
-      for (const e of [0, 3, 6, 9, 12, 15]) { const sk = Math.min(R.len, s + e); let on = false; for (const p of R.pieces) if (p.T && sk >= p.a && sk <= p.b) on = true; if (on) continue; pose(R, sk, _p); const q = rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)); if (g.P.some((w) => polyHit(w, q, 0.2))) { if (e > 0) { hit = true; lim = Math.min(lim, e - 3); v.why = g.p.id; } break; } }
+      if (Math.abs(g.p.nx - v.x) > 125) continue; let hit = false;
+      for (const e of [0, 3, 6, 9, 12, 15]) { const sk = Math.min(R.len, s + e); let on = false; for (const p of R.pieces) if (p.T && sk >= p.a && sk <= p.b) on = true; if (on) continue; pose(R, sk, _p); const q = rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)); if (g.P.some((w) => polyHit(w, q, 0.25))) { if (e > 0 || R.rate < 0.3) { hit = true; lim = Math.min(lim, e - 5.5); v.why = g.p.id; } break; } }
       if (hit) { R.wing = (R.wing || 0) + G.dt; break; }
     }
     const J = G.job && G.job.veh(); if (J && J.ta !== undefined) {
@@ -252,11 +252,14 @@ export function createRoad(G) {
     let s0 = end, s1 = end, any = false; const at = (k) => inBand(sweep(p, k, k, 9), B);
     for (let k = s; k <= end + 2; k += 2) if (at(Math.min(k, end))) { s0 = Math.min(k, end); any = true; break; }
     if (out) for (let k = end; k > s; k -= 2) if (at(k)) { s1 = Math.min(end, k + 2); break; }
-    return { m: sweep(p, s, p.phase === 'taxi_out' ? s1 : end, rev ? 2 : 2.5), s0, s1, any, rev };
+    const m = sweep(p, s, p.phase === 'taxi_out' ? s1 : end, rev ? 2 : 2.5);
+    // קל שנדחף: אחר כך הוא יוצא מערבה בכל הנתיב — כבר עכשיו כולו שלו
+    if (p.back && rev) { const z = G.L.ga.laneZ; m.rects.push(poly(GB.x0, z - 5.8, p.nx + 20, z + 5.8)); boxOf(m); }
+    return { m, s0, s1, any, rev };
   }
   function openX(p) {
     now = G.simT; const { m, s0, s1, any, rev } = aim(p);
-    const ta = reach(p, s0), tb = ta + (s1 - s0) / (rev ? 2.4 : 4.5) + 3;
+    const ta = reach(p, s0), tb = ta + (s1 - s0) / (rev ? 2.4 : 4.5) + 3 + (p.back && rev ? 24 : 0);
     const X = { p, ph: p.phase, mv: m, before: [], ta: now + ta, tb: now + tb, t0: now + ta, w: tb - ta, s0, s1, any, done: false, ver: 1, on: false, still: 0, t: now };
     // החלון הפנוי הראשון בין הכלים שכבר בדרך
     const bad = [], list = [], own = ownTug(p); relag();
@@ -301,7 +304,10 @@ export function createRoad(G) {
   let pt = 0; const taxiing = [];   // מי שנוסע עכשיו בציר, והכנפיים שלו כשנייה קדימה
   function planes(list) {
     if (now < pt) return; pt = now + 0.2; taxiing.length = 0;
-    for (const p of list) if ((p.phase === 'taxi_out' || p.phase === 'taxi_in') && p.v > 0.5 && p.nz > C.ZE && p.nz < C.ZE + 60) { const a = p.v * 2, x = p.nx + Math.sin(p.heading) * a, z = p.nz - Math.cos(p.heading) * a; taxiing.push({ p, P: [...polysOf(p.type).map((A) => placePoly(A, p.nx, p.nz, p.heading)), ...polysOf(p.type).slice(1).map((A) => placePoly(A, x, z, p.heading))] }); }
+    for (const p of list) if ((p.phase === 'taxi_out' || p.phase === 'taxi_in' || p.phase === 'tow_out' || p.phase === 'tow_in') && p.v > 0.5 && p.nz > C.ZE && p.nz < C.ZE + 60) {
+      const P = polysOf(p.type).map((A) => placePoly(A, p.nx, p.nz, p.heading)), sx = Math.sin(p.heading), sz = -Math.cos(p.heading);
+      for (const a of [1.5, 3, 4.5, 6]) for (const A of polysOf(p.type).slice(1)) P.push(placePoly(A, p.nx + sx * p.v * a, p.nz + sz * p.v * a, p.heading)); taxiing.push({ p, P });
+    }
     for (const X of [...cross.values()]) {
       const p = X.p, P = pathOf(p), s = sOf(p), rev = isBack(p);
       if (p.back && p.phase === 'start') { X.tb = now + 14; X.still = 0; continue; }       // קל על הנתיב שלו, מניע
@@ -309,13 +315,14 @@ export function createRoad(G) {
       const end = P ? (p.phase === 'taxi_out' ? X.s1 : P[P.length - 1].s) : 0;
       if (!live(p) || !P || (p.phase !== 'taxi_in' && s > X.s1) || (p.phase === 'undock' && !undockLeft(p))) { dropX(X); continue; }   // השרוול נסוג, והמטוס מחכה לציר פנוי — לא סוגרים בינתיים את הכביש
       X.on = X.on || inBand(body(p), bandOf(p)); p._s0 = X.s0;
-      if (Math.abs(p.v) >= 0.05) { X.still = 0; if (X.ok || X.on) { X.mv = sweep(p, s, end, rev ? 2 : 2.5); X.ver++; } } else if (p.phase !== 'undock') X.still += 0.2;
-      if (p.phase !== 'undock' && (X.ok || X.on)) X.tb = now + Math.max(0, (rev ? X.s1 : end) - s) / (rev ? 2.4 : 4.5) + 2;
+      if (Math.abs(p.v) >= 0.05) { X.still = 0; if (X.ok || X.on) { X.mv = p.back && rev ? aim(p).m : sweep(p, s, end, rev ? 2 : 2.5); X.ver++; } } else if (p.phase !== 'undock') X.still += 0.2;
+      if (p.phase !== 'undock' && (X.ok || X.on)) X.tb = now + Math.max(0, (rev ? X.s1 : end) - s) / (rev ? 2.4 : 4.5) + 2 + (p.back && rev ? 24 : 0);
       else { X.t0 = now + reach(p, X.s0); X.ta = Math.max(X.ta, X.t0); X.tb = X.ta + X.w; }
       // קיבל אישור ולא זז (מחכה למטוס אחר): מוותרים על החלון, וייקח חלון חדש בעוד 6 שנ׳ (בינתיים הכלים שחיכו לו עוברים)
       if (!X.on && X.still > 7 && (X.ok || X.green > now - 1 || X.still > 100)) { stats.drops++; dropX(X); p._cool = now + 6; }
     }
     // מזמינים חלון מראש: מי שבדרך לעמדה, ומי שעומד להידחף
+    for (const p of list) if (p.back && !cross.has(p.id) && (p.phase === 'start' || p.phase === 'taxi_out') && p.path && inBand(body(p), bandOf(p))) { openX(p); cross.get(p.id).on = true; }
     for (const p of list) if ((p.phase === 'undock' ? p.pushP && undockLeft(p) > 0.5 : p.phase === 'taxi_in' && p.path && Math.abs(p.v) > 0.5 && p.path[p.path.length - 1].s - p.s < 190) && !(p._cool > now) && !cross.has(p.id)) openX(p);
   }
 

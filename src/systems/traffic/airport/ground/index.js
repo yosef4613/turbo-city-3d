@@ -21,7 +21,7 @@ const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240, FULL = 2000; // המעבר
 const KITS = ['big', 'bits', 'shadows', 'glow'];
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const BAGS = BAG_COLORS.map(lin), MINE = lin('#ff5a24');   // MINE — המזוודה של השחקן
-const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
+const REEL = { water: [DIM.water.W / 2 + 0.08, 0.72, -0.86], lav: [-DIM.lav.W / 2 + 0.12, 0.77, -0.42] };   // מאיפה הצינור יוצא: הכלי עומד עם החזית למטוס, והצינור מתחיל בצד
 const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
 export function createGround({ ctx, root, layout }) {
@@ -86,6 +86,8 @@ export function createGround({ ctx, root, layout }) {
     }
     return t;
   }
+  // חונה במגרש: לא זז, ולכן בלי מעקב — רק המספר שעל הכלי
+  const still = (d, kind) => d.tr || (d.tr = { v: 0, spin: 0, steer: 0, brake: 0, idle: 99, n: 11 + (Math.abs(hash(kind + Math.round(d.x) + ',' + Math.round(d.z))) % 88) });
   const WR = { fuel: 0.48, cater: 0.46, clean: 0.46, water: 0.46, lav: 0.44, bus: 0.48, push: 0.5, stairs: 0.42, belt: 0.34, loader: 0.31, crew: 0.36, tug: 0.3, gpu: 0.26, cart: 0.21 };
 
   const A0 = { ramp: 0, lift: 0, box: 0, doors: 0, up: 0, sill: 0, bz: null, ang: 0, top: 0 };
@@ -96,7 +98,8 @@ export function createGround({ ctx, root, layout }) {
   };
   function drawVeh(d) {
     const { kind, x, z, h } = d, v = d.v, known = KINDS.includes(kind) ? kind : 'tug';
-    const moving = track(known, x, z, h, v && v.id);
+    if (d.parked && !near(x, z)) return;
+    const moving = d.parked ? still(d, known) : track(known, x, z, h, v && v.id);
     if (v && v.ta && (v.state === 'work' || v.state === 'player')) { let q = busy.get(v.ta.id); if (!q) busy.set(v.ta.id, q = {}); q[v.name || kind] = v; }
     const D = distTo(x, z), V = DIM[known], sc = d.scale || 1;
     // חונה במגרש — כבוי ובלי נהג: לכלי פעיל יש v; לטרקטור אין, ולכן לפי כמה זמן הוא עומד
@@ -162,7 +165,8 @@ export function createGround({ ctx, root, layout }) {
     K.bits.add(part, _m2);
   }
   function drawCart(d) {
-    const t = track('cart', d.x, d.z, d.h);
+    if (d.parked && !near(d.x, d.z)) return;
+    const t = d.parked ? still(d, 'cart') : track('cart', d.x, d.z, d.h);
     if (!near(d.x, d.z)) return;
     const D = distTo(d.x, d.z); lod = D < LOD1 * crowd ? '' : D < LOD2 * crowd ? '~' : '^';
     K.big.add('cart' + lod, mat(d.x, gY, d.z, d.h), undefined, t.spin / WR.cart, t.steer, t.n);
@@ -204,11 +208,28 @@ export function createGround({ ctx, root, layout }) {
       else if (w.role === 'ground') P.pose = c < 0.35 ? 'radio' : 'stand';
       if (P.pose === 'push') P.pose = c < 0.28 ? 'carry' : 'guide';
     }
+    if (w.pose === 'push' && w.role === 'loader') P.pose = (w.t * 0.08) % 1 < 0.5 ? 'guide' : 'radio';   // עומד ליד המעמיס ומכוון
+    if (w.role === 'crew') { P.role = ROLES[Math.min(2, w.look || 0)]; if (w.pose === 'walk') P.pose = 'roll'; }   // מיניבוס הצוות: קברניט, טייס משנה ודיילים
     drawPerson(P, putBit, D > PERSON * crowd);
     shadow(w.x, w.z, 0, 0.95, 0.95);
   }
 
+  // ---------- הסימונים על האספלט במגרשי הכלים: שני קווים לכל מקום, ושם הכלי לפני החזית. לפי המקומות שהסדרן באמת חונה בהם (sim.depot) ----------
+  let bays = null;
+  function floorNames() {
+    if (!bays) {
+      bays = [];
+      for (const q of sim.depot || []) {
+        if (q.yard === 'L') continue;   // ציוד שעומד ליד העמדה — בלי סימון
+        const kind = q.kind === 'train' ? 'tug' : q.kind, Ln = (DIM[kind] || VEH.tug).L, d = Ln / 2 + (kind === 'push' ? 3.5 : 0.95), w = kind === 'tug' ? 0.4 : 0.62;
+        bays.push({ k: 'fl_' + kind, x: q.x, z: q.z, lx: q.x + Math.sin(q.h) * d, lz: q.z - Math.cos(q.h) * d, h: q.h - Math.PI, w, l: kind === 'tug' ? 0 : Ln / 8 });
+      }
+    }
+    for (const q of bays) if (distTo(q.x, q.z) < 150 && near(q.x, q.z, 6)) { if (K.bits.info[q.k]) K.bits.add(q.k, mat(q.lx, L.ground + 0.19, q.lz, q.h, 0, q.w, 1, q.w)); if (q.l) K.bits.add('bay', mat(q.x, L.ground + 0.185, q.z, q.h, 0, 1, 1, q.l)); }
+  }
+
   // ---------- דלתות המטוס ----------
+  // (עמדות מטען עם stand.load — הדלת הראשית, המעמיס והמכולות מצוירים ב-traffic/airport/cargo)
   const open = new Map(), _sl = {}, tint = new Map();
   const ease = (o, k, to, rate) => { o[k] = (o[k] || 0) + Math.max(-rate * dt, Math.min(rate * dt, to - (o[k] || 0))); return o[k]; };
   function doorColor(livery, u, v) { const key = livery + u.toFixed(3) + v.toFixed(3); let c = tint.get(key); if (!c) { try { const [a, e] = String(livery).split(':'); c = lin(field(AIR[a].variants[+e || 0], u, v)); } catch { c = [0.85, 0.86, 0.87]; } tint.set(key, c); } return c; }
@@ -225,8 +246,9 @@ export function createGround({ ctx, root, layout }) {
     if (distTo(p.nx, p.nz) > DOOR + 40) { if (o) { o.fresh = true; o.seen = T; } return; }   // רחוק: לא מחשבים, וכשמתקרבים — ישר למצב הנכון
     if (!o) { open.set(p.id, o = {}); if (p.phase === 'parked' && p.t > 30) o.fresh = true; }
     const ready = parked && sim.ready(p), bridge = p.stand && p.stand.bridge, Q = busy.get(p.id) || NONE, W = (n) => { const v = Q[n]; return v && v.state !== 'gone' ? v : null; };
-    const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), cargo = W('belt') || W('unload') || W('load') || W('loader') || W('loader2');
-    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), L2: parked && (up(W('cater'), 'lift') || up(W('clean'), 'lift')), C1: parked && !!cargo && !(W('belt') && W('belt').lowering), C2: parked && !!W('loader2'), M: parked && !!(W('loader') || W('belt') || W('unload') || W('load')) };
+    const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), bags = W('belt') || W('unload') || W('load'), cl = W('clean'), ld = W('loader'), right = (v) => !!v && (v.x - p.nx) * Math.cos(p.heading) + (v.z - p.nz) * Math.sin(p.heading) > 0;
+    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), R1: parked && right(cl) && up(cl, 'lift'), A1: parked && !ready && p.phase === 'parked' && p.t > 10, L2: parked && (up(W('cater'), 'lift') || (!right(cl) && up(cl, 'lift'))),
+      C1: parked && !!bags && !(W('belt') && W('belt').lowering), C2: parked && right(ld) && !ld.lowering, M: parked && !(p.stand && p.stand.load) && ((!!ld && !right(ld) && !ld.lowering) || (!ld && !!bags && p.type === 'AC-TB-01')) };
     let any = false;
     for (const d of D) { const k = o.fresh ? (o[d.key] = to[d.key] ? 1 : 0) : ease(o, d.key, to[d.key] ? 1 : 0, d.top ? 0.22 : 0.3); if (k > 0) any = true; }
     o.fresh = false; o.seen = T;
@@ -264,6 +286,7 @@ export function createGround({ ctx, root, layout }) {
     count.clear(); busy.clear(); bagsAt.length = 0; snd.begin();
     sim.visit(onVisit);
     for (const p of planes) { drawDoors(p); drawPilots(p); }
+    floorNames();
     // מזוודה שהגיעה לעגלה או לבטן
     if (bagsAt.length < wasBag && cam) { const q = snd; const b = lastBag; if (b && Math.hypot(b[0] - cam.x, b[1] - cam.z) < 30) q.one('bagThud', b[0], gY + 1, b[1], 0.5, 4); }
     wasBag = bagsAt.length; lastBag = bagsAt.length ? [bagsAt[0], bagsAt[1]] : null;
@@ -297,7 +320,7 @@ export function createGround({ ctx, root, layout }) {
     /** משולשים בדגם של כל כלי (מלא, בינוני, רחוק), וגודל המנה (tests/airport/ground.mjs) */
     detail: () => { const q = K.big.kindTris(); return { kinds: Object.fromEntries(KINDS.map((k) => [k, q[k]])), mid: Object.fromEntries(KINDS.map((k) => [k, q[k + '~']])), far: Object.fromEntries(KINDS.map((k) => [k, q[k + '^']])), bytes: K.big.bytes + K.bits.bytes }; },
     /** דלתות פתוחות עכשיו: plane.id → { L1, L2, C1, M } (0–1) */
-    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LCM]\d?$/.test(q)))])),
+    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LRCMA]\d?$/.test(q)))])),
     dispose() {
       root.remove(group); snd.silence();
       if (canvas && canvas.removeEventListener) canvas.removeEventListener('webglcontextrestored', back);
@@ -309,7 +332,7 @@ export function createGround({ ctx, root, layout }) {
 }
 /** מגרשי הכלים בכל צורה ש-layout נותן: רשימה של נקודות או של מלבנים, או מילון שלהם */
 function lots(g) { const o = []; const go = (q) => { if (!q || typeof q !== 'object') return; if (Array.isArray(q)) { if (Number.isFinite(q[0]) && Number.isFinite(q[1])) o.push({ x: q[0], z: q[1] }); else q.forEach(go); return; } if (Number.isFinite(q.x0) && Number.isFinite(q.z0)) { o.push({ x: q.x0, z: q.z0 }, { x: q.x1, z: q.z1 }); return; } if (Number.isFinite(q.x) && Number.isFinite(q.z)) { o.push(q); return; } Object.values(q).forEach(go); }; go(g); return o; }
-const NONE = {};
+const NONE = {}, ROLES = ['captain', 'copilot', 'steward'];
 function hash(s) { let h = 7; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

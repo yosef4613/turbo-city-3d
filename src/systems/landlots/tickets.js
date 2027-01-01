@@ -33,7 +33,7 @@ export function createTickets(ctx, call) {
         if (tick && tick.paid && tick.until < now()) { tick.paid = false; tick.at = now(); }
       }
       // יצא מהחניון: הכרטיס נגמר
-      if (tick && v && v.id && was && !l && lotAt(v.x, v.z, 14) == null) tick = null; was = l ? l.code : was;
+      if (tick && v && v.id && was && !l && lotAt(v.x, v.z, 2) == null) tick = null; was = l ? l.code : was;
     },
     save: () => (tick ? { lot: tick.lot, at: tick.at, paid: tick.paid, until: tick.until } : null), load(s) { tick = s && s.lot ? { ...s } : null; was = tick ? tick.lot : null; staff = said = 0; },
   };

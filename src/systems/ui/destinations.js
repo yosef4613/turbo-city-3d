@@ -103,6 +103,7 @@ const SPECIAL = [
   (A) => { const p = A('world', 'poi', 'air_maint'); return p && { id: 'air_maint', name: p.name, note: 'האנגרים, מטוס על מגבהים ובדיקת מנוע', cat: ['transport', 'fun'], icon: 'wrench', tone: 'teal', outdoor: 'נכנסים בדלתות הפתוחות', x: p.x, z: p.z }; },
   (A) => { const g = A('city', 'mall')?.gates(); return g && g.length && { id: 'mall', name: 'קניון טורבו', cat: ['shops', 'fun'], icon: 'shop', tone: 'pink', x: g[0].x, z: g[0].z, nx: g[0].out[0], nz: g[0].out[1] }; },
   (A) => { const s = A('city', 'terminal')?.sills(); return s && s.length && { id: 'terminal', name: 'נמל התעופה', cat: ['transport'], icon: 'plane', tone: 'blue', x: s[0].x, z: s[0].z, nx: s[0].out[0], nz: s[0].out[1] }; },
+  (A) => A('city', 'terminal') && { id: 'control_tower', name: 'מגדל הפיקוח', note: 'משקיפים על כל השדה, או עושים משמרת', tags: 'מטוסים שדה תעופה פיקוח בקר תצפית משקפת', cat: ['transport', 'fun'], icon: 'eye', tone: 'teal', outdoor: 'נכנסים ברגל בשער הכחול', x: 2250, z: 3397.5, nx: 0, nz: -1 },
   (A) => { const s = A('city', 'synagogue')?.sill(); return at(s) && { id: 'synagogue', name: 'בית הכנסת הגדול', cat: ['city'], icon: 'shul', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   (A) => { const s = A('city', 'skytower')?.sill(); return at(s) && { id: 'skytower', name: 'מגדל הרקיע', cat: ['fun'], icon: 'skytower', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   // מלון המפרש: הלובי פתוח בהליכה מהגשר (hotel_exterior.js); במערכת החדרים הדלת שלו מוסתרת, ולכן כאן

@@ -134,7 +134,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       const near = forced === true || d < NEAR_ALL;
       if (parts.airpark) parts.airpark.frame(px, pz);
       if (parts.fence) parts.fence.object.visible = near;
-      if (parts.signs) parts.signs.object.visible = near;
+      if (parts.signs) parts.signs.object.visible = near && !(lm.airport.terminal && lm.airport.terminal.inside());   // בתוך הטרמינל לא רואים אותם, ולכן גם לא מציירים
       if (parts.view && parts.view.object) parts.view.object.visible = !!L.view && Math.hypot(px - L.view.x, pz - L.view.z) < 220;
       const sockOn = !!(parts.windsock && L.windsock && near && Math.hypot(px - L.windsock.x, pz - L.windsock.z) < 600);
       if (parts.windsock) parts.windsock.object.visible = sockOn;

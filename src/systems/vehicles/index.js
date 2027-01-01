@@ -861,6 +861,7 @@ export default function create() {
     setSpeedCap(id, v) { const q = list.get(id); if (q) q.cap = v > 0 ? Number(v) : 0; return !!q; },
     /** r9-trawler: הזרקור היחיד של המשחק, כשיוסף לא נוהג. o — אובייקט חי {k עוצמה, x, y, z, tx, ty, tz, angle}; null — מחזירים */
     lendSpot(o) { loan = o || null; },
+    passenger(id) { passIn = id || null; },
     flash(id, sec = 2) { const v = list.get(id); if (v) { v.flashT = realT + sec; } return !!v; }, // r9-mygarage: ארבעה איתותים יחד לכמה שניות (הרכב שהזמנת הגיע)
     /** r9-mygarage: הדגם עם החלקים שלו מוכן לציור? אם לא — נבנה עכשיו ב-Worker (הזמנת רכב: שלא יגיע ברמה הרחוקה) */
     prep(type, c) { const id = resolveType(type); if (!id || ctx.sync) return true; const t = c ? tuneOf(mkInfo(id), c) : null, a = nearReady(id), b = !t || !t.gkey || customReady(mkInfo(id), t); return a && b; },
@@ -1941,7 +1942,7 @@ export default function create() {
         vis.flame.visible = fOn;
       }
       if (on && v.driver === 'player' && d < spotD) { spotD = d; spotV = v; }
-      if (v.driver === 'player' && cam && (d < 9 || v.info.kind === 'boat') && !far && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
+      if ((v.driver === 'player' || v.id === passIn) && cam && (d < 9 || v.info.kind === 'boat') && !far && v.info.id !== 'bicycle' && camInCab(v)) inCab = v;
       // אפקטים (r6-cpu: רק כשיש מה לפלוט — אחרת בלי updateMatrixWorld נוסף לכל רכב)
       if (d < 140) {
         if (needsFx(v)) emitFx(v, dtR);
@@ -1974,7 +1975,9 @@ export default function create() {
   let cabNear = null;
   const cockpit = createCockpit(), _cabSt = { steer: 0, speed: 0, vmax: 50, rpm: 0, redline: 6500, x: 0, z: 0, heading: 0, dt: 0 }, _cabHit = { grp: null, detail: null, glass: null, lightM: null, wide: false, bike: null, eye: null, sea: false, mid: false }, _cabP = new THREE.Vector3();
   const cabAt = { id: null, x: 0, z: 0 };
+  let passIn = null; // הרכב שהמצלמה יושבת בו כנוסע (המונית: systems/taxi) — אותו תא חי: הגה, שעונים, ניווט ובלי הכהיית הזכוכית
   function camInCab(v) {
+    if (v.id === passIn) return true;
     const e = api.cabinEye(v.id);
     if (!e) return false;
     v.vis.grp.updateMatrixWorld();

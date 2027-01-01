@@ -8,6 +8,7 @@
 //     desc, icon, color (צוות טורבו בטלפון), quote: [{distance, timeLimit}, …] (טווח השכר הצפוי),
 //     data: 'jobs/bus.json' | null (נטען ל-J.data), roles: { bus_city: { types: ['bus'], name, color } } (story.js ROLES),
 //     variants: [{ id: 'line', name }, …] — לפחות שלושה מצבים שונים באמת; makeJob מקבל J.v,
+//     next(variants) → variant | null (סדר קבוע, רשות), mem(fn) (fn() — אובייקט שנשמר עם המשחק), world(ctx, dt) (בכל צעד, גם בלי משמרת — jobs/desk.js),
 //     makeJob(J) → def (כמו jobs/ground.js), handlers: { bus_line: { enter, tick, target, objective, timeLeft, exit, event, debug } } }
 //   J = { E, base, here, v, data, dist, randomRoad, choosePoi, poiName, heb }
 //   st.req — מה השחקן צריך עכשיו: { role } · { vehicle: true } · { foot: true } · null. st.result = { timeLeft, time, dmg } — לשכר.
@@ -45,8 +46,8 @@ export function careerJob(J, c, used) {
   const all = c.variants || [{ id: 'std' }];
   let free = all.filter((v) => !used.includes(v.id));
   if (!free.length) { const last = used[used.length - 1]; used.length = 0; free = all.length > 1 ? all.filter((v) => v.id !== last) : all; }
-  const v = free[Math.floor(J.E.rng().next() * free.length)] || all[0];
-  used.push(v.id);
+  const v = (c.next && c.next(all)) || free[Math.floor(J.E.rng().next() * free.length)] || all[0]; // next — קריירה שיש לה סדר (מגדל הפיקוח)
+  if (!used.includes(v.id)) used.push(v.id);
   const base = { id: 'job:' + c.id, kind: 'job', job: c.id, title: c.name + (v.name ? ' · ' + v.name : ''), giver: c.giver || 'rivi', chapter: 0, start: {}, reward: { money: 0 } };
   const def = c.makeJob({ ...J, v, base, data: DATA[c.id] || null });
   if (def) { if (!def.summary) def.summary = v.desc || c.desc || ''; def.variant = v.id; def.career = c.id; }

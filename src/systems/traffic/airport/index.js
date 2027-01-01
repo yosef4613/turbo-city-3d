@@ -88,8 +88,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     transit.update(dt, focus, t);
     simT += dt;
     brandCheck(dt);
-    // מעל 900 מ' משפת השדה: שירותי הקרקע (רכבים ועובדים על הרחבה) — צעד אחד מכל 4, עם הזמן שהצטבר. המטוסים — כל צעד
-    const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 810000);
+    // מעל 450 מ' משפת השדה: כל השדה — צעד אחד מכל 4, עם הזמן שהצטבר (ops.js · FAR)
+    const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 202500);
     try { ops.update(dt, far); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
   };
   out.frame = function (alpha, real, focus) {
@@ -137,7 +137,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
       const e = o.matrixWorld.elements;
       planes.push({ id: 'circuit', x: e[12], y: e[13], z: e[14], vx: 0, vy: 0, vz: 0, phase: 'circuit' });
     }
-    return { ...c, planes, ground: groundJob, atc: ops.atc }; // atc — המשמרת במגדל הפיקוח (r5-careers)
+    return { ...c, planes, ground: groundJob, gsim: ground ? ground.sim : null, atc: ops.atc }; // gsim — לוח השדה של המגדל (turn, priority) ; atc — המשמרת במגדל הפיקוח (r5-careers)
   };
   out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airpark: parking ? parking.snapshot() : null, airparkDraw: parking && parking.draw ? parking.draw.stats() : null, airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
   out.dispose = function () { try { ops.dispose(); if (parking) parking.dispose(); fleet.dispose(); if (nose) nose.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
