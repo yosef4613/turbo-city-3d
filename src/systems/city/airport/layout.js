@@ -19,6 +19,9 @@ export const PLANE_INFO = {
   // r10-planes: רחבי־הגוף החדשים. fold — קצות כנף שמתקפלים על הקרקע (ops.js פורש לפני ההמראה)
   'AC-XW-01': { cls: 'E', L: 66.8, noseZ: -11.36, mainZ: 23.76, span: 64.75, H: 17.05, fw: 5.96, fh: 6.09, zb: 2.05, door: 0.1, he: 'רחב־גוף חדש (A350)', vr: 77, vapp: 72, acc: 2.85, dec: 2.5 },
   'AC-XG-01': { cls: 'E', L: 70.9, noseZ: -12.05, mainZ: 25.52, span: 64.85, H: 19.6, fw: 6.2, fh: 6.2, zb: 2.55, door: 0.1, he: 'רחב־גוף ענק (777X)', vr: 80, vapp: 74, acc: 2.8, dec: 2.5, fold: true },
+  // r10-ga: תעופה כללית. fixed — גלגלים קבועים (fleet.js לא מקפל)
+  'AC-BJ-01': { cls: 'A', L: 20.9, noseZ: -3.55, mainZ: 7.84, span: 20.26, H: 6.1, fw: 2.25, fh: 2.3, zb: 0.95, door: 0.197, he: 'סילון מנהלים', vr: 58, vapp: 60, acc: 2.9, dec: 2.8 },
+  'AC-PR-01': { cls: 'A', L: 8.28, noseZ: -1.15, mainZ: 1.7, span: 11, H: 2.72, fw: 1.12, fh: 1.42, zb: 0.62, door: 0.31, he: 'מטוס קל', vr: 30, vapp: 33, acc: 2.0, dec: 2.2, fixed: true },
 };
 
 /** הדלת הקדמית־שמאלית של מטוס (L1) — במערכת של המטוס (גלגל האף = 0): {x, y, z}. y = גובה הסף מעל הקרקע */
