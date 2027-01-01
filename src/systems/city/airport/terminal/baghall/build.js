@@ -183,7 +183,6 @@ export function buildBagHall() {
   for (const z of [38, 46]) box(R.x0 + 0.02, 0.3, z - 3, R.x0 + 0.14, 0.5, z + 3, C.yellow, S.rubber, { ao: 0 });
   // העובדים שליד העגלות מצוירים עם הרכבות (ground); כאן — מי שעומד קבוע
   spots.push({ kind: 'bagwork', role: 'staff', x: -193.5, z: 30.0, yaw: 0.6, tag: 'bh-inb' });
-  for (const k of [2, 6, 9]) spots.push({ kind: 'bagwork', role: 'staff', x: BAYS[k].x + 1.27, z: 12.2, yaw: Math.PI / 2, tag: 'bh-load-' + k });
   void BAY_TUG; void Gb;
   return { B, signs, colliders: { segs, boxes, cams }, lamps, spots };
 }

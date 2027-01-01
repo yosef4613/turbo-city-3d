@@ -22,7 +22,7 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
     const signMat = new THREE.MeshBasicMaterial({ map: labels.tex }); signMat.fog = false;
     const main = new THREE.Mesh(G.main, V.mat), signs = new THREE.Mesh(signGeometry(G.signs, labels.uvOf), signMat); main.name = 'baghall-main'; main.renderOrder = 1; signs.name = 'baghall-signs';
     group.add(main, signs); yield;
-    const doorMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.25 }); doorMat.fog = false;
+    const doorMat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, emissive: 0x30363a }); doorMat.fog = false;
     const dyn = createHallDyn(group, { doorMat });
     group.traverse((o) => { o.layers.set(layer); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
     yield* S.warm(group, { layer }); labels.free(); yield GAP;
