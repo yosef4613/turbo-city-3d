@@ -30,10 +30,10 @@ export function buildBarriers(barriers, opts = {}) {
   return {
     group, mat,
     // מפעילים לפי מרחק מנקודת העניין (px,pz); מחזיר true כשהזווית השתנתה
-    update(dt, px, pz, want, also) { // also(i, arm) — פותח גם בשביל אחרים (r10-landside)
+    update(dt, px, pz, want, also) { // also(i, arm) → true / false, או null: לפי השחקן (r10-landside)
       let ch = false;
       for (let i = 0; i < arms.length; i++) {
-        const a = arms[i], s = Math.sin(a.yaw), c = Math.cos(a.yaw), near = want ? !!want[i] : Number.isFinite(px) && Math.hypot(px - a.x, pz - a.z) < 13 && (px - a.x) * s + (pz - a.z) * c > -1 || !!(also && also(i, a));
+        const a = arms[i], s = Math.sin(a.yaw), c = Math.cos(a.yaw), o = also ? also(i, a) : null, near = want ? !!want[i] : o != null ? o : Number.isFinite(px) && Math.hypot(px - a.x, pz - a.z) < 13 && (px - a.x) * s + (pz - a.z) * c > -1;
         const target = near ? 1 : 0, prev = a.open;
         a.open += Math.max(-dt * 0.6, Math.min(dt * 1.4, target - a.open));
         if (a.open !== prev) ch = true;

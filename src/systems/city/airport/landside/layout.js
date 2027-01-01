@@ -7,6 +7,8 @@
 //   "הורדה ואיסוף — מפרץ הטרמינל", "תחנת השאטל — חניון ארוך", "חניה קצרה בכיכר הטרמינל", "איסוף מוניות בטרמינל" (quarry/brands/places.js),
 //   S16-HOTEL (קבלה, גגון), S16-RENT (קיוסק השכרה, 11 רכבים), S16-AIR1 (גשר הולכי רגל מעל השדרה), ST-20 (מפרץ הטרמינל).
 
+import { rentCar } from '../../../../shared/landrent.js'; // ארבע חברות ההשכרה, שורה לכל אחת (r10-landside)
+
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -131,10 +133,11 @@ export function landsideLayout(world, L) {
     const dist = Math.abs(s.x - eastLot.x0) / (eastLot.x1 - eastLot.x0);
     if (rng() < 0.78 - dist * 0.35) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h + (rng() - 0.5) * 0.06, lot: 'east', ...pickCar(rng) });
   }
-  for (const s of rentLot.stalls) {
-    // כמעט מלא: רכבי השכרה — האצ'בק וסדאן (11 רכבים במשחק הישן; כאן מגרש מלא יותר)
-    if (rng() < 0.92) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h, lot: 'rent', ...pickCar(rng, ['hatch', 'hatch', 'sedan', 'sedan', 'suv']), color: ['#f3f3f3', '#dfe3e8', '#2f5b9a', '#c9ccd0', '#b5301f'][Math.floor(rng() * 5)] });
-  }
+  { const nth = {}; rentLot.stalls.forEach((s, i) => {
+    // כמעט מלא: שורה לכל חברה (shared/landrent.js)
+    const n = nth[s.row] = (nth[s.row] ?? -1) + 1, c = rentCar(s.row, n, i);
+    if (rng() < 0.93) cars.push({ x: r1(s.x), z: r1(s.z), h: s.h, lot: 'rent', i, ...c });
+  }); }
   for (const q of taxi.queue) cars.push({ x: r1(q.x), z: r1(q.z), h: q.h, lot: 'taxi', type: 'sedan', color: '#f5b700', taxi: true });
   // כמה רכבים בהמתנה בהורדה (מפרץ מערבי) ובאיסוף
   for (const [x, z, h, t] of [[west.x0 + 24, laneZ, Math.PI / 2, 'sedan'], [west.x0 + 58, laneZ, Math.PI / 2, 'suv'], [west.x0 + 84, laneZ, Math.PI / 2, 'hatch']]) cars.push({ x, z, h, lot: 'bay', type: t, color: CAR_COLORS[Math.floor(rng() * CAR_COLORS.length)] });

@@ -2,6 +2,8 @@
 // הפריסה: shared/landlots.js. הרכבים: street/yard_cars.js (דרך env.realCars), ומרחוק lots_far.js. מה שזז: landlots_live.
 import { AVE, CANOPIES, CAR_LOTS, LOT_MASTS, SPINE, STALL, mastIsle, medianParts } from '../../../../shared/landlots.js';
 import { C, M, createKit } from './lots_kit.js';
+import { buildBusLots } from './lots_bus.js';
+import { buildRentRows } from './lots_rent.js';
 import { man } from './prims.js';
 
 const ALEF = ['א', 'ב', 'ג', 'ד'];
@@ -100,6 +102,8 @@ export function* buildLotsSteps(Z, env0) {
   { const x = 2166.2, z = 3309.5, y = H(x, z), names = ['P2', 'P3', 'P4', 'P5']; for (const s of [-1, 1]) { cyl(x + s * 1.9, z, y - 0.1, 0.11, 0.11, 6.2, C.dark, 8); solid(x + s * 1.9 - 0.12, z - 0.12, x + s * 1.9 + 0.12, z + 0.12, 3, 'sum'); } box(x, z, y + 1.9, 4.5, 0.22, 4.3, C.ink);
     const hd = cell(640, 112, (c, W, Q) => { c.fillStyle = '#14324a'; c.fillRect(0, 0, W, Q); txt(c, 'חניונים · ישר', W / 2, Q / 2 + 4, 66, '#ffffff', 900, W - 20); }, 384); sign(hd, 4.3, 0.75, x, y + 5.75, z + 0.12, 0, 1);
     names.forEach((n, i) => { const l = CAR_LOTS.find((q) => q.code === n), yy = y + 4.9 - i * 0.86; sign(letter(n, l.hue, '#ffffff', 256), 0.78, 0.78, x + 1.7, yy, z + 0.12, 0, 1); B.panel(x - 0.55, yy, z + 0.1, 1.95, 0.78, 0, 1, 'led-' + n, 0); }); spot(x, z + 2, 9, 5); }
-  // פס האטה וחצים בדרך
+  yield;
+  buildBusLots(T);
+  buildRentRows(T, Z.S.rentLot);
   return T;
 }
