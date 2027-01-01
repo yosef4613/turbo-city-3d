@@ -38,6 +38,7 @@ export function createSchedule(H) {
       if (p.phase === 'pushback') f = now + 25;
       else if (p.phase === 'undock') f = now + 55;
       else if (p.phase === 'parked' || p.phase === 'docking') f = now + Math.max(p.depPending ? 15 : 45, H.readyIn(p)) + 85;
+      else if (p.phase === 'tow_in' || p.phase === 'ring_hold' || p.phase.startsWith('park_')) f = now + 260 + (TURN[p.info.cls] || TURN.E);
       else f = now + Math.max(0, H.eta(p)) + 90 + TURN[p.info.cls === 'F' ? 'E' : p.info.cls] + 85;
     }
     for (const q of plans) if (q.s === s && q !== skip) f = Math.max(f, q.tt + 90 + (TURN[q.I.cls] || TURN.E) + 85);
@@ -46,7 +47,7 @@ export function createSchedule(H) {
   const inField = (t) => planes.some((p) => p.type === t && p.phase !== 'gone') || plans.some((q) => q.type === t);
 
   const count = (t) => { let n = 0; for (const p of planes) if (p.type === t && p.phase !== 'climb' && p.phase !== 'gone') n++; for (const q of plans) if (q.type === t) n++; return n; };
-  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' || t === 'AC-CG-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
+  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' || t === 'AC-PR-01' || t === 'AC-CG-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
   function typeFor(s, tt) {
     const ok = s.types.filter((t) => can(s, t, tt));
     if (!ok.length) return null;
@@ -89,7 +90,7 @@ export function createSchedule(H) {
     const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type));
     return c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 20 ? c[0] : null) || null;
   }
-  const bigOut = () => planes.some((p) => isBig(p.info) && OUT.has(p.phase) && p.phase !== 'lineup');
+  const bigOut = () => planes.some((p) => isBig(p.info) && isOut(p) && p.phase !== 'lineup');
   /** הנחיתה הבאה: אם הגיע זמנה — נכנסת לגישה */
   function arrivals() {
     fill();
@@ -120,6 +121,7 @@ export function createSchedule(H) {
   }
 
   // ---------- התור למסלול ----------
+  const isOut = (p) => OUT.has(p.phase) && p.visit !== 'in';   // (מי שהולך לחניון לא בתור למסלול)
   const OUT = new Set(['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup']);
   const arrT = [], outQ = [];
   /** כמה זמן צריכה ההמראה שתיכנס אחרי הנגיעה שבעוד tl שנ' */
@@ -148,7 +150,7 @@ export function createSchedule(H) {
       if (q.phase === 'approach' || q.phase === 'flare') arrT.push([now + H.eta(q), clearT(q.info), isBig(q.info)]);
       else if (q.phase === 'rollout') t = Math.max(t, now + Math.max(2, clearT(q.info) - q.t));
       else if (q.phase === 'roll' || q.phase === 'rotate') t = Math.max(t, now + Math.max(3, rollT(q.info) - q.t));
-      else if (OUT.has(q.phase)) { q.toH = hold(q); outQ.push(q); }
+      else if (isOut(q)) { q.toH = hold(q); outQ.push(q); }
     }
     arrT.sort((a, b) => a[0] - b[0]);
     run(t, now, 'd0');
@@ -162,5 +164,5 @@ export function createSchedule(H) {
       q[key] = d; t = d + T + 2;
     }
   }
-  return { skip() { shift(70); }, plans, arrivals, shift, slotFor, freeAt, fill, isOut: (p) => OUT.has(p.phase), restart(t) { const d = t - (plans[0] ? plans[0].tt : t); if (d > 0) shift(d); }, skipBig(t) { lastBig = Math.max(lastBig, t); } };
+  return { skip() { shift(70); }, plans, arrivals, shift, slotFor, freeAt, fill, isOut, restart(t) { const d = t - (plans[0] ? plans[0].tt : t); if (d > 0) shift(d); }, skipBig(t) { lastBig = Math.max(lastBig, t); } };
 }
