@@ -84,20 +84,21 @@ function rowOf(seq, z, h, x) { // x — הקצה המערבי
 export const PARK_STANDS = [...rowOf(ROW_N, PARK.zN, 0, 1277), ...rowOf(ROW_SW, PARK.zS, PI, 1015), ...rowOf(ROW_SE, PARK.zS, PI, 2113)].map((s, i) => ({ id: 'P' + String(i + 1).padStart(2, '0'), name: 'חניון ' + (i + 1), n: i + 1, gate: null, airline: null, park: true, bridge: null, ...s }));
 
 // ---------------------------------------------------------------- תחזוקה ותיקונים: באמצע השורה הדרומית, הדלתות אל הציר
-const DOOR = 3836, hg = (id, name, x0, w, d, h, enter, types) => ({ id, name, x0, x1: x0 + w, z0: DOOR, z1: DOOR + d, h, enter, types });
+// open — הפתח הפנוי (מ') כשהדלת פתוחה עד הסוף; side — הדלת הקטנה בקיר הצד: [x, z] ; h — ראש הקשת. הבנייה: systems/city/airport/maint
+const DOOR = 3836, hg = (id, name, x0, w, d, h, enter, types, open, side = null) => ({ id, name, x0, x1: x0 + w, z0: DOOR, z1: DOOR + d, h, enter, types, open, side });
 export const MAINT = {
   id: 'air_maint', name: 'תחזוקה ותיקונים', box: { x0: 1700, x1: 2105, z0: 3829, z1: 3908 }, door: DOOR,
   hangars: [
-    hg('M1', 'האנגר הצביעה', 1704, 48, 50, 17, false, NARROW),
-    hg('M2', 'האנגר הבדיקה הגדולה', 1762, 82, 70, 25, true, ['AC-MW-01', 'AC-CG-01']),  // מטוס על מגבהים, פיגומים
-    hg('M3', 'האנגר המנועים', 1854, 82, 70, 25, true, ['AC-MW-01', 'AC-CG-01']),        // מנוע מפורק על עגלה
-    hg('M4', 'האנגר צרי־הגוף', 1946, 48, 50, 17, false, NARROW),
+    hg('M1', 'האנגר הצביעה', 1704, 48, 50, 17, false, NARROW, 40),
+    hg('M2', 'האנגר הבדיקה הגדולה', 1762, 82, 70, 27, true, ['AC-MW-01', 'AC-CG-01'], 73, [1762, 3860]),  // מטוס על מגבהים, פיגומים
+    hg('M3', 'האנגר המנועים', 1854, 82, 70, 27, true, ['AC-MW-01', 'AC-CG-01'], 73, [1936, 3860]),        // מנוע מפורק על עגלה
+    hg('M4', 'האנגר צרי־הגוף', 1946, 48, 50, 17, false, NARROW, 40),
   ],
   store: { name: 'מחסן החלקים', x0: 2003, x1: 2031, z0: 3846, z1: 3876, h: 9 },
   runup: { name: 'הרצת מנועים', x: 2070, zNose: 3838, h: 0, types: NARROW, wall: { x0: 2046, x1: 2094, z: 3900, h: 6 } },   // האף לצפון, והסילון אל קיר ההדף
 };
-/** העמדות שבתוך ההאנגרים: כמו עמדות החניון (parkPose, parkIn, parkPush). נכנסים ויוצאים רק בגרירה */
-export const MAINT_STANDS = MAINT.hangars.map((q) => ({ id: q.id, name: q.name, gate: null, airline: null, maint: true, bridge: null, cls: q.h > 20 ? 'E' : 'C', w: q.x1 - q.x0, x: (q.x0 + q.x1) / 2, zNose: q.z1 - 4, h: PI, types: q.types }));
+/** העמדות שבתוך ההאנגרים: כמו עמדות החניון (parkPose, parkIn, parkPush). נכנסים ויוצאים רק בגרירה. fixed — תמיד תפוסה במטוס שבעבודה (city/airport/maint): לא שולחים לשם */
+export const MAINT_STANDS = MAINT.hangars.map((q) => ({ id: q.id, name: q.name, gate: null, airline: null, maint: true, fixed: q.enter, bridge: null, cls: q.h > 20 ? 'E' : 'C', w: q.x1 - q.x0, x: (q.x0 + q.x1) / 2, zNose: q.z1 - 4, h: PI, types: q.types }));
 
 // ---------------------------------------------------------------- מסלולים
 /** גלגל האף בעמדת חניון או תחזוקה (I — השורה של הסוג ב-PLANE_INFO) */
@@ -233,6 +234,7 @@ export function applyAirfield(world) {
     { id: CARGO.id, kind: 'place', name: CARGO.name, x: 1186.5, z: 3326, heading: 2.5, building: H.bld },
     { id: PARK.id, kind: 'place', name: PARK.name, x: 2690, z: 3921, heading: 0, building: null },
     { id: 'air_park_view', kind: 'place', name: 'מצפה המטוסים', x: 2256, z: 3932, heading: 0, building: null },
+    { id: MAINT.id, kind: 'place', name: MAINT.name, x: 1849, z: 3826, heading: PI, building: null },
   ]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
   flattenCrossing(world.rail && world.rail.freight, ROADS.cross);
   world.airfieldExt = { edges };
