@@ -139,6 +139,19 @@ export const ROADS = {
   lookout: { x: 2250, z: 3942, heading: 0 },                   // המצפה, על הסוללה שמדרום לדרך
 };
 export const FENCE = { x0: 858, zN: 3388, z1: 3914 };
+// מצפה המטוסים (city/airport/airpark): סיפון על הסוללה, מדרגות ממזרח, וחניה ליד הדרך. ‏stall — מרכזי המקומות, הרכב פונה דרומה
+export const LOOKOUT = {
+  deck: { x0: 2226, x1: 2258, z0: 3942, z1: 3948, y: 5.6 }, stairs: { x0: 2258, x1: 2264.8, z0: 3943, z1: 3946 },
+  pad: { x0: 2263, x1: 2288, z0: 3934.2, z1: 3941.4, y: 3.2 }, stall: { n: 8, x: 2265.3, step: 2.9, z: 3938.6 },
+  scopes: [[2235, 3943], [2249, 3943]],
+};
+/** בלי עצים, שיחים ופרחים (world/keepout.js): כל הריצוף החדש, הדרכים הפנימיות והמצפה */
+export const keepOut = () => [
+  rect(PARK.box.x0 - 56, PARK.head.z - 4, PARK.box.x1 + 1, FENCE.z1 + 0.5), rect(PARK.box.x1, PARK.service.z - 4, PARK.gate.x + 14, FENCE.z1 + 5), rect(RING.w - 14, PARK.lane - 14, RING.e + 14, PARK.lane + 14),
+  rect(RING.w - 14, 3509, RING.w + 14, PARK.lane), rect(RING.e - 14, 3509, RING.e + 14, PARK.lane), rect(RING.w, 3509, RING.e, 3556), rect(1044, 3427, 1482, 3512),
+  rect(GA.box.x0 - 1, GA.laneZ - 33, GA.box.x1 + 1, 3512), rect(PARK.tugN.x0 - 1, 3444, GSE[0].x1 + 1, 3512),
+  rect(LOOKOUT.deck.x0 - 1.5, 3934, LOOKOUT.pad.x1 + 1.5, LOOKOUT.deck.z1 + 1),
+];
 
 /** מוסיף לפריסה של השדה. F — הפונקציות filletPath, standOriginZ של layout.js */
 export function extendAirport(L, F) {
@@ -220,14 +233,14 @@ export function applyAirfield(world) {
   const edges = world.roads && Array.isArray(world.roads.edges) ? addRoads(world) : null, lines = edges ? roadLines() : [];
   // בלי עצים, פנסים ושלטים על הדרכים, בחצר ובחניון. פנסים לאורך הדרכים
   const pr = world.props || {}, Y = CARGO.yard, drv = smoothRoad(CARGO.drive);
-  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24;
+  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24 || (x > 2222 && x < 2292 && z > 3930 && z < 3952);
   const free = (x, z, r) => !inBox(x, z) && !lines.some((l) => segDist(l, x, z) < r);
   if (Array.isArray(pr.trees)) pr.trees = pr.trees.filter((q) => free(q[0], q[1], 11));
   if (Array.isArray(pr.billboards)) pr.billboards = pr.billboards.filter((q) => !Number.isFinite(q.x) || free(q.x, q.z, 12));
   if (Array.isArray(pr.lamps)) {
     pr.lamps = pr.lamps.filter((q) => free(q[0], q[1], 6.2));
     const r1 = (v) => Math.round(v * 10) / 10;
-    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
+    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350) || (z > 3930 && x > LOOKOUT.stairs.x1 - 3 && x < LOOKOUT.pad.x1 + 2) || (Math.abs(x - PARK.gate.x) < 9 && z < 3926)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
   }
   if (Array.isArray(world.poi)) for (const q of [
     { id: CARGO.id, kind: 'place', name: CARGO.name, x: 1186.5, z: 3326, heading: 2.5, building: H.bld },
