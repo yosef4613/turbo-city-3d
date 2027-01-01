@@ -30,10 +30,11 @@ const p4 = await plot(); ok('ישנו 4 שעות במיטה, והשדה מוכן
 await E(() => { __F.A('home').exit(); __F.st(30); });
 await at(110, 97); ok('הנחיה לקצור', /לקצור/.test(await prompt()), await prompt()); await work(400); ok('10 שקים', await E(() => __F.A('farm').info().bag.onion) === 10);
 await at(-128, 10.5); await key(page, 'KeyF'); await page.waitForTimeout(400); const m1 = await money(); await keyShop(page, key, 'שקי בצל'); await key(page, 'KeyE'); const m2 = await money(), t1 = await abs();
-ok('מכרנו במחיר מלא', m2 - m1 === 220, `${m2 - m1} ₪`);
+// ישנו 4 שעות במיטה, ולכן "יום טוב" (home/mine/days.js): עוד 6% — 220 ועוד 13
+ok('מכרנו במחיר מלא, ועם התוספת של יום טוב', m2 - m1 === 220 + 13, `${m2 - m1} ₪`);
 const net = m2 - m0, game = t1 - t0, grow = 210, biz = await E(() => __F.A('economy').businesses().filter((b) => b.id !== 'farmshop').map((b) => b.income));
 const per = net / (game / 60), top = Math.max(...biz);
-ok('העונה משתלמת', net === 180, `רווח ${net} ₪ בעונה (${Math.round(game)} דקות משחק; הגידול עצמו ${grow})`);
+ok('העונה משתלמת', net === 180 + 13, `רווח ${net} ₪ בעונה (${Math.round(game)} דקות משחק; הגידול עצמו ${grow})`);
 ok('חלקה אחת מרוויחה פחות מהעסק הגדול לאותה שעה', per > 5 && per < top, `${per.toFixed(0)} ₪ לשעת משחק, מול ${top} בעסק הגדול`);
 ok('בלי שגיאות', !S.errors.length, S.errors.slice(0, 2).join('|')); ok('בלי גיבוי', await E(() => __TC3D.statuses().farm) === 'ok');
 await S.end();
