@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), T = (p) => import(path.join(ROOT, 'src/systems/city/airport', p));
 const { buildTerminalAll } = await T('terminal/build.js'), { makePlan } = await T('terminal/plan.js'), { makeArrivals } = await T('terminal/arrivals/plan.js'), { createWalker } = await T('terminal/walker.js'), { airportLayout } = await T('layout.js');
-const { gateWays, paxAt, crowdSeats } = await T('terminal/crowd.js'), { paxPlan, PAX_N } = await import(path.join(ROOT, 'src/systems/traffic/airport/pax.js'));
+const { gateWays, paxAt, crowdSeats } = await T('terminal/crowd.js'), { paxPlan, PAX_N, inspectPath } = await import(path.join(ROOT, 'src/systems/traffic/airport/pax.js'));
 const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'world.json', 'utf8')); for (const f of w.parts) { const d = JSON.parse(fs.readFileSync(D + f, 'utf8')).data; for (const k in d) if (Array.isArray(d[k])) w[k] = (w[k] || []).concat(d[k]); }
 const L = airportLayout(w), P = makePlan(L), A = makeArrivals(P), G = buildTerminalAll(P, L, A), down = A.ramps.find((r) => r.id === 'A-down'), list = process.argv.includes('--list');
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
@@ -28,4 +28,5 @@ ok('כל הנוסעים של כל הסוגים ובכל השערים מופיע�
 ok('אף נוסע לא בתוך קיר, דלפק, ספסל או עציץ', !hits.size, `${hits.size} מקומות: ${[...hits].sort((a, b) => b[1] - a[1]).slice(0, list ? 99 : 8).map(([k, n]) => `${k} (${n})`).join(' | ')}`);
 ok('אף נוסע לא קופץ ממקום למקום', !jump.length, `${jump.length} ${jump.slice(0, 5).join(' | ')}`); ok('בתור לא עומדים זה בתוך זה', !close.length, `${close.length} ${close.slice(0, 4).join(' | ')}`);
 { const all = Object.keys(PAX_N).map((t) => [t, paxPlan(t)]); ok('כל סוג, בסדר: נוסעים יורדים, הצוות יורד, צוות חדש עולה, נוסעים עולים', all.every(([, q]) => q.in.at + q.n * q.in.gap <= q.crewOff.at && q.crewOff.at + q.crewOff.n * q.crewOff.gap <= q.crewOn.at && q.crewOn.at + q.crewOn.n * q.crewOn.gap <= q.out.at), all.map(([t, q]) => `${t.slice(3, 5)} ${q.n}: ${Math.round(q.in.at + q.n * q.in.gap)}→${Math.round(q.out.at)}–${Math.round(q.done)}`).join(', ')); }
+{ const { shapeOf } = await import(path.join(ROOT, 'src/systems/traffic/airport/ground/plan.js')), hit = []; for (const t of Object.keys(PAX_N)) { const q = shapeOf(t), I = inspectPath(t, 0, 0, { x: 7.5, z: q.nz - 5 }); for (let i = 1; i < I.length; i++) for (let k = 0; k <= 40; k++) { const x = I[i - 1][0] + (I[i][0] - I[i - 1][0]) * k / 40, z = I[i - 1][1] + (I[i][1] - I[i - 1][1]) * k / 40; if (Math.abs(x) < q.R && z > q.nz && z < q.nz + q.L) hit.push(t); } } ok('הסיבוב של הקברניט לא עובר דרך גוף המטוס', !hit.length, [...new Set(hit)].join(' ')); }
 void createWalker; process.exitCode = bad ? 1 : 0;

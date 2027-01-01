@@ -31,8 +31,8 @@ const count = (q, n, t) => !q ? 0 : Math.max(0, Math.min(n, Math.floor((t - q.at
 /** סיבוב הבדיקה של הקברניט: מהדלת של הצוות, סביב המטוס לאורך הגוף והכנפיים, ובחזרה. נקודות עולם */
 export function inspectPath(type, ox, oz, door) {
   const S = shapeOf(type), a = S.R + 1.7, m = S.H * 0.55, E = S.nz + S.L, w = (x, z) => [ox + x, oz + z];
-  const half = (k) => [[k * a, S.nz + 2.5], [k * a, S.LE(S.R) - 2], [k * m, S.LE(m) - 2.2], [k * (m + 2), S.TE(m) + 1.6], [k * a, S.TE(S.R) + 2], [k * a, E - 5]];
-  return [w(-a, S.nz - 1.5), ...half(-1).map((q) => w(...q)), w(0, E + 2.4), ...half(1).reverse().map((q) => w(...q)), w(a, S.nz - 1.5), [door.x, door.z]];
+  const half = (k) => [[k * a, S.nz + 2.5], [k * a, S.LE(S.R) - 2], [k * m, S.LE(m) - 2.2], [k * (m + 2), S.TE(m) + 1.6], [k * a, S.TE(S.R) + 2], [k * a, E + 2.4]];
+  return [w(-a, S.nz - 1.5), ...half(-1).map((q) => w(...q)), ...half(1).reverse().map((q) => w(...q)), w(a, S.nz - 1.5), [door.x, door.z]];
 }
 
 export function withPax(sim, { emit = null } = {}) {
