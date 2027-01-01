@@ -248,7 +248,7 @@ export function createGround({ ctx, root, layout }) {
       }
     } catch { useFr = false; }
     group.visible = vis;
-    if (!vis) { if (d > FAR_SOUND) snd.silence(); return; }
+    if (!vis && d > FAR_SOUND) { snd.silence(); return; }   // קרוב אבל עם הגב לרחבה: לא מציירים, והקולות ממשיכים
     try { const q = ctx.api('render').sunDirection(), r = q && q.y > 0.05 && !night ? Math.min(0.17, 0.12 / q.y) : 0; sdx = r ? -q.x * r : 0; sdz = r ? -q.z * r : 0; } catch { sdx = sdz = 0; }
     for (const k of KITS) K[k].begin();
     count.clear(); busy.clear(); bagsAt.length = 0; snd.begin();

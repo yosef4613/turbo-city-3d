@@ -13,7 +13,7 @@ export function makeShadows(cap) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const g = cv.getContext('2d');
   const im = g.createImageData(64, 64);   // מלבן מעוגל: כהה ואחיד מתחת לכלי, ונמס בשוליים
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 31.5) / 32, q = Math.hypot(Math.max(0, u - 0.5), Math.max(0, v - 0.62 * 1.1)) / 0.42, t = Math.max(0, 1 - q); im.data[(y * 64 + x) * 4 + 3] = 255 * 0.74 * t * t * (3 - 2 * t); }
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 31.5) / 32, q = Math.hypot(Math.max(0, u - 0.5), Math.max(0, v - 0.56)) / 0.42, t = Math.max(0, 1 - q); im.data[(y * 64 + x) * 4 + 3] = 255 * 0.74 * t * t * (3 - 2 * t); }
   g.putImageData(im, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
