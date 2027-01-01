@@ -31,10 +31,10 @@ const mapGA = (t) => ({
   none: MAP.none,
 });
 
-/** buildType(type, lod) → { geo, tris, info, gear: {legs, tyres}, props: [{x,y,z,r}], anchors } */
+/** buildType(type, lod) → { geo, tris, info, gear: {legs, tyres}, props: [{x,y,z,r}], eng, anchors }. lod: false, true או 'far' */
 export function buildType(type, lod) {
-  const m = buildPlane(type, { lod: !!lod, ...(TYPES[type] && TYPES[type].ga ? { map: mapGA(TYPES[type]) } : { map: MAP, knots: ROW_KNOTS }) });
-  return { geo: planeGeometry(m), tris: m.tris, info: m.info, props: m.props, anchors: m.anchors, gear: { legs: m.legs, tyres: m.tyres } };
+  const m = buildPlane(type, { lod: !!lod, far: lod === 'far', ...(TYPES[type] && TYPES[type].ga ? { map: mapGA(TYPES[type]) } : { map: MAP, knots: ROW_KNOTS }) });
+  return { geo: planeGeometry(m), tris: m.tris, info: m.info, props: m.props, eng: m.eng, anchors: m.anchors, gear: { legs: m.legs, tyres: m.tyres } };
 }
 
 /** החלקים של הגלגלים לסוג: [{ leg (אינדקס), kind: 'tyre'|'strut', local: Matrix4 (ביחס לציר הקיפול), spin, lv }] וצירי הקיפול.

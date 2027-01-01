@@ -20,6 +20,8 @@ export const JOBS = {
     const P = makePlan(L);
     return buildTerminalAll(P, L, makeArrivals(P));
   },
+  // האנגרי התחזוקה בשדה התעופה (city/airport/maint/inside.js): 'M2' | 'M3' — אולם שלם עם המטוס; 'far' — המטוסים בדגם הפשוט
+  'maint.geo': async ({ id }) => (await import('../systems/city/airport/maint/inside.js')).buildNear(id),
   // אולם מיון המזוודות שבטרמינל — רק הרשת (ההתנגשויות והאור כבר ב-'terminal.geo')
   'terminal.baghall': async () => (await import('../systems/city/airport/terminal/baghall/build.js')).bagHallGeo(),
   // מגדל הרקיע: הלובי, התצפית ותא המעלית — גאומטריה, אפייה ונתונים (skytower/interior_props.js)

@@ -5,6 +5,7 @@ import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { PLANE_INFO, standOriginZ } from './layout.js';
 import { stripe, polyStripe, dashed, flatRect, paintText } from './util.js';
+import { inPark } from './airpark/ground.js';
 
 export function buildGround(L, world, env) {
   const G = L.ground;
@@ -20,11 +21,15 @@ export function buildGround(L, world, env) {
 
   // ---- המשטחים ----
   for (const ring of L.paved) {
+    if (inPark(ring)) continue; // חניון המטוסים והדרך ההיקפית — airpark/ground.js
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const isApron = x0 >= L.apron.x0 - 1 && x1 <= L.apron.x1 + 1 && z0 <= L.apron.z0 + 1;
     const g = env.geo((x0 + x1) / 2, (z0 + z1) / 2, 'base');
-    flatRect(g, x0, z0, x1, z1, yPave, isApron ? concrete : asphalt, [isApron ? K.CONCRETE : K.ASPHALT, 0, 3, 0]);
+    // האנגרי התחזוקה (maint/) עומדים בתוך ריצוף החניון, עם רצפה משלהם: בלי אספלט מתחתיה (מרחוק שני משטחים קרובים נלחמים בעומק)
+    const H = L.maint ? L.maint.hangars.filter((h) => h.x0 > x0 && h.x1 < x1 && h.z0 > z0 && h.z1 < z1) : []; let cut = [[x0, z0, x1, z1]];
+    for (const h of H) cut = cut.flatMap(([a, b, c, d]) => (h.x0 >= c || h.x1 <= a ? [[a, b, c, d]] : [[a, b, h.x0, d], [h.x0, b, h.x1, h.z0], [h.x0, h.z1, h.x1, d], [h.x1, b, c, d]]));
+    for (const [a, b, c, d] of cut) flatRect(g, a, b, c, d, yPave, isApron ? concrete : asphalt, [isApron ? K.CONCRETE : K.ASPHALT, 0, 3, 0]);
   }
 
   // ---- התאמה לשטחים הישנים של areas.js (שנבנו לפני הפריסה) ----
@@ -75,6 +80,7 @@ export function buildGround(L, world, env) {
 
   // ---- קווי ההובלה והציר (צהוב, 0.25 מ') ----
   for (const line of L.lines) {
+    if (L.park && inPark(line)) continue;
     const m = line[Math.floor(line.length / 2)];
     polyStripe(mg(m[0], m[1]), line, 0.25, yMark, yellow);
   }
@@ -83,6 +89,7 @@ export function buildGround(L, world, env) {
   const tz = L.taxi.z;
   for (const e of L.taxiEdges) {
     const [a, b] = e;
+    if (inPark(e)) continue;
     const vert = Math.abs(a[0] - b[0]) < 0.01;
     // כיוון "פנימה" — אל ציר ההסעה/הקישור הקרוב
     let ix = 0, iz = 0;

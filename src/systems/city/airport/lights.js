@@ -124,6 +124,8 @@ export function buildLights(L, env, tower) {
   const yA = G + 0.9;
   for (let k = 1; k <= 10; k++) {
     const x = rw.x0 - 30 * k;
+    // הדרך ההיקפית עוברת כאן (airfield_ext: RING): האורות שקועים באספלט, בלי עמוד
+    if (L.ring && x > L.ring.w - 37 && x < L.ring.w + 37) { for (const o of [-2.2, -1.1, 0, 1.1, 2.2]) { wg(x, rw.z).cyl(x, G + 0.07, rw.z + o, 0.2, 0.17, 0.03, 8, col('#9aa0a4'), PL); add(x, G + 0.16, rw.z + o, 0xfff6e6, 2.2, 4); } add(x + 1.2, G + 0.2, rw.z, 0xffffff, 3.6, 3, 10 - k); continue; }
     const h = env.H(x, rw.z);
     const g = wg(x, rw.z);
     const steel = col('#C9CDD0'), orange = col('#E06A1A'), whiteC = col('#F1F1EE');

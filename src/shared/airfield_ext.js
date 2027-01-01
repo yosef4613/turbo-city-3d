@@ -77,6 +77,10 @@ export const PARK = {
   box: { x0: 1005, x1: 2665, z0: 3672, z1: 3908 },             // הריצוף
   service: { z: 3911, hw: 2.4 },                               // הדרך שלאורך הגדר, מבפנים
   gate: { x: 2690, z: 3914, half: 5 },
+  head: { z: 3669.5, hw: 2.5 },                                // הדרך שלפני האפים של השורה הצפונית (גוררים); בדרום זו service
+  side: [1007.5, 2586],                                        // המעבר בין שתי השורות, בקצוות
+  tugs: [[1024, 3690], [2602, 3690]],                          // מקומות הגורר הדוחף, בפינות הצפוניות
+  svc: ['P40', 'P45', 'P11'],                                  // שלושה מטוסים בטיפול על הרחבה (מדרגות, פיגום וטכנאים): מול המצפה, ליד השער ובצפון
 };
 function rowOf(seq, z, h, x) { // x — הקצה המערבי
   const out = [];
@@ -87,20 +91,21 @@ function rowOf(seq, z, h, x) { // x — הקצה המערבי
 export const PARK_STANDS = [...rowOf(ROW_N, PARK.zN, 0, 1277), ...rowOf(ROW_SW, PARK.zS, PI, 1015), ...rowOf(ROW_SE, PARK.zS, PI, 2113)].map((s, i) => ({ id: 'P' + String(i + 1).padStart(2, '0'), name: 'חניון ' + (i + 1), n: i + 1, gate: null, airline: null, park: true, bridge: null, ...s }));
 
 // ---------------------------------------------------------------- תחזוקה ותיקונים: באמצע השורה הדרומית, הדלתות אל הציר
-const DOOR = 3836, hg = (id, name, x0, w, d, h, enter, types) => ({ id, name, x0, x1: x0 + w, z0: DOOR, z1: DOOR + d, h, enter, types });
+// open — הפתח הפנוי (מ') כשהדלת פתוחה עד הסוף; side — הדלת הקטנה בקיר הצד: [x, z] ; h — ראש הקשת. הבנייה: systems/city/airport/maint
+const DOOR = 3836, hg = (id, name, x0, w, d, h, enter, types, open, side = null) => ({ id, name, x0, x1: x0 + w, z0: DOOR, z1: DOOR + d, h, enter, types, open, side });
 export const MAINT = {
   id: 'air_maint', name: 'תחזוקה ותיקונים', box: { x0: 1700, x1: 2105, z0: 3829, z1: 3908 }, door: DOOR,
   hangars: [
-    hg('M1', 'האנגר הצביעה', 1704, 48, 50, 17, false, NARROW),
-    hg('M2', 'האנגר הבדיקה הגדולה', 1762, 82, 70, 25, true, ['AC-MW-01', 'AC-CG-01']),  // מטוס על מגבהים, פיגומים
-    hg('M3', 'האנגר המנועים', 1854, 82, 70, 25, true, ['AC-MW-01', 'AC-CG-01']),        // מנוע מפורק על עגלה
-    hg('M4', 'האנגר צרי־הגוף', 1946, 48, 50, 17, false, NARROW),
+    hg('M1', 'האנגר הצביעה', 1704, 48, 50, 17, false, NARROW, 40),
+    hg('M2', 'האנגר הבדיקה הגדולה', 1762, 82, 70, 27, true, ['AC-MW-01', 'AC-CG-01'], 73, [1762, 3860]),  // מטוס על מגבהים, פיגומים
+    hg('M3', 'האנגר המנועים', 1854, 82, 70, 27, true, ['AC-MW-01', 'AC-CG-01'], 73, [1936, 3860]),        // מנוע מפורק על עגלה
+    hg('M4', 'האנגר צרי־הגוף', 1946, 48, 50, 17, false, NARROW, 40),
   ],
   store: { name: 'מחסן החלקים', x0: 2003, x1: 2031, z0: 3846, z1: 3876, h: 9 },
   runup: { name: 'הרצת מנועים', x: 2070, zNose: 3838, h: 0, types: NARROW, wall: { x0: 2046, x1: 2094, z: 3900, h: 6 } },   // האף לצפון, והסילון אל קיר ההדף
 };
-/** העמדות שבתוך ההאנגרים: כמו עמדות החניון (parkPose, parkIn, parkPush). נכנסים ויוצאים רק בגרירה */
-export const MAINT_STANDS = MAINT.hangars.map((q) => ({ id: q.id, name: q.name, gate: null, airline: null, maint: true, bridge: null, cls: q.h > 20 ? 'E' : 'C', w: q.x1 - q.x0, x: (q.x0 + q.x1) / 2, zNose: q.z1 - 4, h: PI, types: q.types }));
+/** העמדות שבתוך ההאנגרים: כמו עמדות החניון (parkPose, parkIn, parkPush). נכנסים ויוצאים רק בגרירה. fixed — תמיד תפוסה במטוס שבעבודה (city/airport/maint): לא שולחים לשם */
+export const MAINT_STANDS = MAINT.hangars.map((q) => ({ id: q.id, name: q.name, gate: null, airline: null, maint: true, fixed: q.enter, bridge: null, cls: q.h > 20 ? 'E' : 'C', w: q.x1 - q.x0, x: (q.x0 + q.x1) / 2, zNose: q.z1 - 4, h: PI, types: q.types }));
 
 // ---------------------------------------------------------------- מסלולים
 /** גלגל האף בעמדת חניון או תחזוקה (I — השורה של הסוג ב-PLANE_INFO) */
@@ -138,6 +143,20 @@ export const ROADS = {
   lookout: { x: 2250, z: 3942, heading: 0 },                   // המצפה, על הסוללה שמדרום לדרך
 };
 export const FENCE = { x0: 858, zN: 3388, z1: 3914 };
+// מצפה המטוסים (city/airport/airpark): סיפון על הסוללה, מדרגות ממזרח, וחניה ליד הדרך. ‏stall — מרכזי המקומות, הרכב פונה דרומה
+export const LOOKOUT = {
+  on: false,                                                   // כבוי עד שההליכה על הסיפון נבדקת עד הסוף
+  deck: { x0: 2226, x1: 2258, z0: 3942, z1: 3948, y: 5.6 }, stairs: { x0: 2258, x1: 2264.8, z0: 3943, z1: 3946 },
+  pad: { x0: 2263, x1: 2288, z0: 3934.2, z1: 3941.4, y: 3.2 }, stall: { n: 8, x: 2265.3, step: 2.9, z: 3938.6 },
+  scopes: [[2235, 3943], [2249, 3943]],
+};
+/** בלי עצים, שיחים ופרחים (world/keepout.js): כל הריצוף החדש, הדרכים הפנימיות והמצפה */
+export const keepOut = () => [
+  rect(PARK.box.x0 - 56, PARK.head.z - 4, PARK.box.x1 + 1, FENCE.z1 + 0.5), rect(PARK.box.x1, PARK.service.z - 4, PARK.gate.x + 14, FENCE.z1 + 5), rect(RING.w - 14, PARK.lane - 14, RING.e + 14, PARK.lane + 14),
+  rect(RING.w - 14, 3509, RING.w + 14, PARK.lane), rect(RING.e - 14, 3509, RING.e + 14, PARK.lane), rect(RING.w, 3509, RING.e, 3556), rect(1044, 3427, 1482, 3512),
+  rect(GA.box.x0 - 1, GA.laneZ - 33, GA.box.x1 + 1, 3512),
+  rect(LOOKOUT.deck.x0 - 1.5, 3934, LOOKOUT.pad.x1 + 1.5, LOOKOUT.deck.z1 + 1),
+];
 
 /** מוסיף לפריסה של השדה. F — הפונקציות filletPath, standOriginZ של layout.js */
 export function extendAirport(L, F) {
@@ -169,7 +188,7 @@ export function extendAirport(L, F) {
     rect(P.box.x0, P.box.z0, P.box.x1, P.box.z1), rect(GSE[0].x0, P.lane + pw - 0.5, P.box.x0 + 0.5, P.box.z1),
   );
   void rz; void R;
-  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = [...gseLots(L), ...GSE];
+  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = [...(L.apron ? gseLots(L) : []), ...GSE];
   L.remote = L.stands.filter((s) => s.id[0] === 'R' || s.remote);
   // הגדר: מצפון למסילה, ודרומה עד אחרי החניון. ‏gap — פתוחה עד הנקודה הבאה: המסילה, שער הכניסה ושער היציאה של התובלה
   const gap = (x, z) => { const p = [x, z]; p.gap = true; return p; };
@@ -220,19 +239,20 @@ export function applyAirfield(world) {
   const edges = world.roads && Array.isArray(world.roads.edges) ? addRoads(world) : null, lines = edges ? roadLines() : [];
   // בלי עצים, פנסים ושלטים על הדרכים, בחצר ובחניון. פנסים לאורך הדרכים
   const pr = world.props || {}, Y = CARGO.yard, drv = smoothRoad(CARGO.drive);
-  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24 || Math.hypot(x - ROADS.cargo.c[4][0] + ROADS.cargo.bulb, z - ROADS.cargo.c[4][1]) < ROADS.cargo.bulb + 2.5;
+  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24 || Math.hypot(x - ROADS.cargo.c[4][0] + ROADS.cargo.bulb, z - ROADS.cargo.c[4][1]) < ROADS.cargo.bulb + 2.5 || (x > 2222 && x < 2292 && z > 3930 && z < 3952);
   const free = (x, z, r) => !inBox(x, z) && !lines.some((l) => segDist(l, x, z) < r);
   if (Array.isArray(pr.trees)) pr.trees = pr.trees.filter((q) => free(q[0], q[1], 11));
   if (Array.isArray(pr.billboards)) pr.billboards = pr.billboards.filter((q) => !Number.isFinite(q.x) || free(q.x, q.z, 12));
   if (Array.isArray(pr.lamps)) {
     pr.lamps = pr.lamps.filter((q) => free(q[0], q[1], 6.2));
     const r1 = (v) => Math.round(v * 10) / 10;
-    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (pr.lamps.some((q) => Math.hypot(q[0] - x, q[1] - z) < 12)) { acc = 0; continue; } if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
+    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (pr.lamps.some((q) => Math.hypot(q[0] - x, q[1] - z) < 12)) { acc = 0; continue; } if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350) || (z > 3930 && x > LOOKOUT.stairs.x1 - 3 && x < LOOKOUT.pad.x1 + 2) || (Math.abs(x - PARK.gate.x) < 9 && z < 3926)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
   }
   if (Array.isArray(world.poi)) for (const q of [
     { id: CARGO.id, kind: 'place', name: CARGO.name, x: 1186.5, z: 3326, heading: 2.5, building: H.bld },
     { id: PARK.id, kind: 'place', name: PARK.name, x: 2690, z: 3921, heading: 0, building: null },
     { id: 'air_park_view', kind: 'place', name: 'מצפה המטוסים', x: 2256, z: 3932, heading: 0, building: null },
+    { id: MAINT.id, kind: 'place', name: MAINT.name, x: 1849, z: 3826, heading: PI, building: null },
   ]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
   flattenCrossing(world.rail && world.rail.freight, ROADS.cross);
   world.airfieldExt = { edges };

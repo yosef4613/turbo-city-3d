@@ -99,6 +99,8 @@ const SPECIAL = [
     return at(p) && { id: q.id, name: mine ? 'הבית שלי' : q.name, cat: ['homes'], mine, icon: mine ? 'home' : 'key', tone: mine ? 'green' : 'sand', x: p.x, z: p.z, nx: s?.out[0], nz: s?.out[1] };
   }).filter(Boolean); },
   (A) => (A('growth', 'interior')?.places() || []).map((p) => { const g = p.gates && p.gates[0], q = g ? g.sill : p.door; return at(q) && { id: 'garage_' + p.id, name: p.name, cat: ['fuel'], mine: true, icon: 'wrench', tone: 'gold', x: q.x, z: q.z, nx: g?.out[0], nz: g?.out[1] }; }).filter(Boolean),
+  // התחזוקה של שדה התעופה (r10-cargo): מגיעים לרחבה שמול שתי הדלתות הפתוחות
+  (A) => { const p = A('world', 'poi', 'air_maint'); return p && { id: 'air_maint', name: p.name, note: 'האנגרים, מטוס על מגבהים ובדיקת מנוע', cat: ['transport', 'fun'], icon: 'wrench', tone: 'teal', outdoor: 'נכנסים בדלתות הפתוחות', x: p.x, z: p.z }; },
   (A) => { const g = A('city', 'mall')?.gates(); return g && g.length && { id: 'mall', name: 'קניון טורבו', cat: ['shops', 'fun'], icon: 'shop', tone: 'pink', x: g[0].x, z: g[0].z, nx: g[0].out[0], nz: g[0].out[1] }; },
   (A) => { const s = A('city', 'terminal')?.sills(); return s && s.length && { id: 'terminal', name: 'נמל התעופה', cat: ['transport'], icon: 'plane', tone: 'blue', x: s[0].x, z: s[0].z, nx: s[0].out[0], nz: s[0].out[1] }; },
   (A) => A('city', 'terminal') && { id: 'control_tower', name: 'מגדל הפיקוח', note: 'משקיפים על כל השדה, או עושים משמרת', tags: 'מטוסים שדה תעופה פיקוח בקר תצפית משקפת', cat: ['transport', 'fun'], icon: 'eye', tone: 'teal', outdoor: 'נכנסים ברגל בשער הכחול', x: 2250, z: 3397.5, nx: 0, nz: -1 },
@@ -125,6 +127,7 @@ const SPECIAL = [
 
 // מילים שמחפשים ואינן בשם (r8-play): המקום נמצא גם לפיהן
 const TAGS = [
+  [/^air_maint$/, 'האנגר מטוסים תיקון מטוס טכנאי מנוע מוסך שדה תעופה'],
   [/^air_p\d$/, 'חניה חנייה חניון מגרש שדה תעופה טרמינל נתב מכונית'], [/^air_rent$/, 'לשכור רכב השכרה שדה תעופה מגרש'], [/^air_(buses|platforms)$/, 'אוטובוס אוטובוסים הסעה שאטל שדה תעופה'], [/^air_staff$/, 'עובדים חניה שדה תעופה'],
   [/^import_lot$/, 'רכבים חדשים יבוא נמל אונייה מכוניות קנייה הנחה מגרש'], [/^funpark$/, 'שעשועים לונה פארק גלגל ענק ענקי מתקנים קרוסלה רכבת הרים מתנגשות מגדל נפילה מזח'], [/^safari$/, 'חיות גן חיות אריה אריות פיל פילים גירפה גירפות זברה קרנף ג׳יפ'],
   [/^air_cargo$/, 'מטען אווירי מכולות תובלה משאיות מטוסים רכבת משא'], [/^air_park(_view)?$/, 'מטוסים חניון שדה תעופה תצפית'], [/^net_pier$/, 'דיג רשת דייגים אונייה אוניית ספינה סירה דגים נמל אי ים'], [/^dive$/, 'צלילה לצלול צולל שונית אלמוגים מתחת למים שנורקל אונייה טבועה'], [/^north_/, 'צפון יער אגם כפר טבע טיול'], [/^north_rally$/, 'מירוץ מרוץ עפר שטח'], [/^north_lookout$/, 'תצפית נוף הר טלסקופ'],

@@ -310,12 +310,8 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
   const uNight = { value: 0 }, uVis = { value: new THREE.Vector4() }, uFold = { value: new THREE.Vector2() }; // uVis — ציר האף הנפתח (y, z) וציר הכבש (y, z) של המטען הכבד
   const uPriv = { uPriv: { value: PRIV.flatMap((l) => l.c.map((c) => new THREE.Color(c))) }, uPrivP: { value: PRIV.map((l) => new THREE.Vector4(...l.p)) }, uGlyph: { value: GLYPHS } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = uNight; sh.uniforms.uVis = uVis; sh.uniforms.uFold = uFold; Object.assign(sh.uniforms, uPriv);
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nuniform vec2 uFold;\nvarying vec4 vDet;')
-      .replace('#include <beginnormal_vertex>', OPEN_NORMAL).replace('#include <begin_vertex>', OPEN_POS)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < -1.5 ? vec2(uv.x, uv.y + 8.0 * (floor(aLiv) - ${ROWS.toFixed(1)})) : uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
+  const detail = (sh) => { // הפרטים, החלונות והאורות — אותו דבר למופעים ולאצווה של חניון המטוסים
+    sh.uniforms.uNight = uNight; Object.assign(sh.uniforms, uPriv);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS + PRIV_FNS)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -330,7 +326,25 @@ ${DET_COLOR}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix( metalnessFactor, 0.75, tcMet );')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + DET_LIGHT);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-5';
+  mat.onBeforeCompile = (sh) => {
+    detail(sh); sh.uniforms.uVis = uVis; sh.uniforms.uFold = uFold;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nuniform vec2 uFold;\nvarying vec4 vDet;')
+      .replace('#include <beginnormal_vertex>', OPEN_NORMAL).replace('#include <begin_vertex>', OPEN_POS)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < -1.5 ? vec2(uv.x, uv.y + 8.0 * (floor(aLiv) - ${ROWS.toFixed(1)})) : uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
+  };
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-6';
+  // חניון המטוסים (park_draw.js): אותו אטלס ואותם פרטים ב-BatchedMesh. השורה של כל מופע — בטקסטורה קטנה (uLiv). הנורמלים באורך 1, האף סגור והקצות זקופים
+  const batchMaterial = (livTex) => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
+    m.onBeforeCompile = (sh) => {
+      detail(sh); sh.uniforms.uLiv = { value: livTex };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aDet;\nuniform sampler2D uLiv;\nvarying vec4 vDet;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (texelFetch(uLiv, ivec2(int(getIndirectIndex(gl_DrawID) + 0.5), 0), 0).r + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
+    };
+    m.customProgramCacheKey = () => 'tc-airport-park-1';
+    return m;
+  };
   const gearMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
   const strutMat = new THREE.MeshStandardMaterial({ color: 0xa7adb3, roughness: 0.35, metalness: 0.6 });
   const propMat = new THREE.MeshStandardMaterial({ color: 0x26292d, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
@@ -360,14 +374,14 @@ ${DET_COLOR}`)
   function kindOf(type) {
     let k = kinds.get(type);
     if (k) return k;
-    const [full, lod] = (pre && pre.kinds[type]) || kindData(type);
+    const [full, lod, far] = (pre && pre.kinds[type]) || kindData(type);
     if (pre) delete pre.kinds[type];
     const gp = gearParts(full.gear);
     if (full.fold) uFold.value.set(full.fold.x, full.fold.y);
     if (full.visor) uVis.value.set(full.visor.y, full.visor.z, full.visor.fy, full.visor.fz - .3);
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
-      gear: gp, props: full.props, anchors: full.anchors, mainZ: (PLANE_INFO[type] || PLANE_INFO['AC-NB-01']).mainZ,
+      far, eng: full.eng, gear: gp, props: full.props, anchors: full.anchors, mainZ: (PLANE_INFO[type] || PLANE_INFO['AC-NB-01']).mainZ,
       fixed: !!(PLANE_INFO[type] && PLANE_INFO[type].fixed),
       tyreR: full.gear.tyres.length ? full.gear.tyres[0].r : 0.5,
     };
@@ -767,7 +781,7 @@ void main() {
     liveries: () => TABLE.map((e) => e.id),
     preload, prime,
     near,
-    brand, seen,
+    brand, seen, kind: kindOf, rowFor, batchMaterial, unit: U, // חניון המטוסים
     stats: () => ({ calls, tris: Math.round(tris) }),
     dispose() {
       gone = true;

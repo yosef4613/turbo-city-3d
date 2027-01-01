@@ -11,7 +11,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), A = 'src/systems/traffic/airport/', I = (p) => import(path.join(ROOT, p));
 const av = process.argv, has = (k) => av.includes('--' + k), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
 const MIN = +opt('min', 60), SEED = +opt('seed', 3), HZ = +opt('dt', 60), ONLY = opt('only', '');
-const { airportLayout } = await I(A + 'layout.js'), { createOps } = await I(A + 'ops.js'), { createGroundSim } = await I(A + 'ground/sim.js'), { createNoseSim } = await I(A + 'bigload_sim.js');
+const { airportLayout } = await I(A + 'layout.js'), { createOps } = await I(A + 'ops.js'), { createGroundSim } = await I(A + 'ground/sim.js'), { createNoseSim } = await I(A + 'bigload_sim.js'), { createParking } = await I(A + 'parking.js');
 const { withPax, PAX_N } = await I(A + 'pax.js').catch(() => ({ withPax: (s) => s, PAX_N: {} }));
 const { shapeOf, VEH } = await I(A + 'ground/plan.js'), { createRngHub } = await I('src/core/rng.js');
 
@@ -41,7 +41,7 @@ function build(seed, emit) {
   const hub = createRngHub(seed), ctx = { rng: (n) => hub('traffic:' + n), warn: (m) => { throw new Error(m); } }; let h = 0;
   const fleet = { add: () => ++h, remove() {}, set() {}, liveries: () => LIV, brand: () => false };
   const nose = createNoseSim(L, { seed, emit }), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
-  return { ops: createOps({ ctx, layout: L, fleet, emit, ground, nose }), ground, nose };
+  return { ops: createOps({ ctx, layout: L, fleet, emit, ground, nose, park: createParking({ ctx, layout: L, fleet }) }), ground, nose };
 }
 
 // ---------- גאומטריה: מצולעים קמורים (SAT) ----------
