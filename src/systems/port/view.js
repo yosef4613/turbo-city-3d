@@ -147,7 +147,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     put(q.len > 9 ? sh.s40 : sh.s20, q.bx, q.gy + q.top, q.bz, q.h + Math.PI / 2);
   }
   // ציור נוסף (shift.js): { active(d2xz) → bool, draw(K) }
-  const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, stacker: drawStacker, drawBox };
+  const extra = [], K = { F: null, M4: THREE.Matrix4, d2: d2xz, sh, put, hook, stacker: drawStacker, drawBox, tract: TRACT_COL };
 
   // מרחוק (מעל 600 מ') וכשהנמל כולו מחוץ לשדה הראייה — אין מה לצייר בחצר
   function ahead(camera) {
@@ -249,7 +249,7 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
         const D = d.D;
         if (D.kind === 'door') { if (d2xz(D.d1, D.face) < 420 * 420) { const y = rail.groundAt(D.d1, D.face + 1); put(sh.door, D.d1, y, D.face, 0); put(sh.door, D.d2, y, D.face, 0); } } else if (d2xz(D.x, D.z) < 420 * 420) {
           const q = d.leg.st;
-          if (q.x == null) continue;
+          if (!q || q.x == null) continue;
           drawStacker(q);
         }
       }

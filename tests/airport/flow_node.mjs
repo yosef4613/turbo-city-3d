@@ -12,7 +12,7 @@ const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:1', 'sk
 const MIN = opt('min', 60), q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]) : null; };
 for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) : opt('seeds', 2)); seed++) {
   let n = 0; const F = { add: () => ++n, remove() {}, set() {}, liveries: () => LIV };
-  const ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L) });
+  const ops = createOps({ ctx: { rng: () => mul(seed) }, layout: L, fleet: F, emit() {}, ground: av.includes('--ideal') ? ideal() : createGroundSim({ layout: L, rng: mul(seed + 50), emit() {} }), nose: createNoseSim(L, { seed, emit() {} }) });
   const dt = 1 / 20, ph = {}, since = {}, dur = {}, occ = {}, wait = {}; let arr = 0, dep = 0, around = 0, cpu = process.hrtime.bigint();
   for (let t = 0; t < MIN * 60; t += dt) {
     ops.update(dt);
