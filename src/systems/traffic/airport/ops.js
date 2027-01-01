@@ -698,6 +698,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q === self) continue;
       if (q.phase === 'approach' || q.phase === 'flare') { const tt = (RW.tdz - q.x) / Math.max(30, q.v); if (tt < (self.atc ? 34 : 100)) return true; }
       if (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || q.phase === 'rotate') return true;
+      if ((q.phase === 'gatewait' || q.phase === 'taxi_in') && q.z > RW.z - RW.w / 2 - 3) return true;   // עומד ביציאה, והזנב עוד על המסלול
       if (q.phase === 'climb' && q.t < 8) return true;
       if (!self.atc && q.phase === 'taxi_in' && q.info.span + self.info.span > 125 && self.phase !== 'lineup') return true; // r9-planes: שני ענקים — לא ממריאים כשהשני מסיע במקביל, הכנפיים כמעט נוגעות
     }

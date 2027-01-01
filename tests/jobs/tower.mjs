@@ -11,7 +11,7 @@ build(argv);
 const modes = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : ['landing', 'taxi', 'special'];
 const G = await openGame('?test&seed=3&tod=10&nomenu');
 const { page, errors } = G;
-const NAMES = ['tower-gate', 'tower-cab'];
+const NAMES = ['tower-cab', 'tower-cars'];
 try {
   await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'tests/jobs/tower_bot.js'), 'utf8') });
   await page.evaluate(() => {
@@ -29,7 +29,7 @@ try {
       if (!walked) { P.teleport(C.debug().door.x, C.debug().door.z, Math.PI); T.step(4); }
       return { near, walked, cam: P.cameraMode(), ctl: P.controlEnabled() };
     };
-    window.__state = () => ({ cam: T.api('player').cameraMode(), ctl: T.api('player').controlEnabled(), wx: T.api('render').weather(), atc: T.api('traffic').transit().atc.on(), left: window.__leftovers(['tower-gate', 'tower-cab'], '.tc-tw') });
+    window.__state = () => ({ cam: T.api('player').cameraMode(), ctl: T.api('player').controlEnabled(), wx: T.api('render').weather(), atc: T.api('traffic').transit().atc.on(), left: window.__leftovers(['tower-cab', 'tower-cars'], '.tc-tw') });
   });
   const seen = [];
   for (const mode of modes) {
@@ -69,7 +69,7 @@ try {
     const tap = (a) => { I.hold(a); T.step(1); I.release(a); T.step(1); };
     window.__up('taxi'); T.step(60);
     const s0 = C.debug().sel; tap('down'); out.moved = C.debug().sel !== s0;
-    const it = C.debug().shift.active().find((q) => q.req); C.debug().st.sel = it; const o0 = it.sel; tap('left'); out.opt = it.sel !== o0; out.good0 = C.debug().shift.S.log.length;
+    const it = C.debug().shift.active().find((q) => q.req); C.debug().sel = it; const o0 = it.sel; tap('left'); out.opt = it.sel !== o0; out.good0 = C.debug().shift.S.log.length;
     tap('use'); out.sent = C.debug().shift.S.log.length > out.good0;
     M.abort(); T.step(20); T.render(); out.abort = window.__state();
     window.__up('landing');

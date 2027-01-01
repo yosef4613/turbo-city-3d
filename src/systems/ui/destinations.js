@@ -101,6 +101,7 @@ const SPECIAL = [
   (A) => (A('growth', 'interior')?.places() || []).map((p) => { const g = p.gates && p.gates[0], q = g ? g.sill : p.door; return at(q) && { id: 'garage_' + p.id, name: p.name, cat: ['fuel'], mine: true, icon: 'wrench', tone: 'gold', x: q.x, z: q.z, nx: g?.out[0], nz: g?.out[1] }; }).filter(Boolean),
   (A) => { const g = A('city', 'mall')?.gates(); return g && g.length && { id: 'mall', name: 'קניון טורבו', cat: ['shops', 'fun'], icon: 'shop', tone: 'pink', x: g[0].x, z: g[0].z, nx: g[0].out[0], nz: g[0].out[1] }; },
   (A) => { const s = A('city', 'terminal')?.sills(); return s && s.length && { id: 'terminal', name: 'נמל התעופה', cat: ['transport'], icon: 'plane', tone: 'blue', x: s[0].x, z: s[0].z, nx: s[0].out[0], nz: s[0].out[1] }; },
+  (A) => A('city', 'terminal') && { id: 'control_tower', name: 'מגדל הפיקוח', note: 'משקיפים על כל השדה, או עושים משמרת', tags: 'מטוסים שדה תעופה פיקוח בקר תצפית משקפת', cat: ['transport', 'fun'], icon: 'eye', tone: 'teal', outdoor: 'נכנסים ברגל בשער הכחול', x: 2250, z: 3397.5, nx: 0, nz: -1 },
   (A) => { const s = A('city', 'synagogue')?.sill(); return at(s) && { id: 'synagogue', name: 'בית הכנסת הגדול', cat: ['city'], icon: 'shul', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   (A) => { const s = A('city', 'skytower')?.sill(); return at(s) && { id: 'skytower', name: 'מגדל הרקיע', cat: ['fun'], icon: 'skytower', tone: 'gold', x: s.x, z: s.z, nx: s.out[0], nz: s.out[1] }; },
   // מלון המפרש: הלובי פתוח בהליכה מהגשר (hotel_exterior.js); במערכת החדרים הדלת שלו מוסתרת, ולכן כאן
