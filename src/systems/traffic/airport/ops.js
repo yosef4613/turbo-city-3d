@@ -331,6 +331,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       if (q.phase === 'parked' || q.phase === 'docking' || q.phase === 'undock' || q.stuck) continue;
       if (q.back && !p.back && !q.mok && q.nz < T.z - 10) continue;   // קל שעומד בקישור שלו מחכה לנו, לא להפך
+      // יוצא ביציאה האמצעית: מי שממזרח לה על הציר נותן לו לעבור (yieldMid), ולכן לא מחכים לו — אחרת שניהם עומדים לנצח
+      if (!p.atc && p.xe === T.xM && (p.phase === 'rollout' || (p.phase === 'taxi_in' && p.nz > T.zH + 12)) && q.nx > T.xM + 60 && q.nz < T.zH + 6 && q.nz > T.z - 6 && (q.phase === 'taxi_out' || q.phase === 'taxi_in' || q.phase === 'tow_in')) continue;
       const dx = q.x - p.nx, dz = q.z - p.nz;
       const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       const need = 18 + (q.info.L + p.info.L) * 0.35;
@@ -409,7 +411,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   }
   /** על הציר, ממזרח ליציאה האמצעית: נותנים לעבור למי שיוצא (או עומד לצאת) בה — שם אין איפה לחכות. מחזיר מהירות מותרת */
   function yieldMid(p) {
-    if (p.atc || p.nx < T.xM + 45 || p.nx > T.xM + 420 || p.nz > T.zH + 6 || p.nz < T.z - 6) return 1e9;
+    if (p.atc || p.nx < T.xM + 60.5 /* אותו גבול כמו midJam: מי שכבר חוסם — ממשיך, ולא עומד */ || p.nx > T.xM + 420 || p.nz > T.zH + 6 || p.nz < T.z - 6) return 1e9;
     for (const q of planes) if (q !== p && q.xe === T.xM && ((q.phase === 'rollout' && q.nx > T.xM - 520) || (q.phase === 'taxi_in' && q.nz > T.z + 2 && q.nx > T.xM - 30))) return Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - T.xM - 62)));
     return 1e9;
   }
