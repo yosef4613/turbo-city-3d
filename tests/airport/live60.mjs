@@ -84,10 +84,11 @@ function run({ seed, min, hz, quiet = false }) {
         if (!quiet && has('trace')) console.log(r0(t), p.id, p.type, p.stand ? p.stand.id : '-', p.phase);
         if (p.phase === 'rollout') { moves.push({ t, k: 'arr', id: p.id }); f.tIn = t; f.airWait = Math.max(0, t - f.t0 - f.d0 / f.v); }
         if (p.phase === 'climb' && !p.around) { moves.push({ t, k: 'dep', id: p.id }); f.tOut = t; }
+        if (p.phase === 'tow_out') lot.to++; if (p.phase === 'tow_in' && f.ph !== 'ring_hold') lot.from++;   // moves.js
         if (p.around && f.ph !== null && p.phase === 'climb') f.rounds = (f.rounds || 0) + 1;
         if (p.phase === 'docking') f.tDock = t;
         if (p.stand && (p.phase === 'docking' || p.phase === 'parked')) {   // ביקור בעמדה; חניון — רק ספירת מעברים
-          const at = p.stand.park ? 'lot' : 'stand'; if (f.place && f.place !== at) lot[at === 'lot' ? 'to' : 'from']++; f.place = at;
+          const at = p.stand.park ? 'lot' : 'stand'; f.place = at;
           if (at === 'stand' && (!f.cur || f.cur.tUndock || f.cur.st !== p.stand)) { f.cur = { id: p.id, type: p.type, st: p.stand, stand: p.stand.id, visit: p.visit || 'full', tDock: p.phase === 'docking' || !f.init ? t : null, work: {}, seen: f.seen }; f.seen = {}; visits.push(f.cur); } }
         if (p.phase === 'undock') { f.tUndock = t; const c = f.cur && !f.cur.tUndock ? f.cur : null; if (c) { c.tUndock = t; c.pax = ground.pax ? ground.pax(p.id) : null; try { c.turn = ground.turn ? JSON.parse(JSON.stringify(ground.turn(p.id) || null)) : null; } catch { c.turn = null; } } }
         f.log[p.phase] = (f.log[p.phase] || 0) + 1; f.ph = p.phase;
