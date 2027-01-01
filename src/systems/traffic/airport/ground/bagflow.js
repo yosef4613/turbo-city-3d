@@ -3,7 +3,7 @@
 // המקום של מזוודה על המסוע הוא פונקציה של הזמן בלבד (shared/bag_hall.js · bagAt): כשאין מי שיראה, אין עבודה בצעד. step() רק מעביר
 // מהגלילים לעגלה את המזוודה הבאה של כל מפרץ. המפה והמידות במקומי של הטרמינל; הזמנים בשניות סימולציה.
 // דטרמיניסטי: הכול נגזר ממזהה המטוס; אין זרם אקראי ואין Math.random.
-import { LINES, ROLL, BAYS, BAY_TUG, bayOf, bagAt, counterSec, inbAt, inbSec } from '../../../../shared/bag_hall.js';
+import { LINES, ROLL, BAYS, BAY_TUG, bagAt, counterSec, inbAt, inbSec } from '../../../../shared/bag_hall.js';
 
 export const CAD = 2.0;          // שנ' בין מזוודה למזוודה בהעמסה לעגלה
 const SLOT = 1.25;               // שנ' — מקום אחד על המסוע הראשי (1.1 מ'): שתי מזוודות לא נפגשות
@@ -22,9 +22,9 @@ export function createBagFlow() {
   function take(t) { let i = Math.ceil(t / SLOT); while (slots.has(i)) i++; slots.set(i, 1); return i * SLOT; }
   let clean = 0;
 
-  /** טיסה חדשה: n מזוודות שנכנסות לאולם מ-t0 ועד t1 (t1 — מתי הרכבת רוצה לצאת) */
-  function open({ plane, stand, n, t0, t1 }) {
-    const B = bayOf(stand); if (!B || flights.has(plane)) return null;
+  /** טיסה חדשה במפרץ k: n מזוודות שנכנסות לאולם מ-t0 ועד t1 (t1 — מתי הרכבת רוצה לצאת) */
+  function open({ plane, stand, k, n, t0, t1 }) {
+    const B = BAYS[k]; if (!B || flights.has(plane)) return null;
     const r = rng(fnv(plane + stand)), L = LINES[B.k], b = Math.max(t0 + 6, t1 - L.T - n * 0.9 - 6), F = { plane, stand, k: B.k, bags: [], picked: 0, tNext: 0, train: false, out: null, t0 };
     for (let i = 0; i < n; i++) F.bags.push(look(r, { id: plane + '#' + i, t0: take(t0 + (b - t0) * (i + r() * 0.8) / n), tl: null, tag: null }));
     F.bags.sort((p, q) => p.t0 - q.t0);
