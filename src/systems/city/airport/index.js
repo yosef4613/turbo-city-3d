@@ -18,6 +18,7 @@ import { PullSet } from '../pull.js';
 import { withTerminal } from './terminal/index.js';
 import { buildLandsideSteps } from './landside/index.js';
 import { buildAircenter } from './aircenter.js';
+import { buildAirpark, parkGap } from './airpark/index.js';
 import { buildCargoSteps } from './cargo/index.js';
 import { buildCrossing } from './crossing.js';
 import { buildMaintSteps } from './maint/index.js';
@@ -39,6 +40,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       const F = L.fence, n = F.length, zN = F[n - 1][1], a = [AIR.hall.x1, zN], b = [AIR.hall.x0, zN]; a.gap = true;
       if (F[n - 2][0] > a[0] && F[n - 1][0] < b[0]) L.fence = [...F.slice(0, n - 1), a, b, F[n - 1]];
     }
+    if (L.park) parkGap(L); // השער של חניון המטוסים
     const group = new THREE.Group();
     group.name = 'airport-city';
     const parts = {};
@@ -69,6 +71,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     let landside = null;
     try { landside = yield* buildLandsideSteps(L, world, env, ctx); if (landside) L.landside = true; } catch (e) { ctx.warn('הצד של העיר (landside) לא נבנה: ' + (e && e.message)); }
     yield; safe('aircenter', () => buildAircenter(L, env)); // מרכז התעופה הפרטי (r5-air-shop)
+    yield; safe('airpark', () => buildAirpark(L, env, ctx)); // חניון המטוסים והמצפה (189)
     yield; try { parts.cargo = yield* buildCargoSteps(L, env, ctx); } catch (e) { ctx.warn('שדה התעופה: cargo — ' + (e && e.message)); if (ctx.test) console.error(e); } // אזור התובלה (r10-cargo)
     yield; safe('crossing', () => buildCrossing(env, world, ctx)); // מחסום הרכבת של דרך המטענים (189)
     yield; try { parts.maint = yield* buildMaintSteps(L, env, ctx); } catch (e) { ctx.warn('שדה התעופה: maint — ' + (e && e.message)); if (ctx.test) console.error(e); } // תחזוקה ותיקונים (r10-cargo)
@@ -80,7 +83,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     yield;
     let tileTris = 0;
     for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
-    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs', 'maint', 'cargo']) if (parts[k]) group.add(parts[k].group || parts[k].object);
+    for (const k of ['bridges', 'tower', 'windsock', 'fence', 'view', 'signs', 'maint', 'airpark', 'cargo']) if (parts[k]) group.add(parts[k].group || parts[k].object);
     if (parts.lights) group.add(parts.lights.object);
     let ownTris = 0;
     group.traverse((o) => {
@@ -99,6 +102,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
     lm.step = function (dt) {
       if (prevStep) prevStep.call(lm, dt);
       if (parts.bridges) parts.bridges.step(dt);
+      if (parts.airpark) parts.airpark.step(dt);
       if (parts.cargo) parts.cargo.step(dt);
       if (parts.crossing) parts.crossing.step(dt);
       if (parts.maint) parts.maint.step(dt);
@@ -128,6 +132,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       if (!group.visible) return;
       // ליד השדה — הכול; רחוק (מעבר ל-NEAR_ALL) — רק האורות, בלילה
       const near = forced === true || d < NEAR_ALL;
+      if (parts.airpark) parts.airpark.frame(px, pz);
       if (parts.fence) parts.fence.object.visible = near;
       if (parts.signs) parts.signs.object.visible = near;
       if (parts.view && parts.view.object) parts.view.object.visible = !!L.view && Math.hypot(px - L.view.x, pz - L.view.z) < 220;
@@ -161,6 +166,7 @@ export function* withAirportSteps(lm, { world, env, ctx }) {
       landside: landside,
       cargo: parts.cargo || null,
       maint: parts.maint || null,
+      airpark: parts.airpark || null,
       stats: () => ({ tileTris: Math.round(tileTris), ownTris: Math.round(ownTris), lights: parts.lights ? parts.lights.count : 0, fresh }),
     };
     // השחקן מתחיל ליד הטרמינל: לוגואי השלטים נטענים כבר בזמן מסך הטעינה. city עולה לפני player — לכן בודקים כשהשחקן מוכן

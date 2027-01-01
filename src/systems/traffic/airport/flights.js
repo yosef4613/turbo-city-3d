@@ -90,12 +90,13 @@ export function createFlights({ clock }) {
     byPlane.delete(key);
     for (const f of [rec.arr, rec.dep]) { const i = flights.indexOf(f); if (i >= 0) flights.splice(i, 1); }
   }
-  /** מטוס שחונה כבר בהתחלה: נחת לפני t שניות (בשער), ויש לו המראה */
-  function parked(p) {
+  /** מטוס שחונה כבר בהתחלה: נחת לפני t שניות (בשער), ויש לו המראה. towed — הגיע מהחניון: רק המראה */
+  function parked(p, towed = false) {
     const rec = { arr: make(p, 'arr', nowMin() - p.t * rate()), dep: null };
     rec.arr.st = 'atgate'; rec.arr.until = nowMin() + 120;   // נשאר על הלוח עוד שעתיים
     byPlane.set(p.id, rec);
     rec.dep = make(p, 'dep', nowMin() + 60, rec.arr.num);
+    if (towed) { flights.splice(flights.indexOf(rec.arr), 1); rec.arr = null; }
     return rec;
   }
 

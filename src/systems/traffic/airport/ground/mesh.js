@@ -149,6 +149,12 @@ class Builder {
   }
   /** אבק ואוויר חסום ליד הקרקע: מכהה את החלק התחתון */
   ground(k, y1) { for (let i = 0; i < this.p.length / 3; i++) { const t = Math.min(1, Math.max(0, this.p[i * 3 + 1] / y1)), f = k + (1 - k) * t; for (let c = 0; c < 3; c++) this.c[i * 3 + c] *= f; } }
+  /** גאומטריה רגילה עם אינדקס (בלי שליפה מהמרקם) — לחניון המטוסים */
+  plain() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.i); return g;
+  }
   /** רצף לכל סוג במרקם; 3 טקסלים לקודקוד: (מקום, זוהר) · (נורמל, חספוס) · (צבע, מתכתיות). בלי אינדקס */
   pull(kinds) {
     const per = Array.from({ length: kinds }, () => []);
@@ -204,7 +210,7 @@ function hazard(b, z, w, y0, y1, n, c1, c2, dir) {
 }
 export const VEH_S = ['tug', 'belt', 'gpu', 'push'];
 export const VEH_L = ['fuel', 'cater', 'stairs', 'bus'];
-function buildVehicles(which) {
+function buildVehicles(which, raw = false) {
   const b = new Builder();
   const on = (k) => { const i = which.indexOf(k); if (i < 0) return false; b.kind = i; return true; };
   // 0 טרקטור מזוודות: מכסה מנוע משופע, מושב, הגה, מסגרת בטיחות וחופה
@@ -369,17 +375,17 @@ function buildVehicles(which) {
     for (let k = 0; k < 4; k++) b.end(F - 0.01, -0.7, 0.7, 0.72 + k * 0.055, 0.75 + k * 0.055, C.dark, -1);
     b.box(0, 0.38, F - 0.06, W, 0.28, 0.2, C.trim); hazard(b, F - 0.17, W * 0.92, 0.4, 0.61, 9, C.dark, C.yellow, -1);
     hazard(b, B + 0.013, W * 0.92, 0.42, 0.62, 9, C.dark, C.yellow, 1); tail(b, B, W, 0.76, false); b.box(0, 0.42, B + 0.12, 0.3, 0.1, 0.26, C.dark);
-    b.rod([0, 0.53, F - 0.1], [0, 0.53, F - 2.7], 0.15, C.yellow2); b.cyl(0, 0.5, F - 1.3, 0.16, 0.12, 'x', C.tyre, 8); b.box(0, 0.46, F - 2.7, 0.42, 0.12, 0.16, C.chrome); // מוט הגרירה (אל גלגל האף)
+    if (!raw) b.rod([0, 0.53, F - 0.1], [0, 0.53, F - 2.7], 0.15, C.yellow2); if (!raw) b.cyl(0, 0.5, F - 1.3, 0.16, 0.12, 'x', C.tyre, 8); if (!raw) b.box(0, 0.46, F - 2.7, 0.42, 0.12, 0.16, C.chrome); // מוט הגרירה (אל גלגל האף)
     b.axles([-L * 0.27, L * 0.27], W + 0.02, 0.46, 0.36, true, 10);
   }
   b.ground(0.7, 1.3);
-  return b.pull(which.length);
+  return raw ? b.plain() : b.pull(which.length);
 }
 
 // ---------- חלקים נעים וקטנים ----------
 export const BIG = ['ramp', 'box', 'flight', 'cart'];
 export const SMALL = ['scissor', 'chock', 'cone', 'hose', 'wand'];
-function buildParts(which) {
+function buildParts(which, raw = false) {
   const b = new Builder();
   const on = (k) => { const i = which.indexOf(k); if (i < 0) return false; b.kind = i; return true; };
   // 0 מסוע: רצועה שחורה בין דפנות צהובות, גלילים בקצוות, צלעות ומעקה נמוך; הציר ברגל (z=0), נמשך קדימה (‎-Z)
@@ -452,8 +458,14 @@ function buildParts(which) {
     b.rod([0, 0.38, F + 0.1], [0, 0.34, F - 0.86], 0.09, C.dark); b.box(0, 0.32, F - 0.9, 0.2, 0.05, 0.14, C.chrome); b.box(0, 0.36, B + 0.08, 0.2, 0.06, 0.18, C.dark);
     b.axles([-L * 0.32, L * 0.32], W, 0.2, 0.16, false);
   }
-  return b.pull(which.length);
+  return raw ? b.plain() : b.pull(which.length);
 }
+
+/** כלי או חלק אחד כגאומטריה רגילה (traffic/airport/park_draw.js). ‏'push' — בלי מוט הגרירה */
+export const plainKit = (kind) => (VEH_S.includes(kind) || VEH_L.includes(kind) ? buildVehicles([kind], true) : buildParts([kind], true));
+/** בנאי ריק לדברים נוספים באותו סגנון */
+export const kitBuilder = () => new Builder();
+export const KIT_COLORS = C;
 
 // ---------- עובדים (גברים באפודים זוהרים; נוסעים — לבוש רגיל) ----------
 const PEOPLE_KINDS = ['body', 'arm', 'pax', 'paxarm'];
