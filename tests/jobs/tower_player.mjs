@@ -37,7 +37,9 @@ try {
   await press('KeyF'); await step(60); d = await dbg(); ok('F — יורדים: המצלמה, השליטה והמסך חוזרים', !d.active && d.ctl && d.cam !== 'cut' && !(await page.$('.tc-tw')), JSON.stringify(d));
   // ---------- 2. משמרת מהתא ----------
   if (ONLY !== 'watch') {
-    const shifts = ALL ? ['s1', 's2', 's3', 's4', 's5'] : ['s1'];
+    const ONE = argv.includes('--shift') ? argv[argv.indexOf('--shift') + 1].split(',') : null;   // --shift s3,s4: רק אלה, כשהקודמות כבר פתוחות
+    if (ONE) await ev((n) => { const m = window.__career('tower')._mem(); for (let i = 1; i < n; i++) m.stars['s' + i] = 3; }, +ONE[0].slice(1));
+    const shifts = ONE || (ALL ? ['s1', 's2', 's3', 's4', 's5'] : ['s1']);
     for (const id of shifts) {
       await ev(() => { const P = window.__TC3D.api('player'); P.teleport(2250, 3391, Math.PI); window.__TC3D.step(30); P.view(Math.PI, 0); }); await page.keyboard.down('KeyW'); for (let i = 0; i < 80; i++) { await step(8); d = await dbg(); if (d.phase === 'work') break; } await page.keyboard.up('KeyW'); await step(20);
       const list = await page.$$eval('.tc-tw .lst button', (b) => b.map((x) => x.textContent + (x.disabled ? ' ✕' : ''))); await page.click(`.tc-tw .lst button[data-s="${id}"]`);
@@ -68,7 +70,7 @@ try {
     }
     const s = await ev(async () => { const T = window.__TC3D, C = window.__career('tower'), m = JSON.parse(JSON.stringify(C._mem())), desc = C.desc; await T.save('tower'); C._mem().stars = {}; C._mem().title = false; await T.load('tower'); T.step(20); return { m, desc, back: JSON.parse(JSON.stringify(C._mem())) }; });
     ok('ההתקדמות נשמרת ונטענת עם המשחק', JSON.stringify(s.back) === JSON.stringify(s.m), JSON.stringify(s.back));
-    ok(ALL ? 'אחרי החמישית — התואר "אחראי המגדל"' : 'המשמרת הבאה נפתחה', ALL ? s.m.title === true : s.m.stars.s1 > 0 && /שעת עומס/.test(s.desc), JSON.stringify(s)); if (ALL) { await ev(() => { const P = window.__TC3D.api('player'); P.teleport(2250, 3390, Math.PI); window.__TC3D.step(90); }); await shot('gate_title'); }
+    if (!ONE) ok(ALL ? 'אחרי החמישית — התואר "אחראי המגדל"' : 'המשמרת הבאה נפתחה', ALL ? s.m.title === true : s.m.stars.s1 > 0 && /שעת עומס/.test(s.desc), JSON.stringify(s)); if (ALL) { await ev(() => { const P = window.__TC3D.api('player'); P.teleport(2250, 3390, Math.PI); window.__TC3D.step(90); }); await shot('gate_title'); }
   }
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (e) { ok('הבדיקה רצה עד הסוף', false, e.stack); await shot('crash').catch(() => {}); }

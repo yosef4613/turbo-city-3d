@@ -309,9 +309,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const fx = Math.sin(p.heading), fz = -Math.cos(p.heading), dx = me.x - p.nx, dz = me.z - p.nz, a = dx * fx + dz * fz;
     return a > -2 && a < far && Math.abs(dx * fz - dz * fx) < half + 3 ? a : 1e9;
   }
+  const _a = {}, _b = {}, _c = {};
   function groundTarget(p, vmax, stopAtEnd = true, turnV = 0) {
     const P = p.path, s = p.s, end = P[P.length - 1].s;
-    let turn = 0; const a = sampleAt(P, s, {}), b = sampleAt(P, s + 35, {}), c = sampleAt(P, s + 70, {});
+    let turn = 0; const a = sampleAt(P, s, _a), b = sampleAt(P, s + 35, _b), c = sampleAt(P, s + 70, _c);
     turn = Math.max(Math.abs(dAng(a.h, b.h)), Math.abs(dAng(b.h, c.h)) * 0.7);
     const tv = turnV || (p.atc ? 8 : TURN_V); // משמרת במגדל: מעט זריזים יותר
     let v = turn > 0.35 ? tv : turn > 0.12 ? (tv + vmax) / 2 : vmax;
@@ -761,12 +762,16 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     seePlayer();
     schedule();
     for (const p of planes) {
+      // חונה, והכול כבר כבוי ומקופל: רק השעון שלו זז (p.idle נגמר כשמשהו בו משתנה)
+      if (p.phase === 'parked' && !p.depPending && !p.info.visor && p.idle === p.lights) { p.t += dt; continue; }
+      p.idle = null;
       p.px = p.x; p.py = p.y; p.pz = p.z;
       step(p, dt);
       if (p.info.visor) visor(p, dt);
       // r10-planes: קצות הכנף המתקפלים — זקופים בעמדה ובהסעה, נפרשים ליד המסלול, ומתקפלים אחרי שמפנים אותו
       else if (p.info.fold) { const out = ['approach', 'flare', 'rollout', 'hold', 'lineup', 'roll', 'rotate', 'climb'].includes(p.phase) || (p.phase === 'taxi_out' && p.nx < T.x0 + 260); p.open = p.open == null ? +out : out ? Math.min(1, p.open + dt / 12) : Math.max(0, p.open - dt / 12); }
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
+      if (p.phase === 'parked' && !p.depPending && p.t > 1 && !p.vx && !p.vz && !p.vyw && !p.open) p.idle = p.lights;
     }
     if (nose && nose.step) nose.step(dt, planes); // בדיקות node; במשחק אזור התובלה רץ עם הנמל
     if (ground) { try { ground.update(dt, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
@@ -791,6 +796,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function frame() {
     if (nose && nose.frame) nose.frame();
     for (const p of planes) {
+      if (p.idle && p.drawn === p.idle) continue;   // חונה ולא השתנה — כבר מצויר במקומו
+      p.drawn = p.idle;
       fleet.set(p.h, { x: p.x + (p.vx || 0) * farT, y: p.y + (p.vyw || 0) * farT, z: p.z + (p.vz || 0) * farT, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, open: p.open, lights: p.lights, visible: !(hold && HOT.has(p.phase)), v: p.v });
     }
   }
