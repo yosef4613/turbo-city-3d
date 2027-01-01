@@ -132,7 +132,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function setLand(p, x0, far) { p.path = landPath(p, x0, far); p.s = 0; p.sTurn = 1e9; for (const q of p.path) if (Math.abs(q.h - Math.PI / 2) > 0.06) { p.sTurn = q.s; break; } }
   /** רחב עומד על הציר ממש מול היציאה האמצעית: מי שנחת ממשיך ליציאה המזרחית ונכנס לתור מאחוריו */
   const gaOut = () => planes.some((q) => q.ga && !q.back && ['undock', 'pushback', 'start'].includes(q.phase));   // סילון נדחף אל היציאה המזרחית
-  const midJam = (p) => planes.some((q) => q !== p && q.v < 4 && q.nz > T.z - 8 && q.nz < T.zH + 8 && ['taxi_in', 'start', 'taxi_out', 'tow_out', 'pushback'].includes(q.phase) && q.nx < T.xM + 60 && q.nx > T.xM - q.info.L - 45);
+  const midJam = (p) => planes.some((q) => q !== p && q.v < 4 && q.nz > T.z - 8 && q.nz < T.zH + 8 && ['taxi_in', 'start', 'taxi_out', 'tow_out', 'pushback'].includes(q.phase) && q.nx < T.xM + 60 && q.nx > T.xM - q.info.L - 45
+    && !(q.nx > T.xM + 45 && Math.sin(q.heading) < -0.5));   // עומד ממזרח ליציאה וחזיתו מערבה: הוא זה שנותן לנו לצאת (yieldMid). בלי זה שניהם מחכים זה לזה לעולם
 
   // ---------- r5-careers: משמרת במגדל הפיקוח (missions/jobs/careers/tower.js) ----------
   // בזמן משמרת התזמון האוטומטי עומד, וכל מטוס של המשמרת (p.atc) מחכה לאישור בנקודות האמיתיות: דחיפה, הסעה, המראה, נחיתה, שער.
