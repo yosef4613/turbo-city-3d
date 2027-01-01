@@ -106,7 +106,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
       text(g, 'P', x + w - 12 - 95, y + h / 2 + 4, 170, 168, '#ffffff', 'center', 800);
       text(g, 'חניון הטרמינל', x + w - 230, y + h * 0.36, w - 270, 78, '#f3f7fa');
       text(g, 'TERMINAL PARKING · קחו כרטיס', x + w - 230, y + h * 0.7, w - 270, 34, '#d4b376', 'right', 600);
-      text(g, 'פתוח 24 שעות', x + w - 230, y + h * 0.88, w - 270, 28, '#9fc3dd', 'right', 600);
+      text(g, 'פתוח 24/6', x + w - 230, y + h * 0.88, w - 270, 28, '#9fc3dd', 'right', 600);
     },
     'lot-led': (r) => {
       const [x, y, w, h] = r, full = state.free <= 0;
@@ -184,7 +184,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
       rr(g, x + 5, y + 5, w - 10, h - 10, 14); g.fillStyle = c.deep || '#2b2440'; g.fill();
       logoBox(g, id, x + w - 14 - 150, y + 14, 150, h - 28, 6);
       text(g, bname(id), x + w - 190, y + h * 0.4, w - 220, 60, c.light || '#f4efe6');
-      text(g, '★★★★ · קבלה 24 שעות', x + w - 190, y + h * 0.76, w - 220, 30, c.accent || '#e2c27a', 'right', 600);
+      text(g, '★★★★ · קבלה 24/6', x + w - 190, y + h * 0.76, w - 220, 30, c.accent || '#e2c27a', 'right', 600);
     },
     'hotel-pylon': (r) => {
       const [x, y, w, h] = r, id = 'apt-hotel', c = bcol(id);
@@ -233,7 +233,7 @@ export function* createLandsideSignsSteps(ctx, S, primes = null) { // מחולל
     rr(g, x + 5, y + 5, w - 10, h - 10, 14); g.fillStyle = '#F5B700'; g.fill();
     logoBox(g, 'airport-taxi', x + w - 18 - h * 0.9, y + 14, h * 0.9, h - 28, 6);
     text(g, 'מוניות', x + w - h * 0.9 - 36, y + h * (pole ? 0.5 : 0.42), w - h * 0.9 - 60, pole ? 66 : 74, '#151515');
-    if (!pole) text(g, 'תחנת המוניות של הטרמינל · 24 שעות', x + w - h * 0.9 - 36, y + h * 0.8, w - h * 0.9 - 60, 24, '#151515', 'right', 600);
+    if (!pole) text(g, 'תחנת המוניות של הטרמינל · 24/6', x + w - h * 0.9 - 36, y + h * 0.8, w - h * 0.9 - 60, 24, '#151515', 'right', 600);
   }
   function rentBrand(g, r, name, en, bg, fg, letter) {
     const [x, y, w, h] = r;

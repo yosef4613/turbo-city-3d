@@ -95,6 +95,10 @@ const SCN = {
     S.ph('stand'); S.f(60, 6);
     S.ph('clear'); P.clear('test'); S.f(60, 6);
   } },
+  // (r10-landside) מהעיר אל חניוני השדה: הטבעת, הצומת החדש, P4, הרציפים, חניון העובדים וההשכרה, ביום ובלילה
+  airlots: { tod: 12, run: async () => {
+    const S = window.__NC; S.car(); S.drive(20); for (const h of [12, 21.5]) { S.ph('tod ' + h); S.T.setTime(h); S.f(4); for (const [n, x, z] of [['ring', 2330, 3259], ['junction', 2500, 3290], ['p4', 2547, 3300], ['platforms', 1500, 3345], ['staff', 1390, 3345], ['rent', 1600, 3345], ['terminal', 1880, 3345]]) { S.ph(n + ' ' + h); S.go(x, z); await S.fa(20, 6); S.look(6); S.drive(16); } }
+  } },
   gate: { tod: 12, run: places(PLACES) },
   gate_night: { tod: 22, run: places(PLACES) },
   // כל סוגי הרכב: הופעה ליד השחקן, כניסה, נסיעה קצרה, מבט מסביב, יציאה; ואחר כך נזק/עשן/רכב הרוס
