@@ -40,7 +40,7 @@ const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:0', 'mi
 function build(seed, emit) {
   const hub = createRngHub(seed), ctx = { rng: (n) => hub('traffic:' + n), warn: (m) => { throw new Error(m); } }; let h = 0;
   const fleet = { add: () => ++h, remove() {}, set() {}, liveries: () => LIV, brand: () => false };
-  const nose = createNoseSim(L), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
+  const nose = createNoseSim(L, { seed, emit }), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
   return { ops: createOps({ ctx, layout: L, fleet, emit, ground, nose }), ground, nose };
 }
 
@@ -181,7 +181,7 @@ if (want('flights')) {
 if (want('svc')) {
   const KEYS = Object.keys(HE), rows = [], holes = {}; let full = 0, lies = [];
   for (const f of done) {
-    const need = needOf(f, f.st), got = (k) => (k === 'marshal' || k === 'chocks' ? !!f.seen[k] : k === 'nose' ? (X.nose.n || 0) > 0 : (f.work[k] || (k === 'busIn' || k === 'busOut' ? f.work.bus : 0) || 0) >= (MIN_WORK[k] || MIN_WORK.def)), miss = need.filter((k) => !got(k));
+    const need = needOf(f, f.st), ext = f.turn && (f.turn.services || []).some((q) => q.key === 'loader' && q.ext), got = (k) => (k === 'loader' && ext ? X.cargoEv.some((e) => e.plane === f.id) /* המעמיס הקבוע של העמדה: airport/cargo */ : k === 'marshal' || k === 'chocks' ? !!f.seen[k] : k === 'nose' ? (X.nose.n || 0) > 0 : (f.work[k] || (k === 'busIn' || k === 'busOut' ? f.work.bus : 0) || 0) >= (MIN_WORK[k] || MIN_WORK.def)), miss = need.filter((k) => !got(k));
     for (const k of miss) holes[k] = (holes[k] || 0) + 1; if (!miss.length) full++;
     const claim = f.turn && Array.isArray(f.turn.services) ? f.turn.services : null; if (claim) for (const s of claim) { const k = String(s.key).replace(/[\d_]+$/, ''); if (s.state === 'done' && KEYS.includes(k) && !got(k) && k !== 'push') lies.push(`${f.id}:${k}`); if (s.state !== 'done' && !['push', 'gpu'].includes(k)) lies.push(`${f.id}:${k} יצא כש־${s.state}`); }
     rows.push({ f, need, got, miss, claim: !!claim });
@@ -202,7 +202,7 @@ if (want('bags')) {
   const wUp = some.filter((f) => f.visit !== 'in' && f.bags.up !== f.bags.n), wIn = some.filter((f) => f.visit !== 'out' && f.bags.down !== f.bags.n), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   J.bags = { down: X.stats.bagsDown, up: X.stats.bagsUp, evIn: sum(inN), evOut: sum(outN) };
   ok('כל המזוודות של טיסה ירדו ועלו לפני הדחיפה', some.length > 0 && !wUp.length && !wIn.length, `${some.length} טיסות; ירדו ${J.bags.down}, עלו ${J.bags.up}${wUp.length ? '; לא עלו הכול: ' + wUp.slice(0, 5).map((f) => `${f.id} ${f.bags.up}/${f.bags.n}`).join(', ') : ''}`);
-  const inBad = some.filter((f) => f.visit !== 'out' && f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
+  const inBad = some.filter((f) => f.visit !== 'out' && f.bags.n > 0 && f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
   const oBad = some.filter((f) => f.visit !== 'in' && f.st && !f.st.cargo && (outN[f.id] || 0) !== f.bags.n); ok('כל מה שעלה יצא מאולם המיון (airport:bags out)', some.some((f) => !f.st.cargo) && !oBad.length, `${J.bags.evOut} מזוודות; חסרות ${oBad.length} מתוך ${some.filter((f) => !f.st.cargo).length} טיסות נוסעים`);
 }
 if (!ONLY || ONLY === 'pax') {

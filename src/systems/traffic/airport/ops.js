@@ -100,7 +100,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- מסלולים ----------
   const T = L.taxi, RW = L.runway;
-  const tz = (p) => (p.info.span > 66 ? T.zH + 3 : p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
+  const tz = (p) => (p.info.span > 66 ? T.zH + 4.2 : p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
   const holdZ = RW.z - RW.w / 2 - 26;               // קו ההמתנה בקישור המערבי
   function pushPath(p) {                              // נתיב הראשיים בדחיפה (בכיוון התנועה — אחורה)
     const s = p.stand;

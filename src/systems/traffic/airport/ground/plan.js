@@ -24,7 +24,7 @@ const EXTRA = {
   'AC-TB-01': { wc: 2.6, sw: 0.5, tc: 1.65, eng: 0.29, ed: 3.92, gx: 2.05, wz: 4.1, dih: 1.2, rear: 0, dwell: 330, belt: false, cargo: true, high: true, small: true },
   // r10-ga: תעופה כללית. eng/ed בסילון — המנועים שעל הגוף מאחור ; במטוס הקל — המדחף שבאף
   'AC-BJ-01': { wc: 4, sw: 5, tc: 1.25, eng: 0.195, ed: 1.24, gx: 1.35, wz: 1.22, dih: 4, rear: 0, dwell: 220, belt: false, small: true, ga: true },
-  'AC-PR-01': { wc: 1.63, sw: 0.16, tc: 1.12, eng: 0, ed: 1.93, gx: 1.27, wz: 2.1, dih: 1.7, rear: 0, dwell: 150, belt: false, high: true, small: true, ga: true },
+  'AC-PR-01': { wc: 1.63, sw: 0.16, tc: 1.12, eng: 0, ed: 1.93, gx: 1.27, wz: 2.1, dih: 1.7, rear: 0, dwell: 150, belt: false, high: true, small: true, ga: true, nopush: true },
 };
 /** מידות הכלים (מטרים; S6A_TYPES של המשחק הקודם, בלי ההגדלה ×1.125) */
 export const VEH = {
@@ -120,11 +120,11 @@ export function placePoly(P, x, z, h) { const c = Math.cos(h), s = Math.sin(h); 
 /** הציוד ששייך לעמדה ועומד לידה תמיד (בתיבת הציוד שליד החזית): מסוע בשערים ובמטען, יחידת חשמל ומדרגות בעמדות בלי שרוול */
 export function localsOf(s, zFace) {
   const out = [], zr = s.zNose + 0.6;
-  if (s.types.some((t) => EXTRA[t] && EXTRA[t].belt)) out.push({ kind: 'belt', x: s.x + 13.6, z: zFace + 2.3, h: Math.PI / 2 });
+  if (s.types.some((t) => EXTRA[t] && EXTRA[t].belt)) out.push({ kind: 'belt', x: s.x + 13.6, z: zFace + (s.remote ? 1.1 : 2.3), h: Math.PI / 2 });
   if (s.ga) { if (s.types.includes('AC-BJ-01')) out.push({ kind: 'gpu', x: s.x - 6.4, z: s.zNose - 9.6, h: Math.PI / 2 }); return out; }   // מצפון לשורה שבה הכלים נכנסים
   if (!s.bridge) {
     out.push({ kind: 'gpu', x: s.x - (s.cargo ? 11 : 9), z: zr, h: Math.PI / 2 });
-    const tp = s.types.find((t) => EXTRA[t] && !EXTRA[t].cargo); if (tp) out.push({ kind: 'stairs', x: s.x - 10.6, z: s.zNose - PLANE_INFO[tp].noseZ + doorLocal(tp).z, h: Math.PI / 2 });
+    const tp = s.types.find((t) => EXTRA[t] && !EXTRA[t].cargo); if (tp) out.push({ kind: 'stairs', x: s.x - (s.remote ? 13.4 : 10.6), z: s.zNose + (s.remote ? 3.95 : doorLocal(tp).z - PLANE_INFO[tp].noseZ), h: Math.PI / 2 });
   }
   return out;
 }
@@ -154,16 +154,19 @@ export function planFor(s, type, oz, C, visit = 'full') {
   if (!P || P.o[1] !== oz || P.s !== s) { P = makePlan(s, type, oz, C, visit); PLANS.set(key, P); }
   // כל סבב מקבל עותק משלו של הזמנים; הנתיבים משותפים
   const svc = {};
-  for (const k in P.svc) svc[k] = { ...P.svc[k] };
+  for (const k in P.svc) svc[k] = { ...P.svc[k], ga: !!s.ga };
   return { ...P, svc };
 }
 const ONLY_IN = { unload: 1, clean: 1, lav: 1, busIn: 1 }, ONLY_OUT = { load: 1, fuel: 1, cater: 1, water: 1, busOut: 1, crew: 1 };
 const OUT_AT = { fuel: 18, water: 20, cater: 24, loader: 14, crew: 90 };
-function makePlan(s, type, oz, C, visit) {
+function makePlan(s, type, oz, C0, visit) {
+  const C = s.ga && C0.ga ? C0.ga : C0;                       // לפרטיים נתיבי שירות משלהם, מצפון לאפים (depot.js)
   const S = shapeOf(type), E = S.E, R = S.R, nz = S.nz, D = visit === 'full' ? S.dwell : visit === 'in' ? (S.R > 2.5 ? 240 : 205) : (S.R > 2.5 ? 320 : 280);
   const ox = s.x, w = (lx, lz) => [ox + lx, oz + lz], remote = !s.bridge, ga = !!E.ga;
-  const xR = S.H + WL, xA = R + 11.2;                         // מסדרון הכנף (ימין ושמאל) ; המסדרון האחורי, מאחורי הכנף
+  const xR = s.remote ? Math.max(S.H + WL, 19.6) : S.H + WL, xA = R + 11.2;                         // מסדרון הכנף (ימין ושמאל) ; המסדרון האחורי, מאחורי הכנף
   const zfr = C.zFace + 6.3 - oz;                          // השורה שלפני האף, בין תיבת הציוד שליד החזית לבין הכלים שליד המטוס
+  // במטען: לפני הכנף המסדרון זז פנימה, ומשאיר לגוררי המכולות של העמדה השכנה (airport/cargo) את הדרך שלהם אל המעמיס
+  const far = s.cargo && S.H > 20, xF = far ? xR - 8 : xR, zs = S.LE(S.H) - 7, front = far ? [w(xR, zs), w(xF, zs - 9), w(xF, zfr)] : [w(xR, zfr)];
   const LC = localsOf(s, C.zFace), lc = (k) => LC.find((q) => q.kind === k);
   const svc = {}, add = (name, sv) => {
     if ((visit === 'in' && ONLY_OUT[name]) || (visit === 'out' && ONLY_IN[name])) return;
@@ -190,7 +193,7 @@ function makePlan(s, type, oz, C, visit) {
     const xt = big ? R + 10.05 : R + 4.6, hand = !big, zt = big ? S.fh + 5.2 : Math.min(S.fh + 5.6, S.LE(xt) - (E.high ? 7 : 5.7));
     const zo = Math.min(zt + 5, S.LE(Math.min(S.H, xt + 2)) - 1.2);
     const tr = { kind: 'train', pos: { x: ox + xt, z: oz + zt, h: Math.PI }, xl: ox + xR, r: 3.5, hand, hold,
-      in: [w(xR, zfr), w(xt, zfr), w(xt, zt)], out: [{ pts: [w(xt, zt), w(xt, Math.max(zo, zt + 3.6)), w(xR, Math.max(zo, zt + 3.6))] }],
+      in: [...front, w(xt, zfr), w(xt, zt)], out: [{ pts: [w(xt, zt), w(xt, Math.max(zo, zt + 3.6)), w(xR, Math.max(zo, zt + 3.6))] }],
       wait: { x: ox + xR, z: oz + zfr, h: 0 } };
     add('unload', { ...tr, at: 20, dur: 62, toDoor: true });
     add('load', { ...tr, at: Math.max(20, D - 130), dur: 66, fromDoor: true });
@@ -220,7 +223,9 @@ function makePlan(s, type, oz, C, visit) {
     if (!E.nowater) add('water', { kind: 'water', at: 24, dur: 30, ...aft(sw, xA, cw, zw), panel: { x: ox + sw * R * 0.8, z: oz + zw, y: S.I.zb + 0.5 } });
   }
   // ---- מעמיס מטען: ברחבי־גוף בדלת הבטן האחורית מימין; במטען — הדלת הגדולה משמאל ----
-  if (E.cargo && !E.nose) {       // (המכולות מגיעות לקצה המעמיס מצד שמאל: shared/airfield_ext.js · box)
+  if (type === 'AC-CG-01' && s.box) {   // המעמיס הקבוע של העמדה והמכולות שלו: airport/cargo (189). כאן רק השורה בלוח
+    add('loader', { kind: 'loader', ext: true, at: 14, dur: 170, n: 5, r: 0, pos: { x: s.box.x + 12.4, z: s.box.z, h: 0.5 * Math.PI }, xl: s.box.x, local: [[s.box.x + 8, s.box.z], [s.box.x + 12.4, s.box.z]] });
+  } else if (E.cargo && !E.nose) {       // (המכולות מגיעות לקצה המעמיס מצד שמאל: shared/airfield_ext.js · box)
     const xl = S.H + VEH.loader.W / 2 + 0.2, cx = R + 0.5 + VEH.loader.L / 2, z = S.fh + (lc('stairs') ? 1.95 : big ? 0 : 1.3), q = side(-1, xl, cx, z, 5, lc('stairs') ? 8 : 5);
     // ליד המדרגות החונות אין מקום לפנות צפונה: יוצא ברוורס עד כביש השירות
     if (lc('stairs')) q.out = [{ rev: true, rs: [0, 8, 5, 0], pts: [w(-cx, z), w(-xl, z), [ox - xl, C.ZW], [ox - xl + 9, C.ZW]] }, { pts: [[ox - xl + 9, C.ZW]] }];
@@ -230,30 +235,30 @@ function makePlan(s, type, oz, C, visit) {
   // ---- עמדה מרוחקת: מדרגות לדלת L1, אוטובוס רחבה (יורדים מיד, עולים לפני היציאה) ----
   if (remote && pax && !ga) {
     const d = S.door1, cx = -d.x + 1.07 + VEH.stairs.L / 2, q = lc('stairs');
-    if (q) add('stairs', { kind: 'stairs', at: 4, dur: D - 20, long: true, local: [[q.x, q.z], [ox - cx, q.z]], r: 0, pos: { x: ox - cx, z: q.z, h: Math.PI / 2 }, xl: q.x, top: d.y, door: { x: ox + d.x, z: oz + d.z, y: d.y } });
-    const bx = -Math.max(13, S.H + 1.95), bz = -3;         // מחוץ לקצה הכנף. מגיע מהחזית דרומה, וממשיך דרומה אל הכביש
-    const bus = { kind: 'bus', pos: { x: ox + bx, z: oz + bz, h: Math.PI }, xl: ox + bx, r: 9, in: [w(bx, bz)], out: [{ pts: [w(bx, bz)] }], door: { x: ox + bx + 1.45, z: oz + bz } };
+    if (q) add('stairs', { kind: 'stairs', at: 4, dur: D - 20, long: true, local: [[q.x, q.z], [q.x + 1.4, q.z], [ox - cx - 1.4, oz + d.z], [ox - cx, oz + d.z]], r: 3, pos: { x: ox - cx, z: oz + d.z, h: Math.PI / 2 }, xl: q.x, top: d.y, door: { x: ox + d.x, z: oz + d.z, y: d.y } });
+    const bx = s.remote ? -19.85 : -Math.max(13, S.H + 1.95), bz = s.remote ? 1 : -3;         // מחוץ לקצה הכנף. מגיע מהחזית דרומה, וממשיך דרומה אל הכביש
+    const bus = { kind: 'bus', pos: { x: ox + bx, z: oz + bz, h: Math.PI }, xl: ox + bx, r: 9, in: [w(bx, bz)], out: [{ pts: [w(bx, bz)] }], ...(s.remote ? { xi: ox + 21.5, in: [w(21.5, zfr), w(bx, zfr), w(bx, bz)] } : null), door: { x: ox + bx + 1.45, z: oz + bz } };
     add('busIn', { ...bus, at: 14, dur: 40, dir: 'in' });
     add('busOut', { ...bus, at: D - 112, dur: 46, dir: 'out' });
   }
   // ---- יחידת חשמל (בעמדות בלי שרוול; בשער — החשמל מהשרוול): ליד האף משמאל ----
   if (remote && !E.nopower && lc('gpu')) { const q = lc('gpu'); add('gpu', { kind: 'gpu', at: 4, dur: D - 54, long: true, local: [[q.x, q.z], [ox - R - 2, q.z]], r: 0, pos: { x: ox - R - 2, z: q.z, h: Math.PI / 2 }, xl: q.x, plug: { x: ox - 0.5, z: oz + nz + 1.6, y: 1.3 } }); }
   // ---- צוות: מיניבוס לפני האף מימין (בעמדות בלי שרוול) ----
-  if (remote && !E.nopower) add('crew', { kind: 'crew', at: 120, dur: 34, ...(s.cargo ? aft : side)(1, xR, R + 2.2 + VEH.crew.L / 2, zfr, ...(s.cargo ? [4] : [4, 4])), door: { x: ox + R + 0.2, z: oz + (E.cargo ? S.fh : S.door1.z) } });
+  if (remote && !E.nopower) add('crew', { kind: 'crew', at: 120, dur: 34, ...side(1, xF, R + 2.2 + VEH.crew.L / 2, zfr, 4, 4), ...(far ? { xl: ox + xR, in: [...front, w(R + 2.2 + VEH.crew.L / 2, zfr)], out: [{ rev: true, pts: [w(R + 2.2 + VEH.crew.L / 2, zfr), w(xF, zfr), w(xF, zfr - 4)] }, { pts: [w(xF, zfr - 4), w(xF, zs - 9), w(xR, zs)] }] } : null), door: { x: ox + R + 0.2, z: oz + (E.cargo ? S.fh : S.door1.z) } });
   // ---- גורר הדחיפה: מגיע בשורה שלפני האף ומסתובב במקום אל המטוס ----
   const tz = nz - 2.95;
-  if (!E.nopush) svc.push = { he: SVC_HE.push, kind: 'push', pos: { x: ox, z: oz + tz, h: Math.PI }, xl: ox + xR, r: 3.5, in: tz + oz < C.zFace + 4.9 ? [w(xR, zfr), w(R + 3.5, zfr), w(R + 3.5, tz), w(3.6, tz)] : [w(xR, zfr), w(3.6, zfr)], off: -nz + 0.45 + VEH.push.L / 2 };
+  if (!E.nopush) svc.push = { he: SVC_HE.push, kind: 'push', pos: { x: ox, z: oz + tz, h: Math.PI }, xl: ox + xR, r: 3.5, in: tz + oz < C.zFace + 4.9 ? [...front, w(R + 3.5, zfr), w(R + 3.5, tz), w(3.6, tz)] : [...front, w(3.6, zfr)], off: -nz + 0.45 + VEH.push.L / 2 };
 
   }
   // ---- תעופה כללית: כלי אחד בכל צד של הגוף, לפני הכנף. נכנסים מלפנים עם החזית דרומה, ויוצאים ברוורס לשורה שלפני האף ----
   function general() {
     const zr = nz - 5.2, half = Math.min(S.H + WL, s.w ? s.w / 2 : 99), tz = nz - 2.95;
-    svc.push = { he: SVC_HE.push, kind: 'push', pos: { x: ox, z: oz + tz, h: Math.PI }, xl: ox + half, r: 3.5, in: [w(half, zr), w(3.6, zr)], off: -nz + 0.45 + VEH.push.L / 2 };
+    if (!E.nopush) svc.push = { he: SVC_HE.push, kind: 'push', pos: { x: ox, z: oz + tz, h: Math.PI }, xl: ox + half, r: 3.5, in: [w(half, zr), w(3.6, zr)], off: -nz + 0.45 + VEH.push.L / 2 };
     const slot = (sgn, W, Ln) => { const x = sgn * (R + 1.1 + W / 2), z = Math.min(0.6, S.LE(Math.abs(x) + W / 2) - Ln / 2 - 0.9); return { pos: { x: ox + x, z: oz + z, h: Math.PI }, xl: ox + sgn * half, r: 4,
       in: [w(sgn * half, zr), w(x, zr), w(x, z)], out: [{ rev: true, pts: [w(x, z), w(x, zr), w(x - sgn * 7, zr)] }, { pts: [w(x - sgn * 7, zr), w(sgn * half, zr)] }] }; };
     if (type === 'AC-PR-01') {   // מטוס קל: המכלית נעצרת ביניהם, מאחורי הכנף, ויוצאת ברוורס לכביש
       const x = S.H + 1, z = S.TE(S.H) + 4.7, Lf = 7.2;
-      add('fuel', { kind: 'fuel', at: 20, dur: 40, scale: Lf / VEH.fuel.L, pos: { x: ox + x, z: oz + z, h: 0 }, xl: ox + x, r: 5, in: [w(x, z)], out: [{ rev: true, rs: [0, 5, 0], pts: [w(x, z), [ox + x, C.ZE], [ox + x - 9, C.ZE]] }, { pts: [[ox + x - 9, C.ZE]] }],
+      add('fuel', { kind: 'fuel', at: 20, dur: 40, scale: Lf / VEH.fuel.L, pos: { x: ox + x, z: oz + z, h: 0 }, xl: ox + x, r: 5, in: [w(x, z)], out: [{ rev: true, rs: [0, 5, 0], pts: [w(x, z), [ox + x, C.lane], [ox + x + 9, C.lane]] }, { pts: [[ox + x + 9, C.lane], [ox + x, C.lane]] }],
         wait: { x: ox + x, z: oz + z + 8, h: 0 }, panel: { x: ox + 1.6, z: oz + S.mainZ, y: S.wingY(1.6) }, reel: { lx: -0.95, lz: 1 } });
       return;
     }
@@ -272,14 +277,14 @@ function makePlan(s, type, oz, C, visit) {
     { k: 'chock', x: 0, z: -0.75, h: 0 }, { k: 'chock', x: 0, z: 0.75, h: 0 },
     { k: 'chock', x: E.gx, z: S.mainZ - 0.9, h: 0 }, { k: 'chock', x: -E.gx, z: S.mainZ - 0.9, h: 0 },
     { k: 'cone', x: S.H - 0.5, z: S.LE(S.H) - 0.7, h: 0 }, { k: 'cone', x: -S.H + 0.5, z: S.LE(S.H) - 0.7, h: 0 },
-    { k: 'cone', x: 0, z: Math.min(nz + S.L + 2.2, C.ZW - oz - 2.2), h: 0 },
+    { k: 'cone', x: 0, z: ga ? nz + S.L + 1.2 : Math.min(nz + S.L + 2.2, C.ZW - oz - 2.2), h: 0 },
     { k: 'cone', x: S.engX, z: S.LE(S.engX) - (E.high ? 3 : 4.2), h: 0 }, { k: 'cone', x: -S.engX, z: S.LE(S.engX) - (E.high ? 3 : 4.2), h: 0 },
   ].map((q) => ({ ...q, x: ox + q.x, z: oz + q.z }));
   // סדר ההנחה של איש הרחבה (074o: סד ימין, קונוס כנף, זנב, כנף שנייה, סד שמאל, מנועים)
   P.place = [2, 4, 6, 5, 3, 8, 7];
   const gapFace = s.zNose - C.zFace;
   P.marshal = { x: ox, z: oz + nz - Math.max(2.5, Math.min(6, gapFace - 1.6)) };
-  P.staffDoor = { x: ox + 7.5, z: C.zFace + 0.6 };
+  P.staffDoor = ga && C.booths ? C.booths.reduce((a, b) => (Math.abs(b.x - ox) < Math.abs(a.x - ox) ? b : a)) : { x: ox + 7.5, z: C.zFace + 0.6 };
   return P;
 }
 
@@ -295,7 +300,7 @@ function schedule(P, C, D) {
   const svc = P.svc, names = Object.keys(svc), M = {};
   for (const n of names) {
     const v = svc[n], sc = v.scale || 1, lane = [v.xl, C.ZW];
-    v.at2 = v.at; M[n] = { at: footOf(v.kind, v.pos.x, v.pos.z, v.pos.h, sc), in: v.local ? sweep(v.kind, sc, v.local, v.r, false) : sweep(v.kind, sc, [v.kind === 'bus' ? [v.xl, C.zFace + 2.6] : lane, ...v.in], v.r, false), out: [] };
+    v.at2 = v.at; M[n] = { at: footOf(v.kind, v.pos.x, v.pos.z, v.pos.h, sc), in: v.local ? sweep(v.kind, sc, v.local, v.r, false) : sweep(v.kind, sc, [v.kind === 'bus' && v.xi == null ? [v.xl, C.zFace + 2.6] : [v.xi == null ? v.xl : v.xi, C.ZW], ...v.in], v.r, false), out: [] };
     if (v.local) M[n].out = M[n].in;
     for (const g of v.out || []) { const pts = g.rev ? g.pts : [...g.pts, lane]; if (pts.length > 1) M[n].out.push(...sweep(v.kind, sc, pts, v.r, g.rev)); }
   }
