@@ -7,7 +7,7 @@
 import { PLANE_INFO } from './layout.js';
 
 export const PLAN_N = 8;
-const DEP_MIN = 32, EARLY = 12, GAP_M = 6;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
+const DEP_MIN = 32, EARLY = 12, GAP_M = 8;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
 const DEP_T = 40, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
 const BIG_GAP = 290;                            // בין רחב לרחב: שני רחבים לא עוברים זה ליד זה, אחד על המסלול ואחד על הציר
 const TURN = { A: 250, C: 430, E: 510 };        // סבב משוער בעמדה, כשעוד אין מטוס שאפשר לשאול עליו
@@ -46,7 +46,7 @@ export function createSchedule(H) {
   const inField = (t) => planes.some((p) => p.type === t && p.phase !== 'gone') || plans.some((q) => q.type === t);
 
   const count = (t) => { let n = 0; for (const p of planes) if (p.type === t && p.phase !== 'climb' && p.phase !== 'gone') n++; for (const q of plans) if (q.type === t) n++; return n; };
-  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
+  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
   function typeFor(s, tt) {
     const ok = s.types.filter((t) => can(s, t, tt));
     if (!ok.length) return null;

@@ -40,6 +40,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   let fidsT = 0;
 
   // ---------- יצירה ----------
+  let opened = false; // אחרי שהמטוסים של הפתיחה במקומם: מכאן החברה מתחלפת בכל ביקור
   let home = null; // r5-econ: החברה שנושאת את העטיפה של טורבו (index.js)
   function newPlane(type, livery) {
     const p = {
@@ -83,10 +84,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const ls = fleet.liveries ? fleet.liveries() : [];
     const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
     // לא שני מטוסים זהים בשדה: אם כבר יש כזה מאותו סוג ובאותם צבעים — החברה הבאה ברשימה
-    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id)) && !(simT && sched.plans.some((q) => q.type === type && q.liv === id))) return id; } return pick(A[k % A.length]); };
+    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id)) && !(opened && sched.plans.some((q) => q.type === type && q.liv === id))) return id; } return pick(A[k % A.length]); };
     if (s && s.ga) { for (let i = 0; i < 4; i++) { const id = 'private:' + ((k + i) % 4); if (!planes.some((p) => p.type === type && p.livery === id)) return id; } return 'private:' + (k % 4); }
     if (CARGO.has(type) || (s && s.cargo)) return any(CARGO_AIRLINES);
-    if (s && s.airline && !simT) return pick(s.airline);
+    if (s && s.airline && !opened) return pick(s.airline);
     if (home && !planes.some((p) => String(p.livery).split(':')[0] === home)) return pick(home); // r5-econ: תמיד יש מטוס של טורבו בשדה
     return any(PASSENGER_AIRLINES);
   }
@@ -661,6 +662,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       return out;
     },
   };
+  opened = true;
   sched.fill();   // הנחיתות הבאות — כבר על הלוח
   {   // בפתיחה: מטוס אחד כבר מסיע למסלול, כך שההמראה הראשונה באה מיד אחרי הנחיתה הראשונה
     const s = L.stands.find((q) => q.id === 'G4'), p = newPlane('AC-QJ-01', liveryFor(s, 'AC-QJ-01', 3));
