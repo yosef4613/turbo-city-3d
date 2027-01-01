@@ -79,7 +79,7 @@ function hangar(b, S, h) {
   addDry('maint-' + h.id, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], G - 1, G + eave);
   // ---------- משולשי התנגשות לקרן: כלי טיס ומצלמה ----------
   const t = [], q4 = (a, c, d, e) => t.push(a, c, d, a, d, e), N = 10; for (let i = 0; i < N; i++) { const a = x0 + (W * i) / N, c = x0 + (W * (i + 1)) / N; q4([a, G + Y(a) + Th, z0], [c, G + Y(c) + Th, z0], [c, G + Y(c) + Th, z1], [a, G + Y(a) + Th, z1]); }
-  const wall = (ax, az, bxx, bz, y0, y1) => q4([ax, G + y0, az], [bxx, G + y0, bz], [bxx, G + y1, bz], [ax, G + y1, az]); wall(x0, z0, x0, z1, 0, eave); wall(x1, z0, x1, z1, 0, eave); wall(x0, z1, x1, z1, 0, h.h); wall(x0, z0, x1, z0, head, h.h); wall(x0, z0, cx - half, z0, 0, head); wall(cx + half, z0, x1, z0, 0, head); S.tris(t.flat());
+  const wall = (ax, az, bxx, bz, y0, y1) => q4([ax, G + y0, az], [bxx, G + y0, bz], [bxx, G + y1, bz], [ax, G + y1, az]); for (const x of [x0, x1]) { const d = hole(x); if (d == null) wall(x, z0, x, z1, 0, eave); else { wall(x, z0, x, d - DOOR.w / 2, 0, eave); wall(x, d + DOOR.w / 2, x, z1, 0, eave); wall(x, d - DOOR.w / 2, x, d + DOOR.w / 2, DOOR.h, eave); } } wall(x0, z1, x1, z1, 0, h.h); wall(x0, z0, x1, z0, head, h.h); wall(x0, z0, cx - half, z0, 0, head); wall(cx + half, z0, x1, z0, 0, head); S.tris(t.flat());
 }
 export { TRACK };
 
