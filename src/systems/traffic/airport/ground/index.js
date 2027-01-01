@@ -20,7 +20,7 @@ const HIDE = 440;            // מ' מגבול הרחבה: מעבר לזה שו�
 const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240, FULL = 2000; // המעברים בין רמות הפירוט
 const KITS = ['big', 'bits', 'shadows', 'glow'];
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const BAGS = BAG_COLORS.map(lin);
+const BAGS = BAG_COLORS.map(lin), MINE = lin('#ff5a24');   // MINE — המזוודה של השחקן
 const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
 const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
@@ -184,7 +184,7 @@ export function createGround({ ctx, root, layout }) {
     bagsAt.push(b.x, b.z);
     if (!near(b.x, b.z)) return;
     const c = b.c % BAGS.length;
-    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), BAGS[c]);
+    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), b.c === 8 ? MINE : BAGS[c]);   // 8 — המזוודה של השחקן
   }
   const person = { x: 0, y: 0, z: 0, h: 0, pose: 'stand', t: 0, look: 0, pax: false, role: '' };
   const putBit = (part, m, c) => K.bits.add(part, m, c);
@@ -203,11 +203,14 @@ export function createGround({ ctx, root, layout }) {
       else if (w.role === 'ground') P.pose = c < 0.35 ? 'radio' : 'stand';
       if (P.pose === 'push') P.pose = c < 0.28 ? 'carry' : 'guide';
     }
+    if (w.pose === 'push' && w.role === 'loader') P.pose = (w.t * 0.08) % 1 < 0.5 ? 'guide' : 'radio';   // עומד ליד המעמיס ומכוון
+    if (w.role === 'crew') { P.role = ROLES[Math.min(2, w.look || 0)]; if (w.pose === 'walk') P.pose = 'roll'; }   // מיניבוס הצוות: קברניט, טייס משנה ודיילים
     drawPerson(P, putBit, D > PERSON * crowd);
     shadow(w.x, w.z, 0, 0.95, 0.95);
   }
 
   // ---------- דלתות המטוס ----------
+  // (עמדות מטען עם stand.load — הדלת הראשית, המעמיס והמכולות מצוירים ב-traffic/airport/cargo)
   const open = new Map(), _sl = {}, tint = new Map();
   const ease = (o, k, to, rate) => { o[k] = (o[k] || 0) + Math.max(-rate * dt, Math.min(rate * dt, to - (o[k] || 0))); return o[k]; };
   function doorColor(livery, u, v) { const key = livery + u.toFixed(3) + v.toFixed(3); let c = tint.get(key); if (!c) { try { const [a, e] = String(livery).split(':'); c = lin(field(AIR[a].variants[+e || 0], u, v)); } catch { c = [0.85, 0.86, 0.87]; } tint.set(key, c); } return c; }
@@ -224,8 +227,9 @@ export function createGround({ ctx, root, layout }) {
     if (distTo(p.nx, p.nz) > DOOR + 40) { if (o) { o.fresh = true; o.seen = T; } return; }   // רחוק: לא מחשבים, וכשמתקרבים — ישר למצב הנכון
     if (!o) { open.set(p.id, o = {}); if (p.phase === 'parked' && p.t > 30) o.fresh = true; }
     const ready = parked && sim.ready(p), bridge = p.stand && p.stand.bridge, Q = busy.get(p.id) || NONE, W = (n) => { const v = Q[n]; return v && v.state !== 'gone' ? v : null; };
-    const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), cargo = W('belt') || W('unload') || W('load') || W('loader') || W('loader2');
-    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), L2: parked && (up(W('cater'), 'lift') || up(W('clean'), 'lift')), C1: parked && !!cargo && !(W('belt') && W('belt').lowering), C2: parked && !!W('loader2'), M: parked && !!(W('loader') || W('belt') || W('unload') || W('load')) };
+    const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), bags = W('belt') || W('unload') || W('load'), cl = W('clean'), ld = W('loader'), right = (v) => !!v && (v.x - p.nx) * Math.cos(p.heading) + (v.z - p.nz) * Math.sin(p.heading) > 0;
+    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), R1: parked && right(cl) && up(cl, 'lift'), L2: parked && (up(W('cater'), 'lift') || (!right(cl) && up(cl, 'lift'))),
+      C1: parked && !!bags && !(W('belt') && W('belt').lowering), C2: parked && right(ld) && !ld.lowering, M: parked && !(p.stand && p.stand.load) && ((!!ld && !right(ld) && !ld.lowering) || (!ld && !!bags && p.type === 'AC-TB-01')) };
     let any = false;
     for (const d of D) { const k = o.fresh ? (o[d.key] = to[d.key] ? 1 : 0) : ease(o, d.key, to[d.key] ? 1 : 0, d.top ? 0.22 : 0.3); if (k > 0) any = true; }
     o.fresh = false; o.seen = T;
@@ -296,7 +300,7 @@ export function createGround({ ctx, root, layout }) {
     /** משולשים בדגם של כל כלי (מלא, בינוני, רחוק), וגודל המנה (tests/airport/ground.mjs) */
     detail: () => { const q = K.big.kindTris(); return { kinds: Object.fromEntries(KINDS.map((k) => [k, q[k]])), mid: Object.fromEntries(KINDS.map((k) => [k, q[k + '~']])), far: Object.fromEntries(KINDS.map((k) => [k, q[k + '^']])), bytes: K.big.bytes + K.bits.bytes }; },
     /** דלתות פתוחות עכשיו: plane.id → { L1, L2, C1, M } (0–1) */
-    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LCM]\d?$/.test(q)))])),
+    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LRCM]\d?$/.test(q)))])),
     dispose() {
       root.remove(group); snd.silence();
       if (canvas && canvas.removeEventListener) canvas.removeEventListener('webglcontextrestored', back);
@@ -308,7 +312,7 @@ export function createGround({ ctx, root, layout }) {
 }
 /** מגרשי הכלים בכל צורה ש-layout נותן: רשימה של נקודות או של מלבנים, או מילון שלהם */
 function lots(g) { const o = []; const go = (q) => { if (!q || typeof q !== 'object') return; if (Array.isArray(q)) { if (Number.isFinite(q[0]) && Number.isFinite(q[1])) o.push({ x: q[0], z: q[1] }); else q.forEach(go); return; } if (Number.isFinite(q.x0) && Number.isFinite(q.z0)) { o.push({ x: q.x0, z: q.z0 }, { x: q.x1, z: q.z1 }); return; } if (Number.isFinite(q.x) && Number.isFinite(q.z)) { o.push(q); return; } Object.values(q).forEach(go); }; go(g); return o; }
-const NONE = {};
+const NONE = {}, ROLES = ['captain', 'copilot', 'steward'];
 function hash(s) { let h = 7; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

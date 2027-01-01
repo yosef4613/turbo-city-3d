@@ -1,12 +1,12 @@
 // שירותי הקרקע — דלתות המטוס: פתח כהה עם פנים מוארים, וכנף דלת שזזה. הכול בערכה הקטנה (בלי קריאת ציור נוספת).
 // המקום, הגודל והעקמומיות — מהצורה האמיתית של הגוף (planes_q.js: fusShape), אותן נוסחאות שמציירות את קו הדלת.
 //   DOORS[type] → [{ key, sd (‎-1 שמאל, 1 ימין), u (מקום לאורך), y0, y1, hw, z, top (דלת מטען: ציר למעלה), v (היקף, לצבע) }]
-//   מפתחות: L1 (נוסעים, קדמית), L2 (אחורית), C1 (מטען קדמית, ימין), C2 (מטען אחורית, ימין), M (הדלת הראשית של מטוס מטען)
+//   מפתחות: L1, R1 (נוסעים, קדמית משמאל ומימין), L2 (אחורית), C1 (מטען קדמית, ימין), C2 (מטען אחורית, ימין), M (הדלת הראשית של מטוס מטען)
 import { TYPES, fusShape } from '../../planes_q.js';
 import { C, M } from './kit.js';
 import { REG } from './atlas.js';
 
-const CARGO_U = 0.22;   // כמו plan.js (fh): שם עומד המסוע
+const CARGO_U = [0.22, 0.72];   // ברירת המחדל; לרחבי־הגוף — t.cd (planes_q.js), לפי המקום שבו המסוע והמעמיס נעצרים
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 function shape(id) {
   const t = Object.assign({}, TYPES[id], { id }); t.L *= t.fit[0];
@@ -17,8 +17,8 @@ export const DOORS = {}, SHAPES = {};
 for (const id of Object.keys(TYPES)) {
   const S = SHAPES[id] = shape(id), { t, F, yN } = S, L = t.L, Rz = F.Rz, sill = t.zb + 0.84 * Rz, top = Math.min(sill + 1.86, F.zc + 0.9 * Rz), hw = t.fw > 3.5 ? 0.45 : 0.38, D = [];
   const add = (key, sd, u, y0, y1, w, hinge) => { if (y1 - y0 > 0.6) D.push({ key, sd, u, y0, y1, hw: w, z: u * L - yN, top: hinge, v: sd < 0 ? S.V(u * L, (y0 + y1) / 2) : 1 - S.V(u * L, (y0 + y1) / 2) }); };
-  if (!t.cargo) { add('L1', -1, t.doors[0], sill, top, hw, false); add('L2', -1, t.doors[t.doors.length - 1], sill, top, hw, false); }
-  if (!t.high) { const y0 = t.zb + 0.16 * Rz, h = Math.min(1.5, 0.55 * Rz), w = Math.min(1.25, 0.45 * Rz); add('C1', 1, CARGO_U, y0, y0 + h, w, true); add('C2', 1, 0.72, y0, y0 + h, w, true); }
+  if (!t.cargo && t.doors.length) { add('L1', -1, t.doors[0], sill, top, hw, false); add('R1', 1, t.doors[0], sill, top, hw, false); add('L2', -1, t.doors[t.doors.length - 1], sill, top, hw, false); }
+  if (!t.high && !t.ga) { const cd = t.cd || CARGO_U, y0 = t.zb + 0.16 * Rz, h = Math.min(1.5, 0.55 * Rz), w = Math.min(1.25, 0.45 * Rz); add('C1', 1, cd[0], y0, y0 + h, w, true); add('C2', 1, cd[1], y0, y0 + h, w, true); }
   if (t.bigDoor) add('M', -1, t.bigDoor[0], t.zb + 0.32 * Rz, F.zc + 0.78 * Rz, t.bigDoor[1], true);
   else if (t.cargo && !t.visor) add('M', -1, 0.25, sill, F.zc + 0.9 * Rz, 1.7, true);
   DOORS[id] = D;
