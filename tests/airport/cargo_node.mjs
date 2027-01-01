@@ -11,8 +11,8 @@ for (const [seed, GAP] of [[3, 900], [11, 900], [29, 900], [5, 150], [17, 150], 
   const P = createPortSim({ rng, groundAt: () => 2.6, rail: null });
   const stands = [{ id: 'K1', x: 1550, zNose: 3435, load: 'nose', types: ['AC-HC-01', 'AC-CG-01'] }, { id: 'K2', x: 1623, zNose: 3435, load: 'side', box: { z: 3449 }, types: ['AC-CG-01'] }, ...CARGO_STANDS.filter((s) => s.cls === 'E')];
   // רכבת: 4 מכולות כל 6 דקות
-  const W = [null, null, null, null]; let trainT = 30, here = false;
-  const rail = { x: 1560, z: 3393, top: 12.7, deck: 4.9, here: () => here, loaded: () => W.filter(Boolean).length, next: () => W.findIndex(Boolean), ready: () => true, take: (i) => { const u = W[i]; W[i] = null; return u; } };
+  const W = [null, null, null, null]; let trainT = 30, here = false, wait = 0;
+  const rail = { x: 1560, z: 3393, top: 12.7, deck: 4.9, here: () => here, loaded: () => W.filter((u) => u && !u.back).length, next: () => W.findIndex((u) => u && !u.back), free: () => W.findIndex((u) => !u), open: (i) => !W[i], put: (i, u) => { u.back = true; W[i] = u; }, ready: () => true, take: (i) => { const u = W[i]; W[i] = null; return u; } };
   const C = createCargoSim({ ledger: P, rng, gY: 3.05, stands, rail });
   // מטוסים: כל עמדה מתמלאת מחדש. 90 שנ' בין אחד לשני
   const planes = []; let id = 0; const gone = [];
@@ -20,7 +20,7 @@ for (const [seed, GAP] of [[3, 900], [11, 900], [29, 900], [5, 150], [17, 150], 
   stands.forEach((s, i) => { spawn(s); planes[i].t = -i * GAP / 4; });
   const dt = 1 / 15; let dumped = false, close = 1e9, closeT = '', stuck = 0, maxStay = 0; const seenAll = new Map(), journeys = new Set();
   for (let T = 0; T < MIN * 60; T += dt) {
-    if ((trainT -= dt) < 0) { if (!here) { here = true; for (let i = 0; i < 4; i++) { const u = P.makeUnit('40'); P.stage(u, 'train'); W[i] = u; } trainT = 1e9; } } if (here && !W.some(Boolean)) { here = false; trainT = 240; }
+    if ((trainT -= dt) < 0) { if (!here) { here = true; for (let i = 0; i < 4; i++) { const u = P.makeUnit('40'); P.stage(u, 'train'); W[i] = u; } trainT = 1e9; } } wait = here ? wait + dt : 0; if (here && !rail.loaded() && wait > 20 && !C.wantRail()) { here = false; trainT = 240; W.forEach((u, i) => { if (u) P.kill(u); W[i] = null; }); }
     for (const p of planes) { p.t += dt; if (p.phase === 'approach' && p.t > 20) { p.phase = 'taxi_in'; p.t = 0; } else if (p.phase === 'taxi_in' && p.t > 130) { p.phase = 'parked'; p.t = 0; } else if (p.phase === 'parked') { if (p.info.visor) { const want = p.t > 8 && !p.dep; C.visor(p, want && p.open > 0.98); if (want) p.open = Math.min(1, p.open + dt / 10); else if (C.clear(p)) p.open = Math.max(0, p.open - dt / 10); } if (p.t > 300 && C.ready(p)) p.dep = true; if (p.dep && p.open <= 0) { maxStay = Math.max(maxStay, p.t); p.phase = 'climb'; p.t = 0; } } else if (p.phase === 'climb' && p.t > 60) { p.phase = 'gone'; gone.push(p); if (p.boxes) for (const u of p.boxes) journeys.add(u.boxes[0].hist.join('>')); } }
     C.step(dt, planes);
     for (let i = planes.length - 1; i >= 0; i--) if (planes[i].phase === 'gone') { const s = planes[i].stand; planes.splice(i, 1); spawn(s); planes[planes.length - 1].t = -GAP; }
@@ -34,6 +34,7 @@ for (const [seed, GAP] of [[3, 900], [11, 900], [29, 900], [5, 150], [17, 150], 
   const st = C.S.stats;
   const calm = GAP > 500;
   ok(`זרע ${seed}, רווח ${GAP}: מכולות למטוסים ומהם`, st.toPlane >= gone.length && st.fromPlane >= gone.length * 1.6, JSON.stringify(st) + ` בחצר ${C.count(true)}+${C.count(false)}`);
+  if (calm) ok('  מכולות מהמטוסים חוזרות ברכבת', st.railBack >= 4, st.railBack);
   ok('  מהרכבת אל מטוס שהמריא', [...journeys].some((h) => /train>rail>tractor>rtg>airyard>rtg>tractor.*>plane$/.test(h)), [...journeys][0]);
   ok('  מטוס לא מחכה למטען מעל 11 דקות, ואין איחורים', !calm || (maxStay < 660 && !st.late), Math.round(maxStay) + ' שנ\', ' + gone.length + ' טיסות');
   ok('  גוררים לא נוגעים זה בזה', close > 3.2, close.toFixed(1) + ' מ\' ' + closeT);

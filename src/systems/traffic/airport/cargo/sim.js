@@ -9,19 +9,19 @@ import { TRAILER_MID, TRAILER_Y } from '../../../port/sim.js';
 import { PLANE_INFO } from '../layout.js';
 import { CARGO } from '../../../../shared/airfield_ext.js';
 
-const PI = Math.PI, W = 1.5 * PI, E = 0.5 * PI, Y = CARGO.yard;
+const E = 0.5 * Math.PI, Y = CARGO.yard;
 export const ZE = CARGO.crane.drop, ZW = 3406.4, N_TR = 5;
 export const LOOP = [[1056, Y.tractorZ], [1214, Y.tractorZ], [1246, ZE], [1618, ZE], [1632, 3408], [1625, 3422], [1610, 3417], [1601, ZW], [1056, ZW]];
 const TAIL = 12.4, NOSE = 4.8, CLEAR = TAIL + NOSE + 2.2; // זנב הנגרר והקבינה, ביחס לפין; המרווח בין שני פינים
 const V = 7.4, VT = 3.5, VR = 2.3, VRAMP = 2.4;           // ישר, פנייה, לאחור, כבש (מ'/שנ')
-export const RTG_H = 15.5, RTG_CZ = (Y.legs[0] + Y.legs[1]) / 2;
+export const RTG_RAIL = 17.5, RTG_CZ = (Y.legs[0] + Y.legs[1]) / 2;
 // האף (bigload הישן): הכבש מתחיל לפני קצה החרטום, ועולה עד רצפת הבטן
 const RAMP0 = -1.96, RAMP1 = 7.1, DECK = 2.3;
 // המעמיס: מרכז, חצי אורך, גובה נמוך (ראש הנגרר), וכמה הוא נסוג כשאין עבודה
 export const LD = { half: 5.5, gap: 0.3, back: 4, low: TRAILER_Y };
 const wrap = (d, L) => ((d % L) + L) % L, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** opts: { ledger (הפנקס: S, makeUnit, kill, stage), rng, gY, stands, rail: {x, top, here(), loaded(), take(i), ready(i), next()}, playerAt() } */
+/** opts: { ledger (הפנקס: S, makeUnit, kill, stage), rng, gY, stands, rail: {x, top, here(), loaded(), take(i), ready(i), next(), free(), put(i, u)}, playerAt() } */
 export function createCargoSim(opts) {
   const { ledger: P, gY } = opts, rnd = () => opts.rng.next();
   const R = makeRoute(LOOP, 7, true), L = R.L, _p = {}, sOf = (x, z) => nearS(R, x, z);
@@ -40,11 +40,11 @@ export function createCargoSim(opts) {
     } else if (axis(c, 'y', c.top, c.vy, dt) || c.y > top + 2.6) c.ph = 3;
     if (c.cargo) { const u = c.cargo; u.x = c.x; u.z = c.z; u.y = c.y - BOX_H; u.h = E; }
   }
-  const rtg = S.rtg = hoist({ kind: 'rtg', x: Y.slots[3], z: RTG_CZ, top: gY + RTG_H - 1.6, y: gY + RTG_H - 1.6 });
+  const rtg = S.rtg = hoist({ kind: 'rtg', x: Y.slots[3], z: RTG_CZ, top: gY + RTG_RAIL - 3.9, y: gY + RTG_RAIL - 3.9 });
   const rail = S.rail = opts.rail ? hoist({ kind: 'rail', x: opts.rail.x, z: ZE, top: opts.rail.top, y: opts.rail.top, i: -1 }) : null;
 
-  // ---------- הערימה: כל תא — טור אחד. שלושת המקומות המערביים ליוצאות, השאר לנכנסות ----------
-  Y.slots.forEach((x, k) => { for (const z of Y.rows) S.cells.push({ x, z, k, out: k < 4, us: [], rsv: 0, lock: false }); });
+  // ---------- הערימה: כל תא — טור אחד. המקומות המזרחיים ליוצאות (במטוס), המערביים למה שהגיע במטוס: משאית נוסעת מערבה, וגורר מזרחה — ושניהם מורידים לפני שהם לוקחים ----------
+  Y.slots.forEach((x, k) => { for (const z of Y.rows) S.cells.push({ x, z, k, out: k > 2, us: [], rsv: 0, lock: false }); });
   const cellY = (n) => gY + n * (BOX_H + 0.02);
   function place(u, c) { u.x = c.x; u.z = c.z; u.y = cellY(c.us.length); u.h = E; u.held = null; u.truck = null; u.cell = c; u.t = S.t; c.us.push(u); P.stage(u, 'airyard'); }
   function one(kind) { const u = P.makeUnit(kind); u.boxes.length = 1; u.boxes[0].oz = 0; u.busy = false; return u; }
@@ -81,7 +81,7 @@ export function createCargoSim(opts) {
     else rtg.queue.push({ can: near, from: () => arriving(t, c.x, Y.tractorZ), ready: () => t.here, take: () => { const u = t.cargo; t.cargo = null; next(t); return u; }, to: () => ({ x: c.x, z: c.z, y: cellY(c.us.length) }), dropReady: () => true, put: (u) => { c.rsv--; u.busy = false; place(u, c); } });
   }
   function load(t, u) { t.cargo = u; u.held = t; P.stage(u, 'tractor'); carry(t); }
-  function carry(t) { const u = t.cargo; if (!u) return; const c = center(t); u.x = c.x; u.z = c.z; u.y = c.y; u.h = t.th; u.truck = t.tp || t.gy > gY + 0.02 ? t : null; } // על הכבש — מצויר עם השיפוע (draw.js)
+  function carry(t) { const u = t.cargo; if (!u) return; const c = center(t); u.x = c.x; u.z = c.z; u.y = c.y; u.h = t.th; u.truck = t.tp || t.pitch || t.gy > gY + 0.02 ? t : null; } // על הכבש — מצויר עם השיפוע (draw.js)
   function next(t) { if (t.leg === 'pick') setLeg(t, 'drop'); else { t.job = null; t.leg = null; t.here = false; } }
   // מי לפניי, על הלולאה. מי שבמסלול צד חוסם רק דרך ה-hold שלו, וגם כשהוא מחכה לצאת מעל 8 שנ' (אחרת זרם של גוררים נועל אותו בעמדה)
   function ahead(t) { let g = 1e9, who = null; for (const o of S.tr) { if (o === t || o.br) continue; const d = wrap(o.s - t.s, L); if (d < g) { g = d; who = o; } } t.who = who; return g - CLEAR; }
@@ -160,7 +160,7 @@ export function createCargoSim(opts) {
   function seen(planes) {
     for (const p of planes) {
       if (!p.info || (!p.info.visor && p.type !== 'AC-CG-01')) continue;
-      if (!p.boxes) { p.boxes = []; const n = p.phase === 'parked' ? 0 : 2; for (let i = 0; i < n; i++) { const u = one(rnd() < 0.55 ? '40' : '20'); u.air = 'in'; u.truck = HID; u.hidden = true; P.stage(u, 'plane'); p.boxes.push(u); } live.add(p); }
+      if (!p.boxes) { p.boxes = []; const k = count(false), n = k > 28 ? 0 : k > 20 ? 1 : 2; /* חצר מלאה — באים עם פחות */ for (let i = 0; i < n; i++) { const u = one(rnd() < 0.55 ? '40' : '20'); u.air = 'in'; u.truck = HID; u.hidden = true; P.stage(u, 'plane'); p.boxes.push(u); } live.add(p); }
       const q = p.stand && S.stands.get(p.stand.id); if (!q || !COMES.has(p.phase) || q.p === p || (q.p && q.p.phase === 'parked')) continue;
       q.p = p; q.kind = p.info.visor ? 'nose' : 'side'; q.ins = p.boxes.filter((u) => u.air === 'in'); p.boxes = p.boxes.filter((u) => u.air !== 'in'); q.out = Math.min(2, 1 + Math.floor(rnd() * 2)); q.sent = 0; q.coming = 0; q.done = false; q.shut = false; q.t = 0; q.on = false; S.stats.flights++;
       for (const u of q.ins) { u.air = null; u.x = p.stand.x; u.z = p.stand.zNose + 20; }
@@ -171,7 +171,7 @@ export function createCargoSim(opts) {
   const smooth = (f) => { const t = Math.max(0, Math.min(1, f)); return t * t * (3 - 2 * t); };
   function stand(q, dt) {
     const p = q.p, l = q.ld, s = q.s; if (p && p.phase !== 'parked' && COMES.has(p.phase) && !q.t) return;
-    if (!p) { if (l.lift || l.x > deckX(s) - LD.back) { axis(l, 'x', deckX(s) - LD.back, 0.9, dt); axis(l, 'lift', 0, 0.55, dt); } if (q.open) q.open = Math.max(0, q.open - dt / 5); return; } q.t += dt; if (q.t > 900 && !q.shut) { q.shut = true; S.stats.late++; }
+    if (!p) { if (l.lift || l.x > deckX(s) - LD.back) { axis(l, 'x', deckX(s) - LD.back, 0.9, dt); axis(l, 'lift', 0, 0.55, dt); } if (q.open) q.open = Math.max(0, q.open - dt / 5); return; } q.t += dt; if (q.t > 900 && !q.shut && !q.done) { q.shut = true; S.stats.late++; } // 15 דקות: יוצא עם מה שיש
     if (p.phase !== 'parked') { evict(q); q.p = null; q.kind = null; axis(l, 'x', deckX(s) - LD.back, 0.9, dt); axis(l, 'lift', 0, 0.55, dt); return; }
     const more = (!q.shut && (q.ins.length || q.out > q.sent)) || q.coming > 0 || l.box || S.tr.some((t) => jobAt(t, q) || t.st === q);
     q.done = !more;
@@ -180,13 +180,13 @@ export function createCargoSim(opts) {
     const x1 = deckX(s), busy = q.t > 30 && !(q.done && !l.box), tx = busy ? x1 : x1 - LD.back; axis(l, 'x', tx, 0.9, dt); const at1 = l.x === x1, hi = PLANE_INFO[p.type].zb + 0.42 * PLANE_INFO[p.type].fh - TRAILER_Y;
     q.hi = hi; q.open = Math.max(0, Math.min(1, (q.open || 0) + (busy ? dt : -dt) / 5));
     const t = q.who && q.who.st === q && q.who.here && !q.who.leave ? q.who : null;
-    const U = (u, x, y) => { u.x = x; u.z = q.zd; u.y = gY + LD.low + y; u.h = E; };
+    const U = (u, x, y) => { u.x = x; u.z = q.zd; u.y = gY + LD.low + y; u.h = E; u.truck = l.mode === 'outof' || l.mode === 'into' ? l : null; }; // בכניסה וביציאה מהגוף מצויר רק מה שבחוץ (draw.js)
     switch (l.mode) {
       case '': // בוחרים: קודם פורקים, אחר כך מעלים
         if (!at1) break;
-        if (q.ins.length && q.who && q.who.leg === 'pick' && q.coming) { if (axis(l, 'lift', hi, 0.55, dt) && q.open >= 1) { l.box = q.ins.shift(); l.box.hidden = false; l.box.truck = null; l.box.held = l; P.stage(l.box, 'loader'); l.mode = 'outof'; l.w = 0; U(l.box, x1 + inX(l.box), hi); l.box.cut = cutOf(l.box, s); } } else { axis(l, 'lift', 0, 0.55, dt); if (t && t.leg === 'drop' && l.lift === 0) { l.box = t.cargo; t.cargo = null; l.box.held = l; P.stage(l.box, 'loader'); l.mode = 'from'; l.w = 0; } }
+        if (q.ins.length && q.who && q.who.leg === 'pick' && q.coming) { if (axis(l, 'lift', hi, 0.55, dt) && q.open >= 1) { l.box = q.ins.shift(); l.box.hidden = false; l.box.held = l; P.stage(l.box, 'loader'); l.mode = 'outof'; l.w = 0; U(l.box, x1 + inX(l.box), hi); l.box.cut = cutOf(l.box, s); } } else { axis(l, 'lift', 0, 0.55, dt); if (t && t.leg === 'drop' && l.lift === 0) { l.box = t.cargo; t.cargo = null; l.box.held = l; P.stage(l.box, 'loader'); l.mode = 'from'; l.w = 0; } }
         break;
-      case 'outof': l.w += dt / 7; U(l.box, x1 + inX(l.box) * (1 - smooth(l.w)), l.lift); l.box.cut = cutOf(l.box, s); if (l.w >= 1) { l.box.cut = 0; l.mode = 'down'; S.stats.fromPlane++; } break;
+      case 'outof': l.w += dt / 7; U(l.box, x1 + inX(l.box) * (1 - smooth(l.w)), l.lift); l.box.cut = cutOf(l.box, s); if (l.w >= 1) { l.box.cut = 0; l.mode = 'down'; l.box.truck = null; S.stats.fromPlane++; } break;
       case 'down': if (axis(l, 'lift', 0, 0.55, dt) && t && t.leg === 'pick') { l.mode = 'to'; l.w = 0; } U(l.box, x1, l.lift); break;
       case 'to': case 'from': { l.w += dt / 6; const c = center(t || q.who), f = smooth(l.mode === 'to' ? l.w : 1 - l.w); U(l.box, x1 + (c.x - x1) * f, 0); if (l.w >= 1) { const u = l.box; if (l.mode === 'to') { l.box = null; q.coming--; load(q.who, u); release(q.who); l.mode = ''; } else { l.mode = 'up'; release(q.who); } } break; }
       case 'up': if (axis(l, 'lift', hi, 0.55, dt) && q.open >= 1) { l.mode = 'into'; l.w = 0; } U(l.box, x1, l.lift); break;
@@ -215,32 +215,44 @@ export function createCargoSim(opts) {
       }
       if (q.ins.length - q.coming - up > 0) { const c = freeCell(false) || freeCell(true); if (c && give({ kind: q.kind, st: q }, { kind: 'yard', cell: c })) { c.rsv++; q.coming++; if (!freeN()) return; } }
     }
-    if (opts.rail) { const n = opts.rail.loaded() - onRail; if (n > 0 && onRail < 2) { const c = freeCell(true); if (c && give({ kind: 'rail' }, { kind: 'yard', cell: c })) c.rsv++; } }
+    if (opts.rail) { const n = opts.rail.loaded() + (rail.cargo && !rail.job.back ? 1 : 0) - onRail; if (n > 0 && onRail < 2) { const c = freeCell(true); if (c && give({ kind: 'rail' }, { kind: 'yard', cell: c })) c.rsv++; } }
+  }
+  // הרכבת ריקה ויש בחצר מכולות שהגיעו במטוסים: עד ארבע חוזרות איתה לנמל. היא מחכה להן עד ארבע דקות
+  let emptyT = 0; // כמה זמן הרכבת עומדת ריקה
+  const going = () => S.tr.reduce((n, t) => n + (t.job && t.job.drop && t.job.drop.kind === 'rail' ? 1 : 0), 0);
+  const wantRail = () => !!opts.rail && opts.rail.here() && !opts.rail.loaded() && (going() > 0 || !!rail.cargo || (emptyT < 240 && opts.rail.free() >= 0 && count(false) >= 4));
+  function railBack() {
+    if (!wantRail() || !freeN() || going() >= 2 || (rail.job && !rail.job.back) || S.tr.some((t) => t.job && t.leg === 'pick' && t.job.pick.kind === 'rail')) return; // קודם יורד כל מה שבא let f = 0; for (let i = 0; i < 4; i++) if (opts.rail.open(i)) f++; if (going() >= f || emptyT > 240) return;
+    const u = topOf(false); if (u && give({ kind: 'yard', cell: u.cell, u }, { kind: 'rail' })) { u.busy = true; u.cell.lock = true; }
   }
   // הרכבת: הקרון שמתחת לעגורן → הגורר שעומד בנתיב
   function train() {
+    if (rail && !rail.job && (!opts.rail.here() || opts.rail.free() < 0)) for (const t of S.tr) if (t.leg === 'drop' && t.job.drop.kind === 'rail') { const c = freeCell(false) || freeCell(true); if (c) { c.rsv++; t.job.drop = { kind: 'yard', cell: c }; setLeg(t, 'drop'); } } // הרכבת נסעה או מלאה: המכולה חוזרת לחצר
     if (!rail || rail.job || rail.queue.length || !opts.rail.here()) return;
+    const tb = S.tr.find((t) => t.here && t.leg === 'drop' && t.job.drop.kind === 'rail'), f = tb ? opts.rail.free() : -1;
+    if (tb && f >= 0) { rail.i = f; rail.queue.push({ back: true, from: () => center(tb), ready: () => true, take: () => { const u = tb.cargo; tb.cargo = null; next(tb); return u; }, to: () => ({ x: opts.rail.x, z: opts.rail.z, y: opts.rail.deck }), dropReady: () => opts.rail.ready(f), put: (u) => { S.stats.railBack = (S.stats.railBack || 0) + 1; opts.rail.put(f, u); } }); return; }
     const i = opts.rail.next(); if (i < 0) return; rail.i = i; const t0 = () => S.tr.find((t) => t.here && t.leg === 'pick' && t.job.pick.kind === 'rail');
     rail.queue.push({ from: () => ({ x: opts.rail.x, z: opts.rail.z, y: opts.rail.deck }), ready: () => opts.rail.ready(i), take: () => opts.rail.take(i), to: () => { const t = t0(); return t ? center(t) : { x: opts.rail.x, z: ZE, y: gY + TRAILER_Y }; }, dropReady: () => !!t0(), put: (u) => { const t = t0(); S.stats.rail++; load(t, u); next(t); } });
   }
 
   // ---------- משאיות הכביש (port/road.js): עומדות בנתיב truckZ מתחת למנוף. truck: { x, z, y, ready(), got(u) } ----------
-  /** מורידה מכולה מהמשאית אל הערימה. → { x — איפה לעצור } או null */
-  function truckIn() { const c = freeCell(true); if (!c) return null; c.rsv++; return { x: c.x, run(u, truck) { rtg.queue.unshift({ can: truck.ready, from: () => ({ x: truck.x, z: truck.z, y: truck.y }), ready: truck.ready, take: () => { truck.gone(); return u; }, to: () => ({ x: c.x, z: c.z, y: cellY(c.us.length) }), dropReady: () => true, put: (q) => { c.rsv--; q.busy = false; S.stats.truckIn++; place(q, c); } }); }, cancel() { c.rsv--; } }; }
+  /** מורידה מכולה מהמשאית אל הערימה. at — רק במקום הזה. → { x — איפה לעצור } או null */
+  function truckIn(at = null) { let c = null; if (at === null) c = freeCell(true); else for (const q of S.cells) if (q.x === at && !q.lock && q.us.length + q.rsv < Y.tiers && (!c || q.us.length + q.rsv < c.us.length + c.rsv)) c = q; if (!c) return null; c.rsv++; return { x: c.x, run(u, truck) { rtg.queue.unshift({ can: truck.ready, from: () => ({ x: truck.x, z: truck.z, y: truck.y }), ready: truck.ready, take: () => { truck.gone(); return u; }, to: () => ({ x: c.x, z: c.z, y: cellY(c.us.length) }), dropReady: () => true, put: (q) => { c.rsv--; q.busy = false; S.stats.truckIn++; place(q, c); } }); }, cancel() { c.rsv--; } }; }
   /** מכולה שהגיעה במטוס, לדרך חזרה. len — '20' | '40' */
-  function truckOut(len) { const u = topOf(false, len === '40'); if (!u) return null; const c = u.cell; c.lock = true; u.busy = true; return { x: c.x, num: u.boxes[0].num, run(truck) { rtg.queue.push({ can: truck.ready, from: () => ({ x: c.x, z: c.z, y: u.y }), ready: () => true, take: () => { c.us.pop(); c.lock = false; u.cell = null; return u; }, to: () => ({ x: truck.x, z: truck.z, y: truck.y }), dropReady: truck.ready, put: (q) => { q.busy = false; P.stage(q, 'truck'); S.stats.truckOut++; truck.got(q); } }); }, cancel() { c.lock = false; u.busy = false; } }; }
+  function truckOut(len) { const u = topOf(false, len === '40'); if (!u) return null; const c = u.cell; c.lock = true; u.busy = true; return { x: c.x, num: u.boxes[0].num, run(truck) { rtg.queue.unshift({ can: truck.ready, from: () => ({ x: c.x, z: c.z, y: u.y }), ready: () => true, take: () => { c.us.pop(); c.lock = false; u.cell = null; return u; }, to: () => ({ x: truck.x, z: truck.z, y: truck.y }), dropReady: truck.ready, put: (q) => { q.busy = false; P.stage(q, 'truck'); S.stats.truckOut++; truck.got(q); } }); }, cancel() { c.lock = false; u.busy = false; } }; }
 
   let slow = 0;
   function step(dt, planes) {
     S.t += dt; if (planes) seen(planes);
-    if ((slow -= dt) <= 0) { slow = 0.5; dispatch(); train(); }
+    if (rail) emptyT = opts.rail.here() ? (opts.rail.loaded() || (rail.job && !rail.job.back) ? 0 : emptyT + dt) : 0;
+    if ((slow -= dt) <= 0) { slow = 0.5; dispatch(); railBack(); train(); }
     for (const t of S.tr) tractor(t, dt);
     work(rtg, dt); if (rail) work(rail, dt);
     for (const q of S.stands.values()) stand(q, dt);
   }
   for (const t of S.tr) { at(R, t.s, _p); pose(t, _p.x, _p.z, _p.h); }
   return {
-    S, R, step, rtg, rail, truckIn, truckOut, count, rampY, deckX,
+    S, R, gY, step, wantRail, rtg, rail, truckIn, truckOut, count, rampY, deckX,
     /** ops: האף פתוח והכבש פרוש */
     visor(p, on) { const q = p.stand && S.stands.get(p.stand.id); if (q && q.p === p) q.on = on; },
     /** ops: אין גורר על הכבש או בפנים — אפשר לסגור את האף */
@@ -250,4 +262,3 @@ export function createCargoSim(opts) {
     snapshot: () => ({ t: Math.round(S.t), stats: { ...S.stats }, yard: [count(true), count(false)], tr: S.tr.map((t) => ({ x: Math.round(t.x), z: Math.round(t.z), v: +t.v.toFixed(1), job: t.job ? `${t.job.pick.kind}→${t.job.drop.kind}` : null, leg: t.leg, br: !!t.br, here: t.here, cargo: t.cargo ? t.cargo.boxes[0].num : null, wait: Math.round(t.wait) })), stands: [...S.stands.values()].filter((q) => q.p).map((q) => ({ id: q.s.id, type: q.p.type, t: Math.round(q.t), ins: q.ins.length, out: q.out, sent: q.sent, mode: q.ld.mode, on: q.on, done: q.done })) }),
   };
 }
-void W;

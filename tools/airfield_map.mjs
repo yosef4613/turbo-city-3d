@@ -16,7 +16,7 @@ g += poly([[L.fence[0][0], 3400], ...L.fence.slice(1)], '#d8e6cb'); for (const a
 for (const p of L.paved) g += poly(p, '#c3cad0');
 g += poly([[1078, 3357], [1196, 3357], [1196, 3415], [1078, 3415]], '#e7c78f');
 for (const e of w.roads.edges) if (e.pts.some((p) => p[0] > X0 - 100 && p[0] < X1 + 100 && p[1] > Z0 - 100)) g += line(e.pts, '#4b5157', e.cls === 'highway' ? 20 : 11);
-for (const r of [ROADS.cargo.a, ROADS.cargo.b, ROADS.park.a, ROADS.park.b, ROADS.park.c]) g += line(r, '#c05a00', 11);
+for (const r of [ROADS.cargo.a, ROADS.cargo.b, ROADS.park.b, ROADS.park.c]) g += line(r, '#c05a00', 11);
 g += line(CARGO.drive, '#e08a2e', 8) + line(w.rail.loop.concat([w.rail.loop[0]]), '#c33', 3, 'opacity=".5"') + line(w.rail.freight.pts, '#b00', 4);
 for (const b of w.buildings) { if (b.id === 18 || b.id === 19) continue; g += poly(b.poly, '#c99aa9'); }
 const H = CARGO.hall, rc = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; g += poly(rc(H.x0, H.z0, H.x1, H.z1), '#d2691e') + poly(CARGO.office.poly, '#d2691e');

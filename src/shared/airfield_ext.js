@@ -88,8 +88,7 @@ export const ROADS = {
     b: [[1182.7, 3290], [1204, 3290], [1246, 3290], [1272, 3296], [1300, 3316], [1326, 3336], [1356, 3345], [1640, 3345]] },
   cross: { x: 1226.4, z: 3290 },                               // המפגש עם מסילת המשא
   park: { name: 'דרך החניון',
-    a: [[1182.7, 3290], [1182.7, 3318]],                        // עד הפנייה לשער התובלה
-    b: [[1182.7, 3318], [1174, 3334], [1152, 3341], [1010, 3345], [962, 3362], [928, 3398], [908, 3450], [905, 3520], [905, 3850], [916, 3892], [946, 3918], [990, 3926], [1246, 3926]],
+    b: [[1182.7, 3290], [1182.7, 3318], [1174, 3334], [1152, 3341], [1010, 3345], [962, 3362], [928, 3398], [908, 3450], [905, 3520], [905, 3850], [916, 3892], [946, 3918], [990, 3926], [1246, 3926]],
     c: [[1246, 3926], [1900, 3926]] },
   lookout: { x: 1900, z: 3942, heading: 0 },                   // המצפה, על הסוללה שמדרום לדרך
 };
@@ -140,7 +139,7 @@ export function smoothRoad(pts, r = 16) {
   return out.map((p, i) => (i === 0 ? pts[0].slice() : i === out.length - 1 ? pts[pts.length - 1].slice() : [rd(p[0]), rd(p[1])]));
 }
 const segDist = (pts, x, z) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
-export const roadLines = () => [ROADS.cargo.a, ROADS.cargo.b, ROADS.park.a, ROADS.park.b, ROADS.park.c].map((p) => smoothRoad(p));
+export const roadLines = () => [ROADS.cargo.a, ROADS.cargo.b, ROADS.park.b, ROADS.park.c].map((p) => smoothRoad(p));
 
 /** הדרכים בגרף של העולם: צומת חדש בשדרת המגדלים, ומשם אל דרך הטרמינל, שער התובלה, שער החניון והמצפה */
 function addRoads(world) {
@@ -152,9 +151,9 @@ function addRoads(world) {
   const mk = (a, b, pts, name, extra) => { const e = { id: id++, a, b, cls: 'street', pts, lanesF: 1, lanesB: 1, name, bridge: false, ...extra }; edges.push(e); return e; };
   const k = av.pts.findIndex((p) => near(p, jx, jz)), nJ = node(jx, jz), rest = av.pts.slice(k), end = av.b;
   av.pts = av.pts.slice(0, k + 1); av.b = nJ; mk(nJ, end, rest, av.name);
-  const [a, b, c, d, e] = roadLines(), at = (p) => p[p.length - 1], nX = node(...at(a)), nG = node(...at(c)), nP = node(...at(d)), nV = node(...at(e), 'end');
+  const [a, b, d, e] = roadLines(), at = (p) => p[p.length - 1], nX = node(...at(a)), nP = node(...at(d)), nV = node(...at(e), 'end');
   term.kind = 'junction';
-  return [mk(nJ, nX, a, ROADS.cargo.name), mk(nX, term.id, b, ROADS.cargo.name), mk(nX, nG, c, ROADS.park.name), mk(nG, nP, d, ROADS.park.name), mk(nP, nV, e, ROADS.park.name)].map((q) => q.id);
+  return [mk(nJ, nX, a, ROADS.cargo.name), mk(nX, term.id, b, ROADS.cargo.name), mk(nX, nP, d, ROADS.park.name), mk(nP, nV, e, ROADS.park.name)].map((q) => q.id);
 }
 
 /** מחיל על נתוני העולם שנטענו (בזיכרון, אידמפוטנטי): אחרי extendWorld ולפני applyDepots, שמוסיף בניין בסוף הרשימה */

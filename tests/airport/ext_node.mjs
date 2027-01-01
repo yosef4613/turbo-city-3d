@@ -44,7 +44,7 @@ let lo = 9, hi = -9; for (let x = 900; x <= 2780; x += 11) for (let z = 3392; z 
 ok('הקרקע ישרה, 3.0', hi - lo < 0.02, `${lo.toFixed(2)}–${hi.toFixed(2)}`);
 // הדרכים: לא על מבנה, לא במים, והחצייה היחידה של המסילה — במחסום
 const F = railPath(w.rail.freight), P2 = railPath(w.rail), rb = []; let crossN = 0;
-for (const [r, hw] of [[ROADS.cargo.a, 8.1], [ROADS.cargo.b, 8.1], [ROADS.park.a, 8.1], [ROADS.park.b, 8.1], [ROADS.park.c, 8.1], [CARGO.drive, 4]]) for (const p of filletPath(r, 12, 3)) {
+for (const [r, hw] of [[ROADS.cargo.a, 8.1], [ROADS.cargo.b, 8.1], [ROADS.park.b, 8.1], [ROADS.park.c, 8.1], [CARGO.drive, 4]]) for (const p of filletPath(r, 12, 3)) {
   for (const b of blds) if (p.x > b.x0 - hw && p.x < b.x1 + hw && p.z > b.z0 - hw && p.z < b.z1 + hw) rb.push(`בניין ${b.id} ב-${p.x | 0},${p.z | 0}`);
   if (heightAt(p.x, p.z) < 1.5) rb.push(`ים ${p.x | 0},${p.z | 0}`);
   const d = F.nearest(p.x, p.z).d; if (Math.hypot(p.x - ROADS.cross.x, p.z - ROADS.cross.z) < 16) { if (d < 1.6) crossN++; } else if (d < hw + 2.6 && r !== CARGO.drive) rb.push(`מסילה ${p.x | 0},${p.z | 0} (${d.toFixed(1)})`);
