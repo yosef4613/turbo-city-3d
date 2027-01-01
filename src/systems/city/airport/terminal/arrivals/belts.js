@@ -153,7 +153,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     if (b.pend > 0) { b.pend--; fid = 'cart'; }
     else {
       for (const f of getFlights()) {
-        if (f.kind !== 'arr' || beltOfGate(f.gate) !== b.c.n || beltStatus(f, now) !== 'belt') continue;
+        if (f.kind !== 'arr' || f.live || beltOfGate(f.gate) !== b.c.n || beltStatus(f, now) !== 'belt') continue;   // טיסה חיה — רק מה שהביאה הרכבת (pend)
         const n = emitted.get(f.id) || 0;
         if (n < bagsOf(f)) { emitted.set(f.id, n + 1); fid = f.id; break; }
       }

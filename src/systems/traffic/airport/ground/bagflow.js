@@ -8,7 +8,7 @@ import { LINES, ROLL, BAYS, BAY_TUG, bayOf, bagAt, counterSec, inbAt, inbSec } f
 export const CAD = 2.0;          // שנ' בין מזוודה למזוודה בהעמסה לעגלה
 const SLOT = 1.25;               // שנ' — מקום אחד על המסוע הראשי (1.1 מ'): שתי מזוודות לא נפגשות
 const LIFT = 0.9;                // שנ' מהגלילים לעגלה
-const INCAD = 1.7;               // שנ' בין מזוודה למזוודה בפריקה מהעגלה למסוע הנחיתות
+const INCAD = 1.1;               // שנ' בין מזוודה למזוודה בפריקה מהעגלה למסוע הנחיתות
 export const CART = { d: [3.5, 7.2], cap: 12, y: 0.73 };   // מרכז העגלות מאחורי הטרקטור; גובה הרצפה שלהן
 
 function fnv(s) { let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }

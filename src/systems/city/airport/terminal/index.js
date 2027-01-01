@@ -21,7 +21,7 @@ import { walkDoor, arrive } from '../../../../core/walkdoor.js';
 import { createSlideDoors } from '../../../../shared/slide_doors.js';
 import { createInteriorView } from '../../../../shared/interior_cam.js';
 import { createActionMarks } from '../../../../shared/interior_surf.js'; // interior_surf
-import { makeArrivals, LOW, XBC, ZB, beltOfGate } from './arrivals/plan.js';
+import { makeArrivals, LOW, XBC, ZB, beltOfGate, DELIVERED } from './arrivals/plan.js';
 import { DOORS as BDOOR, inHall } from '../../../../shared/bag_hall.js';
 import { createRampDoor } from './bag_door.js';
 // הפנים עצמו (הגאומטריה, החומרים, השלטים, הדמויות, צד הנחיתה) — נטען רק בכניסה הראשונה (import דינמי; קובץ נפרד בבנייה,
@@ -303,11 +303,11 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   }
   const LOAD = createInteriorLoader(ctx, { id: 'terminal', build, drop: dropAll, variant: () => (call('render', 'quality') === 'low' ? 'low' : 'high') });
   // היציאה: יורד מהסצנה, ונשאר בזיכרון לכניסה הבאה
-  function leave() {
+  function leave(keepHall = false) {
     if (!T) return;
     const R = api('render');
     if (T.view) { T.view.release(); T.view = null; }
-    try { T.people.detach(); } catch { /* */ } T.hall.leave();
+    try { T.people.detach(); } catch { /* */ } T.hall.leave(keepHall);
     if (R) R.remove(T.group);
     T = null;
     LOAD.release();
@@ -382,7 +382,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const cam = call('render', 'camera');
     if (cam && T && T.savedNear != null) { cam.near = T.savedNear; cam.updateProjectionMatrix(); }
     if (trip) { if (to0(door) === 'taxi') trip.event('exit'); trip.hide(); }
-    leave();
+    leave(door === RAMPD);
     const o = arrive([P.OX + door.x, sillOf(door)], outOf(door), 'exit'), to = door.to; // מעבר לסף, בכיוון ההליכה החוצה
     call('player', 'teleport', o.x, o.z, door.n ? Math.PI : 0);
     call('player', 'setControlEnabled', true);
@@ -585,7 +585,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const p = Pl && (Pl.positionInto ? Pl.positionInto(_pos) : Pl.position && Pl.position());
     if (!p) return;
     let d = 1e9; for (const q of DOORS) d = Math.min(d, Math.hypot(p.x - P.OX - q.x, p.z - sillOf(q)));
-    LOAD.approach(d); if (d < 60) lookIn(); // מתקרבים — הבנייה מתחילה ברקע
+    LOAD.approach(d); if (d < 60) lookIn(); else if (d > 120 && LOAD.ready()) { const V = LOAD.value(); if (V) V.hall.away(d); } // מתקרבים — הבנייה מתחילה ברקע
     const mode = call('player', 'mode');
     front.group.visible = d < 160;
     pose.x = p.x; pose.z = p.z; pose.foot = mode === 'foot';
@@ -794,6 +794,6 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   };
   lm.airport.terminal = tapi;
   // המזוודות מעגלות המטען של שירותי הקרקע → סרט הכבודה של השער
-  ctx.on('airport:bags', (e) => { if (e && Number.isFinite(e.gate)) tapi.addBags(e.gate, Number(e.n) || 6); });
+  ctx.on('airport:bags', (e) => { if (!e || e.dir === 'out') return; if (e.plane && e.n) { DELIVERED.set(e.plane, { t: nowMin(), n: e.n }); if (DELIVERED.size > 60) DELIVERED.delete(DELIVERED.keys().next().value); } if (Number.isFinite(e.gate)) tapi.addBags(e.gate, Number(e.n) || 6); });
   return tapi;
 }

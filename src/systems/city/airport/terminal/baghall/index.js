@@ -74,7 +74,9 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
       if (labK < BAYS.length) H.labels.paintBay(labK, info(labK, B)); else if (B) H.labels.paintBoard(BAYS.map((b) => info(b.k, B)).filter(Boolean).sort((p, q) => q.done / q.n - p.done / p.n), { delivered: B.flow.total.delivered, sorted: B.flow.total.sorted, left: B.flow.total.left });
       labK = (labK + 1) % (BAYS.length + 1);
     },
-    leave() { const B = ground(); if (B) { B.view = false; B.me = null; } told = false; },
+    /** יצאו מהטרמינל: האולם משתחרר, חוץ ממי שיצא לרחבה וכנראה יחזור (away — כשהוא מתרחק) */
+    leave(keep = false) { const B = ground(); if (B) { B.view = false; B.me = null; } told = false; if (!keep) api.away(1e9); },
+    away(d) { if (d > FAR && H) { free(H); H = null; farT = 0; } },
     stats: () => (H ? { tris: H.tris, bags: H.dyn.count(), doors: H.dyn.open.map((v) => +v.toFixed(2)) } : null),
     dispose() { dead = true; api.leave(); if (H) { free(H); H = null; } },
   };

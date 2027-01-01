@@ -19,7 +19,7 @@ const CELLS = [
     note(0.56, 0.07, 0.4, 0.86, '#fdfbf2', 'משמרת בוקר', 8); note(0.3, 0.08, 0.23, 0.42, '#fff1a8', 'גב ישר!', 3); note(0.04, 0.1, 0.22, 0.5, '#cfe6f2', 'מנחה 13:30', 3); note(0.1, 0.62, 0.4, 0.3, '#f6d6c4', 'אבד כובע', 2);
   }],
   ['bh-volt', 90, 90, (g, x, y, w, h) => { dark(g, x, y, w, h, '#a2abb1'); g.beginPath(); g.moveTo(x + w / 2, y + 6); g.lineTo(x + w - 6, y + h - 10); g.lineTo(x + 6, y + h - 10); g.closePath(); g.fillStyle = '#f2c230'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#15181b'; g.stroke(); text(g, '⚡', x + w / 2, y + h * 0.58, 50, 42, '#15181b', 'center', 800); }],
-  ['bh-speed', 90, 90, (g, x, y, w, h) => { dark(g, x, y, w, h, '#c9cbc6'); g.beginPath(); g.arc(x + w / 2, y + h / 2, 41, 0, 7); g.fillStyle = '#c8282c'; g.fill(); g.beginPath(); g.arc(x + w / 2, y + h / 2, 32, 0, 7); g.fillStyle = '#ffffff'; g.fill(); text(g, '10', x + w / 2, y + h / 2 + 2, 60, 40, '#15181b', 'center', 800); }],
+  ['bh-speed', 90, 90, (g, x, y, w, h) => { dark(g, x, y, w, h, '#c9cbc6'); g.beginPath(); g.arc(x + w / 2, y + h / 2, 41, 0, 7); g.fillStyle = '#c8282c'; g.fill(); g.beginPath(); g.arc(x + w / 2, y + h / 2, 32, 0, 7); g.fillStyle = '#ffffff'; g.fill(); text(g, '15', x + w / 2, y + h / 2 + 2, 60, 40, '#15181b', 'center', 800); }],
   ...[1, 2, 3].map((n) => ['bh-dip-' + n, 130, 78, (g, x, y, w, h) => { dark(g, x, y, w, h, '#f2c230'); text(g, 'סרט ' + n, x + w / 2, y + h / 2 + 2, w - 12, 48, '#14181c', 'center', 800); }]),
 ];
 const bayCell = (k) => [(k % 4) * (BW + 4), H - 3 * (BH + 4) + Math.floor(k / 4) * (BH + 4), BW, BH];

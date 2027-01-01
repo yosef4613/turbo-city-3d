@@ -80,7 +80,7 @@ export function createGroundSim({ layout, rng, emit }) {
     v.legs = legs; v.li = 0; v.s = 0; v.state = 'drive'; v.then = then;
     const P = legs[0].path, q = P[0];
     v.x = q.x; v.z = q.z; v.h = legs[0].rev ? wrapA(q.h + Math.PI) : q.h;
-    if (v.kind === 'train') v.trail = G.bags.buildTrail(legs);
+    if (v.kind === 'train') { v.trail = G.bags.buildTrail(legs); v.ts = 0; }   // ts — מאפס: בלי זה העגלות קפצו לסוף הדרך ביציאה מהמטוס
   }
   const _q = {}, _q2 = {};
   function stepDrive(v, dt, planes) {
@@ -111,11 +111,13 @@ export function createGroundSim({ layout, rng, emit }) {
       if (p.phase === 'pushback' && !inPlaneBox(p, v.x, v.z, 2, TAIL) && (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 2, TAIL) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 2, TAIL))) { block = true; break; }
       if (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 5) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 5)) { block = true; break; }
     }
-    if (v.kind === 'train' && G.bags.red(v)) block = true;   // הרמזור של אולם המיון
-    if (!block && v.blocked < 8) for (const o of vehicles) {
+    if (v.kind === 'train') { vt = Math.min(vt, G.bags.limit(v)); if (G.bags.red(v)) block = true; }   // הרמזור של אולם המיון
+    const strict = G.bags.strict(v);
+    if (!block && (v.blocked < 8 || strict)) for (const o of vehicles) {
       if (o === v || o.state === 'gone') continue;
       const dx = o.x - v.x, dz = o.z - v.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       const need = ((VEH[v.kind] || VEH.tug).L + (VEH[o.kind] || VEH.tug).L) * 0.5 + 2.5;
+      if (strict && o.kind === 'train') { if (G.bags.ahead(v, o, fx, fz)) { block = true; break; } continue; }
       if (ahead > 0.5 && ahead < need && side < 2.2) { block = true; break; }
     }
     if (block) { vt = 0; v.blocked += dt; } else v.blocked = Math.max(0, v.blocked - dt * 0.5);
@@ -226,7 +228,7 @@ export function createGroundSim({ layout, rng, emit }) {
   function dispatch(ta, name, sv) {
     if (ta.gone || ta.veh[name] || ta.done[name]) return;
     if (ta.player && ta.player.name === name) return;   // השחקן עושה את השירות הזה (עבודת שירותי קרקע)
-    if (name === 'load' && !G.bags.canLeave(ta)) { ta.events.unshift({ at: ta.t + 0.5, fn: () => dispatch(ta, name, sv) }); return; }   // עוד לא כל המזוודות על העגלות
+    if (name === 'load' && !G.bags.canLeave(ta)) { ta.events.push({ at: ta.t + 0.5, fn: () => dispatch(ta, name, sv) }); ta.events.sort((a, b) => a.at - b.at); return; }   // עוד לא כל המזוודות על העגלות
     const kind = sv.kind;
     let slot = null;
     if (kind === 'bus') { idleBus.busy++; }

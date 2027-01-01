@@ -21,7 +21,7 @@ export function createBags(G) {
   const world = (pts) => pts.map(([x, z]) => [OX + x, OZ + z]);
   const flow = createBagFlow();
   const tags = new Map();      // התג של השחקן → { tag, plane, stage, he, i }
-  const nOf = (p) => { let h = 7; for (const c of String(p.id)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; const [a, b] = { 'AC-TP-01': [9, 6], 'AC-RJ-01': [10, 7], 'AC-QJ-01': [11, 7], 'AC-NB-01': [14, 7] }[p.type] || [17, 7]; return a + (h >>> 5) % b; };   // לפי גודל המטוס; שתי עגלות מלאות = 24
+  const nOf = (p) => { let h = 7; for (const c of String(p.id)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; const [a, b] = { 'AC-TP-01': [14, 3], 'AC-RJ-01': [14, 4], 'AC-QJ-01': [14, 5], 'AC-NB-01': [14, 8] }[p.type] || [17, 7]; return a + (h >>> 5) % b; };   // לפי גודל המטוס; שתי עגלות מלאות = 24
   // רכבת: כל הנתיב רציף אחד (בלי רוורס) — העגלות דוגמות מאחור על אותו נתיב
   function buildTrail(legs) {
     const out = [];
@@ -58,7 +58,7 @@ export function createBags(G) {
       U.leave = [{ ...U.leave[0], pts: [...U.leave[0].pts.slice(0, 4), [gx - 6, zr]] }]; Ld.arrive = { ...Ld.arrive, pts: [[gx, zr], ...Ld.arrive.pts.slice(2)] }; return;
     }
     // הפריקה — אל המסוע של הנחיתות; ההעמסה — מהמפרץ, וחזרה אליו
-    U.leave = [{ ...U.leave[0], r: 3.5, pts: [...U.leave[0].pts.slice(0, 4), [OX + LANE.in, zr], ...world(pathToInb())] }];
+    U.leave = [{ ...U.leave[0], r: 3.5, pts: [...U.leave[0].pts.slice(0, 4), [OX + LANE.wait, zr], [OX + LANE.wait, OZ + 62], [OX + LANE.in, OZ + 56], ...world(pathToInb().slice(1))] }];
     Ld.arrive = { ...Ld.arrive, pts: [...world(pathFromBay(B.k)), [OX + LANE.out, zr], ...Ld.arrive.pts.slice(2)] };
     Ld.leave = [{ ...Ld.leave[0], r: 3.5, pts: [...Ld.leave[0].pts.slice(0, 4), [OX + LANE.in, zr], ...world(pathToBay(B.k))] }];
   }
@@ -115,13 +115,25 @@ export function createBags(G) {
   const past = (v) => v.state === 'gone' || v.state === 'work' || (locZ(v) > 33 && locX(v) > -202) || v.state === 'inb';
   const free = () => { if (mine && past(mine)) mine = null; return !mine; };
   const take = (v) => { mine = v; };
+  /** באולם ובמסדרון נוסעים לאט (השלט: 15) */
+  const limit = (v) => (locZ(v) < 53 && Math.abs(locX(v) + 178) < 32 ? 4 : 99);
+  /** בתור לאולם ובתוכו לא עוקפים רכבת שעומדת, ושומרים מרחק גם מהעגלות שלה */
+  const strict = (v) => v.kind === 'train' && locZ(v) < 124 && Math.abs(locX(v) + 178) < 32;
+  /** הטרקטור או אחת העגלות של o לפני v, בתוך מרחק הבלימה? */
+  function ahead(v, o, fx, fz) {
+    cartPoses(o, _c); const need = 4.6 + v.v * v.v / 4;
+    for (let i = -1; i < _c.length; i++) { const p = i < 0 ? o : _c[i], dx = p.x - v.x, dz = p.z - v.z, f = dx * fx + dz * fz; if (f > 0.5 && f < need && Math.abs(dx * fz - dz * fx) < 1.9) return true; }
+    return false;
+  }
   /** רכבת הפריקה מחכה: בחוץ — עד שמקום הפריקה פנוי ; במסדרון — עד שהצומת פנוי */
   function red(v) {
-    if (api.me && v.v > -1) { const dx = api.me.x - locX(v), dz = api.me.z - locZ(v), f = dx * Math.sin(v.h) - dz * Math.cos(v.h), sd = Math.abs(dx * Math.cos(v.h) + dz * Math.sin(v.h)); if (f > 0 && f < 5.5 && sd < 1.5) return true; }
-    if (v.name !== 'unload' || !v.ta || !v.ta.bay || Math.abs(locX(v) - LANE.in) > 1) return false;
+    if (api.me && v.v > -1) { const dx = api.me.x - locX(v), dz = api.me.z - locZ(v), f = dx * Math.sin(v.h) - dz * Math.cos(v.h), sd = Math.abs(dx * Math.cos(v.h) + dz * Math.sin(v.h)); if (f > 0 && f < 7 && sd < 1.5) return true; }
+    if (v.name !== 'unload' || !v.ta || !v.ta.bay || Math.abs(locX(v) - LANE.in) > 6) return false;
     const z = locZ(v);
-    if (z > 54 && z < 58 && annex !== v) { if (annex && annex.state !== 'gone' && !(annex.name === 'inb' && annex.state === 'leave' && past(annex))) return true; annex = v; }
-    if (z > 33.5 && z < 36 && mine !== v) { if (!free()) return true; take(v); }
+    if (z > 62 && z < 76 && annex !== v) {
+      for (const o of G.vehicles) if (o !== v && o.kind === 'train' && o.state !== 'gone' && Math.abs(locX(o) - LANE.in) < 1.5 && locZ(o) > 44 && locZ(o) < 92) return true;   // רכבת שחוזרת למפרץ עוברת קודם
+      if (annex && annex.state !== 'gone' && !(annex.name === 'inb' && annex.state === 'leave' && past(annex))) return true; annex = v; }
+    if (z > 33.5 && z < 41 && mine !== v) { if (!free()) return true; take(v); }
     return false;
   }
   // רכבת הפריקה עצרה ליד המסוע: מתרוקנת, ואז יוצאת לחניון
@@ -137,7 +149,7 @@ export function createBags(G) {
     v.carts = [0, 0]; take(v);
     G.drive(v, G.legsOf([{ r: 3.5, pts: [...world(pathFromInb()), [OX + LANE.out, G.ZR], [G.C.gate.x - 6, G.ZR]] }]), () => { v.state = 'gone'; }); v.state = 'leave';
   }
-  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1 };
+  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1 }, EST = { approach: 1, flare: 0.6, rollout: 0.5, taxi_in: 0.1 };   // כמה מהדרך עוד נשאר עד העמדה
   /** בכל צעד (זול): מטוס שקיבל עמדה — המזוודות של הטיסה היוצאת מתחילות להגיע ; העמסה לעגלות ; התגים */
   function tick(planes) {
     const t = G.simT;
@@ -145,7 +157,7 @@ export function createBags(G) {
     if (t < tickT) return; tickT = t + 0.25; seenT++;
     for (const p of planes) {
       if (!p.stand || !SOON[p.phase] || flow.flights.has(p.id) || !bayOf(p.stand.id)) continue;
-      const F = openFor(p, t, t + avg + 120); if (F) F.seen = t;
+      const F = openFor(p, t, t + avg * EST[p.phase] + 110); if (F && p.phase === 'approach') F.seen = t;
     }
     for (const F of flow.flights.values()) {
       const ta = G.tas.get(F.plane);
@@ -193,6 +205,8 @@ export function createBags(G) {
     each: (cb) => flow.each(G.simT, cb),
     /** רכבות שנוסעות עכשיו ליד דלת הרחבה (לדלת הנגללת) */
     atDoor() { for (const v of G.vehicles) if (v.kind === 'train' && Math.abs(v.x - OX + 202) < 4 && Math.abs(locZ(v) - 52) < 13) return true; return false; },
+    /** לבדיקות: כל הרכבות שבאולם ובתור אליו — [{ id, name, parts: [[x, z]…] }] מקומי */
+    trains: () => G.vehicles.filter((v) => v.state !== 'gone' && strict(v)).map((v) => { cartPoses(v, _c); return { id: v.id, name: v.name, parts: [[locX(v), locZ(v)], ..._c.map((c) => [c.x - OX, c.z - OZ])] }; }),
     /** גוף של רכבת בנקודה? (מקומי) — כדי שהשחקן לא ילך דרכה */
     solid(x, z, r = 0.3) {
       for (const B of BAYS) if (Math.abs(x - B.x) < 0.75 + r && z > BAY_TUG - 8.6 - r && z < BAY_TUG + 1.5 + r && !G.vehicles.some((v) => v.bay === B.k && v.state !== 'gone')) return true;
@@ -264,7 +278,7 @@ export function createBags(G) {
     if (pre > 0 && carts[0]) { const q = carts[0]; x += (q.x - x) * pre; z += (q.z - z) * pre; y += (1.2 - y) * pre + Math.sin(Math.PI * pre) * 0.5; }
     return { x, y, z, h: belt.h, c: b.c };
   }
-  return { api, tick, red, visit, canLeave, buildTrail, cartPoses, plan, resume, loaded, placed, delivered, step: stepBags, pos: bagPos,
+  return { api, tick, red, limit, strict, ahead, visit, canLeave, buildTrail, cartPoses, plan, resume, loaded, placed, delivered, step: stepBags, pos: bagPos,
     /** הרכבת גמרה (הזמן עבר וכל המזוודות במקום) */
     done: (ta, name, sv) => (name === 'unload' ? ta.t >= sv.end && ta.bags.down >= ta.bags.nDown : ta.bags.up >= ta.bags.nUp && ta.t >= sv.at + 10) };
 }
