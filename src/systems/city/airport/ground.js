@@ -164,7 +164,8 @@ export function buildGround(L, world, env) {
     S.forEach((s, i) => {
       const half = W[s.cls] / 2;
       if (i === 0) xs.push(s.x - half + 1);
-      xs.push(i + 1 < S.length ? (s.x + half + S[i + 1].x - W[S[i + 1].cls] / 2) / 2 : s.x + half - 1);
+      const nx = S[i + 1]; if (nx && nx.x - s.x > half + W[nx.cls] / 2 + 30) xs.push(s.x + half - 1, nx.x - W[nx.cls] / 2 + 1); // מבנה ביניהן (מסוף המטען): קו לכל צד
+      else xs.push(nx ? (s.x + half + nx.x - W[nx.cls] / 2) / 2 : s.x + half - 1);
     });
     let zTail = 0;
     for (const s of S) for (const t of s.types) zTail = Math.max(zTail, s.zNose + PLANE_INFO[t].L);
