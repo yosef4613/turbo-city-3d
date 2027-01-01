@@ -25,6 +25,7 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
     const vid = vidOf(id), mine = playerVid(), me = mine ? call('vehicles', 'get', mine) : null, sp = me ? call('vehicles', 'spec', me.type) || {} : {};
     if (vid && vid === mine) return 'אתה כבר נוהג ברכב הזה';
     if (indoors()) return 'בתוך מבנה אי אפשר. צא לרחוב, ואז הזמן את הרכב';
+    if (call('taxi', 'keys')) return 'אתה נוסע במונית. יורדים, ואז מזמינים את הרכב';
     if (sp.kind === 'air' || call('player', 'mode') === 'sky' || call('player', 'aloft')) return 'באוויר אי אפשר. נחת, ואז הזמן את הרכב';
     if (sp.kind === 'boat' || call('sealife', 'diving')) return 'בים אי אפשר. עלה לחוף, ואז הזמן את הרכב';
     const fp = call('city', 'funpark'); if ((fp && fp.riding && fp.riding()) || call('player', 'platform') || call('player', 'puppetOn')) return 'לא מכאן. רד לרחוב, ואז הזמן את הרכב';

@@ -1,6 +1,6 @@
 // חניוני המכוניות של צד העיר (r10-landside): P2–P5 וחניון העובדים — סימונים, שערים, שדרה, גינון, סככות סולאריות, עמדות תשלום ושלטים.
 // הפריסה: shared/landlots.js. הרכבים: street/yard_cars.js (דרך env.realCars), ומרחוק lots_far.js. מה שזז: landlots_live.
-import { AVE, CANOPIES, CAR_LOTS, LOT_MASTS, SPINE, STALL, mastIsle, medianParts } from '../../../../shared/landlots.js';
+import { AVE, CANOPIES, CAR_LOTS, LOT_CARS, LOT_MASTS, SPINE, STALL, mastIsle, medianParts } from '../../../../shared/landlots.js';
 import { C, M, createKit } from './lots_kit.js';
 import { buildBusLots } from './lots_bus.js';
 import { buildRentRows } from './lots_rent.js';
@@ -8,7 +8,7 @@ import { man } from './prims.js';
 
 const ALEF = ['א', 'ב', 'ג', 'ד'];
 export function* buildLotsSteps(Z, env0) {
-  const T = createKit(Z, env0), { H, Y, box, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, bush, stop, txt, cell, sign, floor, letter, cross, geo, c3 } = T, B = Z.B;
+  const T = createKit(Z, env0), { H, Y, low, box, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, bush, stop, txt, cell, sign, floor, letter, cross, geo, c3 } = T, B = Z.B;
   Z.gates = [];
   const P = { bus: false };
   for (const l of CAR_LOTS) {
@@ -23,14 +23,14 @@ export function* buildLotsSteps(Z, env0) {
         stop(s.x, back + r.open * 0.42, 1.66, s.i % 2 ? '#d2cec4' : '#c6c2b8'); }
       const a = L[0].x - STALL.w / 2, b = L[L.length - 1].x + STALL.w / 2; lineX(a, b, back, 0.1);
       // קצות השורה: אי משופה עם שיחים
-      for (const [e, s] of [[a, -1], [b, 1]]) { const w = 0.62, x = e + s * (w / 2 + 0.06), zc = r.z, y = H(x, zc); box(x, zc, y - 0.25, w, STALL.d - 0.5, 0.48, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-1.35, 1.2]) bush(x, zc + q, y + 0.2, 0.33, Math.round(zc + q + x)); }
+      for (const [e, s] of [[a, -1], [b, 1]]) { const w = 0.62, x = e + s * (w / 2 + 0.06), zc = r.z, y = H(x, zc); low(x, zc, y - 0.25, w, STALL.d - 0.5, 0.48, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-1.35, 1.2]) bush(x, zc + q, y + 0.2, 0.33, Math.round(zc + q + x)); }
     }
     yield;
     // ---------- המעברים: חצים, וסימון חד־סטרי אל השדרה ----------
     l.aisles.forEach((z, i) => { for (const [a, b] of l.halves) { const s = a > cx ? 1 : -1; arrow((a + b) / 2 - 10, z + 1.5, 1, 0); arrow((a + b) / 2 + 10, z - 1.5, -1, 0); const xe = s > 0 ? a + 0.5 : b - 0.5; rect(xe - 0.16, s > 0 ? z - 2.7 : z + 0.15, xe + 0.16, s > 0 ? z - 0.15 : z + 2.7, C.white); } zebra(cx - mw, z - 1.5, cx + mw, z + 1.5, true); void i; });
     // ---------- השדרה: קו מפריד, חצים, ואי עם ריצוף, דקלים ושיחים ----------
     for (const [za, zb] of medianParts(l)) {
-      const n = Math.max(1, Math.round((zb - za) / 6)); for (let i = 0; i < n; i++) { const a = za + ((zb - za) * i) / n, b = za + ((zb - za) * (i + 1)) / n, z = (a + b) / 2, y = H(cx, z); box(cx, z, y - 0.25, AVE.median, b - a, 0.47, C.curb, M.CONC, { topCol: C.pav, topPar: M.PAV }); box(cx + 0.75, z, y + 0.1, 1.5, b - a - 0.5, 0.18, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-0.36, -0.2, 0.22, 0.38]) bush(cx + 0.75 + q * 0.5, z + q * (b - a), y + 0.24, 0.42, Math.round(z * 3 + q * 10)); }
+      const n = Math.max(1, Math.round((zb - za) / 6)); for (let i = 0; i < n; i++) { const a = za + ((zb - za) * i) / n, b = za + ((zb - za) * (i + 1)) / n, z = (a + b) / 2, y = H(cx, z); low(cx, z, y - 0.25, AVE.median, b - a, 0.47, C.curb, M.CONC, { topCol: C.pav, topPar: M.PAV }); low(cx + 0.75, z, y + 0.1, 1.5, b - a - 0.5, 0.18, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-0.36, -0.2, 0.22, 0.38]) bush(cx + 0.75 + q * 0.5, z + q * (b - a), y + 0.24, 0.42, Math.round(z * 3 + q * 10)); }
       solid(cx + 0.1, za, cx + 1.5, zb, 0.5, 'bed');
       // פנסים נמוכים לאורך השביל
       for (let z = za + 1; z < zb; z += 4.6) { const y = H(cx, z) + 0.22; cyl(cx - 1.35, z, y, 0.055, 0.055, 0.8, C.dark, 6); cyl(cx - 1.35, z, y + 0.72, 0.075, 0.075, 0.1, C.warm, 6, M.LAMP); }
@@ -71,9 +71,11 @@ export function* buildLotsSteps(Z, env0) {
     const zn = z0 - 0.45, zs = z1 + 0.55; if (north) { hedge(x0, zn - 0.3, cx - AVE.w / 2 - 1.1, zn + 0.3); hedge(cx + AVE.w / 2 + 1.1, zn - 0.3, x1, zn + 0.3); fence(x0, zs, x1, zs, 1.7); } else { hedge(x0, zs - 0.3, cx - AVE.w / 2 - 1.1, zs + 0.3); hedge(cx + AVE.w / 2 + 1.1, zs - 0.3, x1, zs + 0.3); fence(x0, zn, x1, zn, 1.7); }
     if (staff || l.code === 'P2') for (const x of [x0 - 0.3, x1 + 0.3]) fence(x, z0 - 0.4, x, z1 + 0.4, 1.7);
     // איים עם עץ או עמוד תאורה
-    for (const q of l.isles) { const y = H(q.x, q.z), t = !mastIsle(l, q); box(q.x, q.z, y - 0.3, STALL.w - 0.5, 9.0, 0.52, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const s of [-3.6, -2.5, -1.5, 1.4, 2.6, 3.6]) bush(q.x + (Math.round(s * 7) % 2 ? 0.32 : -0.32), q.z + s, y + 0.2, 0.42 + (Math.abs(s) % 1) * 0.16, Math.round(s * 10)); if (t) solid(q.x - 0.9, q.z - 4.3, q.x + 0.9, q.z + 4.3, 0.5, 'isle-t'); }
+    for (const q of l.isles) { const y = H(q.x, q.z), t = !mastIsle(l, q); low(q.x, q.z, y - 0.3, STALL.w - 0.5, 9.0, 0.52, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const s of [-3.6, -2.5, -1.5, 1.4, 2.6, 3.6]) bush(q.x + (Math.round(s * 7) % 2 ? 0.32 : -0.32), q.z + s, y + 0.2, 0.42 + (Math.abs(s) % 1) * 0.16, Math.round(s * 10)); if (t) solid(q.x - 0.9, q.z - 4.3, q.x + 0.9, q.z + 4.3, 0.5, 'isle-t'); }
     yield;
   }
+  // ---------- הכתם הכהה שמתחת לכל רכב (מי שיוצא משאיר כתם שמן קל) ----------
+  for (const c of LOT_CARS) rect(c.x - 0.82, c.z - 2.0, c.x + 0.82, c.z + 2.0, '#303133', 0.012, M.ASPH);
   // ---------- התפר בין חניון לחניון: אדנית עם שיחים ----------
   for (const [x, a, b] of [[2358.5, 3306.4, 3336], [2358.5, 3341, 3370], [2484.5, 3306.4, 3370], [2610.5, 3306.4, 3370], [2736.6, 3306.4, 3370]]) hedge(x - 0.7, a, x + 0.7, b, 0.9, 7);
   for (const [x, z] of LOT_MASTS) mast(x, z);
@@ -98,6 +100,9 @@ export function* buildLotsSteps(Z, env0) {
     const s1 = P.stop || (P.stop = cell(512, 128, (c, W2, Q) => { c.fillStyle = '#0d5f6b'; c.fillRect(0, 0, W2, Q); txt(c, 'הסעה לטרמינל', W2 / 2, Q * 0.38, 62, '#ffffff', 900, W2 - 20); txt(c, 'חינם · כל כמה דקות', W2 / 2, Q * 0.78, 32, '#ffd25a', 700); }, 384)); sign(s1, 2.5, 0.62, x, y + 2.9, z - 0.9, 0, -1); box(x, z - 0.86, y + 2.57, 2.56, 0.06, 0.66, C.ink); sign(s1, 2.5, 0.62, x, y + 2.9, z - 0.82, 0, 1);
     man(geo(x, z), x - 1.6, y, z - 0.35, Math.PI, '#6b4a3a', '#2b2e33', l.code === 'P4' ? '#1f2a3a' : null, 1.75, '#b98262', true); if (l.code !== 'P2') man(geo(x, z), x + 1.5, y, z - 0.2, Math.PI + 0.4, '#3d6a52', '#33373d', null, 1.72, '#d2a487', l.code === 'P3');
   }
+  // ---------- שתי תחנות ההסעה שליד הטרמינל: עמוד שלט על המדרכה ----------
+  { const t = cell(384, 448, (c, W2, Q) => { c.fillStyle = '#0d5f6b'; c.fillRect(0, 0, W2, Q); c.fillStyle = '#ffd25a'; c.fillRect(0, 0, W2, 18); txt(c, 'הסעה', W2 / 2, Q * 0.2, 96, '#ffffff'); txt(c, 'לחניונים', W2 / 2, Q * 0.41, 78, '#ffffff', 900, W2 - 24); txt(c, 'P2 · P3 · P4 · P5', W2 / 2, Q * 0.63, 46, '#ffd25a', 800, W2 - 20); txt(c, 'עובדים · השכרת רכב', W2 / 2, Q * 0.8, 36, '#cfe9ee', 700, W2 - 20); txt(c, 'חינם', W2 / 2, Q * 0.92, 34, '#8fe0a8', 800); }, 384);
+    for (const [x, z] of [[1876.5, 3351.4], [1931.5, 3338.6]]) { const y = H(x, z); cyl(x, z, y, 0.07, 0.07, 3.7, C.dark, 8); box(x, z, y + 2.1, 0.12, 1.28, 1.5, C.ink); for (const s of [-1, 1]) sign(t, 1.2, 1.4, x + s * 0.065, y + 2.85, z, s, 0); solid(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 3, 'tstop'); } }
   // ---------- לוח המצב בתחילת דרך החניונים: כל החניונים, פנוי או מלא ----------
   { const x = 2166.2, z = 3309.5, y = H(x, z), names = ['P2', 'P3', 'P4', 'P5']; for (const s of [-1, 1]) { cyl(x + s * 1.9, z, y - 0.1, 0.11, 0.11, 6.2, C.dark, 8); solid(x + s * 1.9 - 0.12, z - 0.12, x + s * 1.9 + 0.12, z + 0.12, 3, 'sum'); } box(x, z, y + 1.9, 4.5, 0.22, 4.3, C.ink);
     const hd = cell(640, 112, (c, W, Q) => { c.fillStyle = '#14324a'; c.fillRect(0, 0, W, Q); txt(c, 'חניונים · ישר', W / 2, Q / 2 + 4, 66, '#ffffff', 900, W - 20); }, 384); sign(hd, 4.3, 0.75, x, y + 5.75, z + 0.12, 0, 1);

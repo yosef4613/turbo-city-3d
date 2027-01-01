@@ -1,9 +1,9 @@
 {
  "version": 1,
  "note": "תור ההקלטות של נהג המונית (src/systems/taxi/talk.js). נהג אחד, גבר. עד ההקלטה — כתוביות בלבד. אחרי ההקלטה המפתחות נכנסים ל-index.json ול-durations.json כמו כל שורה. status: todo / done / skip.",
- "total": 21,
+ "total": 22,
  "byChar": {
-  "taxi_driver": 21
+  "taxi_driver": 22
  },
  "queue": [
   {
@@ -182,6 +182,16 @@
    "voice": "Algieba",
    "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
    "text": "עד הרציף זה אני. מכאן ממשיכים במעבורת, והים היום יפה.",
+   "status": "todo",
+   "prio": 1,
+   "src": "src/systems/taxi/talk.js"
+  },
+  {
+   "key": "taxi.off.1",
+   "char": "taxi_driver",
+   "voice": "Algieba",
+   "style": "a male taxi driver in his late fifties, warm, easygoing and talkative, a smile in his voice, natural Israeli Hebrew, relaxed pace, talking over his shoulder to a passenger in the back seat",
+   "text": "הנה, כאן נוח לרדת. יום נפלא, ותשמור על עצמך!",
    "status": "todo",
    "prio": 1,
    "src": "src/systems/taxi/talk.js"

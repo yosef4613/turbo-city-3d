@@ -26,7 +26,7 @@ export function createYard({ set, env, kindFor, basis, park }) {
     const flat = !!c.flat, y = c.y ?? env.H(c.x, c.z) + 0.1, pn = Math.floor(hash1(Math.round(c.x * 7 + c.z * 13)) * PARK_PLATES), tint = col(c.color);
     tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
     const k = kindFor(c.type), M = pose(c.x, y, c.z, c.heading, flat), cls = c.move ? CLS_MOVE : CLS_YARD, i = pool.pop();
-    const item = i != null ? (set.reuse(i, k, M, tint, cls, !flat), i) : set.add(k, M, tint, cls, !flat);
+    const sh = c.near ? 'near' : !flat, item = i != null ? (set.reuse(i, k, M, tint, cls, !!sh), i) : set.add(k, M, tint, cls, sh); // near: צל אמיתי רק ממש ליד (הכתם שמתחת — בקרקע של החניון)
     if (c.near) { set.near[item] = c.near; set.anyNear = true; if (c.cut) set.cut[item] = c.cut; } // (r10-landside) חניון צפוף: פירוט מלא רק ממש מקרוב, וטווח ציור קצר יותר
     const q = { item, slot: null, lx: c.x, lz: c.z };
     if (c.drive) park.add(q.slot = { id: 'yard' + item, x: c.x, z: c.z, h: c.heading, type: c.type, hex: c.color, L: D.L / 2, W: D.W / 2, d: 'yard', r: -1, plate: parkPlate(pn), item, on: true, vid: null, gone: false, held: false, bay: null, villa: null, k: 0, yard: owner });

@@ -39,9 +39,9 @@ export function createRoad(G) {
   const far = (a, b, m) => a.x1 + m < b.x0 || b.x1 + m < a.x0 || a.z1 + m < b.z0 || b.z1 + m < a.z0;
   function hits(a, b, m) { if (far(a, b, m)) return false; for (const r of a.rects) { if (far(r, b, m)) continue; for (const q of b.rects) if (!far(r, q, m) && polyHit(r, q, m)) return true; } return false; }
   function zoneHit(a, b) {
-    if (far(a, b, 0.25)) return false; if (!a.key || !b.key) return hits(a, b, 0.25);
+    if (far(a, b, 0.35)) return false; if (!a.key || !b.key) return hits(a, b, 0.34);
     const k = a.key < b.key ? a.key + '/' + b.key : b.key + '/' + a.key; let h = HIT.get(k);
-    if (h === undefined) { if (HIT.size > 20000) HIT.clear(); HIT.set(k, h = hits(a, b, 0.22)); } return h;
+    if (h === undefined) { if (HIT.size > 20000) HIT.clear(); HIT.set(k, h = hits(a, b, 0.34)); } return h;
   }
   /** הקטע [u0, u1] שהמעבר תופס על נתיב T, לכלי ברוחב w ; null — לא נוגע */
   function span(m, T, w) {
@@ -284,6 +284,8 @@ export function createRoad(G) {
   /** החצייה של המטוס אושרה? */
   function passed(p, X) {
     if (X.ok) return true;
+    // המטוס כבר על הכביש ועומד, והכלים שלפניו בתור מחכים לו: אם אף כלי לא בשטח שהוא יעבור בו — הוא ממשיך, אחרת אף אחד לא זז לעולם
+    if (X.on && X.still > 25) { const own = ownTug(p); if (!vehicles.some((o) => o.state !== 'gone' && o !== own && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3))) return (X.ok = true); }
     for (const b of X.before) if (!b.o.end && sAt(b.o, b.o.tt) < b.s) { p._why = b.o.v.id; return false; }
     const own = ownTug(p); for (const o of vehicles) if (!o.trip && o.state !== 'gone' && o !== own && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3)) { p._why = o.id + ' עומד'; return false; }
     return (X.ok = true);

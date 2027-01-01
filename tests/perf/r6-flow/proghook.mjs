@@ -101,8 +101,8 @@ export async function trackMaterials(page, dist) {
     const s = fs.readFileSync(path.join(dir, f), 'utf8');
     if (!s.includes(A)) continue;
     const i = s.indexOf(A), j = s.indexOf(B + '\n\t\tthis.blending = source.blending;');
-    let out = s.slice(0, i) + A + ' if (window.__tcMat) window.__tcMat(this);' + s.slice(i + A.length);
-    if (j > i) { const k = out.indexOf(B, j); out = out.slice(0, k) + B + ' if (window.__tcMat) this._tcFrom = source._tcFrom || source;' + out.slice(k + B.length); }
+    let out = s.slice(0, i) + A + ' if (globalThis.__tcMat) globalThis.__tcMat(this);' + s.slice(i + A.length);
+    if (j > i) { const k = out.indexOf(B, j); out = out.slice(0, k) + B + ' if (globalThis.__tcMat) this._tcFrom = source._tcFrom || source;' + out.slice(k + B.length); }
     await page.route('**/assets/' + f, (r) => r.fulfill({ body: out, contentType: 'text/javascript; charset=utf-8' }));
   }
   await page.addInitScript(() => {
