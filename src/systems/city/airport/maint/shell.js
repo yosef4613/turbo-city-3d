@@ -5,7 +5,7 @@ import { addDry } from '../../../../shared/dry.js';
 import { SLABS } from '../../../../shared/pads.js';
 import { LAMP_LED } from '../../lamps.js';
 import { flatRect } from '../util.js';
-import { C, CUR, F, G, IN, LAMP, LIT, MET, PL, bake, mixCol } from './kit.js';
+import { C, CUR, F, G, IN, LAMP, LIT, MET, PL, bake } from './kit.js';
 import { DOOR, H, T, Z0 } from './plan.js';
 
 const TRACK = (k) => Z0 - 0.3 - k * 0.36; // הקו של כל כנף: ארבע מסילות
@@ -36,7 +36,7 @@ function hangar(b, S, h) {
   bx(x0 + 4, x1 - 4, w2[0], w2[1], z1, z1 + 0.06, C.glass, CUR(7843, w2[1] - w2[0])); for (let x = x0 + 4; x < x1 - 3.5; x += 4) bx(x - 0.08, x + 0.08, w2[0], w2[1], z1, z1 + 0.14, C.white); S.solid('s' + h.id, x0, x1, z1 - T, z1, h.h);
   // החזית: קיר לצד הפתח, והמשקוף עד הקשת
   for (const s of [-1, 1]) { const a = s < 0 ? x0 : cx + half, c = s < 0 ? cx - half : x1; bx(a, c, -0.1, head, z0, z0 + T, C.shell, MET); S.solid('n' + h.id + s, a, c, z0, z0 + T, head); }
-  for (const [z, s] of [[z0, -1], [z0 + T, 1], [z1, 1], [z1 - T, -1]]) for (let i = 0; i < seg; i++) { const a = x0 + (W * i) / seg, c = x0 + (W * (i + 1)) / seg, y = z < cz ? head : eave, inner = (z === z0 + T) || (z === z1 - T), P = [[a, y, z], [c, y, z], [c, Y(c), z], [a, Y(a), z]], q = s > 0 ? P : [P[1], P[0], P[3], P[2]], c0 = g.count; g.quadAuto(...q.map((p) => [p[0], G + p[1], p[2]]), inner ? C.off : C.shell, inner ? IN : MET, [0, 0], [c - a, 0], [c - a, 3], [0, 3]); if (inner) bake(g, c0, true); }
+  for (const [z, s] of [[z0, -1], [z0 + T, 1], [z1, 1], [z1 - T, -1]]) for (let i = 0; i < seg; i++) { const a = x0 + (W * i) / seg, c = x0 + (W * (i + 1)) / seg, y = z < cz ? head : eave, inner = (z === z0 + T) || (z === z1 - T), P = [[a, y, z], [c, y, z], [c, Y(c), z], [a, Y(a), z]], q = s > 0 ? P : [P[1], P[0], P[3], P[2]], c0 = g.count; g.quadAuto(...q.map((p) => [p[0], G + p[1], p[2]]), inner ? C.wall : C.shell, inner ? IN : MET, [0, 0], [c - a, 0], [c - a, 3], [0, 3]); if (inner) bake(g, c0, true); }
   // ---------- הגג ----------
   const Th = 0.35, zA = z0 - over, zB = z1 + over; for (let i = 0; i < seg; i++) {
     const a = x0 - over + ((W + over * 2) * i) / seg, c = x0 - over + ((W + over * 2) * (i + 1)) / seg, ya = Yo(a) + Th, yc = Yo(c) + Th, sky = i % 4 === 2 && i > 1 && i < seg - 2;
@@ -44,11 +44,11 @@ function hangar(b, S, h) {
     if (sky) for (let k = 0; k < (big ? 5 : 3); k++) { const d = (z1 - z0) / (big ? 5 : 3), p = z0 + d * k + 2, q = z0 + d * (k + 1) - 2, e = (c - a) * 0.3, A = a + e, D = c - e; g.quadAuto([A, G + Yo(A) + Th + 0.06, q], [D, G + Yo(D) + Th + 0.06, q], [D, G + Yo(D) + Th + 0.06, p], [A, G + Yo(A) + Th + 0.06, p], C.glass, [3, 7849, 3, 1]); const u = [[A, G + Y(A) - 0.05, p], [D, G + Y(D) - 0.05, p], [D, G + Y(D) - 0.05, q], [A, G + Y(A) - 0.05, q]]; g.quadAuto(...u, C.sky, LIT); }
     for (const [z, s] of [[zA, -1], [zB, 1]]) { const P = [[a, ya - 0.75, z], [c, yc - 0.75, z], [c, yc + 0.06, z], [a, ya + 0.06, z]]; quad(s > 0 ? P : [P[1], P[0], P[3], P[2]], C.teal); } // שפת הגג
   }
-  for (let i = 0; i < seg; i++) { const a = x0 + (W * i) / seg, c = x0 + (W * (i + 1)) / seg, c0 = g.count; g.quadAuto([a, G + Y(a), z0], [c, G + Y(c), z0], [c, G + Y(c), z1], [a, G + Y(a), z1], mixCol(C.white, C.white, 0).map((v) => v * 1.5), IN); bake(g, c0, true); }
+  for (let i = 0; i < seg; i++) { const a = x0 + (W * i) / seg, c = x0 + (W * (i + 1)) / seg, c0 = g.count; g.quadAuto([a, G + Y(a), z0], [c, G + Y(c), z0], [c, G + Y(c), z1], [a, G + Y(a), z1], C.off.map((v) => v * 0.95), IN); bake(g, c0, true); }
   for (const s of [-1, 1]) { const x = s < 0 ? x0 - over : x1 + over, y = Yo(x), P = [[x, y - 0.4, zA], [x, y - 0.4, zB], [x, y + Th, zB], [x, y + Th, zA]]; quad(s < 0 ? P : [P[1], P[0], P[3], P[2]], C.teal); }
   for (let z = z0 + 7; z < z1 - 4; z += big ? 14 : 12) { b.cyl(cx, h.h + Th, z, 0.9, 0.9, 0.9, 10, C.steelL); b.cyl(cx, h.h + Th + 0.9, z, 1.25, 0.5, 0.45, 10, C.steel); } // מפוחים על הרכס
   // ---------- הפנים של הקירות, העמודים, הרצפה והמנורות ----------
-  const from = g.count, band = [[F, 2.4, C.tealL], [2.4, 2.55, C.orange], [2.55, eave + 0.02, C.off]];
+  const from = g.count, band = [[F, 2.4, C.tealL], [2.4, 2.55, C.orange], [2.55, eave * 0.55, C.wall], [eave * 0.55, eave + 0.02, C.off]];
   for (const [ya, yb, c] of band) {
     for (const s of [-1, 1]) { const x = s < 0 ? x0 + T + 0.02 : x1 - T - 0.02, dz = hole(s < 0 ? x0 : x1), R = dz == null ? [[z0 + T, z1 - T, ya, yb]] : [[z0 + T, dz - DOOR.w / 2, ya, yb], [dz + DOOR.w / 2, z1 - T, ya, yb], [dz - DOOR.w / 2, dz + DOOR.w / 2, Math.max(ya, DOOR.h), Math.max(yb, DOOR.h)]]; for (const [p, q, y0, y1] of R) { if (y1 - y0 < 0.01) continue; const P = [[x, y0, q], [x, y0, p], [x, y1, p], [x, y1, q]]; quad(s < 0 ? P : [P[1], P[0], P[3], P[2]], c, IN); } }
     { const z = z1 - T - 0.02; quad([[x1 - T, ya, z], [x0 + T, ya, z], [x0 + T, yb, z], [x1 - T, yb, z]], c, IN); }
@@ -65,8 +65,8 @@ function hangar(b, S, h) {
   for (let k = 0; k < 4; k++) bx(cx - o, cx + o, 0.1, F + 0.012, TRACK(k) - 0.05, TRACK(k) + 0.05, C.steel); S.solid('hd' + h.id, cx - o, cx + o, zf, z0 + T, h.h, head);
   if (h.enter) for (const s of [-1, 1]) { for (let k = 0; k < 4; k++) leafGeo(b, h.leaf, head - 0.02, cx + s * (half + h.leaf / 2 + 0.06 * k), TRACK(k)); S.solid('lf' + h.id + s, cx + s * (half + h.leaf / 2) - h.leaf / 2, cx + s * (half + h.leaf / 2) + h.leaf / 2 + 0.2, TRACK(3) - 0.2, z0, head); }
   // ---------- תאורת קיר, אורות מכשול ----------
-  for (const s of [-1, 0, 1]) { const x = cx + s * half * 0.72, y = head + 1.5; if (y > Y(x) - 0.3) continue; bx(x - 0.9, x + 0.9, y, y + 0.3, zf - 0.5, z0, C.dark); bx(x - 0.8, x + 0.8, y - 0.07, y, zf - 0.45, zf + 0.1, C.cool, LAMP, { bottom: true }); S.spot(x, z0 - 9, big ? 30 : 24, head); }
-  for (const s of [-1, 1]) for (let z = z0 + 12; z < z1; z += 22) { const [p, q] = X(s, -0.7, 0); if (h.side && s * (h.side[0] - cx) > 0 && Math.abs(z - h.side[1]) < 4) continue; bx(p, q, 6.4, 6.65, z - 0.4, z + 0.4, C.dark); bx(p + 0.05, q - 0.05, 6.33, 6.4, z - 0.34, z + 0.34, C.cool, LAMP, { bottom: true }); S.spot(s < 0 ? x0 - 2 : x1 + 2, z, 14, 6.3); }
+  for (const s of [-1, 0, 1]) { const x = cx + s * half * 0.72, y = head + 1.5; if (y > Y(x) - 0.3) continue; bx(x - 0.9, x + 0.9, y, y + 0.3, zf - 0.5, z0, C.dark); bx(x - 0.8, x + 0.8, y - 0.07, y, zf - 0.45, zf + 0.1, C.cool, LAMP, { bottom: true }); S.spot(x, z0 - 8, big ? 32 : 26, 10); }
+  for (const s of [-1, 1]) for (let z = z0 + 20; z < z1; z += 20) { const [p, q] = X(s, -0.7, 0); if (h.side && s * (h.side[0] - cx) > 0 && Math.abs(z - h.side[1]) < 4) continue; bx(p, q, 6.4, 6.65, z - 0.4, z + 0.4, C.dark); bx(p + 0.05, q - 0.05, 6.33, 6.4, z - 0.34, z + 0.34, C.cool, LAMP, { bottom: true }); S.spot(s < 0 ? x0 - 2 : x1 + 2, z, 14, 6.3); }
   for (const z of [z0 + 1, z1 - 1]) { b.cyl(cx, h.h + Th, z, 0.06, 0.06, 1.1, 6, C.steel); b.cyl(cx, h.h + Th + 1.1, z, 0.2, 0.16, 0.34, 8, C.red, LAMP); S.halos.push([cx, G + h.h + Th + 1.35, z, 0xff2010, 2.6]); }
   // ---------- הדלת הקטנה: משקוף, כנף פתוחה, גגון ואור ----------
   if (h.side) { const s = h.side[0] < cx ? -1 : 1, z = h.side[1], w = DOOR.w / 2, [p, q] = X(s, -0.14, T + 0.1); for (const e of [-1, 1]) bx(p, q, 0, DOOR.h + 0.16, z + e * (w + 0.07) - 0.07, z + e * (w + 0.07) + 0.07, C.orange); bx(p, q, DOOR.h, DOOR.h + 0.16, z - w, z + w, C.orange, PL, { bottom: true }); const [o1, o2] = X(s, -2, 0); bx(o1, o2, 2.95, 3.12, z - 1.9, z + 1.9, C.teal, PL, { bottom: true }); bx(o1 + 0.5, o2 - 0.5, 2.9, 2.95, z - 0.6, z + 0.6, C.cool, LAMP, { bottom: true }); const [l1, l2] = X(s, -1.95, -0.02); bx(l1, l2, 0.06, DOOR.h - 0.04, z + w + 0.16, z + w + 0.22, C.teal); bx(l1 + 0.4, l2 - 0.4, 1.3, 2.1, z + w + 0.14, z + w + 0.24, C.glass); S.solid('dl' + h.id, l1, l2, z + w + 0.12, z + w + 0.26, DOOR.h); S.spot(s < 0 ? x0 - 1.4 : x1 + 1.4, z, 9, 2.9);

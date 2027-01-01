@@ -7,9 +7,9 @@ export const G = 3; // הקרקע של השדה (shared/terrain.js · FLATS)
 export const F = 0.115; // רצפת ההאנגרים מעל G: מעל הבטון של הרחבה, מתחת לקווי ההסעה
 export const PL = [K.PLAIN, 0, 3, 0], IN = [K.INDOOR, 0, 3, 0], LIT = [K.INDOOR, 1, 3, 0] /* דולק תמיד, לא נאפה */, LAMP = [K.LAMP, 0, 3, 0], MET = [K.METAL, 0, 3, 0], CUR = (seed, h) => [K.CURTAIN, seed, h, 1];
 export const C = {
-  white: col('#EEF1F0'), off: col('#DDE2E2'), shell: col('#D3DADD'), teal: col('#17576B'), tealL: col('#2F7F96'), tealD: col('#0F3B49'), orange: col('#E8762A'), yellow: col('#F0B818'), black: col('#1B1D1F'), dark: col('#32383C'),
+  white: col('#EEF1F0'), off: col('#D2D9DB'), shell: col('#D3DADD'), teal: col('#17576B'), tealL: col('#2F7F96'), tealD: col('#0F3B49'), orange: col('#E8762A'), yellow: col('#F0B818'), black: col('#1B1D1F'), dark: col('#32383C'),
   steel: col('#858D93'), steelL: col('#B7BFC4'), alu: col('#C9D0D4'), red: col('#C4342B'), blue: col('#1F6FB0'), green: col('#2F8A5B'), lamp: col('#FFF7E4'), cool: col('#F4F8FF'), glass: col('#A9D2E4'), sky: col('#CFE6EF'),
-  floor: col('#BCC4C6'), floorD: col('#A5AEB1'), conc: col('#B3AFA6'), wood: col('#A97F4D'), woodD: col('#7D5B35'), crate: col('#C39A63'), primer: col('#9DAE57'), primerD: col('#6E7E3B'), copper: col('#B0693C'), rubber: col('#17191B'), hose: col('#2C5FA0'), line: col('#F2F2EC'), titan: col('#8E8A84'), roof: col('#C6CED1'),
+  floor: col('#A7B0B3'), wall: col('#C2CBCE'), conc: col('#B3AFA6'), wood: col('#A97F4D'), woodD: col('#7D5B35'), crate: col('#C39A63'), primer: col('#9DAE57'), primerD: col('#6E7E3B'), copper: col('#B0693C'), rubber: col('#17191B'), hose: col('#2C5FA0'), line: col('#F2F2EC'), titan: col('#8E8A84'), roof: col('#C6CED1'),
 };
 export { col, mixCol, hash1, K };
 
