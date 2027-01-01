@@ -66,21 +66,24 @@ export function createFlights({ clock }) {
     return f;
   }
   /** טיסת נחיתה למטוס שנוצר בגישה (etaSec — עד הנגיעה). planKey — הנחיתה המתוכננת שכבר על הלוח (אותה טיסה) */
-  function arrival(p, etaSec, planKey = null) {
+  // noDep — אחרי הפריקה המטוס הולך לחניון: אין לו המראה על הלוח (היא תיווצר כשיחזור משם — departure)
+  function arrival(p, etaSec, planKey = null, noDep = false) {
     const pl = planKey ? byPlane.get(planKey) : null;
     if (pl && pl.arr) {
       byPlane.delete(planKey);
       const A = pl.arr; A.plane = p.id; A.id = p.id + 'arr'; A.est = nowMin() + etaSec * rate(); A.gate = gateOf(p.stand); A.st = 'ontime';
       const rec = { arr: A, dep: null };
       byPlane.set(p.id, rec);
-      rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), A.num);
+      if (!noDep) rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), A.num);
       return rec;
     }
     const rec = { arr: make(p, 'arr', nowMin() + etaSec * rate()), dep: null };
     byPlane.set(p.id, rec);
-    rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), rec.arr.num);
+    if (!noDep) rec.dep = make(p, 'dep', nowMin() + (etaSec + 600) * rate(), rec.arr.num);
     return rec;
   }
+  /** מטוס שבא מהחניון לעמדה: רק המראה */
+  function departure(p, etaSec) { const rec = { arr: null, dep: make(p, 'dep', nowMin() + etaSec * rate()) }; byPlane.set(p.id, rec); return rec; }
   /** נחיתה מתוכננת (המטוס עוד לא בגישה): pseudo = { id, type, livery, stand } */
   function planned(key, pseudo, etaSec) {
     const rec = { arr: make(pseudo, 'arr', nowMin() + etaSec * rate()), dep: null, planned: true };
@@ -163,5 +166,5 @@ export function createFlights({ clock }) {
     }
     return out;
   }
-  return { rename, arrival, planned, regate, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
+  return { rename, departure, arrival, planned, regate, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
 }

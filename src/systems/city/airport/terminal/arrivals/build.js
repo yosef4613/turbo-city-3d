@@ -602,9 +602,9 @@ export function buildArrivals(P, A, up) {
   // תמונות של העיר גם באולם ההמראות: קירות הצד של החנויות ושל הדיוטי פרי, ומעל דלפקי הצד
   const picUp = (kind, x, y, z, w, face) => { const h = w / 2.55, e = face === 'e' ? 1 : -1; up.box(Math.min(x, x + e * 0.05), y - h / 2 - 0.1, z - w / 2 - 0.1, Math.max(x, x + e * 0.05), y + h / 2 + 0.1, z + w / 2 + 0.1, C.brass, S.gold, { bot: true, ao: 0 }); sgnE('pic-' + kind, x + e * 0.07, y, z, w, h, face, 1); up.box(Math.min(x + e * 0.1, x + e * 0.22), y + h / 2 + 0.2, z - w * 0.3, Math.max(x + e * 0.1, x + e * 0.22), y + h / 2 + 0.27, z + w * 0.3, '#ffe9c6', S.glow, { bot: true, ao: 0 }); };
   picUp('marina', 33.86, 3.4, 29.8, 7.2, 'w'); picUp('night', -33.86, 3.4, 29.8, 7.2, 'e'); picUp('bridge', 22.14, 3.6, 29.4, 7.2, 'e'); picUp('old', -22.14, 3.6, 29.4, 7.2, 'w'); 
-  picUp('fields', -207.38, 3.2, 42, 9, 'e'); picUp('old', 146.14, 2.9, 6, 6, 'e');
+  picUp('fields', -196.58, 3.1, 42, 9, 'e'); picUp('old', 146.14, 2.9, 6, 6, 'e');
   const picS = (kind, x, y, z, w, f) => { const h = w / 2.55, e = f === 's' ? 1 : -1; up.box(x - w / 2 - 0.1, y - h / 2 - 0.1, Math.min(z, z + e * 0.06), x + w / 2 + 0.1, y + h / 2 + 0.1, Math.max(z, z + e * 0.06), C.brass, S.gold, { bot: true, ao: 0 }); sgnE('pic-' + kind, x, y, z + e * 0.075, w, h, f, 1); };
-  for (const [k, x, w] of [['sunset', -200, 6.4], ['bridge', -181, 6.4], ['cable', -149, 4.6], ['marina', -101, 4.6], ['old', 175.6, 6.4]]) picS(k, x, 3.1, 33.6, w, 's'); picS('port', -128.9, 3.4, 33.6, 3.6, 's'); picS('night', 102, 3.4, 33.6, 3.6, 's');
+  for (const [k, x, w] of [['bridge', -181, 6.4], ['cable', -149, 4.6], ['marina', -101, 4.6], ['old', 175.6, 6.4]]) picS(k, x, 3.1, 33.6, w, 's'); picS('port', -128.9, 3.4, 33.6, 3.6, 's'); picS('night', 102, 3.4, 33.6, 3.6, 's');
   for (const [k, x, w] of [['port', -141, 6.4], ['fields', -112, 6.4], ['night', -100, 6.4], ['cable', 100, 6.4], ['marina', 113, 6.4], ['bridge', 141, 6.4]]) picS(k, x, 2.6, 21.7, w, 'n');
   // מעל הלוח הגדול ומעל לוח היציאות בצד המטוסים — כותרות FIDS מהקטלוג
   back(P.board.x, P.board.y + P.board.h / 2 + 1.05, P.board.z, 6.4, 0.95, 0.2);

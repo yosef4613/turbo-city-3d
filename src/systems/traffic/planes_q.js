@@ -340,7 +340,7 @@ export function buildPlane(id, opt) {
       const [ac, fy, px] = t.regAt, yc = t.zb + fy * Rz * 2, hw = px * 18, hh = px * 4.2, A = stations(ac - hw, ac + hw, LT ? .3 : .5), vAt = (a, y) => { const v = phAt(a, y) / TAU; return s > 0 ? v : 1 - v; };
       grid(A.length, 7, (i, j) => { const y = lerp(yc - hh, yc + hh, j / 6); return fusVert(A[i], vAt(A[i], y), .016, [s * (A[i] - ac), y - yc, 10, LT ? -px : px]); });
     }
-    if (!t.high && !t.ga) for (const u of [.26, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
+    if (!t.high && !t.ga) for (const u of [.22, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
     if (t.bigDoor) door(t.bigDoor[0] * L, 1, t.zb + .32 * Rz, F.zc + .78 * Rz, t.bigDoor[1]); else if (t.cargo && !t.visor) door(t.boom ? .36 * L : .25 * L, 1, t.boom ? t.zb + .3 : sill, t.boom ? F.zc + .72 * Rz : F.zc + .9 * Rz, t.boom ? .95 : 1.7);
     if (t.hump) for (const s of [1, -1]) door(.275 * L, s, F.zc + Rz * .62, F.zc + Rz * 1.12, .42);
   }

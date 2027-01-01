@@ -144,7 +144,8 @@ export function collect(U) {
   // נכסים שלך שנכנסים אליהם דרך מבנה (walkin ב-economy/assets.js): המבנה מסומן במפה
   const own = (A('economy', 'businesses') || []).filter((b) => b.owned && b.walkin);
   for (const [id, w] of [['terminal', 'terminal'], ['farm', 'farm']]) { const m = out.find((q) => q.id === id), b = own.find((q) => q.walkin === w); if (m && b) m.sign = b.name + ' — שלך'; }
-  { const s = out.find((q) => q.id === 'safari'), f = out.find((q) => q.id === 'funpark'), F = A('city', 'funpark'); if (s && A('economy', 'own', 'safari')) s.sign = 'שלך'; if (f && F && F.own('park')) f.sign = 'שלך'; } // בלי פנים: השער עצמו מסומן
+  for (const [id, biz] of [['safari', 'safari'], ['sky_field', 'balloons'], ['net_pier', 'trawler']]) { const m = out.find((q) => q.id === id); if (m && A('economy', 'own', biz)) m.sign = 'שלך'; }
+  { const f = out.find((q) => q.id === 'funpark'), F = A('city', 'funpark'); if (f && F && F.own('park')) f.sign = 'שלך'; } // בלי פנים: השער עצמו מסומן
 
   const rooms = A('city', 'rooms');
   if (rooms) {
