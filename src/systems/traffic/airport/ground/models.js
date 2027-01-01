@@ -218,7 +218,7 @@ const V = {
     const gz = (y) => F + 0.72 + (y - 1.3) / 0.94 * 0.7, c = 2.18, n = (y) => hw * tw(y);
     b.patch([[n(1.33) - 0.1, 1.34, gz(1.34) - 0.014], [-n(1.33) + 0.1, 1.34, gz(1.34) - 0.014], [-n(c) + 0.1, c, gz(c) - 0.014], [n(c) - 0.1, c, gz(c) - 0.014]], C.glass, [0, 1, -1], 'wind');
     for (const sd of [-1, 1]) {
-      const S = sd > 0 ? 'R' : 'L', q = (za, zb, ya, yb, reg, fr = 0) => { const P = (y, z) => [sd * (n(y) + 0.008), y, z], lb = P(ya, za), rb = P(ya, zb), rt = P(yb, zb), lt = P(yb, za + fr); b.patch(sd > 0 ? [rb, lb, lt, rt] : [lb, rb, rt, lt], C.glass, [sd, 0.1, 0], reg); };
+      const S = sd > 0 ? 'R' : 'L', q = (za, zb, ya, yb, reg, fr = 0) => { const P = (y, z) => [sd * (n(y) + 0.008), y, z], lb = P(ya, za), rb = P(ya, zb), rt = P(yb, zb), lt = P(yb, za + fr); b.patch(sd > 0 ? [rb, lb, lt, rt] : [lb, rb, rt, lt], C.glass, [sd, 0.1, 0], reg, reg === 'busW' ? M.busglass : undefined); };
       q(F + 1.02, F + 1.98, 1.36, 2.12, sd < 0 ? 'sideD' : 'sideE', 0.52);
       q(F + 2.12, B - 0.34, 1.36, 2.12, 'busW');
       b.quad(S, sd * (hw + 0.007), F + 0.9, B - 0.08, 0.96, 1.03, C.orange); b.quad(S, sd * (hw + 0.007), F + 0.3, B - 0.08, 0.5, 0.7, C.navy);
@@ -350,7 +350,7 @@ const V = {
     b.patch([[0.78, 2.28, z(2.28) - 0.01], [-0.78, 2.28, z(2.28) - 0.01], [-0.78, 2.6, z(2.6) - 0.01], [0.78, 2.6, z(2.6) - 0.01]], C.black, [0, 0, -1], 'arrows', M.led);
     for (const sd of [-1, 1]) {
       const S = sd > 0 ? 'R' : 'L', X = sd * (hw + 0.008), n = 3, a = F + 0.5, c = B - 0.45;
-      for (let k = 0; k < n; k++) b.quad(S, X, a + (c - a) * k / n, a + (c - a) * (k + 1) / n, g0, g1, C.glass, 'busW');
+      for (let k = 0; k < n; k++) b.quad(S, X, a + (c - a) * k / n, a + (c - a) * (k + 1) / n, g0, g1, C.glass, 'busW', M.busglass);
       if (b.hi) for (let k = 1; k < 9; k++) b.quad(S, X + sd * 0.004, a + (c - a) * k / 9 - 0.03, a + (c - a) * k / 9 + 0.03, g0, g1, C.black, null, M.matte);
       b.quad(S, X, F + 0.3, B - 0.15, 0.62, 0.98, C.navy); b.quad(S, X, F + 0.3, B - 0.15, 1.0, 1.06, C.orange);
       b.quad(S, X + sd * 0.004, 4.72, 6.35, 0.66, 0.94, C.white, 'brand'); b.num(S, X + sd * 0.004, F + 0.8, 0.67, 0.26, C.white);

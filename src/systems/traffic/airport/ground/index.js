@@ -61,7 +61,8 @@ export function createGround({ ctx, root, layout }) {
     if (useFr) { _sph.center.set(x, gY + 2, z); _sph.radius = r; return _fr.intersectsSphere(_sph); }
     return true;
   };
-  function shadow(x, z, h, w, l) { K.shadows.add(mat(x, gY + 0.02, z, h, 0, w, 1, l)); }
+  let sdx = 0, sdz = 0;       // הצל נוטה מעט עם השמש: מטרים לכל מטר גובה
+  function shadow(x, z, h, w, l, tall = 1) { K.shadows.add(mat(x + sdx * tall, gY + 0.02, z + sdz * tall, h, 0, w, 1, l)); }
 
   // ---------- תנועה: סיבוב הגלגלים, היגוי ובלם — מההפרש בין הפריימים (לכלי אין בסימולציה זווית גלגל) ----------
   const DEPOT = { x0: L.terminal.x0 - 37, x1: L.terminal.x0 - 1, z0: L.terminal.zFace + 9, z1: L.terminal.zFace + 50 };
@@ -111,7 +112,7 @@ export function createGround({ ctx, root, layout }) {
     const spin = moving.spin / (WR[known] || 0.4), xy = sc < 1 ? 1 - (1 - sc) * 0.5 : 1;
     const M = mat(x, gY, z, h, 0, xy, xy, sc); _base.copy(M);
     K.big.add(known + lod, M, undefined, spin, moving.steer, st);
-    shadow(x, z, h, V.W * 1.5 + 0.5, V.L * sc * 1.16 + 0.7);
+    shadow(x, z, h, V.W * 1.34 + 0.3, V.L * sc * 1.1 + 0.7, V.H);
     // החלקים הנעים
     const A = d.anim || A0, sv = (v && v.sv) || A0, a = A0;
     a.ramp = A.ramp || 0; a.lift = A.lift || 0; a.box = A.box || 0; a.doors = A.doors || 0; a.sill = sv.sill || 0; a.top = (sv.top || 0); a.ang = 0; a.up = 0; a.bz = null;
@@ -122,8 +123,8 @@ export function createGround({ ctx, root, layout }) {
     if (kind === 'belt' && beltDir(v)) snd.belt(moving.n, x, gY + 1.5, z, D);
     if (known === 'tug' && live && D < 60) { const [sx, sz] = loc(x, z, h, 0, 0.44); person.x = sx; person.y = gY + 0.98; person.z = sz; person.h = h; person.pose = 'sit'; person.t = T + moving.n; person.look = moving.n; person.pax = false; person.role = 'driver'; drawPerson(person, putBit, D > PERSON); }
     // צינור של הכלים החדשים (מכלית וחשמל — מגיע מהסימולציה)
-    if (REEL[kind] && A.hose > 0 && sv.panel && !d.ownHose) { const r = REEL[kind], [hx, hz] = loc(x, z, h, r[0], r[2]); drawHose({ a: { x: hx, y: r[1], z: hz }, b: sv.panel, k: A.hose, sag: 0.6, kind }); }
-    if (night > 0.3 && live) glows(known, x, z, h, M, st, D);
+    if (REEL[kind] && A.hose > 0 && sv.panel) { const r = REEL[kind], [hx, hz] = loc(x, z, h, r[0], r[2]); drawHose({ a: { x: hx, y: r[1], z: hz }, b: sv.panel, k: A.hose, sag: 0.6, kind }); }
+    if (night > 0.3 && live) glows(known, x, z, h, _base, st, D);
   }
   /** לאן הרצועה זזה: 1 למטה (פריקה), ‎-1 למעלה (העמסה), 0 עומדת */
   function beltDir(v) { const q = v && v.ta && v.ta.veh; if (!q || v.state !== 'work' || v.lowering) return 0; return q.load && q.load.state === 'work' ? -1 : q.unload && q.unload.state === 'work' ? 1 : 0; }
@@ -138,10 +139,10 @@ export function createGround({ ctx, root, layout }) {
     }
   }
   // הצינור: יורד מהגלגלת, שוכב על הבטון ועולה אל הפתח
-  const HP = Array.from({ length: 11 }, () => new THREE.Vector3());
+  const HP = Array.from({ length: 19 }, () => new THREE.Vector3());
   function drawHose(d) {
     if (!near(d.a.x, d.a.z)) return;
-    const k = d.k, far = distTo(d.a.x, d.a.z) > 70, n = far ? 4 : 10, part = HOSE[d.kind] || 'hose', lie = 0.06;
+    const k = d.k, far = distTo(d.a.x, d.a.z) > 70, n = far ? 4 : 18, part = HOSE[d.kind] || 'hose', lie = 0.06;
     const ex = d.a.x + (d.b.x - d.a.x) * k, ez = d.a.z + (d.b.z - d.a.z) * k, ey = d.a.y + (d.b.y - d.a.y) * Math.max(0, k * 2 - 1), len = Math.hypot(ex - d.a.x, ez - d.a.z), px = -(ez - d.a.z) / (len || 1), pz = (ex - d.a.x) / (len || 1);
     for (let i = 0; i <= n; i++) {
       const u = i / n, s = Math.sin(u * Math.PI * 2) * Math.min(0.5, len * 0.08), dn = Math.min(0.42, 0.9 / (len + 0.5)), up = Math.min(0.42, 1.1 / (len + 0.5));
@@ -162,7 +163,7 @@ export function createGround({ ctx, root, layout }) {
     if (!near(d.x, d.z)) return;
     const D = distTo(d.x, d.z); lod = D < LOD1 ? '' : D < LOD2 ? '~' : '^';
     K.big.add('cart' + lod, mat(d.x, gY, d.z, d.h), undefined, t.spin / WR.cart, t.steer, t.n);
-    shadow(d.x, d.z, d.h, VEH.cart.W * 1.5 + 0.3, VEH.cart.L * 1.2 + 0.4);
+    shadow(d.x, d.z, d.h, VEH.cart.W * 1.4 + 0.2, VEH.cart.L * 1.15 + 0.3, 1.5);
     const n = Math.min(12, d.load | 0);
     for (let i = D > 200 ? n - 6 : 0; i < n; i++) {
       if (i < 0) continue;
@@ -248,6 +249,7 @@ export function createGround({ ctx, root, layout }) {
     } catch { useFr = false; }
     group.visible = vis;
     if (!vis) { if (d > FAR_SOUND) snd.silence(); return; }
+    try { const q = ctx.api('render').sunDirection(), r = q && q.y > 0.05 && !night ? Math.min(0.17, 0.12 / q.y) : 0; sdx = r ? -q.x * r : 0; sdz = r ? -q.z * r : 0; } catch { sdx = sdz = 0; }
     for (const k of KITS) K[k].begin();
     count.clear(); busy.clear(); bagsAt.length = 0; snd.begin();
     sim.visit(onVisit);
@@ -267,7 +269,7 @@ export function createGround({ ctx, root, layout }) {
     else if (type === 'item') drawItem(o);
     else if (type === 'worker') drawWorker(o);
     else if (type === 'bag') drawBag(o);
-    else if (type === 'hose') drawHose(o);
+    else if (type === 'hose' && !REEL[o.kind]) drawHose(o);   // מים ושפכים: drawVeh מצייר, מהגלגלת של הדגם
   }
   // הקשר של הכרטיס אבד וחזר: נתוני הדגמים לא נשמרים בזיכרון, והם נבנים שוב
   const canvas = (() => { try { const R = ctx.api('render'); return R && R.canvas ? R.canvas() : null; } catch { return null; } })();

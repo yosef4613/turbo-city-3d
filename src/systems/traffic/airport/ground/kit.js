@@ -13,8 +13,8 @@ const TEXW = 1024, R16 = 8;           // רוחב המרקם; הטווח של מ
 const COS = Math.cos(1.13);           // ~65°: קצוות קטומים מתעגלים, פינות של 90° נשארות חדות
 
 /** החומרים: [חספוס, מתכתיות, השתקפות שמיים]. הזוהר וההבהוב — לפי המספר, בשיידר */
-export const M = { paint: 0, matte: 1, glass: 2, chrome: 3, alu: 4, rubber: 5, head: 6, beacon: 7, tail: 8, mark: 9, cloth: 10, skin: 11, hivis: 12, led: 13, tyre: 14, rim: 15, belt: 16, work: 17, d10: 18, d1: 19, cabin: 20, flat: 21, blue: 22, tint: 23 };
-const MTAB = [[0.34, 0.06, 0.16], [0.78, 0, 0], [0.07, 0.1, 1], [0.2, 0.85, 0.35], [0.36, 0.6, 0.12], [0.93, 0, 0], [0.12, 0, 0.3], [0.2, 0, 0.2], [0.2, 0, 0.2], [0.4, 0, 0], [0.92, 0, 0], [0.7, 0, 0], [0.6, 0, 0], [0.4, 0, 0], [0.93, 0, 0], [0.35, 0.5, 0.08], [0.85, 0, 0], [0.2, 0, 0.3], [0.34, 0.06, 0], [0.34, 0.06, 0], [0.9, 0, 0], [0.9, 0, 0], [0.2, 0, 0.2], [0.55, 0, 0]];
+export const M = { paint: 0, matte: 1, glass: 2, chrome: 3, alu: 4, rubber: 5, head: 6, beacon: 7, tail: 8, mark: 9, cloth: 10, skin: 11, hivis: 12, led: 13, tyre: 14, rim: 15, belt: 16, work: 17, d10: 18, d1: 19, cabin: 20, flat: 21, busglass: 22, tint: 23 };
+const MTAB = [[0.34, 0.06, 0.16], [0.78, 0, 0], [0.07, 0.1, 0.8], [0.2, 0.85, 0.35], [0.36, 0.6, 0.12], [0.93, 0, 0], [0.12, 0, 0.3], [0.2, 0, 0.2], [0.2, 0, 0.2], [0.4, 0, 0], [0.92, 0, 0], [0.7, 0, 0], [0.6, 0, 0], [0.4, 0, 0], [0.93, 0, 0], [0.35, 0.5, 0.08], [0.85, 0, 0], [0.2, 0, 0.3], [0.34, 0.06, 0], [0.34, 0.06, 0], [0.9, 0, 0], [0.9, 0, 0], [0.07, 0.1, 0.8], [0.55, 0, 0]];
 
 export const C = {
   white: '#e9edef', white2: '#cfd6db', grey: '#8d969e', dark: '#272c32', black: '#121417', trim: '#3a4149', glass: '#1c2a36',
@@ -237,6 +237,7 @@ const vec3 TCM[${MTAB.length}] = vec3[${MTAB.length}](${MTAB.map((q) => `vec3(${
     : tcM == ${M.work} ? 0.1 + 2.6 * uNight * tcLi
     : tcM == ${M.led} ? mix(0.35, 1.6, uNight)
     : tcM == ${M.hivis} ? 0.06 + 0.16 * uNight
+    : tcM == ${M.busglass} ? 3.2 * uNight * tcLi
     : tcM == ${M.cabin} ? 0.5 * uNight * tcLi
     : 0.0;
   vKm = vec4(TCM[tcM], float(tcM));`);
@@ -253,7 +254,7 @@ const vec3 TCM[${MTAB.length}] = vec3[${MTAB.length}](${MTAB.map((q) => `vec3(${
     vec3 tcE = normalize(vViewPosition), tcR = inverseTransformDirection(reflect(-tcE, normal), viewMatrix);
     float tcF = pow(1.0 - max(0.0, dot(tcE, normal)), 3.0);
     vec3 tcK = mix(vec3(0.07, 0.075, 0.08), mix(vec3(0.5, 0.58, 0.66), vec3(0.16, 0.3, 0.5), clamp(tcR.y * 1.4, 0.0, 1.0)), smoothstep(-0.05, 0.07, tcR.y));
-    totalEmissiveRadiance += tcK * vKm.z * (0.1 + 0.55 * tcF) * mix(1.0, 0.06, uNight);
+    totalEmissiveRadiance += tcK * vKm.z * (0.045 + 0.6 * tcF) * mix(1.0, 0.06, uNight);
   }`);
   };
   m.customProgramCacheKey = () => 'tc-ground-kit-3';
