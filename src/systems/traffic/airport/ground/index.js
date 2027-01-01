@@ -209,6 +209,14 @@ export function createGround({ ctx, root, layout }) {
     shadow(w.x, w.z, 0, 0.95, 0.95);
   }
 
+  // ---------- השמות על האספלט במגרשי הכלים: שם לכל שורה, לפניה ----------
+  let signs = null, signsOf = null;
+  function floorNames() {
+    const g = L.gse || null;
+    if (!signs || signsOf !== g) { signsOf = g; signs = []; for (const lot of Array.isArray(g) ? g : []) for (const r of lot.rows || []) { const q = r.slots || []; if (!q.length) continue; let x = 0, z = -1e9; for (const s of q) { x += s.x / q.length; z = Math.max(z, s.z); } signs.push({ k: 'fl_' + r.kind, x, z: z + (DIM[r.kind] || VEH.tug).L / 2 + 0.75, w: Math.min(1.25, q.length * 0.85) }); } }
+    for (const q of signs) if (K.bits.info[q.k] && distTo(q.x, q.z) < 170 && near(q.x, q.z, 3)) K.bits.add(q.k, mat(q.x, L.ground + 0.15, q.z, 0, 0, q.w, 1, q.w));
+  }
+
   // ---------- דלתות המטוס ----------
   // (עמדות מטען עם stand.load — הדלת הראשית, המעמיס והמכולות מצוירים ב-traffic/airport/cargo)
   const open = new Map(), _sl = {}, tint = new Map();
@@ -267,6 +275,7 @@ export function createGround({ ctx, root, layout }) {
     count.clear(); busy.clear(); bagsAt.length = 0; snd.begin();
     sim.visit(onVisit);
     for (const p of planes) { drawDoors(p); drawPilots(p); }
+    floorNames();
     // מזוודה שהגיעה לעגלה או לבטן
     if (bagsAt.length < wasBag && cam) { const q = snd; const b = lastBag; if (b && Math.hypot(b[0] - cam.x, b[1] - cam.z) < 30) q.one('bagThud', b[0], gY + 1, b[1], 0.5, 4); }
     wasBag = bagsAt.length; lastBag = bagsAt.length ? [bagsAt[0], bagsAt[1]] : null;

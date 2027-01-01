@@ -2,7 +2,7 @@
 // המידות — VEH ב-plan.js. ‎-Z קדימה, ‎+X ימינה, y=0 הקרקע.
 import { C, M } from './kit.js';
 import { VEH } from './plan.js';
-import { REG } from './atlas.js';
+import { REG, FLOOR } from './atlas.js';
 
 export const DIM = { ...{ water: { L: 7.0, W: 2.4, H: 2.9 }, lav: { L: 6.5, W: 2.3, H: 2.7 }, clean: { L: 8.0, W: 2.5, H: 3.4 }, loader: { L: 9.5, W: 3.6, H: 2.6 }, crew: { L: 6.0, W: 2.1, H: 2.6 } }, ...VEH };
 
@@ -506,6 +506,9 @@ const Q = {
 export const PARTS = Object.keys(P), BITS = Object.keys(Q);
 /** הערכה הגדולה: כל הכלים והחלקים, קרוב, בינוני (שם + '~') ורחוק (שם + '^') */
 export function buildBig(b) { for (const set of [V, P]) for (const k of Object.keys(set)) { b.model(k); set[k](b); b.model(k + '~', 1); set[k](b); b.model(k + '^', 2); set[k](b); } }
-export function buildBits(b) { for (const k of BITS) { b.model(k); Q[k](b); } }
+export function buildBits(b) {
+  for (const k of BITS) { b.model(k); Q[k](b); }
+  for (const k of Object.keys(FLOOR)) { b.model('fl_' + k); b.quad('T', 0, -1.6, 1.6, -0.36, 0.36, C.dark, 'fl_' + k, M.flat); }   // שם על האספלט: נקרא למי שעומד מדרום
+}
 export { BUS_DOORS };
 export const KINDS = Object.keys(V);
