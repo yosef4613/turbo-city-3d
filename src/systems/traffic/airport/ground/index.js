@@ -210,12 +210,18 @@ export function createGround({ ctx, root, layout }) {
     shadow(w.x, w.z, 0, 0.95, 0.95);
   }
 
-  // ---------- השמות על האספלט במגרשי הכלים: שם לכל שורה, לפניה ----------
-  let signs = null, signsOf = null;
+  // ---------- הסימונים על האספלט במגרשי הכלים: שני קווים לכל מקום, ושם הכלי לפני החזית. לפי המקומות שהסדרן באמת חונה בהם (sim.depot) ----------
+  let bays = null;
   function floorNames() {
-    const g = L.gse || null;
-    if (!signs || signsOf !== g) { signsOf = g; signs = []; for (const lot of Array.isArray(g) ? g : []) for (const r of lot.rows || []) { const q = r.slots || []; if (!q.length) continue; let x = 0, z = -1e9; for (const s of q) { x += s.x / q.length; z = Math.max(z, s.z); } signs.push({ k: 'fl_' + r.kind, x, z: z + (DIM[r.kind] || VEH.tug).L / 2 + (r.kind === 'push' ? 3.6 : r.kind === 'gpu' ? 1.7 : 1.1), w: Math.min(1.2, q.length * 0.72) }); } }
-    for (const q of signs) if (K.bits.info[q.k] && distTo(q.x, q.z) < 170 && near(q.x, q.z, 3)) K.bits.add(q.k, mat(q.x, L.ground + 0.19, q.z, 0, 0, q.w, 1, q.w));
+    if (!bays) {
+      bays = [];
+      for (const q of sim.depot || []) {
+        if (q.yard === 'L') continue;   // ציוד שעומד ליד העמדה — בלי סימון
+        const kind = q.kind === 'train' ? 'tug' : q.kind, Ln = (DIM[kind] || VEH.tug).L, d = Ln / 2 + (kind === 'push' ? 3.5 : 0.95), w = kind === 'tug' ? 0.4 : 0.62;
+        bays.push({ k: 'fl_' + kind, x: q.x, z: q.z, lx: q.x + Math.sin(q.h) * d, lz: q.z - Math.cos(q.h) * d, h: q.h - Math.PI, w, l: kind === 'tug' ? 0 : Ln / 8 });
+      }
+    }
+    for (const q of bays) if (distTo(q.x, q.z) < 150 && near(q.x, q.z, 6)) { if (K.bits.info[q.k]) K.bits.add(q.k, mat(q.lx, L.ground + 0.19, q.lz, q.h, 0, q.w, 1, q.w)); if (q.l) K.bits.add('bay', mat(q.x, L.ground + 0.185, q.z, q.h, 0, 1, 1, q.l)); }
   }
 
   // ---------- דלתות המטוס ----------
