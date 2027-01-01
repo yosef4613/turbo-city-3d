@@ -22,7 +22,7 @@ export function createFarCars(list, H) {
     /** מהקרקע, כשעומדים רחוק, השורה הראשונה מסתירה את כל השאר — לא מצוירים. מהאוויר ומתוך החניון — כן. ומי נסע או חזר: מעט בכל פריים */
     frame(cam, G, n = 40) {
       for (const q of sides) {
-        const d = cam ? Math.hypot(Math.max(0, q.x0 - cam.x, cam.x - q.x1), Math.max(0, q.z0 - cam.z, cam.z - q.z1)) : 0; q.mesh.visible = !cam || cam.y > G + 9 || d < 45; if (!q.mesh.visible) continue;
+        const d = cam ? Math.hypot(Math.max(0, q.x0 - cam.x, cam.x - q.x1), Math.max(0, q.z0 - cam.z, cam.z - q.z1)) : 0; q.mesh.visible = !cam || cam.y > G + 9 || d < 70; if (!q.mesh.visible) continue;
         let ch = false; for (let j = 0; j < n; j++) { const i = q.cur = (q.cur + 1) % q.cars.length, h = q.cars[i].q, sl = h && h.slot, v = sl ? (sl.on || sl.vid ? 1 : 0) : 1; if (v !== q.on[i]) { q.on[i] = v; q.put(i, !!v); ch = true; } } if (ch) q.mesh.instanceMatrix.needsUpdate = true;
       }
     },

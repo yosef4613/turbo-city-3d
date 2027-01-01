@@ -47,7 +47,7 @@ const GLYPHS = ['11111 00100 00100 00100 00100 00100 00100', '01111 10000 10000 
   .map((g) => { const b = g.replace(/ /g, ''); let lo = 0, hi = 0; for (let i = 0; i < 35; i++) if (b[i] === '1') { if (i < 20) lo |= 1 << i; else hi |= 1 << (i - 20); } return new THREE.Vector2(lo, hi); });
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
-const D_FULL = 150, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
+const D_FULL = 150, D_FULL_LOW = 115, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
 
 // ---------- השיידר של הצי: הפרטים מצוירים לפי aDet (planes_q.js) — חדים מקרוב, ומרחוק מתמזגים לממוצע (בלי הבהוב) ----------
 // קו ברוחב w (מטרים) במרחק d ממנו; px — גודל פיקסל באותן יחידות: קו דק מפיקסל — חלש יותר, לא נעלם ומופיע
@@ -634,7 +634,7 @@ void main() {
       const d = Math.hypot(p.x - cx, p.y - cy, p.z - cz);
       const L = p.lights || {};
       let lvl;
-      const dFull = it.lvl === 0 ? D_FULL + HYST : D_FULL - HYST;
+      const dFull = (low ? D_FULL_LOW : D_FULL) + (it.lvl === 0 ? HYST : -HYST);
       // מעבר ל-dLod: מטוס באוויר (או בנחיתה עם אורות) — נשאר, ברמה הרחוקה; על הקרקע — לא מצויר
       if (d < dFull) lvl = 0; else if (d < dLod || L.landing || (dLod < D_LOD && p.y > groundY + 15)) lvl = 1; else lvl = -1;
       it.lvl = lvl;

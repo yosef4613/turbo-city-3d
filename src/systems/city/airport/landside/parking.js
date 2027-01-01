@@ -116,7 +116,7 @@ export function buildParking(Z) {
   const R = S.rentLot;
   const yR = hMaxOf(env, R.x0, R.x1, R.z0, R.z1) + 0.07, yRL = yR + 0.032;
   R.yTop = yR;
-  slab(gg(R.x0, R.z0), R.x0, R.z0, R.x1, R.z1, yR, col('#4b4e51'), ASP, G, C.curb, [1, 1, 0, 1]);
+  slab(gg(R.x0, R.z0), R.x0, R.z0, R.x1, R.z1, yR, col('#363a3f'), ASP, G, C.curb, [1, 1, 0, 1]);
   const dr = S.drive;
   // הדרך אל ההשכרה והמלון היא עכשיו כביש אמיתי (דרך המטענים, shared/airfield_ext.js) — כאן רק הרמפה מהמגרש, על המדרכה, אל שפת הכביש
   const yD = G + 0.12;
