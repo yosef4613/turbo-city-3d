@@ -10,6 +10,7 @@ import { createOps } from './ops.js';
 import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
 import { createNoseLoad } from './bigload.js';
+import { createParking } from './parking.js';
 
 /** משחק חדש מתחיל ליד הרחבה (core/main.js): השורות הגמורות של אטלס הצי (עם הלוגואים) מצוירות ב-Worker מתחילת העלייה */
 let early = null;
@@ -24,14 +25,16 @@ export function hasField(world) { try { return !!airportLayout(world); } catch {
 // rowsP — ההבטחה שלהן, אם עוד לא הגיעו
 export function withAirport(transit, { ctx, world, root, pre = null, finals = null, rowsP = null, co = null }) {
   if (!transit) return transit;
-  let fleet = null, ops = null, layout = null, ground = null, nose = null;
+  let fleet = null, ops = null, layout = null, ground = null, nose = null, parking = null;
   try {
     layout = airportLayout(world);
     if (!layout) return transit;
     fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad({ ctx, root, layout })) });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad({ ctx, root, layout })), park: { movers: () => (parking ? parking.movers() : []), take: (p) => !!parking && parking.take(p), settle: () => parking && parking.settle() } });
+    // חניון המטוסים שמדרום למסלול (189) — אם נכשל, השדה ממשיך בלעדיו
+    try { if (layout.park) parking = createParking({ ctx, root, layout, fleet, hooks: ops.parkHooks }); } catch (e) { ctx.warn('חניון המטוסים לא נבנה: ' + (e && e.message)); parking = null; }
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
@@ -56,6 +59,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
   // (וגם לא בשכבה הרחוקה של transit — placeFar רץ לפני hideOld, והיה מצייר אותם כמופע רחוק ב-low)
   for (const o of oldPlanes) o.userData.noFar = true;
   const hideOld = () => { for (const o of oldPlanes) { o.visible = false; o.matrixWorldAutoUpdate = false; } };
+  const cam0 = () => ctx.api('render').camera();
   const camPos = () => { const c = ctx.api('render').camera(); return c ? c.position : null; };
   // r5-econ: אחרי הקנייה של "טורבו אוויר" (co_air) — המטוסים של קונפטי (שער 5 והחניות המרוחקות) הם המטוסים של טורבו.
   // מחליפים את הציור רק כשאף אחד מהם לא נראה במצלמה (או מיד אחרי טעינה)
@@ -84,6 +88,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     // מעל 900 מ' משפת השדה: שירותי הקרקע (רכבים ועובדים על הרחבה) — צעד אחד מכל 4, עם הזמן שהצטבר. המטוסים — כל צעד
     const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 810000);
     try { ops.update(dt, far); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
+    if (parking) try { parking.update(dt); } catch (e) { ctx.warn('חניון המטוסים: ' + e.message); parking = null; }
   };
   out.frame = function (alpha, real, focus) {
     transit.frame(alpha, real, focus);
@@ -94,6 +99,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
       const tod = ctx.clock.tod;
       const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
       ops.frame(alpha);
+      if (parking) parking.frame(camPos(), night, cam0());
       // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים), והמטריצות שלו לא מחושבות (r5-cpu: קודם חושב הכול ואז הוסתר)
       const fg = fgRef || (fgRef = root.getObjectByName('airport-fleet')), cam = R.camera();
       let vis = true;
@@ -122,6 +128,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
   out.counts = function () {
     const c = transit.counts();
     const planes = ops.planes();
+    if (parking) for (const p of parking.planes()) planes.push({ id: p.id, type: p.type, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: 0, vz: p.vz, phase: p.phase, park: true });
     // המטוס מעל העיר (transit.js)
     if (grp) for (const o of grp.children) {
       if (!o.userData || !o.userData.strobe || !o.visible || oldPlanes.includes(o)) continue;
@@ -130,8 +137,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     }
     return { ...c, planes, ground: groundJob, atc: ops.atc }; // atc — המשמרת במגדל הפיקוח (r5-careers)
   };
-  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
-  out.dispose = function () { try { ops.dispose(); fleet.dispose(); if (nose) nose.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
-  out.airport = { layout, ops, fleet, ground };
+  out.snapshot = function () { return { ...transit.snapshot(), airport: ops.snapshot(), airpark: parking ? parking.snapshot() : null, airparkDraw: parking && parking.draw ? parking.draw.stats() : null, airportDraw: fleet.stats(), groundDraw: ground ? ground.stats() : null }; };
+  out.dispose = function () { try { ops.dispose(); if (parking) parking.dispose(); fleet.dispose(); if (nose) nose.dispose(); if (ground) ground.dispose(); } catch { /* מתעלמים */ } transit.dispose(); };
+  out.airport = { layout, ops, fleet, ground, parking };
   return out;
 }
