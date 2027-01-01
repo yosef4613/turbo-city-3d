@@ -6,6 +6,7 @@
 // בכל צעד קוראים את המיקום האמיתי (vehicles.get), מטילים על הנתיב ומחשבים תאוצה, הגה, גז ובלם.
 import { pointAt, project } from './lanes.js';
 import { HARBOR } from '../../shared/bigbridges.js';
+import { XING } from '../../shared/crossing.js';
 const FACE_M = 2; // מ' נוספים מול שחקן שעומד אף מול אף
 const TIGHT_K = 1.2; // כמה דרך צריך לכל מטר של סטייה הצידה
 const STAND = { pseudo: true, ref: 'player', v: 0, len: 0, s: 0, holds: [], path: [] }; // השחקן עומד ממש לפניי (playerAhead)
@@ -632,6 +633,11 @@ export function createDriver(env) {
       if (ln.gateS !== undefined && HARBOR.closed) {
         const rg = base + ln.gateS - front;
         if (rg > -1.2) considerLead(rg, 0, GATE, 'gate');
+      }
+      // מחסום הרכבת: אותו קו עצירה. מי שכבר קרוב מדי בשביל לעצור — ממשיך ומפנה
+      if (ln.xingS !== undefined && XING.closed) {
+        const rg = base + ln.xingS - front;
+        if (rg > -1.2 && (a.v < 3 || rg > (a.v * a.v) / 14)) considerLead(rg, 0, GATE, 'gate');
       }
       const gs = ln.ghosts;
       if (gs) for (let i = 0; i < gs.length; i++) {

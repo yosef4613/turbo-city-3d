@@ -12,6 +12,8 @@
 // התנועה סביב החניון היא חד־סטרית, ולכן אף פעם אין שניים זה מול זה:
 //   שער → ציר ההסעה מערבה → חוצים את המסלול ב-x=1040 → ציר החניון מזרחה → עמדה → (דחיפה) → מזרחה → חוצים ב-x=2615 → ציר ההסעה מערבה → שער.
 
+import { flattenCrossing } from './crossing_ground.js';
+
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const PI = Math.PI;
 
@@ -180,6 +182,7 @@ export function applyAirfield(world) {
     { id: PARK.id, kind: 'place', name: PARK.name, x: 1246, z: 3921, heading: 0, building: null },
     { id: 'air_park_view', kind: 'place', name: 'מצפה המטוסים', x: 1894, z: 3932, heading: 0, building: null },
   ]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+  flattenCrossing(world.rail && world.rail.freight, ROADS.cross);
   world.airfieldExt = { edges };
   return world;
 }
