@@ -131,7 +131,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function setLand(p, x0, far) { p.path = landPath(p, x0, far); p.s = 0; p.sTurn = 1e9; for (const q of p.path) if (Math.abs(q.h - Math.PI / 2) > 0.06) { p.sTurn = q.s; break; } }
   /** רחב עומד על הציר ממש מול היציאה האמצעית: מי שנחת ממשיך ליציאה המזרחית ונכנס לתור מאחוריו */
   const gaOut = () => planes.some((q) => q.ga && !q.back && ['undock', 'pushback', 'start'].includes(q.phase));   // סילון נדחף אל היציאה המזרחית
-  const midJam = (p) => planes.some((q) => q !== p && q.v < 4 && q.nz > T.z - 8 && q.nz < T.zH + 8 && ['taxi_in', 'start', 'taxi_out', 'tow_out', 'pushback'].includes(q.phase) && q.nx < T.xM + 60 && q.nx > T.xM - q.info.L - 45);
+  const midJam = (p) => planes.some((q) => q !== p && q.v < 4 && q.nz > T.z - 8 && q.nz < T.zH + 8 && ['taxi_in', 'start', 'taxi_out', 'tow_out', 'pushback'].includes(q.phase) && q.nx < T.xM + 44 && q.nx > T.xM - q.info.L - 45);   // מי שרחוק מזה ממזרח עוצר ונותן לנו לצאת (yieldMid)
 
   // ---------- r5-careers: משמרת במגדל הפיקוח (missions/jobs/careers/tower.js) ----------
   // בזמן משמרת התזמון האוטומטי עומד, וכל מטוס של המשמרת (p.atc) מחכה לאישור בנקודות האמיתיות: דחיפה, הסעה, המראה, נחיתה, שער.
@@ -596,7 +596,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         if (out && p.xe === T.xM && !p.back && p.sTurn - p.s > 30 && p.sTurn - p.s < 330 && midJam(p) && !gaOut()) setLand(p, p.nx, true);
         let vOut = out ? Math.min(54, Math.sqrt(121 + 2 * brake * 0.92 * Math.max(0, p.sTurn - p.s))) : 0;
         if (out && p.xe === T.xM && midJam(p)) vOut = Math.min(vOut, Math.sqrt(4 * Math.max(0, p.sTurn - p.s + 8)));
-        if (out && p.xe === T.xM && planes.some((q) => q !== p && fromEast(q) && q.nz < T.zH + 6 && q.nz > T.z - 6 && q.nx < T.xM + 46 && q.nx > T.xM - q.info.L)) vOut = Math.min(vOut, Math.sqrt(4 * Math.max(0, p.sTurn - p.s + 8)));   // מישהו עובר בדיוק מול היציאה
+        if (out && p.xe === T.xM && planes.some((q) => q !== p && fromEast(q) && q.nz < T.zH + 6 && q.nz > T.z - 6 && q.nx < T.xM + 44 && q.nx > T.xM - q.info.L)) vOut = Math.min(vOut, Math.sqrt(4 * Math.max(0, p.sTurn - p.s + 8)));   // מישהו עובר בדיוק מול היציאה
         const target = out ? Math.min(vOut, groundTarget(p, 54, true, 11)) : groundTarget(p, p.phase === 'rollout' ? roll : p.atc ? 15 : TAXI_V, true);
         if (out) { p.v = towards(p.v, target, dt, 0.8, brake); if (p.nx > p.xe - 200) p.lights.landing = false; }
         else if (p.phase === 'rollout') { const lim = needs(p, 'gate') ? Math.sqrt(2 * TAXI_DEC * 0.75 * Math.max(0, exitS(p.path) - p.s)) : roll; /* r9-planes: גם הענק נעצר ביציאה וממתין לשער */ p.v = towards(p.v, Math.min(target, roll, lim), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
