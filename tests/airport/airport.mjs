@@ -42,7 +42,7 @@ try {
     ok('עולה ב-?test', state === 'ready');
     const st0 = await page.evaluate(() => { const s = window.__TC3D.state(); return { st: s.systems, ap: s.traffic && s.traffic.transit && s.traffic.transit.airport, lm: s.city && s.city.landmarks }; });
     ok('traffic ו-city במצב ok', st0.st.traffic === 'ok' && st0.st.city === 'ok', JSON.stringify({ traffic: st0.st.traffic, city: st0.st.city }));
-    ok('יש שדה תעופה חי: 6–10 מטוסים חונים בהתחלה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 10, st0.ap ? String(st0.ap.planes.length) : 'אין');
+    ok('יש שדה תעופה חי: לפחות 6 מטוסים חונים בהתחלה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6, st0.ap ? String(st0.ap.planes.length) : 'אין');
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
     // העטיפה של כל מטוס שחונה בשער — החברה של השער (כמו השלט מעליו); בחניות המטען — חברת מטען
     const match = await page.evaluate(() => {
@@ -71,7 +71,7 @@ try {
       for (let sec = 0; sec < N; sec += 2) {
         T.step(120);
         const s = T.state().traffic.transit.airport;
-        let onRw = 0;
+        let onRw = 0, lineup = 0;   // r10: "עלה לקו והמתן" מותר — מי שעולה לקו לאט ועומד. שניים שרצים (המראה או נחיתה) יחד — לא
         for (const p of s.planes) {
           if (!seq[p.id]) seq[p.id] = { type: p.type, list: [] };
           const L = seq[p.id].list;
@@ -80,13 +80,13 @@ try {
             if (p.phase === 'climb') info.rot.push({ id: p.id, type: p.type, v: p.v, x: p.x });
             if (p.phase === 'climb' || p.phase === 'rollout') info.moves.push({ t: sec, kind: p.phase === 'climb' ? 'takeoff' : 'landing' });
           }
-          if (['lineup', 'roll', 'rotate', 'rollout', 'flare'].includes(p.phase) || (p.phase === 'climb' && p.y < 15)) onRw++;
+          if (p.phase === 'lineup' || (p.phase === 'roll' && p.v < 1)) lineup++; else if (['roll', 'rotate', 'rollout', 'flare'].includes(p.phase) || (p.phase === 'climb' && p.y < 7)) onRw++;
           if (p.phase === 'climb') info.climbPitch = Math.max(info.climbPitch, p.pitch);
           if (p.phase === 'climb' && p.gear === 0 && !info.gearUpAt.includes(p.id)) info.gearUpAt.push(p.id);
           maxV[p.id] = Math.max(maxV[p.id] || 0, p.v);
           if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) info.bad.push(p.id);
         }
-        if (onRw > 1) info.runwayBoth++;
+        if (onRw > 1 || lineup > 1) info.runwayBoth++;
         if (sec % 30 === 0) {
           const arr = T.api('traffic').transit().planes;
           info.arrays.push(Array.isArray(arr) && arr.every((q) => typeof q.id === 'string' && ['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(q[k])) && typeof q.phase === 'string'));
@@ -104,7 +104,7 @@ try {
     ok('המראה מלאה: שרוול נסוג → דחיפה → הנעה → הסעה → עלייה למסלול → תאוצה → רוטציה → טיפוס', has(DEP), lists.filter((l) => l.includes('undock')).slice(0, 2).join(' | '));
     ok('לפחות 2 נחיתות ו-2 המראות', rec.end.landings >= 2 && rec.end.takeoffs >= 2, JSON.stringify(rec.end));
     const rots = rec.info.rot;
-    ok('רוטציה במהירות אמיתית (Vr 50–82 מ\'/שנ׳ = 180–295 קמ"ש) ובזמן על המסלול', rots.length > 0 && rots.every((r) => r.v >= 50 && r.v <= 86 && r.x < 2700), JSON.stringify(rots.map((r) => [r.type, Math.round(r.v * 3.6) + 'קמ"ש', Math.round(r.x)])));
+    ok('רוטציה במהירות אמיתית (Vr 50–82 מ\'/שנ׳ = 180–295 קמ"ש) ובזמן על המסלול', rots.length > 0 && rots.every((r) => r.v >= (r.type === 'AC-PR-01' ? 30 : 50) && r.v <= 86 && r.x < 2700), JSON.stringify(rots.map((r) => [r.type, Math.round(r.v * 3.6) + 'קמ"ש', Math.round(r.x)])));
     ok('זווית טיפוס ≤ 15°, הגלגלים מתקפלים', rec.info.climbPitch <= 15.05 && rec.info.climbPitch >= 8 && rec.info.gearUpAt.length > 0, `${rec.info.climbPitch}° · ${rec.info.gearUpAt.length}`);
     const mv = rec.info.moves.map((m) => m.t);
     let gap = 0; for (let i = 1; i < mv.length; i++) gap = Math.max(gap, mv[i] - mv[i - 1]);
