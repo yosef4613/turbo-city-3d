@@ -7,20 +7,22 @@ import { CONT_DECK } from './mesh.js';
 import { TR, HITCH, tow, createRigs, isSemi } from './trailer.js';
 import { createDrops, CAR_SLOTS } from './drop.js';
 import { DEALER_STOP } from '../../shared/importlot.js';
+import { PORT } from '../../shared/portstate.js';
+import { CARGO } from '../../shared/airfield_ext.js'; // אזור התובלה של שדה התעופה (r10-cargo)
 
 const NEAR = 330, FAR = 390, V_ROAD = 12.5;
 const CURB = 2.6; // כמה ימינה מאמצע הנתיב עומדים בצד הדרך (במפרץ החניה)
 
 /** הסוגים: n — כמה, home — מאיפה יוצאים, len — המכולה, dests — היעדים. turbo — הדגם בצבעי טורבו (כשהמוסך גדל או כשהמסוף שלך) */
 export const CLS = {
-  semi: { type: 'semi', turbo: 'semi_turbo', n: 3, home: 'port', len: '40', dests: ['bay_w', 'bay_e'] },
-  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'lot', 'logi_e'] },
+  semi: { type: 'semi', turbo: 'semi_turbo', n: 3, home: 'port', len: '40', dests: ['bay_w', 'air', 'bay_e'] },
+  cont: { type: 'conttruck', turbo: 'conttruck_turbo', n: 4, home: 'port', len: '20', dests: ['logi_w', 'air', 'lot', 'logi_e'] },
   box: { type: 'truck', turbo: 'truck_turbo', n: 2, home: 'logi', dests: ['super', 'garage'], drop: 'pallet' },
   tank: { type: 'tanker', n: 1, home: 'fuel', dests: ['gas_w', 'gas_air'], drop: 'hose' },
   cars: { type: 'carrier_empty', n: 2, home: 'cars', dests: ['dealer', 'mega'], drop: 'car' }, // סוכנות הרכב ומגה־מוטורס (r9-import)
 };
 /** היעדים. door — נכנסים בדלת אחת של המחסן ויוצאים מהשנייה; yard — רחבה עם מלגזת מכולות; bay — עומדים לאורך המחסן ומלגזת מכולות
-    יוצאת מדלת רחבה; curb — עומדים בצד הדרך, במפרץ החניה (h — כיוון הנתיב) */
+    יוצאת מדלת רחבה; air — חצר המכולות של שדה התעופה; curb — עומדים בצד הדרך, במפרץ החניה (h — כיוון הנתיב) */
 export const DESTS = [
   { id: 'logi_w', name: 'המרכז הלוגיסטי מערב', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 },
   // המגרש הריק מאחורי תחנת הרדיו, מול רחוב הבורסה (רחבת הקניון היא כיכר עם ערוגות). us — לאורך המשאית: הנתיב, ופינות הכניסה והיציאה
@@ -28,6 +30,7 @@ export const DESTS = [
   { id: 'logi_e', name: 'המרכז הלוגיסטי מזרח', kind: 'door', d1: 2008, d2: 1978, face: 3332, road: 3345 },
   { id: 'bay_w', name: 'המרכז הלוגיסטי מערב', kind: 'bay', x: 1723, z: 3343.2, h: -Math.PI / 2, face: 3332 },
   { id: 'bay_e', name: 'המרכז הלוגיסטי מזרח', kind: 'bay', x: 1993, z: 3343.2, h: -Math.PI / 2, face: 3332 },
+  { id: 'air', name: CARGO.name, kind: 'air', x: CARGO.yard.slots[5], z: CARGO.yard.truckZ }, // מתחת למנוף החצר: מורידים שם מכולה למטוס, ולוקחים אחת שהגיעה במטוס
   { id: 'super', name: 'סופר שיבולת שבקניון', kind: 'curb', x: 2354.5, z: 1204, h: 3.083 },
   { id: 'garage', name: 'המוסך של טורבו', kind: 'curb', x: 1423, z: 2182, h: 1.479 },
   { id: 'mega', name: 'מגה־מוטורס', kind: 'curb', x: 2442, z: 1730.8, h: -1.63 }, // מזרחית לפתח (2430), שגם החזית לא תעמוד מול הדלת. מערבה אין מקום: הצומת
@@ -111,6 +114,11 @@ export function createRoad(E, sim, opts) {
     const clear = []; for (const [v0, v1] of [[u0, u2], [u3, u5]]) for (let u = v0; u <= v1; u += 3) { const [x, z] = L(u, D.road + 3.4); clear.push({ x, z }); } // בלי מכוניות חונות בכניסה וביציאה
     return { kind: 'dest', key: D.id, D, R, inn: a, out: b, h, clear, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, st: { t: -1, box: null, pile: [] }, sMerge: nearS(R, ...L((u3 + u4) / 2 - 2, D.road * 0.35), R.L * 0.5, R.L) };
   }
+  function airLeg(D, dm) { // בשער התובלה פנימה, מערבה מתחת למנוף, ובשער היציאה בחזרה אל דרך החניון
+    const Y = CARGO.yard, G = CARGO.gate, a = laneAt(1180.9, 3308, Math.PI), b = laneAt(1078, 3345, Math.PI / 2); if (!a || !b) return null;
+    const pa = poseOn(a), pb = poseOn(b), r = dm.semi ? 10.5 : 9, R = makeRoute([[pa.x, pa.z], [pa.x, 3318, 8], [G.x - 4, G.z - 6, 12], [G.x + 5, D.z, r], [Y.out.x, D.z, r], [Y.out.x, pb.z, 9], [pb.x, pb.z]], 8);
+    return { kind: 'dest', key: D.id, D, R, inn: a, out: b, opp: laneAt(1184.5, 3322, 0), air: true, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, sMerge: nearS(R, Y.out.x, pb.z + 9, R.L * 0.6, R.L) };
+  }
   function* build() {
     const inn = laneAt(GATE_IN.x + 1.8, GATE_IN.z + 9, 0), out = laneAt(GATE_OUT.x - 1.8, GATE_OUT.z + 14, Math.PI);
     if (!inn || !out) { ctx.warn('נמל: אין נתיב ליד רחוב הרציף ' + !!inn + !!out); return; }
@@ -126,7 +134,7 @@ export function createRoad(E, sim, opts) {
       const home = homes[c], dm = dimOf(c), list = [];
       if (!home) { ctx.warn('נמל: אין בית לסוג ' + c); continue; }
       for (const id of CLS[c].dests) {
-        const D = DESTS.find((q) => q.id === id), leg = D.kind === 'door' ? doorLeg(D, dm) : D.kind === 'yard' ? yardLeg(D) : sideLeg(D, dm);
+        const D = DESTS.find((q) => q.id === id), leg = D.kind === 'door' ? doorLeg(D, dm) : D.kind === 'yard' ? yardLeg(D) : D.kind === 'air' ? airLeg(D, dm) : sideLeg(D, dm);
         yield;
         if (!leg) { ctx.warn('נמל: אין נתיב ליד ' + D.name); continue; }
         const go = roadLeg(home.out, leg.inn); yield;
@@ -200,7 +208,12 @@ export function createRoad(E, sim, opts) {
     const L = t.leg, R = L.R, len = CLS[t.cls].len;
     if (t.ghost && !t.vid) { t.v = 0; const d2 = (t.x - foc.x) ** 2 + (t.z - foc.z) ** 2; if (d2 < 3600) return; }
     let stop = 1e9;
-    if (L.kind === 'port') {
+    if (L.air) stop = airYard(t, dt, R);
+    else if (L.kind === 'port' && t.cargo && t.backBox) { // חזרה משדה התעופה עם מכולה: קודם מורידים אותה
+      if (!near && !t.vid) { sim.returnNow(t.cargo); t.cargo = null; t.backBox = false; } else {
+        if (!t.ret) t.ret = sim.returnRoad(); if (t.ret) { const s = nearS(R, LANE_OUT, t.ret.z - t.dm.cz, L.sLane, L.sOut); stop = s; if (!t.retGo && s - t.s < 22) { t.retGo = true; t.ret.run(t.cargo, truckPort(t, () => t.s > s - 0.06 && t.v < 0.08, { gone() { t.cargo = null; t.backBox = false; t.ret = null; t.retGo = false; t.go = 1.6; } })); } } else stop = Math.max(L.sLane + 4, t.s + 0.2);
+      }
+    } else if (L.kind === 'port') {
       if (!near && !t.cargo && !t.vid && t.s > L.sLane + 20) { if (t.req && !t.asked) { t.req.cancel(); t.req = null; } if (!t.req) t.cargo = sim.takeNow(len); }
       if (!t.cargo && !t.req) { // בוחרים מראש מכולה, רק מפרץ שעוד לפנינו (ראש תורן — רק כשהנגרר כבר התיישר)
         t.w -= dt;
@@ -265,11 +278,30 @@ export function createRoad(E, sim, opts) {
     if (t.dm.semi && !t.rig) tow(t, t.x, t.z, t.h, t.dm.hz);
     if (t.s >= R.L - 0.05) nextLeg(t);
   }
+  // מה שמנוף רואה: המכולה שעל המשאית, ומתי היא עומדת
+  function truckPort(t, ready, o) { const y = opts.groundAt(t.x, t.z) + t.dm.cy; return Object.defineProperties({ y, ready, ...o }, { x: { get: () => boxAt(t, 0) }, z: { get: () => boxAt(t, 1) } }); }
+  /** אזור התובלה (airport/cargo/sim.js): מורידים, ואם יש מכולה שהגיעה במטוס — לוקחים אותה חזרה לנמל. → איפה לעצור */
+  function airYard(t, dt, R) {
+    const C = PORT.airCargo; if (!C) { if (t.cargo && t.s > t.leg.sStop) drop(t); return 1e9; } // בלי שדה: ממשיכים
+    const sOfX = (x) => nearS(R, x - t.dm.cz, t.leg.D.z, 20, R.L), at = () => t.s > t.airS - 0.06 && t.v < 0.08;
+    if (t.cargo && !t.backBox) {
+      if (!t.airQ) { t.airQ = C.truckIn(); if (t.airQ) { t.airS = sOfX(t.airQ.x); t.airGo = false; } }
+      if (!t.airQ) return Math.max(t.s, sOfX(t.leg.D.x) - 40);
+      if (!t.airGo && t.airS - t.s < 20) { t.airGo = true; t.airQ.run(t.cargo, truckPort(t, at, { gone() { t.cargo.truck = null; t.cargo = null; t.airQ = null; t.airGo = false; t.airW = 0; t.go = 1.4; opts.log && opts.log(t, 'delivered'); } })); }
+      return t.airS;
+    }
+    if (!t.cargo && t.airW >= 0) { // אחרי הפריקה: 25 שנ' מחכים למכולה לדרך חזרה, ואז יוצאים ריקים
+      if (!t.airQ) { const q = C.truckOut(CLS[t.cls].len), s = q ? sOfX(q.x) : 0; if (q && s > t.s + 2) { t.airQ = q; t.airS = s; t.airGo = false; } else { if (q) q.cancel(); t.airW += dt; if (t.airW > 25) { t.airW = -1; return 1e9; } return Math.max(t.s, sOfX(CARGO.yard.slots[3])); } }
+      if (!t.airGo && t.airS - t.s < 20) { t.airGo = true; t.airQ.run(truckPort(t, at, { got(u) { t.cargo = u; t.backBox = true; t.airQ = null; t.airGo = false; t.airW = -1; t.go = 1.6; } })); }
+      return t.airS;
+    }
+    return 1e9;
+  }
   function drop(t) { const u = t.cargo; t.cargo = null; t.full = false; if (u) sim.kill(u); }
   function nextLeg(t) {
     if (t.mode === 'port') set(t, 'go', t.d.go, t.d.go.s0);
-    else if (t.mode === 'go') set(t, 'dest', t.d.leg, 0);
-    else if (t.mode === 'dest') { t.trips++; set(t, 'back', t.d.back, t.d.back.s0); } else { const l = all.get(t.cls); t.d = l[(l.indexOf(t.d) + 1) % l.length]; t.full = false; t.none = 0; set(t, 'port', homes[t.cls], 0); livery(t); }
+    else if (t.mode === 'go') { set(t, 'dest', t.d.leg, 0); t.airW = 0; t.airQ = null; t.airGo = false; }
+    else if (t.mode === 'dest') { t.trips++; set(t, 'back', t.d.back, t.d.back.s0); } else { const l = all.get(t.cls); t.d = l[(l.indexOf(t.d) + 1) % l.length]; t.full = false; t.ret = null; t.retGo = false; t.none = 0; set(t, 'port', homes[t.cls], 0); livery(t); }
     if (isRoad(t) && t.vid) { // הרכב האמיתי נכנס לתנועה
       V().carry(t.vid, null);
       const hit = t.mode === 'go' ? homes[t.cls].out : t.d.leg.out;
@@ -319,7 +351,8 @@ export function createRoad(E, sim, opts) {
     if (!t || !isRoad(t) || a.lane.group !== t.leg.last) return 1e9;
     const d = t.leg.end.s - a.s;
     if (d > 60 || d < -8) return 1e9;
-    if (t.mode === 'back' && d > -0.5 && d < 30 && homes[t.cls].opp && !crossClear(homes[t.cls].opp, t.wt || 0)) return E.idm(v, v0, Math.max(0.05, d - 0.6 + p.s0), v, p); // פונים שמאלה אל הנמל: נותנים לבאים ממול לעבור
+    const opp = t.mode === 'back' ? homes[t.cls].opp : t.d.leg.air ? t.d.leg.opp : null;
+    if (opp && d > -0.5 && d < 30 && !crossClear(opp, t.wt || 0)) return E.idm(v, v0, Math.max(0.05, d - 0.6 + p.s0), v, p); // פונים שמאלה אל הנמל: נותנים לבאים ממול לעבור
     if (entryBusy(t)) return E.idm(v, v0, Math.max(0.05, d - 9 + p.s0), v, p); // מישהו עומד בכניסה לחצר — מחכים מאחוריו
     return E.idm(v, Math.min(v0, Math.max(4, Math.sqrt(16 + 2 * 1.4 * Math.max(0, d)))), 1e3, 0, p);
   }
@@ -345,6 +378,7 @@ export function createRoad(E, sim, opts) {
   function lost(t) { // הרכב כבר לא שלנו
     const r = t.rig; t.rig = null; t.vid = null; t.agent = null; t.cool = 4;
     if (r) { r.own = null; if (t.cargo) t.cargo.truck = r; t.cargo = null; t.cars = 0; }
+    if (t.airQ && !t.airGo) t.airQ.cancel(); if (t.ret && !t.retGo) t.ret.cancel(); t.airQ = t.ret = null; t.airGo = t.retGo = t.backBox = false;
     if (t.req && !t.asked) t.req.cancel();
     t.ghost = true; // לא נולדת שוב כאן עד שהשחקן מתרחק
     if (t.req && t.asked) return; // המנוף כבר בדרך אליה: המשאית הבאה תעמוד באותו מקום

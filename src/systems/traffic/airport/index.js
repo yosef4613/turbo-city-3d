@@ -11,6 +11,7 @@ import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
 import { createNoseLoad } from './bigload.js';
 import { createParking } from './parking.js';
+import { PORT } from '../../../shared/portstate.js';
 
 /** משחק חדש מתחיל ליד הרחבה (core/main.js): השורות הגמורות של אטלס הצי (עם הלוגואים) מצוירות ב-Worker מתחילת העלייה */
 let early = null;
@@ -32,7 +33,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad({ ctx, root, layout })), park: { movers: () => (parking ? parking.movers() : []), take: (p) => !!parking && parking.take(p), settle: () => parking && parking.settle() } });
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad()), park: { movers: () => (parking ? parking.movers() : []), take: (p) => !!parking && parking.take(p), settle: () => parking && parking.settle() } });
+    PORT.airport = { layout, planes: ops.atc.live }; // אזור התובלה (airport/cargo) רץ עם הנמל
     // חניון המטוסים שמדרום למסלול (189) — אם נכשל, השדה ממשיך בלעדיו
     try { if (layout.park) parking = createParking({ ctx, root, layout, fleet, hooks: ops.parkHooks }); } catch (e) { ctx.warn('חניון המטוסים לא נבנה: ' + (e && e.message)); parking = null; }
   } catch (e) {
