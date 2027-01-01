@@ -97,7 +97,15 @@ const SCN = {
   } },
   gate: { tod: 12, run: places(PLACES) },
   gate_night: { tod: 22, run: places(PLACES) },
+  // לאורך קו: ‎--scn line --line 1092,2180,1116,1840 (מ-x,z אל x,z), צעד של 10 מ'. לעצירה שדווחה בנקודה אחת
+  line: { tod: 12, run: `async () => { const S = window.__NC, L = ${JSON.stringify(arg('--line', '1092,2180,1116,1840').split(',').map(Number))}; S.car(); S.f(60);
+    const n = Math.ceil(Math.hypot(L[2] - L[0], L[3] - L[1]) / 10); for (let i = 0; i <= n; i++) { const x = L[0] + (L[2] - L[0]) * i / n, z = L[1] + (L[3] - L[1]) * i / n; S.ph(Math.round(x) + ',' + Math.round(z)); S.go(x, z); S.f(8, 4); } }` },
   // כל סוגי הרכב: הופעה ליד השחקן, כניסה, נסיעה קצרה, מבט מסביב, יציאה; ואחר כך נזק/עשן/רכב הרוס
+  sides: { tod: 12, run: async () => { // כל הסימנים של סיפורי הצד שעומדים בעולם (חפצים וקוד): מתקרבים לכל אחד ומחכים שייבנה
+    const S = window.__NC, M = S.A('missions'); S.foot(); const all = M._sides().world.filter((w) => !w.room && w.want && (w.kind === 'prop' || w.kind === 'code')); let n = 0;
+    for (const w of all) { const q = w.at || (M._sides().world.find((x) => x.key === w.key) || {}).at; if (!q) { S.note('בלי מקום ' + w.key); continue; } S.ph(w.key); S.go(q.x + 6, q.z + 6, false); S.f(5, 6); if (M._sides().world.find((x) => x.key === w.key).on) n++; else S.note('לא נבנה ' + w.key); }
+    S.note(`נבנו ${n} מתוך ${all.length}`);
+  } },
   vehicles: { tod: 12, run: async () => {
     const S = window.__NC, V = S.A('vehicles'), P = S.A('player'); S.foot();
     const p0 = S.A('world').poi('city_square'), n = S.A('city').nearestRoad(p0.x, p0.z, 300); const kinds = {}; let ent = 0, cnt = 0;
@@ -310,7 +318,7 @@ function closest(key, cands) { let best = null; for (const c of cands) { const d
 
 // ---------- הרצה ----------
 if (argv.includes('--list')) { console.log(Object.keys(SCN).join(',')); process.exit(0); }
-const want = arg('--scn', 'all') === 'all' ? Object.keys(SCN) : arg('--scn', '').split(',');
+const want = arg('--scn', 'all') === 'all' ? Object.keys(SCN).filter((k) => k !== 'line') : arg('--scn', '').split(',');
 SCN.selftest = SELF;
 const FROM = arg('--from', null); // סיכום משותף לכמה קובצי ‎--json של הרצות נפרדות, בלי דפדפן
 const bad = want.filter((n) => !SCN[n]); if (bad.length) { console.error('אין תרחיש: ' + bad + ' (יש: ' + Object.keys(SCN) + ')'); process.exit(2); }

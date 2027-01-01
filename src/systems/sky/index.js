@@ -2,6 +2,7 @@
 // הקוד הכבד נטען כשצריך: main.js — המצנח, הלוח, החנות והאתגרים · balloon/ — הכדורים · ship/ — ספינת האוויר.
 // השמירה: chute {have, model, color} · balloon {have, model, color} · n — מונים · medals — מדליות · photos — אלבום האוויר · story — שלב סיפור הצד.
 import { isShabbat } from '../../shared/shabbat.js';
+import { warmShip } from './ship/mats.js';
 
 export const SKY_API = ['busy', 'abort', 'tryJump', 'keys', 'state', 'info', 'photoList'];
 const fresh = () => ({ chute: null, balloon: null, n: { jumps: 0, soft: 0, water: 0, roof: 0, flights: 0, ship: 0, high: 0, helm: 0, tours: 0 }, medals: {}, photos: [], story: 0, told: 0 });
@@ -36,6 +37,7 @@ export default function create() {
     id: 'sky', needs: ['vehicles', 'player', 'economy', 'ui', 'air'],
     async init(c) {
       ctx = c; if (ctx.params && ctx.params.get('sky') === '0') return;
+      call('render', 'add', warmShip());
       const D = await ctx.data.json('sky/sky.json'); for (const s of D.spots) spots.push(s);
       ctx.on('air:enter', () => load());
       ctx.on('decks:open', () => load());
