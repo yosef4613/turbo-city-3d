@@ -71,9 +71,9 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function freeStands(type) { return STANDS.filter((s) => !standBusy.has(s.id) && s.types.includes(type)); }
 
   // מצב התחלתי: 10 מטוסים חונים (6 בשערים, 3 מרוחקים, המטען הכבד) — שמונה דגמים שונים, ואין שניים זהים זה ליד זה
-  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-QJ-01'], ['G3', 'AC-XW-01'], ['G5', 'AC-RJ-01'], ['G6', 'AC-XG-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-TP-01'], ['K1', 'AC-HC-01'], ['A2', 'AC-BJ-01'], ['A7', 'AC-PR-01'], ['W2', 'AC-RJ-01'], ['K4', 'AC-CG-01'], ['K2', 'AC-CG-01']];
+  const initial = [['G1', 'AC-NB-01'], ['G2', 'AC-QJ-01'], ['G3', 'AC-XW-01'], ['G5', 'AC-RJ-01'], ['G6', 'AC-XG-01'], ['G8', 'AC-NB-01'], ['R1', 'AC-TP-01'], ['R2', 'AC-TB-01'], ['R3', 'AC-TP-01'], ['K1', 'AC-HC-01'], ['A2', 'AC-BJ-01'], ['A7', 'AC-PR-01'], ['W2', 'AC-RJ-01'], ['K4', 'AC-CG-01']];
   // כמה שניות נשארו לכל אחד עד סוף הסבב: היציאות מתחילות מיד ומתפזרות (schedule.js)
-  const LEFT = [30, 260, 190, 110, 330, 380, 60, 150, 300, 420, 90, 200, 240, 350, 480];
+  const LEFT = [30, 260, 190, 110, 330, 380, 60, 150, 300, 420, 90, 200, 240, 350];
   initial.forEach(([sid, type], i) => {
     const s = STANDS.find((q) => q.id === sid); if (!s || !PLANE_INFO[type]) return;
     const p = newPlane(type, liveryFor(s, type, i));
