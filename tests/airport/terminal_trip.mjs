@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // הטיול (terminal/trip.js): כרטיס בדלפק ← מסירת מזוודה ← בידוק ← שער ← טיסה (מבט מהחלון) ← ביקורת גבולות ← המזוודה מהסרט ← מכס ← מוניות.
-// שימוש: node tests/airport/terminal_trip.mjs [--no-build] · TC3D_DIST · TC3D_SHOTS (צילומים של כל שלב)
+// --late: הנוסע משתהה אחרי הבידוק והטיסה יוצאת בלעדיו — הכרטיס עובר לטיסה הבאה, והוא עולה עליה (r10-flights).
+// שימוש: node tests/airport/terminal_trip.mjs [--no-build] [--late] · TC3D_DIST · TC3D_SHOTS (צילומים של כל שלב)
 import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright'; import { serve } from '../../tools/serve.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), OUT = process.env.TC3D_SHOTS;
@@ -17,11 +18,11 @@ try {
   const until = (fn, ms = 60000) => page.waitForFunction(`(() => { const T = window.__TC3D; T.step(1); T.render(); return (${fn})(T.api('city').terminal(), T); })()`, null, { timeout: ms, polling: 60 });
   const shot = async (n) => { if (!OUT) return; fs.mkdirSync(OUT, { recursive: true }); await page.evaluate(() => { window.__TC3D.step(2); window.__TC3D.render(); }); await page.screenshot({ path: path.join(OUT, n + '.jpg'), type: 'jpeg', quality: 84 }); };
   const at = (x, z, yaw, lv = null, n = 6) => page.evaluate(([x, z, yaw, lv, n]) => { const T = window.__TC3D, tm = T.api('city').terminal(); tm.walkTo(x, z, yaw, 0.02, lv); T.step(n); T.render(); return { act: tm.nearAction(), trip: tm.trip(), pos: tm.pos() }; }, [x, z, yaw, lv, n]);
-  // F ליד דלפק, ובחירת האפשרות שהטקסט שלה מתאים (מקש המספר; במסך עם מחירים F מאשר)
+  // F ליד דלפק, ובחירת האפשרות שהטקסט שלה מתאים, או "לסגור" כשאין כזו (מקש המספר; במסך עם מחירים F מאשר)
   const F = () => page.evaluate(() => { const T = window.__TC3D; T.input.tap('action'); T.step(4); T.render(); });
   const pick = async (re) => {
     await F(); const m = await page.evaluate(() => window.__TC3D.api('city').terminal().menu()); if (!m) return null;
-    const i = m.options.findIndex((o) => new RegExp(re).test(o)); if (i < 0) return m; await page.keyboard.press('Digit' + (i + 1)); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); await page.evaluate(() => window.__TC3D.step(4)); return m;
+    const i = m.options.findIndex((o) => new RegExp(re).test(o)); await page.keyboard.press('Digit' + ((i < 0 ? m.options.length : i) + 1)); if (await page.evaluate(() => window.__TC3D.state().ui.digitPicks)) await page.keyboard.press('KeyF'); await page.evaluate(() => window.__TC3D.step(4)); return m;
   };
   const walk = (tx, tz, max = 900) => page.evaluate(([tx, tz, max]) => { const T = window.__TC3D, tm = T.api('city').terminal(); let d = 9; for (let n = 0; n < max && tm.inside(); n += 4) { const p = tm.pos(); d = Math.hypot(tx - p.x, tz - p.z); if (d < 0.6) break; tm.walkTo(p.x, p.z, Math.atan2(tx - p.x, -(tz - p.z)), 0, p.lv); T.input.hold('up'); T.step(4); } T.input.release('up'); T.step(2); return d; }, [tx, tz, max]);
   await until('(tm) => tm.inside()'); ok('נכנסים לטרמינל', true);
@@ -33,7 +34,14 @@ try {
   await at(desk.x, 17.4, Math.PI); const m2 = await pick('למסור את המזוודה'); a = (await at(desk.x + 0.4, 16.6, Math.PI, null, 40)).trip.active;
   ok('מוסרים את המזוודה ומקבלים כרטיס עלייה', a.step === 'security', JSON.stringify(m2 && m2.options)); await shot('t2_bag');
   await at(6.1, 21.6, Math.PI); await shot('t3_security'); await walk(6.1, 27.2); a = (await at(1.5, 36.2, Math.PI)).trip.active; ok('עוברים בגלאי — עכשיו לשער', a.step === 'gate', a.step);
-  const g = (await at(1.5, 36.2, Math.PI)).trip.target, q = await at(g.x, g.z - 0.2, Math.PI, 0, 30); await shot('t4_gate'); const mb = await pick('לעלות למטוס'); ok('בשער: לעלות למטוס', !!mb && /לעלות למטוס/.test(mb.options.join()), `${q.act} ${mb && mb.options}`);
+  if (process.argv.includes('--late')) {
+    const was = a; let sec = 0;
+    for (; sec < 1200 && a.code + a.num === was.code + was.num; sec += 5) a = await page.evaluate(() => { const T = window.__TC3D; T.step(300); T.render(); return T.api('city').terminal().trip().active; });
+    ok('הטיסה יצאה בלי הנוסע — הכרטיס עבר לטיסה הבאה', a && a.step === 'gate' && !a.wait && a.gate >= 1 && a.gate <= 8, `${was.code} ${was.num} שער ${was.gate} ← ${a.code} ${a.num} ל${a.city}, שער ${a.gate}, אחרי ${sec} שנ'`);
+  }
+  // הגענו לפני המטוס (הוא עוד מסיע לשער) — מחכים לו ליד הדלפק
+  const g = (await at(1.5, 36.2, Math.PI)).trip.target; let q = await at(g.x, g.z - 0.2, Math.PI, 0, 30), mb = null, waited = 0; await shot('t4_gate');
+  for (; waited < 240; waited += 10) { mb = await pick('לעלות למטוס'); if (mb && /לעלות למטוס/.test(mb.options.join())) break; await page.evaluate(() => { const T = window.__TC3D; T.step(600); T.render(); }); q = await at(g.x, g.z - 0.2, Math.PI, 0, 4); } ok('בשער: לעלות למטוס', !!mb && /לעלות למטוס/.test(mb.options.join()), `${q.act} ${mb && mb.options}${waited ? ` · חיכה ${waited} שנ'` : ''}`);
   await until('(tm) => tm.trip().flying'); await page.waitForTimeout(900); ok('המטוס ממריא — מבט מהחלון', true); for (let i = 0; i < 30; i++) await page.evaluate(() => { window.__TC3D.step(2); window.__TC3D.render(); }); await shot('t5_takeoff');
   if (OUT) { const t0 = Date.now(); while (Date.now() - t0 < 9000) { await page.evaluate(() => { window.__TC3D.step(2); window.__TC3D.render(); }); await page.waitForTimeout(20); } await shot('t6_city'); }
   await F(); await until('(tm) => tm.trip().flying', 20000).catch(() => {}); for (let i = 0; i < 12; i++) await page.evaluate(() => { window.__TC3D.step(2); window.__TC3D.render(); }); await shot('t7_landing'); await page.evaluate(() => window.__TC3D.api('city').terminal().skipFlight());

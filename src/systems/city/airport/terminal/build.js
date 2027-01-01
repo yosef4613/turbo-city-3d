@@ -767,8 +767,8 @@ function buildTerminal(P, L, holes = []) {
 
   // ================= השערים =================
   for (const g of P.gates) {
-    const rx = g.rot ? g.rot.x : g.x - 12, col = isOurs(g.airline) ? AIR.body : AIRLINES[g.airline] ? AIRLINES[g.airline].color : '#335', dx = rx + 3.6, dz = 49.6;
-    // דלפק השער ליד דלת השרוול
+    const rx = g.rot ? g.rot.x : g.x - 12, col = '#2a6478', dx = rx + 3.6, dz = 49.6;
+    // דלפק השער ליד דלת השרוול (בצבע של השדה: החברה מתחלפת עם כל מטוס, והשלט והמסך שמעליו איתה)
     F.desk(dx, dz, 2.8, 0.8, Math.PI, { panel: C.wood, body: '#cfc6b6' }); box(dx - 1.4, 0.4, dz - 0.415, dx + 1.4, 0.84, dz - 0.4, col, S.carpaint, { ao: 0 });
     F.monitor(dx - 0.4, 1.05, dz + 0.05, 0); bx(dx + 0.5, 1.05, dz + 0.05, 0.26, 0.15, 0.3, '#3a3e43', S.paint);
     // סורק כרטיסי עלייה
