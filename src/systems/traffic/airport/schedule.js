@@ -46,11 +46,10 @@ export function createSchedule(H) {
   const inField = (t) => planes.some((p) => p.type === t && p.phase !== 'gone') || plans.some((q) => q.type === t);
 
   const count = (t) => { let n = 0; for (const p of planes) if (p.type === t && p.phase !== 'climb' && p.phase !== 'gone') n++; for (const q of plans) if (q.type === t) n++; return n; };
-  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
+  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : t === 'AC-BJ-01' || t === 'AC-CG-01' ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
   function typeFor(s, tt) {
     const ok = s.types.filter((t) => can(s, t, tt));
     if (!ok.length) return null;
-    if (ok.length > 1 && s.ga && rand() < 0.6) return 'AC-PR-01';
     const fresh = ok.filter((t) => !inField(t)), from = fresh.length && rand() < 0.7 ? fresh : ok;   // גיוון: בדרך כלל דגם שאין כרגע בשדה
     return from[Math.floor(rand() * from.length)];
   }
@@ -64,6 +63,7 @@ export function createSchedule(H) {
       if (slack < 0) continue;
       let sc = Math.min(slack, 500) + rand() * 160;
       if (s.ga) sc += sinceGA < 3 ? -2000 : sinceGA > 5 ? 400 : 0;
+      if (s.id === 'W3') sc -= 700;               // הדחיפה ממנה עוצרת את התור למסלול: רק כשאין אחרת
       if (s.cargo) sc += sinceCargo < 2 ? -900 : 0;
       if (!best || sc > best.sc) best = { s, sc };
     }
@@ -85,7 +85,6 @@ export function createSchedule(H) {
   /** עמדה פתוחה לטיסה q: שלה, או אחרת שמתאימה לסוג — עדיף כזו שאף ביקור קרוב לא מחכה לה; מי שתכנן אותה מקבל את העמדה של q */
   function place(q) {
     if (isBig(q.I) && (H.now() - bigAt < BIG_GAP - 60 || bigOut())) return null;   // (כשהסדר התחלף) לא שני רחבים קרוב זה לזה, ולא כשרחב אחר עוד מחכה להמריא
-    if (q.I.vapp < 45 && H.now() - bigAt < 100) return null;         // מטוס קל ממש אחרי רחב: היו נפגשים ביציאה האמצעית
     if (open(q.s)) return q.s;
     const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type));
     return c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 20 ? c[0] : null) || null;

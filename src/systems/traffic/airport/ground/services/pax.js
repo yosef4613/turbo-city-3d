@@ -28,8 +28,9 @@ function stepBus(G, v, dt) {
   }
 }
 
-export const stairs = { step(G, v, dt, up) { up('lift', 0.5); } };
+// המדרגות נשארות עד שהאחרון עלה
+export const stairs = { lower: 'lift', step(G, v, dt, up) { up('lift', 0.5); }, done: (ta) => !ta.P.svc.busOut || !!ta.done.busOut };
 export const bus = {
   step: stepBus,
-  done: (ta, sv, v) => ta.t >= sv.end && v.pax != null && v.came >= v.pax,   // מחכים שהאחרון עלה לאוטובוס / למטוס
+  done: (ta, sv, v) => v.pax != null && v.came >= v.pax,   // מחכים שהאחרון עלה לאוטובוס / למטוס
 };
