@@ -22,6 +22,8 @@ try {
     await ev(() => { const T = window.__TC3D, P = T.api('player'); P.teleport(1698, 3434, 0); T.step(70); T.input.hold('up'); for (let n = 0; n < 400 && window.__B.tm().state() === 'out'; n += 2) T.step(2); T.input.release('up'); }); await until('(t) => t.inside()'); const p = await ev(() => window.__B.tm().pos()); ok(`נכנסים מהרחבה (${i + 1})`, near(p, -202, 49.7) || (p.z > 44 && p.x < -197), JSON.stringify(p)); if (i) break;
     await ev(() => window.__B.walk([[-201.5, 46], [-201.5, 53]])); await until("(t) => t.state() === 'out'");
   }
+  // עומדים בתוך רכבת חונה (כאילו נכנסה אלינו) — אפשר לצאת
+  r = await ev(() => { const t = window.__B.tm(), B = t.bags(), k = [...Array(11).keys()].find((q) => B.solid(-196.5 + q * 3.8, 12)); t.walkTo(-196.5 + k * 3.8, 12, Math.PI, 0, 0); return { k, ...window.__B.walk([[-196.5 + k * 3.8, 18.3]], 900) }; }); ok('מי שרכבת נכנסה למקומו יוצא ממנה', r.pos && r.pos.z > 17.5, JSON.stringify([r.k, r.pos && r.pos.z]));
   // מזוודה עם תג: מהדלפק ועד הבטן
   const fl = await ev(() => { const T = window.__TC3D, B = window.__B.tm().bags(); for (let i = 0; i < 40; i++) { for (const F of B.flow.flights.values()) if (F.out == null) { const r = B.drop(F.plane, 'TC-77777', -34); if (r) return { plane: F.plane, stand: F.stand, n: F.bags.length }; } T.step(600); } return null; }); ok('מוסרים מזוודה עם תג', !!fl, JSON.stringify(fl));
   const seen = await ev(() => { const T = window.__TC3D, B = window.__B.tm().bags(), S = []; for (let i = 0; i < 3200; i++) { T.step(15); const w = B.where('TC-77777'); if (w && S[S.length - 1] !== w.stage) S.push(w.stage); if (w && w.stage === 'hold') break; } return S; });
