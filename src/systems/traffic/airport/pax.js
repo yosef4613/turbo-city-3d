@@ -1,0 +1,51 @@
+// r10-airport (188): הנוסעים של כל טיסה בשרוול — יורדים אחרי העצירה ועולים לפני היציאה, נוסע אחרי נוסע (קוד טהור, בלי three).
+// עוטף את הסימולציה של שירותי הקרקע (ground/sim.js) בלי לגעת בה: withPax(sim, …) מחזיר את אותו ממשק, ו-ready(p) נכון רק כשכולם עלו.
+// בעמדות המרוחקות הנוסעים יורדים במדרגות ונוסעים באוטובוס (ground/services) — שם הספירה של הסימולציה עצמה.
+// המקור: 074x3_S15pax.js (S15PAX_P.seats — הכמות לפי הסוג; זרם צפוף ולא 8–14 אנשים) ו-074m (s15fbFlight).
+//   האירוע 'airport:pax' { plane, stand, gate, type, dir: 'in' | 'out', n, gap, at } — פעם אחת לכל כיוון, ברגע שהמטוס עוצר.
+//   at — בעוד כמה שניות הנוסע הראשון עובר בדלת (שלילי: כבר התחיל). הנוסע ה-i עובר ב-at + i * gap. הטרמינל מצייר מזה הכול.
+import { shapeOf } from './ground/plan.js';
+
+/** הכמות בכל טיסה (בקנה המידה של הטרמינל: terminal/plan.js · SEATS) */
+export const PAX_N = { 'AC-RJ-01': 42, 'AC-NB-01': 66, 'AC-MW-01': 96, 'AC-TP-01': 34, 'AC-LG-01': 136, 'AC-QJ-01': 54, 'AC-XW-01': 104, 'AC-XG-01': 120 };
+const DOOR = 25;        // השרוול מחובר (docking 22 שנ') והדלת נפתחת
+const IN_MAX = 95;      // כל היורדים — עד כאן, כדי שהניקיון יתחיל
+const OUT_LEAD = 150;   // העלייה מתחילה כל כך לפני סוף העמידה
+const OUT_END = 35;     // ונגמרת כל כך לפניו
+
+/** לוח הנוסעים של סוג אחד, בשניות מהעצירה */
+export function paxPlan(type) {
+  const n = PAX_N[type]; if (!n) return null;
+  const D = shapeOf(type).dwell, gi = Math.min(1.15, IN_MAX / n), end = DOOR + n * gi, a = Math.max(end + 20, D - OUT_LEAD), go = Math.min(1.15, Math.max(0.6, (D - OUT_END - a) / n));
+  return { n, in: { at: DOOR, gap: gi }, out: { at: a, gap: go }, done: a + n * go };
+}
+const count = (q, n, t) => Math.max(0, Math.min(n, Math.floor((t - q.at) / q.gap) + 1));
+
+export function withPax(sim, { emit = null } = {}) {
+  const on = new Map(), stats = { down: 0, up: 0, flights: 0 };   // plane.id → { p, P, t }
+  function begin(p, t) {
+    const P = p.stand && p.stand.bridge ? paxPlan(p.type) : null; if (!P) return;
+    const r = { p, P, t, n0: P.n }; on.set(p.id, r);
+    if (emit) for (const dir of ['in', 'out']) emit('airport:pax', { plane: p.id, stand: p.stand.id, gate: p.stand.gate, type: p.type, dir, n: P.n, gap: P[dir].gap, at: P[dir].at - t });
+  }
+  const api = Object.create(sim);
+  api.update = (dt, planes) => {
+    sim.update(dt, planes);
+    for (const p of planes) {
+      const r = on.get(p.id);
+      if (p.phase === 'docking' || p.phase === 'parked') { if (!r) begin(p, p.phase === 'parked' ? p.t : 0); else r.t += dt; } else if (r && p.phase !== 'undock') { stats.down += r.P.n; stats.up += count(r.P.out, r.P.n, r.t); stats.flights++; on.delete(p.id); }
+    }
+    if (on.size > planes.length) for (const [id, r] of on) if (!planes.includes(r.p)) on.delete(id);
+  };
+  api.ready = (p) => sim.ready(p) && (!on.has(p.id) || on.get(p.id).t >= on.get(p.id).P.done);
+  api.readyIn = (p) => { const r = on.get(p.id); return Math.max(sim.readyIn(p), r ? r.P.done - r.t : 0); };
+  api.pax = (id) => { const r = on.get(id); return r ? { n: r.P.n, down: count(r.P.in, r.P.n, r.t), up: count(r.P.out, r.P.n, r.t), boarding: r.t >= r.P.out.at - 15 && r.t < r.P.done, t: r.t } : null; };
+  api.paxStats = () => ({ ...stats });
+  // הלוח של הסדרן (החוזה, סעיף 4): שתי שורות נוספות — ירידה ועלייה
+  api.turn = (id) => {
+    const T = sim.turn ? sim.turn(id) : null, r = on.get(id); if (!T || !r) return T;
+    const row = (key, he, q) => ({ key, he, t0: q.at, t1: q.at + r.P.n * q.gap, state: r.t < q.at ? 'wait' : r.t < q.at + r.P.n * q.gap ? 'work' : 'done' });
+    return { ...T, services: [...T.services, row('deplane', 'נוסעים יורדים', r.P.in), row('board', 'נוסעים עולים', r.P.out)] };
+  };
+  return api;
+}

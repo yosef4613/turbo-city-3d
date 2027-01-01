@@ -173,13 +173,14 @@ function buildTerminal(P, L, holes = []) {
   // ================= הקיר הדרומי: זכוכית ענק מול הרחבה =================
   const doorsS = P.gates.filter((g) => g.rot).map((g) => g.rot.x);
   for (let x = HALL.x0; x < HALL.x1 + 0.01; x += 3) {
-    box(x - 0.08, 0, ZWIN - 0.22, x + 0.08, H - 0.4, ZWIN + 0.15, C.mullion, S.metal, { skip: 'tb', ao: 0.4 });
+    box(x - 0.08, doorsS.some((d) => Math.abs(x - d) < 1.5) ? 3.05 : 0, ZWIN - 0.22, x + 0.08, H - 0.4, ZWIN + 0.15, C.mullion, S.metal, { skip: 'tb', ao: 0.4 });
     if (x < HALL.x1 - 1 && !doorsS.some((d) => Math.abs(x + 1.5 - d) < 2.4)) days.push([x + 0.14, ZWIN - 0.1, x + 2.86, ZWIN - 0.1, 0, -1, { depth: 3.6, I: 0, sun: 0.42, len: 5.0, sill: 0.35, skew: 0.5 }]);
   }
   days.push([HALL.x0, ZWIN - 0.1, HALL.x1, ZWIN - 0.1, 0, -1, { depth: 5.5, I: 0.46, sun: 0 }]);
-  gx(HALL.x0, HALL.x1, 0.42, H - 0.4, ZWIN);
-  box(HALL.x0, 0, ZWIN - 0.5, HALL.x1, 0.42, ZWIN + 0.1, C.stoneDark, S.stone, { ao: 0.6 });   // אדן אבן נמוך
-  box(HALL.x0, 0.42, ZWIN - 0.55, HALL.x1, 0.47, ZWIN - 0.05, C.wood, S.wood, { ao: 0 });
+  gx(HALL.x0, HALL.x1, 3.05, H - 0.4, ZWIN);
+  { const cut = [HALL.x0, ...[...doorsS].sort((a, b) => a - b).flatMap((d) => [d - 1.3, d + 1.3]), HALL.x1];   // פתוח בדלתות השרוולים
+    for (let i = 0; i < cut.length; i += 2) { const a = cut[i], b = cut[i + 1]; gx(a, b, 0.42, 3.05, ZWIN); box(a, 0, ZWIN - 0.5, b, 0.42, ZWIN + 0.1, C.stoneDark, S.stone, { ao: 0.6 });   // אדן אבן נמוך
+      box(a, 0.42, ZWIN - 0.55, b, 0.47, ZWIN - 0.05, C.wood, S.wood, { ao: 0 }); } }
   for (const y of [5.2, 10.4]) box(HALL.x0, y - 0.08, ZWIN - 0.2, HALL.x1, y + 0.08, ZWIN + 0.15, C.mullion, S.metal, { bot: true });
   box(HALL.x0, H - 0.4, ZWIN - 0.3, HALL.x1, H, ZWIN + 0.2, C.dark, S.metal, { bot: true });
   wallSeg(HALL.x0, ZWIN - 0.2, HALL.x1, ZWIN - 0.2, 0.3);
@@ -187,7 +188,9 @@ function buildTerminal(P, L, holes = []) {
   for (const x of doorsS) {
     for (const e of [-1, 1]) { box(x + e * 1.3 - 0.2, 0, ZWIN - 0.95, x + e * 1.3 + 0.2, 3.0, ZWIN - 0.1, C.wood, S.wood, { ao: 0.7 }); box(x + e * 1.08 - 0.02, 0.05, ZWIN - 0.96, x + e * 1.08 + 0.02, 2.62, ZWIN - 0.92, '#ffe2ae', S.glow, { ao: 0 }); }
     box(x - 1.5, 2.62, ZWIN - 0.95, x + 1.5, 3.1, ZWIN - 0.1, C.wood, S.wood, { bot: true, g: 0 });
-    for (const e of [-1, 1]) { box(x + e * 0.54 - 0.5, 0.47, ZWIN - 0.62, x + e * 0.54 + 0.5, 2.55, ZWIN - 0.58, '#50626c', S.glass); box(x + e * 0.1 - 0.02, 1.0, ZWIN - 0.66, x + e * 0.1 + 0.02, 1.5, ZWIN - 0.62, C.steel, S.chrome); }
+    // הדלתות עצמן — כנפיים שנפתחות לנוסעים (index.js · gateDoors); מאחוריהן מבואה עם מדרגות אל השרוול
+    { const z0 = ZWIN - 0.1, z1 = ZWIN + 3.4; for (const e of [-1, 1]) box(x + e * 1.34 - 0.1, 0, z0, x + e * 1.34 + 0.1, 3.0, z1, '#d8d2c6', S.plaster, { ao: 0.5 }); box(x - 1.44, 2.9, z0, x + 1.44, 3.05, z1, '#e9e5dc', S.plaster, { bot: true }); box(x - 1.3, 2.86, z0 + 0.7, x + 1.3, 2.9, z0 + 0.84, '#ffe9c6', S.glow, { bot: true }); box(x - 1.44, 0, z1 - 0.1, x + 1.44, 3.0, z1, '#b9b0a0', S.plaster);
+      box(x - 1.24, 0.004, z0, x + 1.24, 0.014, z1 - 0.1, '#6b2230', S.carpet, { ao: 0 }); for (let k = 0; k < 5; k++) box(x - 1.24, k * 0.17, z0 + 1.9 + k * 0.28, x + 1.24, (k + 1) * 0.17, z1 - 0.1, '#8d8578', S.stone, { ao: 0.3 }); }
     block(x - 1.5, ZWIN - 0.95, x + 1.5, ZWIN); lamp(x, ZWIN - 1.4, 0.6, 3.6, { w: 2.2, h: 2.6 });
     box(x - 1.1, 0.004, ZWIN - 3.2, x + 1.1, 0.014, ZWIN - 0.6, '#6b2230', S.carpet, { ao: 0 });
   }

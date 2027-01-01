@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // r10-airport (188): שעה של שדה תעופה חי, בלי דפדפן — כל המדדים של docs/v2/r10-airport/BRIEF.md בהרצה אחת.
-//   node tests/airport/live60.mjs [--min 60] [--seed 3] [--dt 60] [--table] [--trace] [--json קובץ] [--only flights|svc|bags] [--soft]
+//   node tests/airport/live60.mjs [--min 60] [--seed 3] [--dt 60] [--table] [--trace] [--json קובץ] [--only flights|svc|bags|pax] [--soft]
 //   --dt    צעדים בשנייה (60 כמו במשחק; 20 להרצה מהירה)      --seed  כמו ?seed= בדפדפן (אותם זרמי מספרים)
 //   --table כל הטיסות × כל השירותים (בלי הדגל — רק שורות עם חור)   --soft  תמיד מסיים ב-0 (נקודת השוואה)
 // הבדיקה עצמאית: היא לא שואלת את הסדרן אם הכול בסדר. היא מסתכלת מבחוץ על מיקומים ומצבים (ops.atc.live, ground.debug)
@@ -12,6 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const av = process.argv, has = (k) => av.includes('--' + k), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; };
 const MIN = +opt('min', 60), SEED = +opt('seed', 3), HZ = +opt('dt', 60), ONLY = opt('only', '');
 const { airportLayout } = await I(A + 'layout.js'), { createOps } = await I(A + 'ops.js'), { createGroundSim } = await I(A + 'ground/sim.js'), { createNoseSim } = await I(A + 'bigload_sim.js');
+const { withPax, PAX_N } = await I(A + 'pax.js').catch(() => ({ withPax: (s) => s, PAX_N: {} }));
 const { shapeOf, VEH } = await I(A + 'ground/plan.js'), { createRngHub } = await I('src/core/rng.js');
 
 // ---------- מה כל מטוס צריך: 074zq_fieldcalc.js · NEED של המשחק הישן, ובתוספת "הכול, לכל מטוס" מהתדריך (מים גם לטורבו־פרופ) ----------
@@ -36,7 +37,7 @@ const LIV = ['aurelia:0', 'sunbeak:0', 'zebrano:0', 'coral:0', 'tidewind:0', 'mi
 function build(seed, emit) {
   const hub = createRngHub(seed), ctx = { rng: (n) => hub('traffic:' + n), warn: (m) => { throw new Error(m); } }; let h = 0;
   const fleet = { add: () => ++h, remove() {}, set() {}, liveries: () => LIV, brand: () => false };
-  const nose = createNoseSim(L), ground = createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit });
+  const nose = createNoseSim(L), ground = withPax(createGroundSim({ layout: L, rng: ctx.rng('airport-ground'), emit }), { emit });
   return { ops: createOps({ ctx, layout: L, fleet, emit, ground, nose }), ground, nose };
 }
 
@@ -65,7 +66,7 @@ function depth(a, b) {               // עומק החדירה במ' (0 — לא 
 // ---------- ההרצה ----------
 const r0 = Math.round, stat = (a) => { if (!a.length) return { n: 0, med: 0, max: 0 }; const s = [...a].sort((x, y) => x - y); return { n: s.length, med: r0(s[s.length >> 1]), p90: r0(s[Math.floor(s.length * 0.9)]), max: r0(s[s.length - 1]) }; };
 function run({ seed, min, hz, quiet = false }) {
-  let t = 0; const bagEv = [], emit = (type, e) => { if (type === 'airport:bags') bagEv.push({ t: r0(t), ...e }); };
+  let t = 0; const bagEv = [], paxEv = [], emit = (type, e) => { if (type === 'airport:bags') bagEv.push({ t: r0(t), ...e }); else if (type === 'airport:pax') paxEv.push(e); };
   const { ops, ground, nose } = build(seed, emit), R = new Map(), moves = [], hits = new Map(), depotBusy = new Map(), fids = { rows: 0, bad: [] };
   let cost = 0, steps = 0, occ = 0, rwBoth = 0, airWorst = 0; const rwPairs = new Set(), rwLine = new Set();
   const note = (kind, key, info) => { let H = hits.get(kind + '|' + key); if (!H) hits.set(kind + '|' + key, H = { kind, key, n: 0, s: 0, last: -9, d: 0, info, t: r0(t) }); if (t - H.last > 2) H.n++; else H.s += t - H.last; H.last = t; if (info.d > H.d) { H.d = info.d; H.info = info; H.t = r0(t); } };
@@ -82,7 +83,7 @@ function run({ seed, min, hz, quiet = false }) {
         if (p.phase === 'climb' && !p.around) { moves.push({ t, k: 'dep', id: p.id }); f.tOut = t; }
         if (p.around && f.ph !== null && p.phase === 'climb') f.rounds = (f.rounds || 0) + 1;
         if (p.phase === 'docking') f.tDock = t;
-        if (p.phase === 'undock') { f.tUndock = t; try { f.turn = ground.turn ? JSON.parse(JSON.stringify(ground.turn(p.id) || null)) : null; } catch { f.turn = null; } }
+        if (p.phase === 'undock') { f.tUndock = t; f.pax = ground.pax ? ground.pax(p.id) : null; try { f.turn = ground.turn ? JSON.parse(JSON.stringify(ground.turn(p.id) || null)) : null; } catch { f.turn = null; } }
         f.log[p.phase] = (f.log[p.phase] || 0) + 1; f.ph = p.phase;
       }
       if (p.stand) { f.stand = p.stand.id; f.st = p.stand; }
@@ -138,7 +139,7 @@ function run({ seed, min, hz, quiet = false }) {
     for (const q of depotBusy.values()) { q.max = Math.max(q.max, q.now || 0); q.n = q.cnt; q.now = q.cnt = 0; }
   }
   const sn = ops.snapshot();
-  return { R, moves, hits: [...hits.values()], bagEv, occ, rwBoth, rwPairs: [...rwPairs], rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
+  return { R, moves, hits: [...hits.values()], bagEv, paxEv, occ, rwBoth, rwPairs: [...rwPairs], rwLine: rwLine.size, airWorst, cost: cost / steps, stats: sn.ground ? sn.ground.stats : {}, landings: sn.landings, takeoffs: sn.takeoffs, depotBusy, fids, nose: nose.state ? nose.state() : {}, hash: JSON.stringify([sn.planes, sn.ground && sn.ground.active]), T: min * 60 };
 }
 
 // ---------- הדוח ----------
@@ -183,6 +184,10 @@ if (want('bags')) {
   ok('כל המזוודות של טיסה ירדו ועלו לפני הדחיפה', some.length > 0 && !wUp.length && !wIn.length, `${some.length} טיסות; ירדו ${J.bags.down}, עלו ${J.bags.up}${wUp.length ? '; לא עלו הכול: ' + wUp.slice(0, 5).map((f) => `${f.id} ${f.bags.up}/${f.bags.n}`).join(', ') : ''}`);
   const inBad = some.filter((f) => f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
   const oBad = some.filter((f) => f.st && !f.st.cargo && (outN[f.id] || 0) !== f.bags.n); ok('כל מה שעלה יצא מאולם המיון (airport:bags out)', some.some((f) => !f.st.cargo) && !oBad.length, `${J.bags.evOut} מזוודות; חסרות ${oBad.length} מתוך ${some.filter((f) => !f.st.cargo).length} טיסות נוסעים`);
+}
+if (!ONLY || ONLY === 'pax') {
+  const jet = all.filter((f) => f.tUndock && f.st && f.st.bridge && PAX_N[f.type] && f.pax), short = jet.filter((f) => f.pax.up < PAX_N[f.type] || f.pax.down < PAX_N[f.type]); J.pax = { down: X.paxEv.filter((e) => e.dir === 'in').reduce((a, e) => a + e.n, 0), busDown: X.stats.paxDown || 0, busUp: X.stats.paxUp || 0 };
+  ok('נוסעים: כל מטוס בשרוול יצא אחרי שכולם ירדו וכולם עלו', jet.length > 0 && !short.length, `${jet.length} טיסות, ${J.pax.down} יורדים; באוטובוס ${J.pax.busDown} ירדו, ${J.pax.busUp} עלו${short.length ? '; חסרים: ' + short.slice(0, 4).map((f) => `${f.id} ${f.pax.down}/${f.pax.up}/${PAX_N[f.type]}`).join(', ') : ''}`);
 }
 // --- דטרמיניזם ומהירות ---
 if (!ONLY) { const m = Math.min(4, MIN), a = run({ seed: SEED, min: m, hz: HZ, quiet: true }).hash, b = run({ seed: SEED, min: m, hz: HZ, quiet: true }).hash; ok('דטרמיניזם: שתי הרצות זהות', a === b); }
