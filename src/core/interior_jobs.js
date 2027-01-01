@@ -20,6 +20,8 @@ export const JOBS = {
     const P = makePlan(L);
     return buildTerminalAll(P, L, makeArrivals(P));
   },
+  // אולם מיון המזוודות שבטרמינל — רק הרשת (ההתנגשויות והאור כבר ב-'terminal.geo')
+  'terminal.baghall': async () => (await import('../systems/city/airport/terminal/baghall/build.js')).bagHallGeo(),
   // מגדל הרקיע: הלובי, התצפית ותא המעלית — גאומטריה, אפייה ונתונים (skytower/interior_props.js)
   'skytower.geo': async (o) => {
     const { buildFloorData, buildCabData } = await import('../systems/city/skytower/interior_props.js');

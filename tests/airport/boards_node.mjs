@@ -42,7 +42,7 @@ for (let seed = opt('seed', 1); seed <= (av.includes('--seed') ? opt('seed', 1) 
         if (p.stand && label(p.stand) !== r.gate) hit('שער', `${r.flight} ${r.gate} — ${p.stand.id}`);
         const phase = p.phase === 'climb' && p.around && kind === 'dep' ? 'approach' : p.phase;
         if (!((kind === 'arr' ? ARR : DEP)[phase] || []).includes(r.st)) hit('סטטוס', `${kind} ${r.flight} ${r.st} — ${p.phase}`);
-        if (kind === 'dep' && r.pos !== (['approach', 'flare', 'park_push', 'park_start', 'tow_in', 'ring_hold'].includes(phase) ? 0 : ['rollout', 'taxi_in', 'gatewait'].includes(phase) ? 1 : ['docking', 'parked'].includes(phase) ? 2 : 3)) hit('pos', `${r.flight} ${r.pos} — ${phase}`);
+        if (kind === 'dep' && r.pos !== (['park_push', 'park_start', 'tow_in', 'ring_hold'].includes(phase) ? -1 : ['approach', 'flare'].includes(phase) ? 0 : ['rollout', 'taxi_in', 'gatewait'].includes(phase) ? 1 : ['docking', 'parked'].includes(phase) ? 2 : 3)) hit('pos', `${r.flight} ${r.pos} — ${phase}`);
       } else if (q) {
         if (kind !== 'arr' || q.liv.split(':')[0] !== r.airline || q.type !== r.type || label(q.s) !== r.gate) hit('מתוכננת', `${r.flight} ${r.airline} ${r.gate} — ${q.liv} ${q.s.id}`);
         if (Math.abs(r.estT - now() - (q.tt - sim)) > 4) hit('שעה', `${r.flight} ${Math.round(r.estT - now())} — ${Math.round(q.tt - sim)}`);

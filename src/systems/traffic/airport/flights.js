@@ -116,7 +116,7 @@ export function createFlights({ clock }) {
   // info: { simT, tdz, plans (schedule.js: הנחיתות הבאות), departures(map) (plane.id → בעוד כמה שניות הוא יוצא מהשער) }
   let acc = 0, lastNow = null, lastSim = 0, drift = 0;
   const depIn = new Map();
-  // שלב של ההמראה: לפני שהמטוס נחת (0) · נחת ומסיע לשער (1) · בעמדה (2) · יצא (3) — row.pos: למי שצריך לעלות למטוס (הטרמינל)
+  // שלב של ההמראה: בא מהחניון (-1) · לפני שהמטוס נחת (0) · נחת ומסיע לשער (1) · בעמדה (2) · יצא (3) — row.pos: למי שצריך לעלות למטוס (הטרמינל)
   const IN = new Set(['rollout', 'taxi_in', 'gatewait']), AT = new Set(['docking', 'parked']), OUT = new Set(['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup']), UP = new Set(['roll', 'rotate', 'climb']), TOW = new Set(['park_push', 'park_start', 'tow_in', 'ring_hold']);   // TOW — בא מהחניון לעמדה (moves.js)
   const happened = (f, now) => { if (Math.abs(now - f.t) >= 5) f.t = r5(now); f.est = now; f.late = 0; };   // זה קרה: השעה שעל הלוח — השעה האמיתית
   const lateOf = (f, min) => (f.est > f.t + min ? Math.max(5, r5(f.est) - f.t) : 0);
@@ -163,9 +163,9 @@ export function createFlights({ clock }) {
       }
       if (D) {
         const tow = TOW.has(p.phase), air = tow || p.phase === 'approach' || p.phase === 'flare' || (p.phase === 'climb' && p.around);
-        D.pos = air ? 0 : IN.has(p.phase) ? 1 : AT.has(p.phase) ? 2 : 3;
+        D.pos = tow ? -1 : air ? 0 : IN.has(p.phase) ? 1 : AT.has(p.phase) ? 2 : 3;
         D.min = now + (D.pos === 2 ? info.readyIn(p) * R : D.pos < 2 ? 400 * R : 0);   // לפני זה הוא בטוח לא יוצא (הסבב בעמדה)
-        if (D.pos < 2) { D.est = Math.max(D.est, now + (D.pos ? 480 : tow ? 780 : 600) * R); D.t = r5(D.est); }   // עוד לא בעמדה: סבב שלם לפניו
+        if (D.pos < 2) { D.est = Math.max(D.est, now + (D.pos === 1 ? 480 : tow ? 780 : 600) * R); D.t = r5(D.est); }   // עוד לא בעמדה: סבב שלם לפניו
         else if (p.phase === 'docking') D.st = 'ontime';
         else if (p.phase === 'parked') {
           // "קריאה אחרונה" — הסבב גמור והתור למסלול הגיע (מי שגמור ומחכה לתור ארוך — עדיין לא)
@@ -217,7 +217,7 @@ export function createFlights({ clock }) {
     return gates(planes, stands).filter((g) => { const k = Object.values(g).join('|'); if (gateKey.get(g.gate) === k) return false; gateKey.set(g.gate, k); return true; });
   }
   /** השורות: { arr: [...], dep: [...] } לפי הזמן; passengersOnly — בלי מטען (בטרמינל). time — השעה שעל הלוח; late — כמה דקות עיכוב
-   *  (0 — אין; השעה החדשה: t + late); pos — בהמראות: 0 המטוס באוויר · 1 נחת,
+   *  (0 — אין; השעה החדשה: t + late); pos — בהמראות: -1 בא מהחניון · 0 המטוס באוויר · 1 נחת,
    *  בדרך לשער · 2 בעמדה · 3 יצא; minT — לפני זה הוא בטוח לא יוצא */
   function rows(passengersOnly = false) {
     const out = { now: nowMin(), arr: [], dep: [] };

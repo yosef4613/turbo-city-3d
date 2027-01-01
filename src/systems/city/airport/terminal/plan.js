@@ -148,7 +148,7 @@ export function makePlan(L) {
   };
   const lanes = [-15, -5, 5, 15].map((x) => ({ x, belt: x - 1.3, arch: x + 1.1 }));
   const walkways = [
-    { x0: -196, x1: -42, z0: 38.9, z1: 40.3, dir: -1 }, { x0: -196, x1: -42, z0: 40.9, z1: 42.3, dir: 1 },
+    { x0: -190, x1: -42, z0: 38.9, z1: 40.3, dir: -1 }, { x0: -190, x1: -42, z0: 40.9, z1: 42.3, dir: 1 },   // מערבית ל-‎-196.6 — המסדרון של אולם המיון (baghall)
     { x0: 42, x1: 196, z0: 38.9, z1: 40.3, dir: 1 }, { x0: 42, x1: 196, z0: 40.9, z1: 42.3, dir: -1 },
   ];
   return {
@@ -161,7 +161,7 @@ export function makePlan(L) {
 
 /** הטיסות האמיתיות של השדה (האירוע 'airport:flights' מ-traffic/airport/flights.js) → השורות של הטרמינל:
  *  { id, kind, gate (מספר), airline, name, code, num, city, t (דקות מחצות של היום, יכול לחרוג), late (עיכוב, בדקות — 0 אם אין),
- *    est (ההערכה העדכנית), min (לפני זה המטוס בטוח לא יוצא), pos (בהמראות: 0 המטוס באוויר · 1 נחת · 2 בעמדה · 3 יצא), seats, st, live, plane }.
+ *    est (ההערכה העדכנית), min (לפני זה המטוס בטוח לא יוצא), pos (בהמראות: -1 בא מהחניון · 0 המטוס באוויר · 1 נחת · 2 בעמדה · 3 יצא), seats, st, live, plane }.
  *  todH — השעה עכשיו (ctx.clock.tod). בלי טיסות מטען (הלוחות של הנוסעים). */
 export function liveFlights(e, todH) {
   if (!e || !Array.isArray(e.dep) || !Array.isArray(e.arr)) return null;
@@ -185,12 +185,12 @@ export function gateFlight(list, gt) {
   return a || { ...q, t: null, late: 0 };   // הנחיתה כבר ירדה מהלוח, והמטוס עוד בעמדה
 }
 /** טיסה שנוסע יכול עוד לעלות אליה, משער עם שרוול: need(שער) — כמה דקות הוא צריך עד אליו. קודם מטוס שכבר נחת או עומד בשער
- *  ובטוח לא יוצא בזמן הזה; אחריו מי שנוחת ממש עכשיו, ויהיה בשער קצת אחרי הנוסע. הקרובה ביותר; airline — רק של החברה הזאת. null — אין */
+ *  ובטוח לא יוצא בזמן הזה; אחריו מי שנוחת בדקות הקרובות, ויהיה בשער קצת אחרי הנוסע; ובלי airline, אם אין אף אחד — מי שגמור ומחכה לתור למסלול. הקרובה ביותר; airline — רק של החברה הזאת. null — אין */
 export function pickFlight(list, gates, now, need, airline = null) {
   let best = null, rank = 9;
   for (const f of list) {
     if (f.kind !== 'dep' || f.pos > 2 || (airline && f.airline !== airline) || !gates.some((g) => g.gate === f.gate && g.rot)) continue;
-    const n = need(f.gate), k = f.pos > 0 && f.min - now >= n ? 0 : f.pos === 0 && f.est - now <= n + 540 ? 1 : 9;
+    const n = need(f.gate), k = f.pos > 0 && f.min - now >= n ? 0 : f.pos === 0 && f.est - now <= n + 660 ? 1 : !airline && f.pos === 2 && f.est - now >= n + 60 ? 2 : 9;
     if (k < rank || (k === rank && k < 9 && f.est < best.est)) { best = f; rank = k; }
   }
   return best;

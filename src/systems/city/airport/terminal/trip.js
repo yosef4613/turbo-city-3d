@@ -38,15 +38,24 @@ export function createTripFx(group, bagMesh) {
 export function createTrip(o) {
   const { ctx, P, A, L, call, toast, nowMin, flights, skip } = o;
   let t = null, bar = null, barKey = '', fly = null, drop = null, spin = 0, tilt = 0;
+  const deskX = (id) => { const c = P.checkin.find((q) => q.airline === id); return c ? c.x : 0; }, bags = () => (o.bags ? o.bags() : null);
+  // התג: TC ו-5 ספרות, מהטיסה ומהדקה
+  const tagOf = (f) => { let h = 0x811c9dc5; for (const c of `${f.code}${f.num}:${Math.floor(nowMin())}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return 'TC-' + (10000 + (h % 90000)); };
+  // איפה המזוודה: בדרך הלוך מספרת הסימולציה (ground/bags.js); בחזרה, ואם אין סימולציה — מכאן. הטלפון מקשיב לאותו אירוע
+  const say = (stage, he) => { if (t && t.tag) ctx.emit('airport:bagtag', { tag: t.tag, stage, he, flight: `${t.code} ${t.num}`, city: t.city }); };
   let minute = -1, warned = 0;
   // כמה דקות משחק צריך עד שער n, בהליכה רגילה, מהמקום שבו עומדים (לפני הבידוק — דרך המעבר), ועוד רגע לדלפק ולמזוודה
   const need = (n) => {
     const g = gateOf(n), q = o.where() || { x: 0, z: 15 }, air = q.z > ZSEC, x = air ? q.x : 0, z = air ? q.z : ZSEC;
     return ((air ? 0 : Math.hypot(q.x, ZSEC - q.z) + 25) / 2.6 + (Math.abs(g.rot.x + 3.6 - x) + Math.abs(48 - z)) / 2.6 + (air ? 12 : 35)) * ((ctx.clock && ctx.clock.scale) || 1);
   };
-  const next = (id = null) => pickFlight(flights(), P.gates, nowMin(), need, id);
+  // קודם כול טיסה שהמזוודה עוד מספיקה לעלות עליה (הרכבת שלה עוד לא יצאה מאולם המיון)
+  const next = (id = null) => {
+    const B = bags(), pick = (F) => pickFlight(F, P.gates, nowMin(), need, id);
+    return (B && pick(flights().filter((f) => f.plane && B.eta(f.plane, deskX(f.airline)) != null))) || pick(flights());
+  };
   const mine = () => (t ? flights().find((f) => f.kind === 'dep' && f.airline === t.airline && f.num === t.num) || null : null);
-  const take = (f) => { t.airline = f.airline; t.city = f.city; t.code = f.code; t.num = f.num; t.gate = f.gate; t.at = hhmm(f.t + f.late); t.wait = false; };
+  const take = (f) => { t.airline = f.airline; t.city = f.city; t.code = f.code; t.num = f.num; t.gate = f.gate; t.plane = f.plane || null; t.at = hhmm(f.t + f.late); t.wait = false; };
   /** פעם בדקת משחק, עד העלייה למטוס: השער והשעה לפי הלוח; הטיסה יצאה — עוברים לבאה של אותה חברה, ואם אין — של חברה אחרת */
   function follow() {
     const m = Math.floor(nowMin()); if (!t || fly || m === minute || ORDER.indexOf(t.step) > 2) return; minute = m;
@@ -58,7 +67,9 @@ export function createTrip(o) {
     }
     const was = t.wait ? null : t.city, n = next(t.airline) || next();
     if (!n) { if (!t.wait) { t.wait = true; toast(`הטיסה ל${was} יצאה. הכרטיס עובר לטיסה הבאה — עוד רגע יהיה שער`, 'plane', 5600); } return; }
-    const moved = n.airline !== t.airline; take(n); ctx.emit('terminal:trip', { step: t.step, city: t.city, gate: t.gate });
+    const moved = n.airline !== t.airline, B = bags(); take(n);
+    if (B && t.plane) { if (t.step === 'bag') B.reserve(t.plane, 90); else B.drop(t.plane, t.tag, deskX(t.airline)); }   // והמזוודה איתו
+    ctx.emit('terminal:trip', { step: t.step, city: t.city, gate: t.gate });
     toast(`${was ? `הטיסה ל${was} יצאה. ` : ''}הכרטיס שלך עבר ${moved ? `ל${n.name}, ` : ''}לטיסה ${t.code} ${t.num} ל${t.city} · ${t.at} · שער ${t.gate}`, 'plane', 7000);
   }
   const gateOf = (n) => P.gates.find((g) => g.gate === n);
@@ -116,11 +127,15 @@ export function createTrip(o) {
     buy(airline) {
       const f = next(airline); if (!f) { toast('המכירה לטיסה הזאת נסגרה — אפשר לנסות דלפק אחר', 'plane'); return false; }
       if (!o.pay(`כרטיס ל${f.city} הלוך וחזור`, TICKET)) return false;
-      t = { step: 'bag', belt: 1 }; take(f); o.reset(); set('bag');
+      t = { step: 'bag', belt: 1, tag: tagOf(f) }; take(f); o.reset(); set('bag'); { const B = bags(); if (B && t.plane) B.reserve(t.plane, 90); } say('mine', 'אצלך, לפני המסירה');
       toast(`כרטיס ל${f.city} · ${f.code} ${f.num} · ${t.at} · שער ${f.gate}. עכשיו מוסרים את המזוודה`, 'plane', 5200); return true;
     },
     /** מוסרים את המזוודה: על המשקל, אל המסוע, ואל תוך הקיר */
-    dropBag() { if (!t || t.step !== 'bag') return; const c = P.checkin.find((q) => q.airline === t.airline), x0 = c.x - c.w / 2; drop = { t: 0, a: [c.x, 0, 18.4], b: [x0 + 0.6 + 3.8 + 0.58, 0.38, 19.75], c: [x0 + 4.98, 0.56, 21.62], d: [x0 + 0.1, 0.56, 21.62] }; set('security'); toast(`המזוודה נשקלה: 14 ק"ג ✓ · כרטיס עלייה: שער ${t.gate}`, 'check', 4800); },
+    dropBag() {
+      if (!t || t.step !== 'bag') return; const B = bags(), X = deskX(t.airline); let r = B && t.plane ? B.drop(t.plane, t.tag, X) : null;
+      if (B && t.plane && !r) { const f = next(t.airline); if (f && f.plane && f.plane !== t.plane && (r = B.drop(f.plane, t.tag, X))) { take(f); toast(`הטיסה הקודמת כבר נסגרה · עברת ל-${f.code} ${f.num} ל${f.city}, שער ${f.gate}`, 'plane', 5200); } }
+      say('wall', 'במסוע שמאחורי הדלפקים'); const c = P.checkin.find((q) => q.airline === t.airline), x0 = c.x - c.w / 2; drop = { t: 0, a: [c.x, 0, 18.4], b: [x0 + 0.6 + 3.8 + 0.58, 0.38, 19.75], c: [x0 + 4.98, 0.56, 21.62], d: [x0 + 0.1, 0.56, 21.62] }; set('security'); toast(`המזוודה נשקלה: 14 ק"ג ✓ · תג ${t.tag} · שער ${t.gate}. בטלפון, ב"טיסות", רואים איפה היא`, 'check', 5600);
+    },
     /** עברו בבידוק / בגבול / במכס / יצאו */
     event(k) {
       if (!t) return;
@@ -129,19 +144,21 @@ export function createTrip(o) {
       else if (k === 'customs' && t.step === 'customs') set('exit');
       else if (k === 'exit' && ORDER.indexOf(t.step) >= 3) done();
     },
+    /** המזוודה עלתה על הסרט */
+    onBelt() { if (t) say('belt', `על סרט ${t.belt} באולם הכבודה`); },
     /** עומדים בשער של הטיסה, והמטוס בעמדה */
     atGate: (n) => { if (!t || t.step !== 'gate' || t.wait || t.gate !== n) return false; const f = mine(); return !!f && f.pos === 2; },
     /** ליד המזוודה שלי על הסרט? */
     nearBag(st) { if (!t || t.step !== 'claim' || st.lv !== 1 || !o.belts()) return false; const q = o.belts().ownAt(); return !!q && Math.hypot(q.x - st.x, q.z - st.z) < 2.3; },
-    takeBag() { o.belts().takeOwn(); t.has = true; set('customs'); toast('המזוודה שלך אצלך · עכשיו למכס, בנתיב הירוק', 'briefcase', 4200); },
+    takeBag() { o.belts().takeOwn(); t.has = true; say('home', 'אצלך'); set('customs'); toast('המזוודה שלך אצלך · עכשיו למכס, בנתיב הירוק', 'briefcase', 4200); },
     async board(leave, back) {
       if (!t || t.step !== 'gate' || fly) return false;
       const f = mine(), wait = f ? f.est - nowMin() : 0; // הגיעו מוקדם — מחכים לקריאה
       const info = { title: `${t.code} ${t.num}`, sub: `טורבו סיטי ← ${t.city}` };
-      await leave(); if (wait > 12) skip(wait - 6);
+      await leave(); if (wait > 12) skip(wait - 6); say('fly', `בבטן המטוס, בדרך ל${t.city}`);
       try { await leg('out', info); skip(6 * 60); await leg('back', { title: `${t.code} ${t.num + 1}`, sub: `${t.city} ← טורבו סיטי` }); } catch (e) { if (fly) fly.end(); ctx.warn('הטיול: ' + (e && e.message)); }
       t.belt = t.gate <= 3 ? 1 : t.gate <= 5 ? 2 : 3; t.step = 'border'; await back();
-      set('border'); o.belts() && o.belts().addOwn(t.belt); toast(`נחתנו! ברוך שובך מ${t.city}. ביקורת גבולות, ואז סרט ${t.belt}`, 'plane', 5600); return true;
+      set('border'); o.belts() && o.belts().addOwn(t.belt, 14); say('back', 'נפרקה מהמטוס, בדרך לסרט'); toast(`נחתנו! ברוך שובך מ${t.city}. ביקורת גבולות, ואז סרט ${t.belt}`, 'plane', 5600); return true;
     },
     skipFly() { if (fly) fly.end(); },
     // בכל פריים בתוך הטרמינל: הסימון, המזוודה והשורה. fx — createTripFx
@@ -165,6 +182,6 @@ export function createTrip(o) {
     airline: (id) => AIRLINES[id],
     save: () => (t && ORDER.indexOf(t.step) < 3 ? { airline: t.airline, step: t.step } : null),
     // טעינה: הכרטיס נשמר, לטיסה הבאה של אותה חברה
-    load(s) { t = null; minute = -1; if (!s || !P.checkin.some((q) => q.airline === s.airline)) return; t = { step: s.step === 'gate' ? 'security' : ORDER.includes(s.step) ? s.step : 'bag', belt: 1, airline: s.airline, wait: true }; const f = next(s.airline) || next(); if (f) take(f); },
+    load(s) { t = null; minute = -1; if (!s || !P.checkin.some((q) => q.airline === s.airline)) return; t = { step: s.step === 'gate' ? 'security' : ORDER.includes(s.step) ? s.step : 'bag', belt: 1, airline: s.airline, wait: true }; const f = next(s.airline) || next(); if (f) { take(f); t.tag = tagOf(f); } },
   };
 }

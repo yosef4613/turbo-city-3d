@@ -263,7 +263,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   const moves = createMoves({ L, planes, STANDS, standBusy, rand, sched, flights, newPlane, trail, noseFromMains, groundTarget, yieldMid, towards, liveryFor, etaT, gY, rY, park, emit, now: () => simT, V: TAXI_V, ACC: TAXI_ACC, DEC: TAXI_DEC });
   function undock(p) {
     p.depPending = false;
-    p.phase = 'undock'; p.t = 0;
+    p.phase = 'undock'; p.t = 0; p.pushP = pushPath(p);   // pushP — שירותי הקרקע מפנים את כביש השירות עוד לפני הדחיפה
     if (p.stand && p.stand.bridge) emitB({ stand: p.stand.id, dock: false, door: doorOf(p) });
   }
   function startArrival(type, s, plan = null) {
@@ -366,6 +366,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         continue;
       }
       if (q.back && q.nz < T.z - 15) continue;
+      if (p.ga && q.phase === 'tow_in' && q.v < 0.5 && q.nx > T.x1 + 50) continue;   // עומד בקו שלו ונותן לנו לצאת
       if (!p.atc && p.x < T.x0 + 130 && ['taxi_out', 'tow_out', 'hold', 'lineup'].includes(q.phase) && q.nx < p.x + 90 && q.nx > T.x0 - 80 && q.nz < holdZ + 24) return false;   // העמדה הכי מערבית: לא לתוך התור שבקישור
       // סילוני המנהלים: הדחיפה שלהם סוגרת את היציאה המזרחית — רק כשאף אחד לא עומד לצאת בה
       if (p.ga && q.phase === 'taxi_in' && q.nx > p.x - 20 && q.nz > T.z - 8) return false;
@@ -391,7 +392,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (!p.back || p.mok || p.nz > T.z - 24) return null;
     const left = T.z - 32 - p.nz;   // קצה הכנף של רחב על הציר מגיע עד כאן
     if (left > 30) return null;
-    for (const q of planes) if (q !== p && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
+    for (const q of planes) if (q !== p && !(q.back && q.phase === 'taxi_in' && q.v < 0.5) && ['taxi_in', 'taxi_out', 'tow_in', 'start', 'pushback'].includes(q.phase) && q.nz > T.z - 16 && q.nz < RW.z - RW.w / 2 && q.x > L.ga.linkX - 40 && q.nx < L.ga.linkX + 190) return Math.max(0, left);
     p.mok = true; return null;
   }
   /** על הציר, ממזרח ליציאה האמצעית: נותנים לעבור למי שיוצא (או עומד לצאת) בה — שם אין איפה לחכות. מחזיר מהירות מותרת */
@@ -440,6 +441,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       case 'start': {
         p.v = 0;
+        if (ground && !ground.noseClear(p)) p.t = Math.min(p.t, p.atc ? 5 : START_T);   // הגורר עוד לפני האף
         if (needs(p, 'taxi')) p.t = Math.min(p.t, 24);   // מבקש אישור הסעה
         if (p.visit === 'in' && p.t > START_T) { moves.leave(p); break; }
         if ((!p.atc && p.t > START_T) || p.t > 25 || (p.atc && p.t > 6 && !needs(p, 'taxi'))) { p.phase = 'taxi_out'; p.t = 0; p.path = taxiOutPath(p); p.s = 0; p.lights.taxi = true; }
@@ -578,7 +580,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         else if (p.phase === 'rollout') { const lim = needs(p, 'gate') ? Math.sqrt(2 * TAXI_DEC * 0.75 * Math.max(0, exitS(p.path) - p.s)) : roll; /* r9-planes: גם הענק נעצר ביציאה וממתין לשער */ p.v = towards(p.v, Math.min(target, roll, lim), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
         else {
           // בכניסה לעמדה (מצפון לציר ההסעה): כלי שירות בדרך — עוצרים עד שיפנה
-          let tgt = ground && p.nz < T.z - 4 && !ground.clearFor(p) ? 0 : target;
+          let tgt = ground ? Math.min(target, ground.taxiCap(p)) : target;
           tgt = Math.min(tgt, yieldMid(p));
           // קל: הנתיב שלו תפוס במי שיוצא — מחכים לפני הקישור אליו
           if (p.back && p.nz > T.z - 6 && p.nz < T.zH && planes.some((q) => q !== p && q.back && ['pushback', 'start', 'taxi_out'].includes(q.phase) && q.nz < T.z - 6)) tgt = Math.min(tgt, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - L.ga.linkX - 26))));
