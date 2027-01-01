@@ -213,8 +213,8 @@ export function createGround({ ctx, root, layout }) {
   let signs = null, signsOf = null;
   function floorNames() {
     const g = L.gse || null;
-    if (!signs || signsOf !== g) { signsOf = g; signs = []; for (const lot of Array.isArray(g) ? g : []) for (const r of lot.rows || []) { const q = r.slots || []; if (!q.length) continue; let x = 0, z = -1e9; for (const s of q) { x += s.x / q.length; z = Math.max(z, s.z); } signs.push({ k: 'fl_' + r.kind, x, z: z + (DIM[r.kind] || VEH.tug).L / 2 + 0.75, w: Math.min(1.25, q.length * 0.85) }); } }
-    for (const q of signs) if (K.bits.info[q.k] && distTo(q.x, q.z) < 170 && near(q.x, q.z, 3)) K.bits.add(q.k, mat(q.x, L.ground + 0.15, q.z, 0, 0, q.w, 1, q.w));
+    if (!signs || signsOf !== g) { signsOf = g; signs = []; for (const lot of Array.isArray(g) ? g : []) for (const r of lot.rows || []) { const q = r.slots || []; if (!q.length) continue; let x = 0, z = -1e9; for (const s of q) { x += s.x / q.length; z = Math.max(z, s.z); } signs.push({ k: 'fl_' + r.kind, x, z: z + (DIM[r.kind] || VEH.tug).L / 2 + (r.kind === 'push' ? 3.6 : r.kind === 'gpu' ? 1.7 : 1.1), w: Math.min(1.2, q.length * 0.72) }); } }
+    for (const q of signs) if (K.bits.info[q.k] && distTo(q.x, q.z) < 170 && near(q.x, q.z, 3)) K.bits.add(q.k, mat(q.x, L.ground + 0.19, q.z, 0, 0, q.w, 1, q.w));
   }
 
   // ---------- דלתות המטוס ----------

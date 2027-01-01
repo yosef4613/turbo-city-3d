@@ -508,7 +508,7 @@ export const PARTS = Object.keys(P), BITS = Object.keys(Q);
 export function buildBig(b) { for (const set of [V, P]) for (const k of Object.keys(set)) { b.model(k); set[k](b); b.model(k + '~', 1); set[k](b); b.model(k + '^', 2); set[k](b); } }
 export function buildBits(b) {
   for (const k of BITS) { b.model(k); Q[k](b); }
-  for (const k of Object.keys(FLOOR)) { b.model('fl_' + k); b.quad('T', 0, -1.6, 1.6, -0.36, 0.36, C.dark, 'fl_' + k, M.flat); }   // שם על האספלט: נקרא למי שעומד מדרום
+  for (const k of Object.keys(FLOOR)) { b.model('fl_' + k); b.quad('T', 0, -2.3, 2.3, -0.5, 0.5, C.dark, 'fl_' + k, M.flat); }   // שם על האספלט: נקרא למי שעומד מדרום
 }
 export { BUS_DOORS };
 export const KINDS = Object.keys(V);
