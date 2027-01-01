@@ -653,7 +653,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     let k = 1; const e = etaT(p);
     for (const q of planes) {
       if (q === p || (q.phase !== 'roll' && q.phase !== 'rotate')) continue;
-      const m = (q.phase === 'rotate' ? 2.5 : Math.max(0, q.info.vr - q.v) / (q.info.acc * 0.76) + 3.5) + (p.info.vapp < 45 || q.ga ? 9 : 5) - e;
+      const m = (q.phase === 'rotate' ? 2.5 : Math.max(0, q.info.vr - q.v) / (q.info.acc * 0.76) + 3.5) + (p.info.vapp < 45 || q.ga ? 10 : 6.5) - e;
       if (m > 0) k = Math.min(k, m > 2.5 ? 0.87 : 0.93);
     }
     return k;
