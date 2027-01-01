@@ -328,7 +328,7 @@ export default defineConfig({
             // הקניון מבפנים (city/mall), ערכת הפנים המשותפת והחדרים של העסקים (city/inside) — קובץ אחד, נטען בייבוא דינמי אחרי העיר.
             // יחד בכוונה: הם מייבאים זה מזה (הקניון ← החדרים, הקטלוג ← plan.js של הקניון), ושני קבצים = מעגל ייבוא (undefined באתחול)
             // maxSize משלו, כמו city: המקור חצה 1,000,000 (r5-shops), הקובץ התפצל לשניים במעגל, והקניון וכל החנויות לא נבנו. אחרי כיווץ ~0.65 מ"ב
-            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 2_400_000 },
+            { name: 'inside', test: /src[\\/]systems[\\/]city[\\/](inside|mall)[\\/]/, priority: 6, maxSize: 3_600_000 },
             // איחוד 2.1: דגמי הרכבת והמטוסים, המכוניות הרחוקות והפיזיקה של הרכב (קבצים שתלויים רק ב-three) — game עבר שוב את 1.3 מ"ב
             { name: 'traffic-mesh', test: /src[\\/]systems[\\/](?:traffic[\\/](?:train_(?:mesh|car|kit|ic|steam|freight)|planes_q|farcars)|vehicles[\\/]physics)\.js$/, priority: 7 },
             // איחוד 3.5: העולם (קרקע, עצים, צמחייה, קישוט) והמשטרה — game היה 2.6 ק"ב מתחת ל-1.3 מ"ב. קבוצה סגורה: אף קובץ כאן לא מייבא, גם לא בעקיפין,
