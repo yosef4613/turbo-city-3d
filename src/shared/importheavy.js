@@ -14,7 +14,7 @@ export const ROAD_BUS = { x0: SITE.x1, x1: 1388.7, z0: GATE_BUS.z - GATE_BUS.hw,
 
 const W = '#F1F1EE', S = '#AEB4BA', G = '#4A4F55', K = '#15181C', B = '#2F7FD1', D = '#24476B', R = '#C8312B', N = '#1F8A70', T = '#2AA6B8', O = '#E06A1A', Y = '#F5B700';
 /** דגם: [אורך, מרחק בין שורות] — האורך כמו ב-street/parked_data.js */
-const M = { cargovan: [5.7, 2.38], longvan: [6.4, 2.38], citivan: [4.56, 2.24], workpickup: [5.66, 2.26], truck: [8, 3], lighttruck: [6.95, 2.78], conttruck: [8.4, 3], semi: [6.3, 3], tanker: [9.2, 3], tow: [6.8, 2.72], bus: [12, 3.12], turbo_citybus: [12, 3.12], turbo_bus: [6.1, 2.72] };
+const M = { cargovan: [5.7, 2.38], longvan: [6.4, 2.38], citivan: [4.56, 2.24], workpickup: [5.66, 2.26], truck: [8, 3], lighttruck: [6.95, 2.78], conttruck: [8.4, 3], semi: [6.3, 3], tanker: [9.2, 3], tow: [7.34, 2.72], bus: [12, 3.12], turbo_citybus: [12, 3.12], turbo_bus: [6.1, 2.72] };
 /** המגרשים. z0/z1 — מגדר לגדר. רשימת השורות מצפון לדרום: [דגם או דגמים בטור, [צבע, כמה שורות]…]. מספר — רווח ריק במטרים (שער או ביתן).
  *  load — כמה שורות אחרונות עומדות חצי ריקות, ומתמלאות מהאונייה */
 export const LOTS = [
