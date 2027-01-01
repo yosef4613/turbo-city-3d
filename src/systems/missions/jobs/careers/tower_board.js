@@ -84,17 +84,20 @@ export function centerOf(q) {
 const wide = (q, d) => { const b = q && (q.box || q); return b && Number.isFinite(b.x0) && Number.isFinite(b.x1) ? Math.min(260, Math.max(60, (b.x1 - b.x0) * 0.6)) : d; };
 
 /** הנקודות שעוברים ביניהן בלחיצה: [{ id, name, short, x, y, z, w (כמה מטרים רואים לרוחב), group, stand? }] */
+/** כל העמדות שעל הרחבה: של הפריסה, ועוד הפרטיות — גם כשהן ברשימה משלהן (L.ga.stands) */
+export const standsOf = (L) => { const more = (L.ga && L.ga.stands) || [], ids = new Set(L.stands.map((s) => s.id)); return [...L.stands, ...more.filter((s) => !ids.has(s.id))]; };
+/** הנקודות שעוברים ביניהן — בסדר שבו Z ו-X עוברים */
 export function pointsOf(L) {
-  const out = [], R = L.runway, T = L.taxi, y = L.ground + 3;
+  const out = [], R = L.runway, T = L.taxi, y = L.ground + 3, stands = standsOf(L);
   const push = (id, name, c, w, group, more = {}) => { if (c && Number.isFinite(c.x) && Number.isFinite(c.z)) out.push({ id, name, short: name, x: c.x, y, z: c.z, w, group, ...more }); };
   push('rwy', 'המסלול', { x: (R.tdz + R.x1) / 2, z: R.z }, 420, 'field');
   push('land', 'הנחיתה', { x: R.tdz, z: R.z }, 200, 'field');
   push('hold', 'קו ההמתנה', { x: T.x0, z: (T.z + R.z) / 2 }, 130, 'field');
   push('taxi', 'ציר ההסעה', { x: (T.x0 + T.x1) / 2 + 200, z: T.z }, 300, 'field');
-  for (const s of L.stands) push('s:' + s.id, s.name, { x: s.x, z: s.zNose + (s.cls === 'E' || s.cls === 'F' ? 30 : 20) * (s.h ? Math.cos(s.h) : 1) }, s.cls === 'E' || s.cls === 'F' ? 92 : s.cls === 'A' ? 40 : 62, 'stands', { stand: s, short: tagOf(s) });
-  const cargo = L.stands.filter((s) => s.cargo), ga = L.stands.filter((s) => s.ga), term = L.terminal;
+  for (const s of stands) push('s:' + s.id, s.name, { x: s.x, z: s.zNose + (s.cls === 'E' || s.cls === 'F' ? 30 : 20) * (s.h ? Math.cos(s.h) : 1) }, s.cls === 'E' || s.cls === 'F' ? 92 : s.cls === 'A' ? 40 : 62, 'stands', { stand: s, short: tagOf(s) });
+  const cargo = stands.filter((s) => s.cargo), ga = stands.filter((s) => s.ga), term = L.terminal;
   push('cargo', 'רחבת המטען', centerOf(L.cargo) || centerOf(cargo.map((s) => ({ x: s.x, z: s.zNose + 30 }))), wide(L.cargo, 190), 'area');
-  push('hall', 'אולם המיון', centerOf(L.bagHall || L.baghall) || (term && { x: term.x0 + 8, z: term.zFace + 4 }), 46, 'area');
+  push('hall', 'אולם המיון', centerOf(L.bagHall || L.baghall) || (term && { x: term.x0 + 8, z: term.zFace + 30 }), 60, 'area');   // הפתח אל הרחבה, מול הרכבות שיוצאות ממנו (הגג מסתיר את הקיר עצמו)
   const lots = Array.isArray(L.gse) ? L.gse : L.gse ? [L.gse] : [];
   if (lots.length) lots.forEach((q, i) => push('gse' + i, q.name || 'חניון הכלים' + (i ? ' ' + (i + 1) : ''), centerOf(q), wide(q, 70), 'area'));
   else if (term) push('gse0', 'חניון הכלים', { x: term.x0 - 20, z: term.zFace + 28 }, 66, 'area');

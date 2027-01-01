@@ -58,7 +58,7 @@ try {
           if (id === 's1' && !snapd.cab && q.req === 'gate') { snapd.cab = 1; await step(40); await shot('shift'); }
           if (!snapd[q.opt] && ['stop', 'follow', 'fuel'].includes(q.opt)) { snapd[q.opt] = 1; await step(60); await shot(id + '_' + q.opt); }
         }
-        await step(60);
+        await ev(() => { window.__TC3D.simOnly(60); });
       }
       await step(20); d = await dbg(); const end = await page.$eval('.tc-tw .end', (e) => e.innerText.replace(/\n+/g, ' | ')).catch(() => ''); await shot('end_' + id);
       ok(`${id}: המשמרת נגמרה בסיכום עם כוכבים`, /★/.test(end), `${t} צעדים · ${used.key} במקשים, ${used.mouse} בעכבר · ${end}`);
@@ -66,7 +66,8 @@ try {
       ok(`${id}: השכר נכנס, והשחקן ליד השער`, !d.active && d.money > before && d.ctl && !d.atc && e && e.mode === id && e.near === 0, `₪${d.money - before} ${JSON.stringify(e)}`);
       await ev(() => { for (let i = 0; i < 10; i++) window.__TC3D.step(60); });
     }
-    const s = await ev(() => { const T = window.__TC3D, m = window.__career('tower')._mem(); return { m: JSON.parse(JSON.stringify(m)), save: JSON.stringify((T.save ? T.save() : {}) || {}).includes('"stars"'), desc: window.__career('tower').desc }; });
+    const s = await ev(async () => { const T = window.__TC3D, C = window.__career('tower'), m = JSON.parse(JSON.stringify(C._mem())), desc = C.desc; await T.save('tower'); C._mem().stars = {}; C._mem().title = false; await T.load('tower'); T.step(20); return { m, desc, back: JSON.parse(JSON.stringify(C._mem())) }; });
+    ok('ההתקדמות נשמרת ונטענת עם המשחק', JSON.stringify(s.back) === JSON.stringify(s.m), JSON.stringify(s.back));
     ok(ALL ? 'אחרי החמישית — התואר "אחראי המגדל"' : 'המשמרת הבאה נפתחה', ALL ? s.m.title === true : s.m.stars.s1 > 0 && /שעת עומס/.test(s.desc), JSON.stringify(s)); if (ALL) { await ev(() => { const P = window.__TC3D.api('player'); P.teleport(2250, 3390, Math.PI); window.__TC3D.step(90); }); await shot('gate_title'); }
   }
   ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 4).join(' | '));

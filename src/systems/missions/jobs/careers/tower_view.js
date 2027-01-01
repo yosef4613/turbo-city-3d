@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { groundY, clamp, textSign, sceneGroup } from '../fx.js';
 import { paintedGeo, paintMat } from './crowd.js';
 
-export const CAB = { x: 2250, z: 3415, y: 43.7, r: 3, out: 8.6 }; // תא הבקרה (city/landmarks.js 'tower': הזכוכית בגובה 40.7–44.9)
+export const CAB = { x: 2250, z: 3415, y: 43.7, r: 4.1, out: 8.6 }; // תא הבקרה (city/landmarks.js 'tower': הזכוכית בגובה 40.7–44.9)
 export const DOOR = { x: 2250, z: 3398.6 };                    // שער העובדים בגדר, מצפון למגדל
 
 export function gateMesh(E, title) {
@@ -34,7 +34,7 @@ export function cabMesh(E) {
   return g;
 }
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), FOV = [3.4, 58], BIG = 24;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), FOV = [3.4, 58], BIG = 24, INSIDE = 37;
 /** המבט מהתא. to — נקודה { x, y, z, w } ; follow(fn) — עוקבים (fn מחזיר { x, y, z, w, sky } או null) ; drag / zoom / keys — השחקן */
 export function createLook(E, cab) {
   const V = { yaw: -Math.PI / 2, pitch: -0.1, fov: 46, wy: -Math.PI / 2, wp: -0.1, wf: 46, r: CAB.r, mode: 'free', fn: null, k: 1, free: 0, sky: false };
@@ -58,7 +58,7 @@ export function createLook(E, cab) {
       const k = first ? 1 : 1 - Math.exp(-(V.mode === 'free' ? 12 : 3.4) * dt);
       V.yaw += wrap(V.wy - V.yaw) * k; V.pitch += (V.wp - V.pitch) * k; V.fov += (V.wf - V.fov) * k;
       // במשקפת, וכל פעם שעוקבים אחרי מטוס באוויר — בלי עמודי החלון, ומחוץ לזכוכית: שום דבר לא חוצה את התמונה
-      const inCab = V.fov > BIG && !V.sky && V.pitch > -0.62;
+      const inCab = V.fov > INSIDE && !V.sky && V.pitch > -0.34;
       if (cab) cab.visible = inCab;
       const wantR = inCab ? CAB.r : CAB.out; V.r = first ? wantR : V.r + (wantR - V.r) * Math.min(1, dt * 6);
       const P = E.api('player'), cp = Math.cos(V.pitch), sx = Math.sin(V.yaw), sz = -Math.cos(V.yaw), x = CAB.x + sx * V.r, z = CAB.z + sz * V.r;

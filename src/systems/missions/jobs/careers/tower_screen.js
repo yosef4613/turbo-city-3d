@@ -3,7 +3,7 @@
 // M — המודל: { shift | null, atc, board, points, cfg, v, sel, spots (המקום של פריט שאינו מטוס), items(), look, prio (יש עדיפות לכלים) } ;
 // on — { pick(item), cmd(item, k), point(pt), stand(stand), stop(), leave(), prio(row, key), start(id) }
 import * as THREE from 'three';
-import { STATE_HE, tagOf } from './tower_board.js';
+import { STATE_HE, tagOf, standsOf } from './tower_board.js';
 
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -178,7 +178,7 @@ export function createScreen(M, on) {
     if (last.rt !== rtOn) { last.rt = rtOn; rt.style.display = rtOn ? '' : 'none'; }
   }
   // ---------- המכ״ם: המידות מהפריסה ----------
-  const T = L.taxi, R = L.runway, north = L.stands.filter((s) => s.zNose < R.z);
+  const T = L.taxi, R = L.runway, north = standsOf(L).filter((s) => s.zNose < R.z);
   const XA = Math.min(R.x0, L.ring ? L.ring.w : 1e9, ...north.map((s) => s.x - 20)) - 20, XB = Math.max(R.x1, L.ring ? L.ring.e : -1e9, ...north.map((s) => s.x + 20)) + 20, ZA = L.terminal.zFace - 3, ZB = R.z + 25;
   const SX = 1260 / (XB - XA), X = (x) => 30 + (x - XA) * SX, Z = (z) => 176 + ((z - ZA) / (ZB - ZA)) * 186, KM = (m) => 1250 - (m / 7500) * 1190;
   const wOf = (s) => Math.max(13, (s.cls === 'E' || s.cls === 'F' ? 56 : s.cls === 'A' ? 19 : 36) * SX), yOf = (s) => (s.zNose < ZA - 12 ? Z(ZA) - 13 : Z(ZA + 12));
