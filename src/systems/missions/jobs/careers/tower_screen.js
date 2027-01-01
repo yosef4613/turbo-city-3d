@@ -15,7 +15,7 @@ body.tc-tw-on .tcui .hud .hide-cine,body.tc-tw-on .tcui .helpl{opacity:0!importa
 .tc-tw .glass{position:absolute;inset:0;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 36% 50%,transparent 0 37vh,rgba(3,8,10,.82) 41vh) 0 0/50% 100% no-repeat,radial-gradient(circle at 64% 50%,transparent 0 37vh,rgba(3,8,10,.82) 41vh) 100% 0/50% 100% no-repeat}
 .tc-tw .glass{background:radial-gradient(ellipse 74vh 50vh at 50% 50%,transparent 0 88%,rgba(3,8,10,.6) 101%)}.tc-tw .glass.on{opacity:1}
 .tc-tw .mag{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:5px 14px;border-radius:99px;background:rgba(5,16,20,.85);font-size:14px;opacity:0;transition:opacity .2s}.tc-tw .mag.on{opacity:1}
-.tc-tw .rad,.tc-tw .brd,.tc-tw .lst{pointer-events:auto;border-radius:16px;overflow:hidden;background:rgba(5,16,20,.93);border:1px solid rgba(92,214,190,.45);box-shadow:0 8px 28px rgba(0,0,0,.5);zoom:var(--k)}
+.tc-tw .rad,.tc-tw .brd,.tc-tw .lst{pointer-events:auto;border-radius:16px;overflow:hidden;background:#06151b;border:1px solid rgba(92,214,190,.45);box-shadow:0 8px 28px rgba(0,0,0,.5);zoom:var(--k)}
 .tc-tw .rad{position:absolute;left:14px;bottom:14px;width:660px}
 .tc-tw .rad canvas{display:block;width:660px;height:196px;cursor:pointer}
 .tc-tw .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 14px;font-size:13px;background:rgba(30,70,74,.45)}
