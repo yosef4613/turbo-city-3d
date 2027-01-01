@@ -22,6 +22,8 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
   const cols = COLORS.map((c) => new THREE.Color(c)), WHITE = new THREE.Color(1, 1, 1);
   const sh = {};
   let nums = null, built = 0, still = null;
+  // הכיתובים קודם לכול (מוסתרים): השיידר שלהם מתקמפל במסך הטעינה, ולא בדרך לנמל
+  nums = M.createNumbers(96); group.add(nums.mesh);
   const freeK = [], held = new Set(); // still — מכולות שעומדות (farcars.createStill): המקומות הפנויים, ומי שמחזיק מקום
   // הצורות — מנה אחת לכל פריים (בלי עצירה)
   const lamps = (g) => (g.userData && g.userData.lamps ? { g: g.userData.lamps, glow: 1 } : null);
@@ -43,7 +45,6 @@ export function createView({ ctx, group, sim, road, far: F, rail }) {
     () => { sh.trolley = one(M.rtgTrolley()); sh.s40 = one(M.spreader(12.19)); sh.s20 = one(M.spreader(6.06)); sh.cable = one(M.cable()); },
     () => { sh.tr = one(M.ttractor()); sh.tl = one(M.ttrailer()); },
     () => { sh.stk = one(M.stackerBody()); sh.boom = one(M.stackerBoom()); },
-    () => { nums = M.createNumbers(96); group.add(nums.mesh); },
     () => { sh.door = one(doorGeo()); const w = wideDoor(); sh.wide = F.shape(w); free(w); },
     () => { const P = roadTrailer(); sh.road = F.shape(P); free(P); },
   ];
