@@ -271,7 +271,7 @@ function summary(s, st, E) {
   st.screen.sync(); st.screen.end({
     title: `סוף המשמרת · ${s.name || ''}`, stars: R.stars,
     rows: [['טיסות בזמן', `${R.onTime} / ${R.flights}`], ['שירותים לפני השעה', `${R.svcOk} / ${R.svcAll}`], ['כמעט אירוע', String(R.near)], ['בונוס', `₪${Math.max(0, R.money) + st.extra}`]],
-    award: st.won ? `${TITLE} — התואר והכיסא שלך` : nx && !m.title ? `הבאה: ${nx.name}` : '',
+    award: st.won ? `${TITLE} — התואר והכיסא שלך` : '', nextUp: nx ? `המשמרת הבאה: ${nx.name}` : '',
   });
   if (st.won) { snd(E, 'missionPass', 0.8); E.emit('tower:title', { title: TITLE }); }
 }

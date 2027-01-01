@@ -19,6 +19,7 @@ body.tc-tw-on .tcui .hud .hide-cine,body.tc-tw-on .tcui .helpl{opacity:0!importa
 .tc-tw .rad{position:absolute;left:14px;bottom:14px;width:660px}
 .tc-tw .rad canvas{display:block;width:660px;height:196px;cursor:pointer}
 .tc-tw .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 14px;font-size:13px;background:rgba(30,70,74,.45)}
+.tc-tw .bar span,.tc-tw .bar button{white-space:nowrap}
 .tc-tw .bar b{font-variant-numeric:tabular-nums;color:#fff}.tc-tw .bar .nm b{letter-spacing:3px;color:#ff8a6a}
 .tc-tw .pts{display:flex;flex-wrap:wrap;gap:5px;padding:7px 10px}
 .tc-tw .pts button,.tc-tw .acts button{pointer-events:auto;cursor:pointer;color:#dff3f3;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 9px}
@@ -63,6 +64,7 @@ body.tc-tw-on .tcui .hud .hide-cine,body.tc-tw-on .tcui .helpl{opacity:0!importa
 .tc-tw .end h2{margin:0 0 4px;font-size:23px;color:#fff}.tc-tw .end .st{font-size:42px;letter-spacing:8px;color:#ffd25a;line-height:1.2}.tc-tw .end .st u{text-decoration:none;color:#35505a}
 .tc-tw .end dl{display:grid;grid-template-columns:1fr auto;gap:7px 14px;margin:12px 0;font-size:16px;text-align:right}.tc-tw .end dd{margin:0;color:#fff;font-variant-numeric:tabular-nums}
 .tc-tw .end .ttl{margin:10px 0;padding:10px;border-radius:12px;background:linear-gradient(90deg,#7d5a12,#d9a62e,#7d5a12);color:#1d1400;font-size:19px}
+.tc-tw .end p{margin:6px 0 14px;font-size:15px;color:#8fe3ff}
 .tc-tw .end button{cursor:pointer;border:0;border-radius:10px;padding:12px 26px;font-size:16px;background:#8fe3ff;color:#06222c}
 .tc-tw.bare .rad,.tc-tw.bare .brd,.tc-tw.bare .lst,.tc-tw.bare .cards{display:none}`;
 
@@ -73,7 +75,7 @@ export function createScreen(M, on) {
   el.className = 'tc-tw' + (sh ? '' : ' watch');
   el.innerHTML = `<div class="pad"></div><div class="glass"></div><div class="rt" style="display:none"></div><div class="lbs"></div><div class="mag"></div><div class="msg"></div>${sh ? '<div class="cards"></div>' : '<div class="lst"></div>'}
 <div class="brd"><div class="hd">לוח השדה<small></small></div><div class="lg">${['wait', 'way', 'work', 'done'].map((k) => `<span class="p ${k}">${STATE_HE[k]}</span>`).join('')}</div><div class="rows"></div></div>
-<div class="rad"><div class="bar"><span class="ti"></span>${sh ? `<span>אישורים <b class="gd"></b></span>${sh.rich ? '<span>בזמן <b class="ot"></b></span>' : ''}<span class="nm">כמעט אירוע <b></b></span><span>בונוס <b class="mo"></b></span>` : '<span>השדה עובד לבד</span>'}<span class="acts">${sh && sh.rich ? '<button class="stop"></button>' : ''}${sh ? '' : '<button class="out">לרדת (F)</button>'}<button class="bare">נוף נקי (V)</button></span></div><div class="pts"></div><canvas width="1320" height="392"></canvas></div>`;
+<div class="rad"><div class="bar"><span class="ti"></span>${sh ? `<span>אישורים <b class="gd"></b></span>${sh.rich ? '<span>בזמן <b class="ot"></b></span>' : ''}<span class="nm">כמעט אירוע <b></b></span><span>בונוס <b class="mo"></b></span>` : '<span>השדה עובד לבד</span>'}<span class="acts">${sh && sh.rich ? '<button class="stop"></button>' : ''}${sh ? '' : '<button class="out">לרדת (F)</button>'}<button class="bare">נוף (V)</button></span></div><div class="pts"></div><canvas width="1320" height="392"></canvas></div>`;
   document.body.appendChild(el); document.body.classList.add('tc-tw-on');
   const q = (x) => el.querySelector(x), cards = q('.cards'), lbs = q('.lbs'), cv = q('canvas'), g = cv.getContext('2d'), msg = q('.msg'), rt = q('.rt'), pad = q('.pad'), brd = q('.brd'), rowsEl = q('.rows');
   const fit = () => el.style.setProperty('--k', String(Math.round(Math.max(0.72, Math.min(1.5, window.innerHeight / 745, window.innerWidth / 1270)) * 100) / 100)); fit(); window.addEventListener('resize', fit);
@@ -130,7 +132,7 @@ export function createScreen(M, on) {
       n.o.innerHTML = sel && it.req ? it.opts.map((o, k) => `<button data-k="${k}" class="${k === it.sel ? 'on' : ''}${o.off ? ' off' : ''}${k === tip ? ' tip' : ''}">${esc(o.label)}</button>`).join('') : '';
     }
     text(q('.gd'), 'gd', String(S.good)); text(q('.nm b'), 'nm', '●'.repeat(S.near) + '○'.repeat(Math.max(0, M.cfg.maxNear - S.near))); text(q('.mo'), 'mo', `₪${S.money}`);
-    if (sh.rich) { text(q('.ot'), 'ot', `${S.onTime}/${S.flights}`); text(stopB, 'sb', S.stop ? 'פתח את הרחבה (רווח)' : 'עצור את הרחבה (רווח)'); if (last.so !== S.stop) { last.so = S.stop; stopB.classList.toggle('on', S.stop); } }
+    if (sh.rich) { text(q('.ot'), 'ot', `${S.onTime}/${S.flights}`); text(stopB, 'sb', S.stop ? 'פתח רחבה (רווח)' : 'עצור רחבה (רווח)'); if (last.so !== S.stop) { last.so = S.stop; stopB.classList.toggle('on', S.stop); } }
     const f = S.flash; if (f && last.fl !== f.t + f.text) { last.fl = f.t + f.text; say(f.text + (f.money ? ` · ${f.money > 0 ? '‎+' : '‎−'}₪${Math.abs(f.money)}` : ''), !f.ok); }
   }
   let msgT = null;
@@ -245,7 +247,7 @@ export function createScreen(M, on) {
   });
   function end(o) {
     if (over) return; over = document.createElement('div'); over.className = 'end';
-    over.innerHTML = `<h2>${esc(o.title)}</h2><div class="st">${'★'.repeat(o.stars)}<u>${'★'.repeat(3 - o.stars)}</u></div><dl>${o.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd dir="ltr">${esc(b)}</dd>`).join('')}</dl>${o.award ? `<div class="ttl">${esc(o.award)}</div>` : ''}<button>לרדת מהמגדל (F)</button>`;
+    over.innerHTML = `<h2>${esc(o.title)}</h2><div class="st">${'★'.repeat(o.stars)}<u>${'★'.repeat(3 - o.stars)}</u></div><dl>${o.rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd dir="ltr">${esc(b)}</dd>`).join('')}</dl>${o.award ? `<div class="ttl">${esc(o.award)}</div>` : o.nextUp ? `<p>${esc(o.nextUp)}</p>` : ''}<button>לרדת מהמגדל (F)</button>`;
     el.appendChild(over); over.querySelector('button').addEventListener('click', () => on.leave());
   }
   return { el, sync, labels, radar, say, end, bare, remove() { window.removeEventListener('resize', fit); clearTimeout(msgT); document.body.classList.remove('tc-tw-on'); el.remove(); } };
