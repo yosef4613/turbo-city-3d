@@ -123,7 +123,12 @@ export function createGroundSim({ layout, rng, emit }) {
       }
     }
     list.sort((a, b) => b.late - a.late || (a.ta.id < b.ta.id ? -1 : 1));
-    for (const { ta, q } of list) if (q.key === 'push') { if (!G.push.sendTug(ta)) stats.short++; } else send(ta, q);
+    const held = new Set();   // סוג כלי שמחכה לו מי שקיבל עדיפות (prefer): לא נותנים אותו בינתיים לאחרים
+    for (const { ta, q } of list) {
+      if (!q.first && held.has(q.sv.kind)) continue;
+      const ok = q.key === 'push' ? G.push.sendTug(ta) : send(ta, q); if (ok) continue;
+      if (q.first) held.add(q.sv.kind); if (q.key === 'push') stats.short++;
+    }
   }
   /** כמה שניות לפני הזמן צריך לצאת: הדרך מהחניון הקרוב */
   function leadOf(ta, q) {
@@ -155,7 +160,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     const tries = hall ? pool : [pool[0], pool.find((s) => s.yard !== pool[0].yard)].filter(Boolean);
     for (const slot of tries) {
       const v = makeVehicle(sv.kind, ta, sv, { name, slot });
-      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? G.bags.fromOf(ta) : null), () => startWork(ta, name, v), { at, foot, max: 60 })) { v.fail = 1; continue; }
+      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? G.bags.fromOf(ta) : null), () => startWork(ta, name, v), { at, foot, max: q.first ? 150 : 60 })) { v.fail = 1; continue; }
       vehicles.push(v); if (slot) slot.busy = 1; v.state = 'drive'; G.road.step(v, 0); place0(v);
       ta.veh[name] = v; q.v = v; q.state = 'way'; q.t0 = ta.t; q.left = false;
       if (name === 'load') G.bags.loaded(ta, v);
@@ -307,8 +312,14 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
    *  מחזיר { ok, n — כמה שירותים קודמו, wait — למי הם עוד מחכים (שירותים שחוסמים אותם ליד המטוס) } */
   function prefer(id, key) {
     const ta = tas.get(id), out = { ok: false, n: 0, wait: [] }; if (!ta || ta.gone) return out;
-    for (const q of ta.list) if (q.state === 'wait' && !q.sv.ext && (!key || q.key === key)) { if (q.key === 'push') { if (!ta.ready) continue; requestTug(ta); } q.first = true; out.n++; for (const a of q.sv.pre) if (!ta.by[a].left) out.wait.push(ta.by[a].sv.he); }
+    for (const q of ta.list) if (q.state === 'wait' && !q.sv.ext && (!key || q.key === key)) { if (q.key === 'push') { if (!ta.ready) continue; requestTug(ta); } q.first = true; out.n++; spare(ta, q); for (const a of q.sv.pre) if (!ta.by[a].left) out.wait.push(ta.by[a].sv.he); }
     out.ok = out.n > 0; return out;
+  }
+  /** אין כלי פנוי: לוקחים אחד שכבר הובטח למטוס אחר ועוד לא יצא מהמגרש (המטוס ההוא יקבל את הבא) */
+  function spare(ta, q) {
+    const kind = q.sv.kind; if (G.depot.near(kind, q.sv.xl, ta.stand).length) return;
+    let b = null; for (const v of vehicles) if (v.kind === kind && v.state === 'drive' && v.trip && v.trip.tt < -1 && v.slot && v.ta && v.ta !== ta && G.depot.fits({ ...v.slot, busy: 0 }, ta.stand) && !v.ta.by[v.name].first && (!b || v.trip.tt < b.trip.tt)) b = v;
+    if (b) cancel(b);
   }
   const requestTug = (ta) => G.push.requestPush(ta.plane);
 

@@ -109,6 +109,20 @@ if (!WEB_ONLY) {
   }
 }
 
+// ---------- עדיפות לכלי (משימת המגדל): תשעה מטוסים מתחרים על המכליות, והמועדף מקבל ראשון ----------
+if (!WEB_ONLY) {
+  const A = path.join(ROOT, 'src/systems/traffic/airport/'), { airportLayout, standOriginZ, PLANE_INFO } = await import(A + 'layout.js'), { createGroundSim } = await import(A + 'ground/sim.js');
+  const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'world.json', 'utf8')); for (const f of w.parts || []) { const d = JSON.parse(fs.readFileSync(D + f, 'utf8')).data; for (const k in d) if (Array.isArray(d[k])) w[k] = (w[k] || []).concat(d[k]); }
+  const L = airportLayout(w), type = 'AC-TP-01', I = PLANE_INFO[type];
+  const end = (pr) => {
+    let n = 5; const s = createGroundSim({ layout: L, rng: () => (n = (n * 16807) % 2147483647) / 2147483647, emit() {} });
+    const P = ['G1', 'G2', 'G4', 'G5', 'G7', 'G8', 'R1', 'R2', 'R3'].map((id) => { const st = L.stands.find((q) => q.id === id), z = standOriginZ(st, type); return { id, type, info: I, stand: st, phase: 'docking', t: 0, nx: st.x, nz: z, x: st.x, z: z + I.mainZ, y: L.ground, heading: 0, v: 0 }; });
+    for (let k = 0; k < 30 * 400; k++) { if (k === 1 && pr) s.prefer('R3', 'water'); s.update(1 / 30, P); if (k === 600) P.forEach((p) => { p.phase = 'parked'; }); const q = s.turn('R3').services.find((e) => e.key === 'water'); if (q.state === 'done') return q.t1; }
+    return 999;
+  };
+  const a = end(false), b = end(true); ok('ground.prefer: השירות המועדף נגמר לפחות דקה קודם', b < a - 60, `${a} ← ${b} שנ׳`);
+}
+
 // ---------- חלק ב׳: דפדפן ----------
 if (!NODE_ONLY) {
   const { chromium } = await import('playwright');
