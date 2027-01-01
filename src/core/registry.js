@@ -50,6 +50,7 @@ import taxiPrimary, { fallback as taxiFallback } from '../systems/taxi/index.js'
 import goalsPrimary from '../systems/goals/index.js';
 import goalsFallback from '../systems/goals/fallback.js';
 import depotsPrimary, { fallback as depotsFallback } from '../systems/depots/index.js';
+import landlotsPrimary, { fallback as landlotsFallback } from '../systems/landlots/index.js';
 import sealifePrimary, { fallback as sealifeFallback } from '../systems/sealife/index.js';
 
 export const REGISTRY = [
@@ -79,6 +80,7 @@ export const REGISTRY = [
   { id: 'fishing', name: 'הדיג', needs: ['world', 'player', 'economy', 'ui'], primary: fishingPrimary, fallback: fishingFallback }, // r5-fish-core
   { id: 'sealife', name: 'הים החי', needs: ['render', 'world', 'player', 'fishing'], primary: sealifePrimary, fallback: sealifeFallback }, // r8-reef
   { id: 'depots', name: 'החניונים והתחנה המרכזית', needs: ['city', 'vehicles', 'player'], primary: depotsPrimary, fallback: depotsFallback }, // r9-depots
+  { id: 'landlots', name: 'חניוני שדה התעופה', needs: ['city', 'vehicles', 'player'], primary: landlotsPrimary, fallback: landlotsFallback }, // r10-landside
   { id: 'moored', name: 'הסירות החונות', needs: ['vehicles', 'player', 'traffic'], primary: mooredPrimary, fallback: mooredFallback }, // r6-moored
   { id: 'taxi', name: 'מוניות טורבו', needs: ['vehicles', 'player', 'traffic', 'economy', 'missions', 'ui'], primary: taxiPrimary, fallback: taxiFallback }, // r10-taxi — מונית לכל מקום, מהטלפון ומהמפה
   { id: 'goals', name: 'מטרות והישגים', needs: ['player', 'economy', 'missions', 'ui', 'home', 'fishing', 'animals'], primary: goalsPrimary, fallback: goalsFallback }, // r8-goals — אחרונה: קוראת מכולן

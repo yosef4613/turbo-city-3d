@@ -21,6 +21,7 @@ export const POI_STYLE = {
   player_home: { icon: 'home', tone: 'green', big: true }, // בית השחקן — "הבית שלי" (r3-home8; נוסף מ-home אחרי שהמפה נבנית)
   neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף (r3-home8: כבר לא "הבית שלי")
   truck_depot: { icon: 'crane', tone: 'orange' }, bus_depot: { icon: 'car', tone: 'gold' }, bus_platforms: { icon: 'car', tone: 'blue' }, // r9-depots
+  air_p1: { icon: 'car', tone: 'blue', short: 'P1' }, air_p2: { icon: 'car', tone: 'green', short: 'P2' }, air_p3: { icon: 'car', tone: 'blue', short: 'P3' }, air_p4: { icon: 'car', tone: 'orange', short: 'P4' }, air_p5: { icon: 'car', tone: 'pink', short: 'P5' }, air_staff: { icon: 'car', tone: 'steel' }, air_buses: { icon: 'car', tone: 'gold' }, air_platforms: { icon: 'car', tone: 'teal' }, air_rent: { icon: 'key', tone: 'orange' }, // החניונים של שדה התעופה (r10-landside)
   mega_motors: { icon: 'garage', tone: 'steel' },
   car_dealer: { icon: 'car', tone: 'orange', big: true }, // סוכנות הרכב (r7-dealer): כאן קונים רכבים
   turbo_branch: { icon: 'wrench', tone: 'gold' }, // הסניף של טורבו (growth, שלב 3)
