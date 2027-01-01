@@ -14,6 +14,7 @@ export const AIRLINE_HE = {
   coral: { code: 'CC', name: 'חוף האלמוגים' }, tidewind: { code: 'TW', name: 'רוח הגאות' }, mirage: { code: 'MJ', name: "מיראז'" },
   confetti: { code: 'CF', name: 'קונפטי' }, skyline: { code: 'SK', name: 'קו הרקיע' },
   crateway: { code: 'CW', name: 'ארגזי הדרך', cargo: true }, boxline: { code: 'BX', name: 'קו התיבה', cargo: true },
+  private: { code: 'TJ', name: 'טיסה פרטית', ga: true },
   swiftpak: { code: 'SP', name: 'חבילה מהירה', cargo: true }, pelicarga: { code: 'PC', name: 'שקנאי המטען', cargo: true },
 };
 export const CITIES = ['אתונה', 'לרנקה', 'רומא', 'פריז', 'ברלין', 'אילת', 'וינה', 'מדריד', 'לונדון', 'פראג', 'בודפשט', 'ניס'];
@@ -50,6 +51,7 @@ export function createFlights({ clock }) {
     if (!s) return '';
     if (s.gate) return String(s.gate);
     if (s.cargo) return 'מטען';
+    if (s.ga) return 'פרטי';
     const m = /\d+/.exec(s.name || ''); return m ? m[0] : s.id;
   }
   function make(p, kind, t, base) {
@@ -59,7 +61,7 @@ export function createFlights({ clock }) {
     let city = CITIES[(h >>> 7) % CITIES.length];
     if (base != null && byPlane.get(p.id) && byPlane.get(p.id).arr && byPlane.get(p.id).arr.city === city) city = CITIES[((h >>> 7) + 5) % CITIES.length];
     const f = { id: p.id + kind, plane: p.id, kind, airline: air, name: A.name, code: A.code, num, flight: `${A.code} ${num}`, city, gate: gateOf(p.stand),
-      t: r5(t), est: t, st: 'ontime', cargo: !!(AIRLINE_HE[air] && AIRLINE_HE[air].cargo), type: p.type, until: null };
+      t: r5(t), est: t, st: 'ontime', cargo: !!(AIRLINE_HE[air] && (AIRLINE_HE[air].cargo || AIRLINE_HE[air].ga)), ga: !!(AIRLINE_HE[air] && AIRLINE_HE[air].ga), type: p.type, until: null };
     flights.push(f);
     return f;
   }
@@ -85,6 +87,8 @@ export function createFlights({ clock }) {
     byPlane.set(key, rec);
     return rec;
   }
+  /** העמדה של הטיסה התחלפה (schedule.js) */
+  function regate(key, stand) { const rec = byPlane.get(key); if (rec) for (const f of [rec.arr, rec.dep]) if (f) f.gate = gateOf(stand); }
   function drop(key) {
     const rec = byPlane.get(key); if (!rec) return;
     byPlane.delete(key);
@@ -100,36 +104,39 @@ export function createFlights({ clock }) {
   }
 
   // ---------- עדכון ----------
-  // info: { simT, nextSlot, nextKind, tdz, readyIn(p) (שנ׳ עד שהסבב בעמדה גמור) }
+  // info: { simT, tdz, plans (schedule.js: הנחיתות הבאות), departures(map) (plane.id → בעוד כמה שניות הוא יוצא מהשער) }
   let acc = 0;
+  const depIn = new Map();
   function update(planes, info, dt) {
     acc += dt;
     if (acc < 1) return false;
     acc = 0;
     const now = nowMin(), R = rate();
-    // חיזוי ההמראות: החונים לפי סדר היציאה של ops (מוכנים קודם, הוותיקים קודם), כל אחד בחלון ההמראה הבא
-    const parkedP = planes.filter((p) => p.phase === 'parked' && byPlane.has(p.id)).sort((a, b) => (info.readyIn(a) > 0) - (info.readyIn(b) > 0) || b.t - a.t);
-    // חלונות ההמראה של ops: אחרי נחיתה — עוד ~280 שנ׳; בין המראה להמראה — ~445 שנ׳ (נחיתה ביניהן)
-    let slot = info.nextKind === 'dep' ? info.nextSlot : info.nextSlot + 280;
-    for (const p of parkedP) {
-      const rec = byPlane.get(p.id); const f = rec.dep; if (!f) continue;
-      const push = Math.max(slot - 240, info.simT + info.readyIn(p) + 20, info.simT + 30);   // היציאה מהשער ~240 שנ׳ לפני המסלול
-      f.est = now + (push - info.simT) * R;
-      if (!f.fixed) { f.t = r5(f.est); if (f.est - now < 150) f.fixed = true; }
-      slot = Math.max(slot, push + 240) + 445;
+    // הנחיתות שעוד לא בגישה: השעה זזה עם התור; "עיכוב" — כשזזה ביותר מ-30 שנ' מהשעה שעל הלוח
+    for (const q of info.plans) {
+      const rec = byPlane.get(q.key), f = rec && rec.arr; if (!f) continue;
+      f.est = now + (q.tt - info.simT) * R;
+      if (f.est < f.t - 5) f.t = r5(f.est);
+      f.st = f.est > f.t + 30 * R ? 'late' : 'ontime';
+    }
+    // ההמראות: מתי כל חונה צפוי לצאת מהשער (ops.js); השעה נקבעת 150 שנ' לפני, ומשם — "עיכוב" אם זזה
+    for (const [id, sec] of info.departures(depIn)) {
+      const rec = byPlane.get(id), f = rec && rec.dep; if (!f) continue;
+      f.est = now + sec * R;
+      if (!f.fixed) { f.t = r5(f.est); if (sec < 150) f.fixed = true; }
     }
     for (const p of planes) {
       const rec = byPlane.get(p.id); if (!rec) continue;
       const A = rec.arr, D = rec.dep;
       if (A && !A.until) {
-        if (p.phase === 'approach' || p.phase === 'flare') { A.st = 'ontime'; if (p.phase === 'flare' || (p.x != null && info.tdz - p.x < 4500)) A.st = 'approach'; }
+        if (p.phase === 'approach' || p.phase === 'flare') { A.st = 'ontime'; if (p.phase === 'flare' || (p.x != null && (p.tdz || info.tdz) - p.x < 2600)) A.st = 'approach'; }
         else if (p.phase === 'rollout' || p.phase === 'taxi_in') A.st = 'landed';
         else if (p.phase === 'docking' || p.phase === 'parked') { A.st = 'atgate'; A.until = now + 360; }
       }
       if (D) {
         if (p.phase === 'parked') {
           const left = D.est - now;
-          D.st = p.depPending ? 'final' : left < 90 ? 'board' : D.fixed && D.est > D.t + 45 ? 'late' : 'ontime';
+          D.st = p.depPending ? 'final' : left < 130 * R ? 'board' : D.fixed && D.est > D.t + 45 * R ? 'late' : 'ontime';
         } else if (['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup'].includes(p.phase)) { if (D.st !== 'gone') { D.est = now; if (now < D.t - 5) D.t = r5(now); } D.st = 'gone'; }
         else if (['roll', 'rotate', 'climb'].includes(p.phase)) { D.st = 'dep'; if (!D.until) D.until = now + 360; }
         if (D.gate === '' && p.stand) D.gate = gateOf(p.stand);
@@ -151,10 +158,10 @@ export function createFlights({ clock }) {
     // "היום": עד 12 שעות קדימה (ההמראות הרחוקות יותר — עוד לא על הלוח)
     const list = flights.filter((f) => !(passengersOnly && f.cargo) && f.t < now + 720).sort((a, b) => a.t - b.t);
     for (const f of list) {
-      const row = { id: f.id, kind: f.kind, time: hhmm(f.t), t: f.t, est: hhmm(f.est), estT: Math.round(f.est), flight: f.flight, code: f.code, num: f.num, airline: f.airline, name: f.name, city: f.city, gate: f.gate, st: f.st, he: STATUS[f.st].he, c: STATUS[f.st].c, cargo: f.cargo, type: f.type, plane: f.plane };
+      const row = { id: f.id, kind: f.kind, time: hhmm(f.t), t: f.t, est: hhmm(f.est), estT: Math.round(f.est), flight: f.flight, code: f.code, num: f.num, airline: f.airline, name: f.name, city: f.city, gate: f.gate, st: f.st, he: STATUS[f.st].he, c: STATUS[f.st].c, cargo: f.cargo, ga: f.ga, type: f.type, plane: f.plane };
       out[f.kind].push(row);
     }
     return out;
   }
-  return { rename, arrival, planned, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
+  return { rename, arrival, planned, regate, drop, parked, update, rows, flights: () => flights, of: (id) => byPlane.get(id) || null };
 }
