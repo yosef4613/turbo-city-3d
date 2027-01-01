@@ -99,7 +99,7 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
       const tod = ctx.clock.tod;
       const night = n === true ? 1 : n === false ? 0 : tod < 6 || tod > 19.5 ? 1 : 0;
       ops.frame(alpha);
-      if (parking) parking.frame(camPos(), night, cam0());
+      if (parking) parking.frame(camPos(), night, cam0(), simT);
       // השדה ומטוסי האוויר מחוץ לשדה הראייה — הצי מוסתר (גם בצללים), והמטריצות שלו לא מחושבות (r5-cpu: קודם חושב הכול ואז הוסתר)
       const fg = fgRef || (fgRef = root.getObjectByName('airport-fleet')), cam = R.camera();
       let vis = true;
