@@ -45,9 +45,10 @@ export function createJob(G) {
       for (const p of G.planes) {
         if (!p.stand || tas.has(p.id) || !soon.includes(p.phase)) continue;
         if (pending.has(p.id)) continue;
-        const P0 = planFor(p.stand, p.type, standOriginZ(p.stand, p.type), C);
+        const P0 = planFor(p.stand, p.type, standOriginZ(p.stand, p.type), C, p.visit);
         if (!P0.svc[name]) continue;
-        const sc = p.phase === 'taxi_in' ? 3 : p.phase === 'approach' ? 1 : 2;
+        const sc = p.phase === 'taxi_in' ? 4 - Math.min(0.9, (p.path ? p.path[p.path.length - 1].s - p.s : 0) / 3000) :   // הכי קרוב לעמדה
+           p.phase === 'approach' ? 1 : 2;
         if (!arr || sc > arr.sc) arr = { p, P0, sc };
       }
       if (!arr) return null;

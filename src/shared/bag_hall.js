@@ -15,11 +15,13 @@ export const DOORS = {
 /** הנתיבים: in — צפונה מהדלת, north — מזרחה מתחת למסוע המיון, out — דרומה אל הדלת, back — מערבה, annex — פריקה ; wait — ברחבה, ליד הדלת: התור לפריקה */
 export const LANE = { wait: -208.8, in: -203.9, out: -200.1, north: 2.0, back: 21.0, annex: 26.4 };
 
-// ---------- המפרצים: מפרץ לכל עמדת נוסעים ----------
+// ---------- המפרצים: 11, והקצאה לפי טיסה. לכל שער וחנייה יש מפרץ בית; עמדה בלי מפרץ בית (המרוחקות במערב), או שמפרץ הבית שלה
+// תפוס, מקבלת מפרץ פנוי (ground/bags.js · bayFor). השלט מראה את העמדה, הטיסה והיעד של מי שנטען בו עכשיו ----------
 export const BAY_X0 = -196.5, BAY_P = 3.8, BAY_TUG = 15.2;     // x של הרכבת הראשונה, המרחק ביניהן, z של הטרקטור העומד
 export const CHUTE_DX = 2.1;                                   // המגלשה — מזרחית לרכבת
 export const BAY_IDS = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'R1', 'R2', 'R3'];
 export const BAYS = BAY_IDS.map((id, k) => ({ id, k, x: BAY_X0 + k * BAY_P, chute: BAY_X0 + k * BAY_P + CHUTE_DX, name: id[0] === 'G' ? 'שער ' + id.slice(1) : 'חנייה ' + (20 + +id.slice(1)) }));
+/** מפרץ הבית של עמדה, או null */
 export const bayOf = (standId) => BAYS.find((b) => b.id === standId) || null;
 
 // ---------- המסועים ----------

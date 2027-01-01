@@ -33,7 +33,7 @@ export function createRamp(G) {
   // ---------- המכוון ----------
   function marshalFor(p) {
     const s = p.stand, oz = standOriginZ(s, p.type);
-    const P = planFor(s, p.type, oz, C);
+    const P = planFor(s, p.type, oz, C, p.visit);
     const w = newWorker('marshal', P.staffDoor.x, P.staffDoor.z, { plane: p });
     walkTo(w, [[P.marshal.x + 1.5, P.marshal.z + 0.5], [P.marshal.x, P.marshal.z]], () => { w.h = Math.PI; w.pose = 'wave'; });
     w.after = 'wave';

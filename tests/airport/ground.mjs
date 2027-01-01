@@ -147,7 +147,7 @@ if (!NODE_ONLY) {
         for (const p of ap.planes) {
           if (prev[p.id] !== p.phase) {
             if (p.phase === 'climb' || p.phase === 'rollout') out.moves.push(sec);
-            if (p.phase === 'undock' && prev[p.id]) { const st = (prev[p.id + 's'] || []); out.undockReady.push([p.id, st]); }
+            if (p.phase === 'undock' && prev[p.id]) { const now = gs.stands.find((q) => q.plane === p.id), st = now ? now.ready : prev[p.id + 's'] || false; out.undockReady.push([p.id, st]); }
             prev[p.id] = p.phase;
           }
           const ta = gs.stands.find((q) => q.plane === p.id);

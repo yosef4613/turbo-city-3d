@@ -44,7 +44,7 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
   }
   async function drain(it) { let v; for (;;) { const r = it.next(v); v = undefined; if (r.done) return; if (r.value && typeof r.value.then === 'function') v = await r.value; } }
 
-  const info = (k, B) => { const q = B && B.bay(k); if (!q) return null; const f = flights().find((r) => r.kind === 'dep' && r.plane === q.plane); return { k, n: q.n, done: q.done, out: q.out, city: f ? f.city : '', code: f ? `${f.code} ${f.num}` : '', name: BAYS[k].name }; };
+  const info = (k, B) => { const q = B && B.bay(k); if (!q) return null; const f = flights().find((r) => r.kind === 'dep' && r.plane === q.plane); return { k, n: q.n, done: q.done, out: q.out, city: f ? f.city : '', code: f ? `${f.code} ${f.num}` : '', name: q.stand || BAYS[k].name }; };
   const api = {
     ready: () => !!H, ensure: () => { if (run) run.fast = true; return load(true); },
     /** חוסם הליכה: דלת שעוד לא נפתחה, או רכבת */
