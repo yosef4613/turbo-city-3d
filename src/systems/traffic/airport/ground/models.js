@@ -23,11 +23,11 @@ function cab(b, { z, w, y0, yt, len, col = C.white, low = C.navy, beacon = true,
     if (b.hi) {
       for (const q of [z + 0.16, zb - 0.22]) b.quad(S, X + sd * 0.003, q, q + 0.014, y0 + 0.02, a, C.trim, null, M.flat);       // תפרי הדלת
       b.box(X + sd * 0.012, ym - 0.09, zb - 0.42, 0.03, 0.045, 0.15, C.dark);                                               // ידית
-      b.pipe([[sd * (hw - 0.02), yt - 0.28, z + 0.3], [sd * (hw + 0.17), yt - 0.3, z + 0.1]], 0.035, C.dark);
+      b.pipe([[sd * (hw - 0.02), yt - 0.28, z + 0.3], [sd * (hw + 0.1), yt - 0.3, z + 0.08]], 0.035, C.dark);
       b.quad(S, X + sd * 0.004, z + 0.34, zb - 0.28, y0 + 0.3, y0 + 0.48, col, 'brand');
       b.cbox(sd * (hw - 0.1), y0 - 0.26, z + len * 0.3, 0.3, 0.05, 0.42, C.trim, 0.02); b.pipe([[sd * (hw - 0.06), ym + 0.1, zb - 0.1], [sd * (hw + 0.035), ym + 0.08, zb - 0.1], [sd * (hw + 0.035), y0 + 0.25, zb - 0.1]], 0.03, C.chrome);
     }
-    b.cbox(sd * (hw + 0.19), yt - 0.74, z + 0.08, 0.1, 0.44, 0.17, C.dark, 0.03); b.quad('B', z + 0.172, sd * (hw + 0.19) - 0.04, sd * (hw + 0.19) + 0.04, yt - 0.71, yt - 0.34, C.chrome);
+    b.cbox(sd * (hw + 0.11), yt - 0.74, z + 0.06, 0.09, 0.44, 0.15, C.dark, 0.03); b.quad('B', z + 0.142, sd * (hw + 0.11) - 0.036, sd * (hw + 0.11) + 0.036, yt - 0.71, yt - 0.34, C.chrome);
     const x0 = sd * (hw - 0.34) - 0.2, x1 = sd * (hw - 0.34) + 0.2;
     b.quad('F', z - 0.012, x0, x1, y0 + 0.2, y0 + 0.4, C.lamp, 'lamps', M.head);
   }
@@ -82,7 +82,7 @@ const rodrail = (b, x, z0, z1, y, h) => { b.pipe([[x, y, z0], [x, y + h, z0 + 0.
 function lifter(b, L, W, col, name, ytop) {
   const F = -L / 2, B = L / 2;
   frame(b, F + 0.5, B - 0.1, 0.62);
-  cab(b, { z: F, w: W - 0.04, y0: 0.72, yt: ytop + 0.34 > 2.3 ? 2.3 : 2.24, len: 1.72, low: col });
+  cab(b, { z: F + 0.13, w: W - 0.24, y0: 0.72, yt: ytop + 0.34 > 2.3 ? 2.3 : 2.24, len: 1.62, low: col });
   b.cbox(0, 0.98, (F + 1.95 + B) / 2, W * 0.95, 0.13, B - F - 2.05, C.trim, 0.03);
   for (const sd of [-1, 1]) {
     const S = sd > 0 ? 'R' : 'L';
@@ -119,7 +119,7 @@ const V = {
   water(b) {
     const { L, W } = DIM.water, F = -L / 2, B = L / 2, z0 = F + 2.02, z1 = B - 1.12, cy = 1.82, rx = W / 2 - 0.05, ry = 0.84;
     frame(b, F + 0.5, B - 0.1);
-    cab(b, { z: F, w: W - 0.06, y0: 0.74, yt: 2.5, len: 1.82 });
+    cab(b, { z: F + 0.13, w: W - 0.24, y0: 0.74, yt: 2.5, len: 1.72 });
     const st = [[z0, 0.84], [z0 + 0.1, 0.96], [z0 + 0.24, 1], [z1 - 0.24, 1], [z1 - 0.1, 0.96], [z1, 0.84]];
     b.barrel(b.hi ? st : [st[0], st[2], st[3], st[5]], cy, rx, ry, C.chrome, 0, 0.42, 0, M.alu);
     if (b.hi) for (const z of [z0 + 0.34, z1 - 0.34]) b.barrel([[z - 0.045, 1.006], [z - 0.03, 1.016], [z + 0.03, 1.016], [z + 0.045, 1.006]], cy, rx + 0.006, ry, C.trim, 0, 0.42, 0, M.chrome, 0);
@@ -163,7 +163,7 @@ const V = {
   lav(b) {
     const { L, W } = DIM.lav, F = -L / 2, B = L / 2, z0 = F + 1.98, z1 = B - 1.16, w = W - 0.08, y0 = 0.92, y1 = 2.36;
     frame(b, F + 0.5, B - 0.1);
-    cab(b, { z: F, w: W - 0.06, y0: 0.72, yt: 2.36, len: 1.76 });
+    cab(b, { z: F + 0.13, w: W - 0.24, y0: 0.72, yt: 2.36, len: 1.66 });
     b.barrel(b.hi ? [[z0, 0.94], [z0 + 0.07, 1], [z1 - 0.07, 1], [z1, 0.94]] : [[z0, 1], [z1, 1]], (y0 + y1) / 2, w / 2, (y1 - y0) / 2, C.navy, 0, 0.2);
     for (const sd of [-1, 1]) {
       const S = sd > 0 ? 'R' : 'L', X = sd * w / 2, zm = (z0 + z1) / 2;
@@ -225,7 +225,7 @@ const V = {
       if (sd < 0) b.quad(S, sd * (hw + 0.008), F + 3.45, F + 4.75, 1.06, 1.3, C.white, 'crew'); else b.quad(S, hw + 0.01, F + 2.08, F + 3.28, 0.5, 2.1, C.black, 'seats', M.cabin); b.num(S, sd * (hw + 0.008), sd > 0 ? F + 1.3 : F + 1.3, 0.72, 0.2, C.white);
       if (b.hi) {
         for (const z of sd < 0 ? [F + 1.0, F + 2.04, F + 3.3] : [F + 1.0]) b.quad(S, sd * (hw + 0.009), z, z + 0.014, 0.55, 1.3, C.trim, null, M.flat);
-        b.box(sd * (hw + 0.012), 1.16, F + 1.86, 0.03, 0.05, 0.16, C.dark); b.box(sd * (hw + 0.01), 1.12, F + 4.6, 0.025, 0.03, 2.2, C.trim);
+        b.box(sd * (hw + 0.012), 1.16, F + 1.86, 0.03, 0.05, 0.16, C.dark); if (sd > 0) b.box(hw + 0.01, 1.12, F + 4.6, 0.025, 0.03, 2.2, C.trim);
         b.quad(S, sd * (hw + 0.009), sd < 0 ? F + 1.5 : F + 4.1 - 0.7, sd < 0 ? F + 3.1 : F + 4.1, 0.72, 0.94, C.white, 'brand');
         for (const z of [F + 3.3, F + 4.35]) q(z - 0.035, z + 0.035, 1.34, 2.14, null);
       }
@@ -295,7 +295,7 @@ const V = {
   fuel(b) {
     const { L, W } = VEH.fuel, F = -L / 2, B = L / 2, z0 = F + 2.95, z1 = B - 0.3, cy = 1.98, rx = 1.19, ry = 0.98;
     frame(b, F + 0.5, B - 0.1, 0.6);
-    cab(b, { z: F, w: W, y0: 0.78, yt: 2.66, len: 1.95 });
+    cab(b, { z: F + 0.13, w: W - 0.24, y0: 0.78, yt: 2.66, len: 1.84 });
     b.barrel(b.hi ? [[z0, 0.4], [z0 + 0.07, 0.7], [z0 + 0.2, 0.9], [z0 + 0.38, 1], [z1 - 0.38, 1], [z1 - 0.2, 0.9], [z1 - 0.07, 0.7], [z1, 0.4]] : [[z0, 0.6], [z0 + 0.3, 1], [z1 - 0.3, 1], [z1, 0.6]], cy, rx, ry, C.chrome, 28, 2, 0, M.alu);
     if (b.hi) for (const z of [z0 + 1.35, z0 + 2.9, z1 - 1.3]) b.barrel([[z - 0.05, 1.002], [z - 0.03, 1.014], [z + 0.03, 1.014], [z + 0.05, 1.002]], cy, rx, ry, C.alu, 28, 2, 0, M.chrome, 0);
     for (const sd of [-1, 1]) {

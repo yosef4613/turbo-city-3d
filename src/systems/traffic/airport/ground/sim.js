@@ -30,7 +30,7 @@ export function createGroundSim({ layout, rng, emit }) {
   const ZW = L.terminal.zFace + 70.4, ZE = L.terminal.zFace + 74.1;   // כביש השירות: מערבה ומזרחה. מאחורי הזנבות, ולפני קצות הכנפיים של מי שמסיע בציר
   const DL = depotLayout(L);
   const C = { ZW, ZE, ZR: ZW, zFace: L.terminal.zFace, gate: { x: DL.W.N, z: ZW }, player: DL.player,
-    bagDoor: { x: L.terminal.x0 + 8, z: L.terminal.zFace + 0.4 } };
+    bagDoor: { x: L.terminal.x0 + 8, z: L.terminal.zFace + 0.4 }, ga: DL.ga };
   const vehicles = [];     // כלים פעילים
   const workers = [];      // עובדים ונוסעים
   const tas = new Map();   // plane.id → סבב
@@ -100,7 +100,7 @@ export function createGroundSim({ layout, rng, emit }) {
     ta.t = elapsed; ta.placed = true;
     for (const it of ta.items) it.on = true;
     for (const q of ta.list) {
-      const sv = q.sv; if (q.key === 'push') continue;
+      const sv = q.sv; if (q.key === 'push' || (sv.ext && elapsed < sv.end)) continue;
       if (elapsed >= sv.end) { q.state = 'done'; q.left = true; q.t0 = sv.at; q.t1 = sv.end; ta.done[q.key] = true; }
       else if (elapsed >= sv.at + 2 && sv.pre.every((a) => ta.done[a])) placeWorking(ta, q, elapsed - sv.at);
     }
@@ -116,7 +116,7 @@ export function createGroundSim({ layout, rng, emit }) {
       if (ta.gone || (ta.plane.phase !== 'parked' && ta.plane.phase !== 'docking')) continue;
       if (ta.wantTug && ta.by.push.sv.pre.every((a) => ta.by[a].left) && tugTime(ta)) list.push({ ta, q: ta.by.push, late: 400 + G.simT - ta.tReq });
       for (const q of ta.list) {
-        if (q.state !== 'wait' || q.key === 'push' || (ta.player && ta.player.name === q.key)) continue;
+        if (q.state !== 'wait' || q.key === 'push' || q.sv.ext || (ta.player && ta.player.name === q.key)) continue;
         const lead = leadOf(ta, q); if (ta.t < q.sv.at - lead || !preOk(ta, q)) continue;
         list.push({ ta, q, late: ta.t - q.sv.at + (q.sv.long ? 60 : 0) + (ta.t > ta.P.D - 90 ? 200 : 0) });
       }
@@ -127,7 +127,7 @@ export function createGroundSim({ layout, rng, emit }) {
   /** כמה שניות לפני הזמן צריך לצאת: הדרך מהחניון הקרוב */
   function leadOf(ta, q) {
     const x = q.sv.xl; if (fromHall(ta, q.key)) return (Math.abs(x - C.bagDoor.x) + 130) / 5.6 + 8;
-    let best = 1e9; for (const s of G.depot.slots) if (s.kind === q.sv.kind && !s.busy && (s.yard !== 'L' || s.stand === ta.stand.id)) best = Math.min(best, G.depot.etaOf(s, x));
+    let best = 1e9; for (const s of G.depot.slots) if (s.kind === q.sv.kind && !s.busy && G.depot.fits(s, ta.stand)) best = Math.min(best, G.depot.etaOf(s, x));
     return best > 1e8 ? 40 : best;
   }
   /** מי שלפניו בתור כבר גמר ויצא, ומי שנשאר כל הסבב כבר במקום. יוצאים רק אז: כלי שמחכה על הכביש חוסם את כולם */
@@ -138,7 +138,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     return true;
   }
   const leftOf = (ta, q) => { const v = q.v, sv = q.sv; if (!v) return sv.dur; if (q.key === 'unload') return (ta.bags.nDown - ta.bags.down) * 2.2 + 4; if (q.key === 'load') return (ta.bags.nUp - ta.bags.up) * 2.2 + 4; if (sv.long) return Math.max(0, sv.end - ta.t); return Math.max(0, sv.dur - v.t); };
-  const tugTime = (ta) => remain(ta) < (Math.min(...G.depot.slots.filter((s) => s.kind === 'push').map((s) => G.depot.etaOf(s, ta.stand.x))) + 12);
+  const tugTime = (ta) => remain(ta) < (Math.min(...G.depot.slots.filter((s) => s.kind === 'push' && G.depot.fits(s, ta.stand)).map((s) => G.depot.etaOf(s, ta.stand.x))) + 12);
   /** הערכה: בעוד כמה שניות כל השירותים ייגמרו */
   function remain(ta) {
     let r = Math.max(0, ta.P.D - 10 - ta.t);
@@ -150,7 +150,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     if (hall && !G.bags.canLeave(ta)) return false;   // עוד לא כל המזוודות על העגלות
     const at = G.simT + Math.max(0, sv.at - ta.t - leadOf(ta, q)), foot = footOf(sv.kind, sv.pos.x, sv.pos.z, sv.pos.h, sv.scale || 1);
     // הכלי הפנוי הקרוב שיש לו דרך פנויה; אם הדרך שלו עמוסה — מנסים גם את הבא אחריו (בדרך כלל מהחניון השני)
-    const pool = hall ? [null] : G.depot.near(sv.kind, sv.xl, ta.stand.id); if (!pool.length) { stats.short++; return false; }
+    const pool = hall ? [null] : G.depot.near(sv.kind, sv.xl, ta.stand); if (!pool.length) { stats.short++; return false; }
     const tries = hall ? pool : [pool[0], pool.find((s) => s.yard !== pool[0].yard)].filter(Boolean);
     for (const slot of tries) {
       const v = makeVehicle(sv.kind, ta, sv, { name, slot });
@@ -167,7 +167,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   // מצב התחלתי: הכלי כבר במקום ועובד
   function placeWorking(ta, q, into) {
     const sv = q.sv, name = q.key, hall = fromHall(ta, name);
-    const slot = hall ? null : G.depot.near(sv.kind, sv.xl, ta.stand.id)[0]; if (!hall && !slot) return; if (slot) slot.busy = 1;
+    const slot = hall ? null : G.depot.near(sv.kind, sv.xl, ta.stand)[0]; if (!hall && !slot) return; if (slot) slot.busy = 1;
     const v = newVehicle(sv.kind, ta, sv, { name, slot });
     ta.veh[name] = v; q.v = v; q.t0 = sv.at;
     if (hall) v.bay = ta.bay ? ta.bay.k : null;
@@ -204,7 +204,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     const sv = v.sv; if (!RUNS[v.kind] || (v.runs || 0) + 1 >= RUNS[v.kind] || !v.slot) return false;
     let best = null;
     for (const tb of tas.values()) {
-      const q = tb.by[name]; if (!q || tb === ta || tb.gone || q.state !== 'wait' || (q.sv.scale || 1) !== v.scale || (tb.player && tb.player.name === name) || (tb.plane.phase !== 'parked' && tb.plane.phase !== 'docking')) continue;
+      const q = tb.by[name]; if (!q || tb === ta || tb.gone || !tb.stand.ga !== !ta.stand.ga || q.state !== 'wait' || (q.sv.scale || 1) !== v.scale || (tb.player && tb.player.name === name) || (tb.plane.phase !== 'parked' && tb.plane.phase !== 'docking')) continue;
       const eta = Math.abs(q.sv.xl - sv.xl) / 6 + 22; if (tb.t < q.sv.at - eta || !preOk(tb, q)) continue;
       const late = tb.t - q.sv.at - Math.abs(q.sv.xl - sv.xl) / 8; if (!best || late > best.late) best = { tb, q, late };
     }
@@ -225,7 +225,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
 
   // ---------- עדכון ----------
   function update(dt, planes) {
-    G.simT += dt;
+    G.simT += dt; G.dt = dt;
     // שינויי שלב במטוסים
     for (const p of planes) {
       const prev = seen.get(p.id);
@@ -271,6 +271,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     let busy = false;
     for (const q of ta.list) {
       if (q.key === 'push') continue;
+      if (q.sv.ext) { if (q.state === 'wait' && ta.t >= q.sv.at) { q.state = 'work'; q.t0 = ta.t; } else if (q.state === 'work' && ta.t >= q.sv.end) finish(ta, q.key); if (q.state !== 'done') busy = true; continue; }
       if (q.state !== 'done') busy = true;
       const v = q.v; if (q.state !== 'work' || !v || v.state !== 'work') continue;
       const S = SERVICES[v.kind];
@@ -298,7 +299,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   function turn(id) {
     const ta = tas.get(id); if (!ta) return null;
     return { flight: G.flightOf ? G.flightOf(id) : null, stand: ta.stand.id, t: r1(ta.t), dwell: ta.P.D, ready: ta.ready, left: Math.round(ta.ready ? 0 : remain(ta)),
-      services: ta.list.map((q) => ({ key: q.key, he: q.sv.he, t0: q.t0 == null ? null : Math.round(q.t0), t1: q.t1 == null ? null : Math.round(q.t1), at: q.sv.at == null ? null : q.sv.at, state: q.state, player: !!(ta.player && ta.player.name === q.key) })) };
+      services: ta.list.map((q) => ({ key: q.key, he: q.sv.he, t0: q.t0 == null ? null : Math.round(q.t0), t1: q.t1 == null ? null : Math.round(q.t1), at: q.sv.at == null ? null : q.sv.at, state: q.state, player: !!(ta.player && ta.player.name === q.key), ...(q.sv.ext ? { ext: true } : null) })) };
   }
 
   // ---------- ציור: מה יש בעולם עכשיו ----------
@@ -308,7 +309,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     // חונים בחניון
     for (const s of G.depot.slots) if (!s.busy) {
       if (s.kind === 'train') { cb('veh', { kind: 'tug', x: s.x, z: s.z, h: s.h }); const bx = -Math.sin(s.h), bz = Math.cos(s.h); for (let k = 0; k < 2; k++) { const d = VEH.tug.L / 2 + 0.6 + VEH.cart.L / 2 + k * (VEH.cart.L + VEH.cart.gap); cb('cart', { x: s.x + bx * d, z: s.z + bz * d, h: s.h, load: 0 }); } }
-      else cb('veh', { kind: s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: 1 });
+      else cb('veh', { kind: s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: s.scale || 1 });
     }
     const pv = G.job.veh(), list = pv ? [...vehicles, pv] : vehicles;
     for (const v of list) {
@@ -333,7 +334,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       const S = w.stairs, k = Math.max(0, Math.min(1, (w.x - S.x1) / ((S.x0 - S.x1) || 1)));
       y = S.y0 * k;
     }
-    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
+    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0, airline: w.airline, vest: w.vest };
   }
 
   G.bags = createBags(G);
@@ -351,7 +352,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
     /** ops: מזהה המטוס ← מספר הטיסה היוצאת (ללוח) */
     setFlightOf(f) { G.flightOf = f; }, turns: () => [...tas.keys()],
-    job: G.job.api, bags: G.bags.api,
+    job: G.job.api, bags: G.bags.api, people: { add: newWorker, walk: walkTo },   // people — הצוות של המטוס (../pax.js)
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};
@@ -362,7 +363,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       return {
         stats: { ...stats },
         active: vehicles.map((v) => [v.kind, v.state, r1(v.x), r1(v.z)]),
-        stands: [...tas.values()].map((ta) => ({ stand: ta.stand.id, plane: ta.id, t: r1(ta.t), ready: ta.ready, done: Object.keys(ta.done).sort(), bags: [ta.bags.down, ta.bags.up, ta.bags.nDown], items: ta.items.filter((i) => i.on).length })),
+        stands: [...tas.values()].map((ta) => ({ stand: ta.stand.id, plane: ta.id, t: r1(ta.t), ready: ta.ready, done: Object.keys(ta.done).sort(), bags: [ta.bags.down, ta.bags.up, Math.max(ta.bags.nDown, ta.bags.nUp)], items: ta.items.filter((i) => i.on).length })),
         workers: workers.length,
       };
     },

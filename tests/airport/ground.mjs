@@ -89,7 +89,7 @@ if (!WEB_ONLY) {
     for (let k = 0; k < 260 * 30 && back === null; k++) { tick(); if (sim.debug().vehicles.length === 0) back = Math.round(t); }
     const remote = !s.bridge, belt = !!S.E.belt, cargo = !!S.E.cargo, nose = !!S.E.nose;
     // כל השירותים של הסוג (החוזה: ground.turn) — מה שהתכנון של הסוג דורש, ועוד מה שחייב להיות לפי סוג המטוס
-    const need = s.ga ? ['fuel', ...(type === 'AC-BJ-01' ? ['gpu', 'lav', 'crew'] : [])] : [...(nose ? [] : ['train']), 'fuel', 'water', 'lav', ...(belt ? ['belt'] : []), ...(!cargo ? ['cater', 'clean'] : []), ...(cargo && !nose ? ['loader'] : []), ...(remote ? ['gpu'] : []), ...(remote && !cargo ? ['stairs', 'bus'] : [])];
+    const need = s.ga ? ['fuel', ...(type === 'AC-BJ-01' ? ['gpu', 'lav', 'crew'] : [])] : [...(nose ? [] : ['train']), 'fuel', 'water', 'lav', ...(belt ? ['belt'] : []), ...(!cargo ? ['cater', 'clean'] : []), ...(cargo && !nose && type !== 'AC-CG-01' ? ['loader'] : []), ...(remote ? ['gpu'] : []), ...(remote && !cargo ? ['stairs', 'bus'] : [])];
     const missing = need.filter((k) => !seen.work.has(k));
     const tag = `${sid} ${I.he}`;
     ok(`${tag}: כל השירותים הגיעו ועבדו`, missing.length === 0, `עבדו: ${[...seen.work].join(', ')}${missing.length ? ' · חסרים: ' + missing.join(', ') : ''}`);

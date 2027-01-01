@@ -95,6 +95,8 @@ export function createBagFlow() {
     return { ...o, stage: p.part, he: SAY[p.part] || SAY.sort, x: p.x, y: p.y, z: p.z };
   }
   return { open, drop, eta, step, train, full, leave, close, carts, each, unload, inbLeft, where, flights, total,
+    /** מפרץ k: הטיסה שהרכבת שלה כבר יצאה, כל עוד המטוס בעמדה */
+    sent: (k) => { for (const F of flights.values()) if (F.k === k && F.out != null) return F; return null; },
     /** מפרץ k: הטיסה שמועמסת בו עכשיו */
     bay: (k) => { let B = null; for (const F of flights.values()) if (F.k === k && F.out == null && (!B || F.t0 < B.t0)) B = F; return B; } };
 }

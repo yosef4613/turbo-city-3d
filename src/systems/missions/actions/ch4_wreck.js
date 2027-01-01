@@ -264,6 +264,11 @@ function buildWarm() {
   const put = (geo, m, n = 0, sh = false) => { const o = n ? new THREE.InstancedMesh(geo, m, n) : new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = sh; o.frustumCulled = false; root.add(o); return o; };
   SEA.warmSea = put(g, seaMaterial(), 0, true); put(g, seaMaterial(), 1, true); put(g, foamMaterial());
   const plate = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: D2, forceSinglePass: true });
+  // שלטים ולוחות של המשימות וסיפורי הצד (props.js plane, act_zone_props z_flag): שני צדדים, אטום, שקוף ועם סף. בלי זה: עצירה של חצי שנייה בנסיעה ליד המאפייה
+  const D3 = (o) => put(pl, new THREE.MeshStandardMaterial({ map: t, side: D2, ...o })); D3({}); D3({ transparent: true, alphaTest: 0.3 });
+  // דוכני הדיג (fishing/life: קופסאות בצבע אחד) וזוהר של פנס (st7_kit glow)
+  put(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  root.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
   put(pl, plate); put(pl, B({ color: 0xffffff }), 1); put(pl, B({ transparent: true, depthWrite: false }), 1); // לוח השם, רסס, עשן ובועות
   const pn = new THREE.PlaneGeometry(0.1, 0.1); pn.deleteAttribute('normal'); put(pn, B({ map: t, transparent: true, depthWrite: false, side: D2, forceSinglePass: true })); put(pl, B({ map: t, alphaTest: 0.5, side: D2 })); // הזרם, חצי המפה
   const wood = B({ map: t, vertexColors: true, side: D2 }); put(gu, wood); put(gu, wood, 1); // האונייה והקרקעית, עשב ודגים

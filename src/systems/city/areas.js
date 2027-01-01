@@ -215,7 +215,7 @@ export function* buildAreasSteps(world, env) {
     const ax = axisOf(ring);
     const g = env.geo(ax.cx, ax.cz, 'ground');
     const yOf = S.fixed != null ? () => S.fixed : (x, z) => env.H(x, z) + S.lift;
-    fillPoly(g, ring, yOf, col(S.c), [S.k, 0, 3, S.s || 0], S.fixed != null ? null : cut);
+    fillPoly(g, ring, yOf, col(a.tone || S.c), [S.k, 0, 3, S.s || 0], S.fixed != null ? null : cut);
     const mg = env.geo(ax.cx, ax.cz, 'marks');
     const yM = (x, z) => yOf(x, z) + 0.012;
     if (S.fixed != null) {

@@ -22,7 +22,7 @@ const HELD = {
   paper: [2, [0, 0.8, -0.44], [-0.5, 0, 0], 0], book: [3, [0, 0.72, -0.4], [-0.85, 0, 0], 0], phonesit: [4, [0, 0.72, -0.4], [-0.8, 0, 0], 0], phone: [4, [0, 1.06, -0.4], [-0.75, 0, 0], 0], mop: [5, [0.12, 0, -0.52], [0.16, 0, 0], 0],
 };
 /** כל החפצים שביד — קריאת ציור אחת: createHeld(group) → make(kind, color) מחזיר עוגן ריק, ו-begin/add/end ממלאים את המופעים בכל פריים */
-export function createHeld(group, max = 40) {
+export function createHeld(group, max = 80) {
   const geo = join([rollerGeo, cartGeo, paperGeo, bookGeo, phoneGeo, mopGeo].map((f, k) => [f(), null, 0, 0, 0, null, k])), mat = bagsMaterial(), iv = new THREE.InstancedBufferAttribute(new Float32Array(max), 1), mesh = new THREE.InstancedMesh(geo, mat, max);
   geo.setAttribute('iVar', iv); mesh.name = 'terminal-held'; mesh.frustumCulled = false; mesh.count = 0; mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); group.add(mesh);
   const M = new THREE.Matrix4(); let n = 0;

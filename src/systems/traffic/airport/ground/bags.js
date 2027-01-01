@@ -53,9 +53,9 @@ export function createBags(G) {
   function plan(ta) {
     const nB = nOf(ta.plane), U = ta.P.svc.unload, Ld = ta.P.svc.load; ta.bags.nDown = U ? nB : 0; ta.bags.nUp = Ld ? nB : 0;
     const B = bayOf(ta.stand.id); ta.bay = B;
-    if (!U || !Ld || !B) return;   // מטען: לא דרך הטרמינל — מהחניון ואליו
+    if (!B) return;   // מטען: לא דרך הטרמינל — מהחניון ואליו
     // הפריקה — אל המסוע של הנחיתות; ההעמסה — מהמפרץ, וחזרה אליו. הדרך ביניהם: depot.js
-    U.home = world(pathToInb()); Ld.from = world(pathFromBay(B.k)); Ld.home = world(pathToBay(B.k));
+    if (U) U.home = world(pathToInb()); if (Ld) { Ld.from = world(pathFromBay(B.k)); Ld.home = world(pathToBay(B.k)); }
   }
   // כמה שניות מהיציאה מהמפרץ עד המטוס (כמו ב-sim.js · begin)
   const goAt = (ta) => { const sv = ta.P.svc.load; return Math.max(0, sv.at - (Math.abs(sv.xl - OX - LANE.out) + 120) / 5.6 - 8); };
@@ -169,8 +169,8 @@ export function createBags(G) {
       tags.set(tag, { tag, plane, stand: F.stand, stage: '', he: '', i: null }); track(tags.get(tag), G.simT); return r;
     },
     where: (tag) => { const g = tags.get(tag); return g ? { ...g } : null; },
-    /** הטיסה של המפרץ: { plane, n, done } */
-    bay: (k) => { const F = flow.bay(k); return F ? { plane: F.plane, n: F.bags.length, done: F.picked } : null; },
+    /** הטיסה של המפרץ: { plane, n, done, out — הרכבת כבר בדרך למטוס } */
+    bay: (k) => { const F = flow.bay(k) || flow.sent(k); return F ? { plane: F.plane, n: F.bags.length, done: F.picked, out: F.out != null } : null; },
     each: (cb) => flow.each(G.simT, cb),
     /** רכבות שנוסעות עכשיו ליד דלת הרחבה (לדלת הנגללת) */
     atDoor() { for (const v of G.vehicles) if (v.kind === 'train' && Math.abs(v.x - OX + 202) < 4 && Math.abs(locZ(v) - 52) < 13) return true; return false; },

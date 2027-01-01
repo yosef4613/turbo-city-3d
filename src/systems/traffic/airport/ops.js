@@ -102,7 +102,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // ---------- מסלולים ----------
   const T = L.taxi, RW = L.runway;
-  const tz = (p) => (p.info.span > 66 ? T.zH + 3 : p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
+  const tz = (p) => (p.info.span > 66 ? T.zH + 4.2 : p.info.span > 50 ? T.zH : T.z);  // הקו על ציר ההסעה: הגדולים — הדרומי, רחוק מהזנבות שבשערים
   // הרחבים רצים על המסלול 3.5 מ' דרומה מהקו: כך שני רחבים, אחד על הציר ואחד על המסלול, עוברים זה ליד זה במרווח (חוץ מהענקים)
   const rz = (p) => RW.z + (isBig(p.info) && !p.atc ? 3.5 : 0);
   const clash = (taxi, rwy) => rz(rwy) - tz(taxi) < (taxi.info.span + rwy.info.span) / 2 + 2.3;

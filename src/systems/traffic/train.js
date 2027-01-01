@@ -13,6 +13,7 @@ import { createTrainAtlas, DOOR_W } from './train_mesh.js';
 import { keepCached } from '../../core/boot_cache.js';
 import { paint as paintIC } from './train_ic.js';
 import { paint as paintSteam } from './train_steam.js';
+import { XING, xingTrain } from '../../shared/crossing.js';
 import { paint as paintFreight, buildFreightLoco, buildFlat, buildTank } from './train_freight.js';
 import { KINDS, LINES, slotKind, buildConsist, setDoors, showSigns, spinWheels } from './train_fleet.js';
 import { createRailWalk } from './rail_walk.js';
@@ -451,6 +452,7 @@ function createFreight({ ctx, R, group, farReg, skin }) {
     if (man.dock && Math.abs(v) < 0.16 && thr === 0) { const d = man.dock.s - s, ad = Math.abs(d); if (ad < man.tol) { v = 0; const q = Math.min(ad, 0.4 * dt); s += Math.sign(d) * q; if (ad <= q + 1e-4) { s = man.dock.s; T.at = man.dock.t; T.wait = 0; ctx.emit('loco:docked', { at: T.at.id, i: man.dock.i }); } } }
     T.moved += Math.abs(s - T.s); T.s = s; man.v = v; T.v = Math.abs(v);
   }
+  const xn = P.nearest(XING.x, XING.z), sX = xn.d < 3 ? xn.s : null; // מחסום הרכבת של דרך המטענים (shared/crossing.js)
   const drive = {
     len, P, A, B, sLo, sHi, vmax: DR.vmax, terms: { port: A, air: B },
     on: () => man.on,
@@ -467,7 +469,10 @@ function createFreight({ ctx, R, group, farReg, skin }) {
     loco: () => meshes[0], point: (s, o = {}) => P.at(s, o),
   };
   function update(dt, focus) {
-    if (man.on) { manual(dt, focus); return; }
+    if (man.on) manual(dt, focus); else auto(dt, focus);
+    xingTrain(sX, T.s - len, T.s, T.dir, T.at && !man.on ? 0 : T.v);
+  }
+  function auto(dt, focus) {
     if (T.at) {
       T.wait += dt;
       const k = ctl ? ctl.station(T.at === A, T.wait) : T.wait < FR.dwell ? 0 : -1;
