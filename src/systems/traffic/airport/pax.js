@@ -28,19 +28,35 @@ export function paxPlan(type, visit = 'full') {
 }
 const count = (q, n, t) => !q ? 0 : Math.max(0, Math.min(n, Math.floor((t - q.at) / q.gap) + 1));
 
+/** סיבוב הבדיקה של הקברניט: מהדלת של הצוות, סביב המטוס לאורך הגוף והכנפיים, ובחזרה. נקודות עולם */
+export function inspectPath(type, ox, oz, door) {
+  const S = shapeOf(type), a = S.R + 1.7, m = S.H * 0.55, E = S.nz + S.L, w = (x, z) => [ox + x, oz + z];
+  const half = (k) => [[k * a, S.nz + 2.5], [k * a, S.LE(S.R) - 2], [k * m, S.LE(m) - 2.2], [k * (m + 2), S.TE(m) + 1.6], [k * a, S.TE(S.R) + 2], [k * a, E - 5]];
+  return [w(-a, S.nz - 1.5), ...half(-1).map((q) => w(...q)), w(0, E + 2.4), ...half(1).reverse().map((q) => w(...q)), w(a, S.nz - 1.5), [door.x, door.z]];
+}
+
 export function withPax(sim, { emit = null } = {}) {
   const on = new Map(), stats = { down: 0, up: 0, flights: 0 };   // plane.id → { p, P, t }
   function begin(p, t) {
     const P = p.stand && p.stand.bridge ? paxPlan(p.type, p.visit) : null; if (!P) return;
-    const r = { p, P, t }; on.set(p.id, r);
+    const r = { p, P, t, walk: !P.crewOn || t > P.crewOn.at }; on.set(p.id, r);
     if (emit) for (const dir of ['in', 'crewOff', 'crewOn', 'out']) if (P[dir]) emit('airport:pax', { plane: p.id, stand: p.stand.id, gate: p.stand.gate, type: p.type, dir, n: P[dir].n || P.n, gap: P[dir].gap, at: P[dir].at - t, airline: String(p.livery || '').split(':')[0] });
+  }
+  // התא ריק בין הצוות שירד לצוות שעולה (הציור: ground/index.js), והקברניט החדש עושה סיבוב סביב המטוס באפוד
+  function crew(r) {
+    const { P, p, t } = r, off = P.crewOff, on2 = P.crewOn;
+    p.crewIn = !((off ? t > off.at + 2 : true) && (on2 ? t < on2.at + 6 : true));
+    if (r.walk || t < on2.at + 8 || !sim.people) return; r.walk = true;
+    const s = p.stand, D = { x: s.x + 7.5, z: s.zNose - 8 + (s.cls === 'E' ? 4.6 : 0.6) }, pts = inspectPath(p.type, p.nx, p.nz, D), w = sim.people.add('captain', D.x, D.z, { airline: p.livery, vest: true });
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    w.speed = Math.min(2.1, Math.max(1.3, len / 105)); sim.people.walk(w, pts, () => { w.gone = true; }); r.w = w;
   }
   const api = Object.create(sim);
   api.update = (dt, planes) => {
     sim.update(dt, planes);
     for (const p of planes) {
       const r = on.get(p.id);
-      if (p.phase === 'docking' || p.phase === 'parked') { if (!r) begin(p, p.phase === 'parked' ? p.t : 0); else r.t += dt; } else if (r && p.phase !== 'undock') { stats.down += count(r.P.in, r.P.n, r.t); stats.up += count(r.P.out, r.P.n, r.t); stats.flights++; on.delete(p.id); }
+      if (p.phase === 'docking' || p.phase === 'parked') { if (!r) begin(p, p.phase === 'parked' ? p.t : 0); else { r.t += dt; crew(r); } } else if (r && p.phase !== 'undock') { stats.down += count(r.P.in, r.P.n, r.t); stats.up += count(r.P.out, r.P.n, r.t); stats.flights++; p.crewIn = true; if (r.w) r.w.gone = true; on.delete(p.id); }
     }
     if (on.size > planes.length) for (const [id, r] of on) if (!planes.includes(r.p)) on.delete(id);
   };

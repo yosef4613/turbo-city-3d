@@ -384,7 +384,7 @@ export function createGroundSim({ layout, rng, emit }) {
       const S = w.stairs, k = Math.max(0, Math.min(1, (w.x - S.x1) / ((S.x0 - S.x1) || 1)));
       y = S.y0 * k;
     }
-    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
+    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0, airline: w.airline, vest: w.vest };
   }
 
 
@@ -400,7 +400,7 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const v of vehicles) if (v.state === 'pivot2') G.push.stepPivot2(v, dt);
     },
     ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, clearFor, visit, C, depot: DEPOT,
-    job: G.job.api, bags: G.bags.api,
+    job: G.job.api, bags: G.bags.api, people: { add: newWorker, walk: walkTo },   // people — הצוות של המטוס (../pax.js)
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};

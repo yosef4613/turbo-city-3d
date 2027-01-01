@@ -6,7 +6,7 @@ export const UNIFORM = {
   crateway: ['#141a1e', '#c66723', '#eabc77'], boxline: ['#081b2f', '#164f89', '#1db4d6'], swiftpak: ['#151a1e', '#ce293c', '#2b2f36'], pelicarga: ['#041e20', '#075a62', '#ec9677'],
   private: ['#14181d', '#2b3440', '#c9a24a'],
 };
-export const TURBO_UNIFORM = ['#10222e', '#03546b', '#f2c230'];   // טורבו אוויר, אחרי שהשחקן קונה אותה
+export const TURBO_UNIFORM = ['#14161a', '#f5b700', '#e8402a'];   // טורבו אוויר, אחרי שהשחקן קונה אותה
 /** uniformOf('coral:0') או uniformOf('coral') → { pilot, cabin, accent } */
 export const uniformOf = (airline, ours = false) => { const [pilot, cabin, accent] = ours ? TURBO_UNIFORM : UNIFORM[String(airline || '').split(':')[0]] || UNIFORM.skyline; return { pilot, cabin, accent }; };
 const CABIN = { 'AC-TP-01': 2, 'AC-RJ-01': 3, 'AC-QJ-01': 3, 'AC-NB-01': 4, 'AC-MW-01': 6, 'AC-XW-01': 7, 'AC-XG-01': 8, 'AC-LG-01': 8, 'AC-BJ-01': 1, 'AC-PR-01': 0 };
