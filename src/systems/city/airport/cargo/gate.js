@@ -24,7 +24,7 @@ export function buildGates(kit) {
     if (env.spots) { const a = F.P(0, 3.3), b = F.P(0, -3.3); env.spots.push([a[0], a[1], 13, 0xf4f8ff, 0.8, LAMP_LED, H], [b[0], b[1], 13, 0xf4f8ff, 0.8, LAMP_LED, H]); } }
 
   // ---------- שער היציאה מהחצר ----------
-  { const q = CARGO.exit, F = frame(q, 0), hw = q.half + 0.5, H = 5.5; for (const s of [-1, 1]) { post(F, 0, s * hw, H + 1.4, 'ge' + s); cabinet(F, 0, s * (q.half - 0.1)); F.solid('gc' + s, -0.25, 0.25, s * (q.half - 0.1) - 0.25, s * (q.half - 0.1) + 0.25, 1.2); }
+  { const q = CARGO.yard.out, F = frame(q, 0), hw = q.half + 0.5, H = 5.5; for (const s of [-1, 1]) { post(F, 0, s * hw, H + 1.4, 'ge' + s); cabinet(F, 0, s * (q.half - 0.1)); F.solid('gc' + s, -0.25, 0.25, s * (q.half - 0.1) - 0.25, s * (q.half - 0.1) + 0.25, 1.2); }
     F.box(0, 0, H, 0.44, hw * 2 + 0.5, 0.3, C.navy, PL, { bottom: true }); F.box(0, 0, H + 0.3, 0.3, 7.4, 1.1, C.navy); F.sign(title('יציאת משאיות', '', '#2F7D5B', '#ffffff', '#F5B700', 768, 112, 448), 7.1, 1.04, -0.17, 0, H + 0.86, -1, 0); F.sign(title('אין כניסה', '', '#C8312B', '#ffffff', '#ffffff', 768, 112, 448), 7.1, 1.04, 0.17, 0, H + 0.86, 1, 0);
     F.box(0, 0, H - 0.1, 0.5, 1.6, 0.1, C.cool, LAMP, { bottom: true }); if (env.spots) env.spots.push([q.x, q.z, 14, 0xf4f8ff, 0.8, LAMP_LED, H]); }
 

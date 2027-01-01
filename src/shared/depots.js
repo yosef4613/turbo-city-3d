@@ -81,7 +81,7 @@ export const GATE_ARMS = [
 ];
 /** אזור התובלה בשדה (r10-cargo), רשומה אחת לשני השערים (קריאת ציור אחת): [0] נכנסים, [1] יוצאים בשער הראשי · [2], [3] שער היציאה, נפתחות לצדדים */
 function cargoArms() {
-  const q = CARGO.gate, e = CARGO.exit, f = [Math.sin(q.h), -Math.cos(q.h)], r = [-f[1], f[0]], P = (u, v) => ({ x: r2(q.x + f[0] * u + r[0] * v), z: r2(q.z + f[1] * u + r[1] * v) }), yaw = Math.atan2(r[0], r[1]);
+  const q = CARGO.gate, e = CARGO.yard.out, f = [Math.sin(q.h), -Math.cos(q.h)], r = [-f[1], f[0]], P = (u, v) => ({ x: r2(q.x + f[0] * u + r[0] * v), z: r2(q.z + f[1] * u + r[1] * v) }), yaw = Math.atan2(r[0], r[1]);
   return { id: CARGO.id, x: (q.x + e.x) / 2, z: q.z, far: 260, len: q.half - 0.6, arms: [{ ...P(-2.6, 0.8), yaw }, { ...P(2.6, -0.8), yaw: yaw + PI }, { x: e.x - e.half + 0.35, z: e.z, yaw: PI / 2 }, { x: e.x + e.half - 0.35, z: e.z, yaw: -PI / 2 }] };
 }
 /** מי שנוסע ואינו ברשימת הרכבים (משאיות התובלה): פונקציות שמחזירות [{ x, z, speed, heading }], והמחסומים נפתחים גם להם */

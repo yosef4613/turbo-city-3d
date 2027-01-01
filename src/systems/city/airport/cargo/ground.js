@@ -4,9 +4,9 @@ import { CARGO, smoothRoad } from '../../../../shared/airfield_ext.js';
 import { SLABS } from '../../../../shared/pads.js';
 import { CURB_H } from '../../roads.js';
 import { dashed, flatFan, flatRect, paintText, stripe } from '../util.js';
-import { ASP, C, CON, LAMP, PL, cone, dolly, netted, pallet, uld } from './kit.js';
+import { ASP, C, CON, LAMP, PL } from './kit.js';
 
-const H = CARGO.hall, Y = CARGO.yard, L = CARGO.lane, GT = CARGO.gate, EX = CARGO.exit;
+const H = CARGO.hall, Y = CARGO.yard, L = CARGO.lane, GT = CARGO.gate, EX = Y.out;
 /** הדרך מהכביש דרך השער: קו אמצע מעוגל */
 export const driveLine = () => smoothRoad(CARGO.drive);
 
@@ -23,45 +23,41 @@ export function buildCargoGround(kit, lay) {
   const xE = 1266, drv = driveLine();
   pave(Y.x0, Y.z0 + 1.5, Y.x1, Y.z1, C.asph, ASP); pave(EX.x - 6, Y.z0 + 1.5, Y.x0, 3379, C.asph, ASP); // החצר, והדרך אל שער היציאה
   pave(Y.x1, 3366, 1240, Y.z1, C.asph, ASP); pave(1240, 3381, xE, Y.z1, C.asph, ASP);                     // מהחצר אל הדרך הפנימית
-  pave(xE, L.z - L.hw - 0.4, L.x1 + 4, L.z + L.hw, C.asph, ASP);                                          // הדרך הפנימית
-  pave(1140, Y.z1, H.x0 - 3, 3428.6, C.conc, CON); pave(H.x0 - 3, L.z + L.hw, H.x1 + 3, H.z0, C.concD, CON); pave(H.x1 + 3, L.z + L.hw, L.x1 + 4, 3428.2, C.conc, CON);
-  pave(H.x0 - 3, H.z0, H.x0, H.z1, C.conc, CON); pave(H.x1, H.z0, H.x1 + 3, H.z1, C.conc, CON); pave(H.x0 - 3, H.z1, H.x1 + 3, CARGO.staging.z1 + 3, C.conc, CON);
+  pave(xE, L.z - L.hw - 0.4, L.x1 + 4, L.z + L.hw + 0.6, C.asph, ASP);                                          // הדרך הפנימית
+  pave(1140, L.z + L.hw + 0.5, H.x0 - 3, 3428.6, C.conc, CON, -0.006); pave(H.x0 - 3, L.z + L.hw, H.x1 + 3, H.z0, C.concD, CON); pave(H.x1 + 3, L.z + L.hw, L.x1 + 4, 3428.2, C.conc, CON);
+  pave(H.x0 - 3, H.z0, H.x0, H.z1, C.conc, CON); pave(H.x1, H.z0, H.x1 + 3, H.z1, C.conc, CON); pave(H.x0 - 3, H.z1, H.x1 + 4.1, CARGO.staging.z1 + 3, C.conc, CON);
   // רצועה לאורך קו: מהכביש אל השער ואל החצר. על המדרכה הציבורית — אספלט מונמך עם פסים צהובים
   const strip = (pts, hw, s0, s1, walk) => { let s = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) / n, ux = (b[0] - a[0]) / (l * n), uz = (b[1] - a[1]) / (l * n);
     for (let k = 0; k < n; k++, s += l) { if (s < s0 || s > s1) continue; const on = s < walk, up = (q) => 0.1 + (CURB_H + 0.03) * Math.max(0, Math.min(1, 1 - (s + l * (q - k) - walk) / 2.5)), lay2 = on ? mk : gr, P = (q, e) => { const x = a[0] + ux * l * q - uz * e, z = a[1] + uz * l * q + ux * e; return [x, hgt(x, z) + up(q), z]; }, e0 = k - 0.08, e1 = k + 1.08; lay2.quad(P(e0, hw), P(e1, hw), P(e1, -hw), P(e0, -hw), [0, 1, 0], C.asph, [0, 0], [0, 0], [0, 0], [0, 0], ASP); if (on) for (const e of [-hw + 0.2, hw - 0.2]) { const q = (t, d) => { const p = P(t, d); p[1] += 0.015; return p; }; mk.quad(q(e0, e + 0.12), q(e1, e + 0.12), q(e1, e - 0.12), q(e0, e - 0.12), [0, 1, 0], C.yellow, [0, 0], [0, 0], [0, 0], [0, 0], PL); } } } };
   strip(drv, 6, 5.5, 62, 9.5); strip([[EX.x, 3343.8], [EX.x, Y.z0 + 3]], 6, 5.5, 99, 9.2);
 
   // ---------- הדרך הפנימית: שני כיוונים ----------
-  for (const z of [L.z - L.hw + 0.2, L.z + L.hw - 0.25]) line(xE, z, L.x1, z); for (let x = xE + 2; x < L.x1 - 3; x += 8) line(x, L.z, x + 4, L.z, 0.14);
-  for (const x of [1300, 1380, 1500, 1620]) { arrow(x, L.z + 2, 1, 0, 0.8); arrow(x + 12, L.z - 2, -1, 0, 0.8); }
-  { const c = CARGO.crane, a = c.x - 8, b = c.x + 8; line(a, L.z - L.hw + 0.3, a, L.z + L.hw - 0.3, 0.3, C.yellow); line(b, L.z - L.hw + 0.3, b, L.z + L.hw - 0.3, 0.3, C.yellow); box(c.x - 6.6, c.drop - 1.6, c.x + 6.6, c.drop + 1.6, 0.16, C.yellow); for (const e of [-1, 1]) hatch(c.x + e * 4.5 - 1.2, c.z + c.legOut - 1.1, c.x + e * 4.5 + 1.2, c.z + c.legOut + 1.1, C.yellow, 0.8, 0.16); } // מתחת לעגורן
+  for (const z of [L.z - L.hw + 0.2, L.z + L.hw + 0.3]) line(xE, z, z < L.z ? L.x1 : 1590, z); for (let x = xE + 2; x < 1594; x += 8) line(x, L.z + 0.2, x + 4, L.z + 0.2, 0.14); // מזרחה בצפון, מערבה בדרום
+  for (const x of [1300, 1380, 1500, 1620]) { arrow(x, CARGO.crane.drop, 1, 0, 0.8); if (x < 1600) arrow(x + 12, 3406.4, -1, 0, 0.8); } arrow(1629, 3413, -0.1, 0.995, 0.8); arrow(1606, 3413, -0.45, -0.89, 0.8); // הסיבוב במזרח
+  { const c = CARGO.crane, a = c.x - 8, b = c.x + 8; for (const x of [a, b]) line(x, L.z - L.hw + 0.3, x, L.z, 0.3, C.yellow); box(c.x - 6.6, c.drop - 1.55, c.x + 6.6, c.drop + 1.55, 0.16, C.yellow); for (const e of [-1, 1]) hatch(c.x + e * 4.5 - 1.2, c.z + c.legOut - 1.1, c.x + e * 4.5 + 1.2, c.z + c.legOut + 1.1, C.yellow, 0.8, 0.16); } // מתחת לעגורן
   // חצר הרציפים: קווי הכוונה לכל רציף ומספרים
   H.docks.forEach((x, i) => { for (const e of [-1.6, 1.6]) line(x + e, L.z + L.hw + 1.2, x + e, H.z0 - 0.9, 0.14, C.yellow); word(String(i + 1), x, L.z + L.hw + 2.6, 1.5, C.yellow, [-1, 0], [0, 1]); }); hatch(H.docks[5] + 5, L.z + L.hw + 1, H.doorN[0] - 2.2, H.z0 - 1, C.line); // מקום פנוי
   for (let k = 0; k < 6; k++) line(H.doorN[0] - 1.5 + k * 0.6, H.z0 - 7.2, H.doorN[0] - 1.5 + k * 0.6, H.z0 - 2.4, 0.3, C.line);
 
   // ---------- חצר המכולות ----------
-  const nx = Y.slots.length, [r0, r1] = Y.rails;
+  const nx = Y.slots.length, [r0, r1] = Y.legs;
   for (let r = 0; r < Y.rows.length; r++) for (let s = 0; s < nx; s++) { const x = Y.slots[s], z = Y.rows[r]; box(x - 6.45, z - 1.36, x + 6.45, z + 1.36, 0.1); if (r === 0) word(String(s + 1), x, Y.rows[0] - 2.5, 1.3); }
   Y.rows.forEach((z, r) => { word(String(r + 1), Y.slots[0] - 8.2, z, 1.5, C.yellow, [0, -1], [-1, 0]); word(String(r + 1), Y.slots[nx - 1] + 8.2, z, 1.5, C.yellow, [0, 1], [1, 0]); });
   for (const z of [r0, r1]) { bx(g, Y.railX[0], Y.railX[1], 0.08, 0.2, z - 0.35, z + 0.35, C.concD, PL); bx(g, Y.railX[0], Y.railX[1], 0.2, 0.26, z - 0.06, z + 0.06, C.steel); for (const x of Y.railX) { const e = x === Y.railX[0] ? -1 : 1; bx(g, x + e * 0.3 - 0.3, x + e * 0.3 + 0.3, 0.08, 1.0, z - 0.4, z + 0.4, C.red); solid('stop' + x + z, x + e * 0.3 - 0.3, x + e * 0.3 + 0.3, z - 0.4, z + 0.4, 1); } for (const e of [-1, 1]) line(Y.railX[0], z + e * 0.9, Y.railX[1], z + e * 0.9, 0.12, C.yellow); }
-  for (const e of [-1.75, 1.75]) { line(EX.x + 8, Y.truckZ + e, Y.x1 + 2, Y.truckZ + e, 0.12); line(EX.x + 8, Y.tractorZ + e, 1232, Y.tractorZ + e, 0.12, C.yellow); } for (const x of [1210, 1176, 1120, 1070]) { arrow(x, Y.truckZ, -1, 0, 0.85); } for (const x of [1066, 1127, 1183]) arrow(x, Y.tractorZ, 1, 0, 0.85);
+  for (const e of [-1.75, 1.75]) { line(EX.x + 8, Y.truckZ + e, Y.x1 + 2, Y.truckZ + e, 0.12); line(EX.x + 8, Y.tractorZ + e, 1232, Y.tractorZ + e, 0.12, C.yellow); } for (const x of [1210, 1176, 1120, 1070]) { arrow(x, Y.truckZ, -1, 0, 0.85); } for (const x of [1066, 1127, 1183]) { arrow(x, Y.tractorZ, 1, 0, 0.85); arrow(x + 20, 3406.4, -1, 0, 0.85); } arrow(1056, 3398, 0, -1, 0.85); line(1062, 3404.3, 1250, 3404.3, 0.12, C.yellow); // הלולאה של הגוררים: מזרחה בחצר, חזרה מערבה מדרום לה
   for (const e of [-5, 5]) line(EX.x + e, 3360, EX.x + e, 3354.4, 0.14); line(EX.x - 5, 3357, EX.x + 5, 3357, 0.45); arrow(EX.x, 3362, 0, -1); // לפני שער היציאה עוצרים
   // השער הראשי: קווי הנתיבים והעצירה
   { const f = [Math.sin(GT.h), -Math.cos(GT.h)], r = [-f[1], f[0]], P = (u, v) => [GT.x + r[0] * v + f[0] * u, GT.z + r[1] * v + f[1] * u], ln = (a, b, w, c) => line(...P(...a), ...P(...b), w, c); ln([-7.5, 1], [-7.5, 5.8], 0.45); ln([7.5, -1], [7.5, -5.8], 0.45); ln([-14, 0], [-4.5, 0], 0.16, C.yellow); ln([4.5, 0], [13, 0], 0.16, C.yellow); const A = P(-11, 3.2), B = P(11, -3.2); arrow(A[0], A[1], f[0], f[1]); arrow(B[0], B[1], -f[0], -f[1]); }
 
-  // ---------- עמדות המטען: המקום של המכולה, ואזור המעמיס ----------
-  for (const s of lay.stands) { if (!s.box) continue; const { x, z } = s.box, big = s.cls === 'E', hl = big ? 6.5 : 3.4; box(x - 1.7, z - hl, x + 1.7, z + hl, 0.16, C.line); arrow(x, z, 0, s.load === 'nose' ? 1 : -1, 0.8);
-    if (s.load === 'nose') { box(x - 3, z + hl + 1, x + 3, s.zNose - 1.5, 0.16, C.red); hatch(x - 3, z + hl + 1, x + 3, s.zNose - 1.5, C.red, 1.5, 0.14); } else { const a = x + 2.3, b = s.x - (big ? 3.6 : 2.2); box(a, z - 2.3, b, z + 2.3, 0.16, C.red); hatch(a, z - 2.3, b, z + 2.3, C.red, 1.5, 0.14); } }
+  // ---------- עמדות המטען: המקום של הנגרר והמעמיס לפני דלת הצד, או של הכבש לפני האף ----------
+  for (const s of lay.stands) { if (!s.box || !s.cargo) continue; const { x, z } = s.box; if (s.load === 'nose') { box(x - 2.1, s.zNose - 17, x + 2.1, s.zNose - 2.6, 0.16, C.line); arrow(x, s.zNose - 10, 0, 1); continue; }
+    box(x - 7, z - 1.7, x - 0.2, z + 1.7, 0.16, C.line); arrow(x - 4, z, 1, 0, 0.8); box(x, z - 2.3, s.x - 3.6, z + 2.3, 0.16, C.red); hatch(x, z - 2.3, s.x - 3.6, z + 2.3, C.red, 1.6, 0.14); }
 
-  // ---------- רחבת ההמתנה שמדרום למסוף: משבצות, מכלים, משטחים ועגלות ----------
-  const T = CARGO.staging, mid = H.ramps[1], V = (x, z, a, c) => { uld(g, x, yT, z, a, c); solid('su' + Math.round(x * 7 + z), x - 1.2, x + 1.2, z - 0.85, z + 0.85, 1.7); };
-  for (const [a, b] of [[T.x0 + 2, mid - 6], [mid + 6, H.doorS[0] - 3]]) { box(a, 3475, b, T.z1, 0.2, C.yellow); const n = Math.round((b - a) / 5); for (let i = 1; i < n; i++) line(a + ((b - a) * i) / n, 3475, a + ((b - a) * i) / n, T.z1, 0.1, C.line); line(a, 3485.5, b, 3485.5, 0.1, C.line); }
-  for (const e of [-4.5, 4.5]) line(mid + e, H.z1 + 1.5, mid + e, T.z1, 0.16, C.line); arrow(mid + 2.2, 3484, 0, 1); arrow(mid - 2.2, 3480, 0, -1); for (const e of [-1.5, 1.5]) line(H.doorS[0] + e, H.z1 + 2.4, H.doorS[0] + e, T.z1 - 6, 0.14, C.greenL);
-  const TN = [C.orange, C.navy, C.green, C.red, C.teal]; [[1408, 3477.6], [1411, 3477.6], [1414, 3477.6], [1408, 3480.2], [1411, 3480.2], [1443.5, 3477.8], [1446.5, 3477.8], [1449.5, 3477.8], [1456.5, 3480.4]].forEach(([x, z], i) => V(x, z, i % 3 === 1 ? Math.PI : 0, TN[i % 5]));
-  for (const [x, z, n] of [[1420.5, 3479, 401], [1425, 3479, 409], [1444, 3489.5, 417]]) { dolly(g, x, yT, z, 0, 3.3); netted(g, x, yT + 0.52, z, 0, n, 1.7); solid('sn' + n, x - 1.7, x + 2.3, z - 1.25, z + 1.25, 2.4); }
-  for (const [x, z] of [[1408.5, 3489], [1413.5, 3489], [1418.5, 3489], [1451, 3489.5]]) { dolly(g, x, yT, z, 0, 3.3); solid('sd' + x, x - 1.7, x + 2.3, z - 0.95, z + 0.95, 0.6); }
-  for (const [x, z, n] of [[1457.8, 3488, 31], [1459.4, 3488, 33], [1457.8, 3489.6, 37]]) pallet(g, x, yT, z, 0, n, 1.0); solid('sp', 1457.1, 1460.1, 3487.4, 3490.2, 1.2);
-  for (const [x, z] of [[mid - 5.4, 3475.4], [mid + 5.4, 3475.4], [mid - 5.4, T.z1 - 0.4], [mid + 5.4, T.z1 - 0.4], [T.x0 + 2.4, T.z1 - 0.4]]) cone(g, x, yT, z);
+  // ---------- מגרש כלי השירות שמדרום למסוף (GSE 'cargo'): שורות ומשבצות. הכלים עצמם — systems/traffic ----------
+  const lot = (lay.gse || []).find((q) => q.id === 'cargo');
+  if (lot) { const two = [...new Set(lot.rows.map((r) => r.slots[0].z))].sort((p, q) => p - q), D = 4.9; let n = 0;
+    for (const r of lot.rows) { const w = r.slots.length > 1 ? r.slots[1].x - r.slots[0].x : 4.2, z = r.slots[0].z, a = r.slots[0].x - w / 2, b = r.slots[r.slots.length - 1].x + w / 2; n++; for (let i = 0; i <= r.slots.length; i++) line(a + i * w, z - D, a + i * w, z + D, 0.1); line(a, z - D, b, z - D, 0.16, C.yellow); word(String(n), (a + b) / 2, z + D + 0.05, 0.8, C.yellow); }
+    for (const x of [1412, 1446, 1470]) arrow(x, (two[0] + two[1]) / 2, x === 1446 ? 1 : -1, 0, 0.7); line(H.x0 - 1, CARGO.staging.z1 + 1.4, H.x1 + 1, CARGO.staging.z1 + 1.4, 0.2, C.yellow); }
   // מחסומי בטון נמוכים בקצה הדרך הפנימית
   for (let i = 0; i < 4; i++) { const z = L.z - 3 + i * 2; bx(g, L.x1 + 2.6, L.x1 + 3.1, 0.1, 0.9, z - 0.9, z + 0.9, i % 2 ? C.white : C.red); } solid('end', L.x1 + 2.5, L.x1 + 3.2, L.z - 4, L.z + 4, 1);
 

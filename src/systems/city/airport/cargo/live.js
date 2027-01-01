@@ -23,7 +23,7 @@ function look(i, guard, office) {
 const MEN = [
   { x: 1469.6, z: 3426.2, yaw: -Math.PI / 2, office: true, pose: 'TALK' }, { x: 1474.0, z: 3429.2, yaw: Math.PI / 2, office: true, sit: true, y: 0.02 },
   { x: 1449.4, z: 3441.7, yaw: Math.PI, pose: 'NONE' }, { x: 1447.1, z: 3446.0, yaw: -0.9, pose: 'TALK' }, { x: 1427.4, z: 3454.6, yaw: -Math.PI / 2, pose: 'CART' }, { x: 1422.9, z: 3454.2, yaw: Math.PI / 2, pose: 'CARRY' },
-  { x: 1435.2, z: 3424.6, yaw: 2.4, pose: 'NONE', y: P.dock.y - 0.1 }, { x: 1439.6, z: 3466.2, yaw: -0.5, pose: 'NONE' }, { x: 1440.4, z: 3474.4, yaw: 0.2, pose: 'WAVE', out: true },
+  { x: 1435.2, z: 3424.6, yaw: 2.4, pose: 'NONE', y: P.dock.y - 0.1 }, { x: 1439.6, z: 3466.2, yaw: -0.5, pose: 'NONE' }, { x: 1442.6, z: 3470.6, yaw: 0.2, pose: 'NONE', out: true },
 ];
 
 /** המלגזה לא יוצאת מהאולם: אותו אור אפוי כמו כל מה שבפנים */

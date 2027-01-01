@@ -88,10 +88,4 @@ export function netted(g, x, y, z, a, seed, h = 1.9) {
   for (let k = 0; k < 4; k++) { face(1.45, 1.07, 0.05, h1, k, k < 2 ? 5 : 4); face(1.15, 0.88, h1, top, k, k < 2 ? 4 : 3); }
   const T = (u0, v0, u1, v1) => { const q = (u, v) => { const p = P(u, v); return [p[0], y + top + o, p[1]]; }; g.quadAuto(q(u0, v1), q(u1, v1), q(u1, v0), q(u0, v0), NET, PL); }; for (const u of [-0.86, -0.29, 0.29, 0.86]) T(u - w, -0.88, u + w, 0.88); for (const v of [-0.59, 0, 0.59]) T(-1.15, v - w, 1.15, v + w);
 }
-/** עגלת מטען נמוכה עם גלגיליות, יצול קדמי. ‏w — 3.3 (למשטח) או 2.0 (למכל) */
-export function dolly(g, x, y, z, a, w = 3.3) {
-  const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + u * c - v * s, z + u * s + v * c]; g.box(x, y + 0.36, z, w, 1.7, 0.12, a, C.steel, PL); for (const e of [-1, 1]) { const p = P(0, e * 0.85); g.box(p[0], y + 0.34, p[1], w, 0.08, 0.2, a, C.yellow, PL); }
-  for (const e of [-1, 1]) for (const f of [-1, 1]) { const p = P(e * (w / 2 - 0.45), f * 0.62); g.box(p[0], y, p[1], 0.44, 0.16, 0.44, a, C.black, PL, { noTop: true }); } const p = P(w / 2 + 0.55, 0); g.box(p[0], y + 0.3, p[1], 1.1, 0.09, 0.08, a, C.dark, PL);
-  for (let i = 0; i < 5; i++) { const q = P(-w / 2 + (w * (i + 0.5)) / 5, 0); g.box(q[0], y + 0.48, q[1], 0.1, 1.5, 0.04, a, C.steelL, PL); }
-}
 export function cone(g, x, y, z) { g.box(x, y, z, 0.42, 0.42, 0.04, 0, C.black, PL); g.cyl(x, y + 0.04, z, 0.17, 0.03, 0.62, 7, C.orange, PL); g.cyl(x, y + 0.3, z, 0.112, 0.08, 0.14, 7, C.white, PL, { noTop: true }); }

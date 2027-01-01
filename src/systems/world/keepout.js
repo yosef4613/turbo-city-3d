@@ -39,7 +39,7 @@ export function airportKeepOut(world) {
     // "טורבו אוויר" (city/airport/aircenter.js): הדרך והחניה, האולם וההאנגר, הרחבה
     rect(AIR.road.x0 + 6, AIR.road.z - AIR.road.hw - 2, AIR.forecourt.x1 + 1, AIR.hall.z0), rect(AIR.hall.x0 - 3, AIR.hall.z0, AIR.hangar.x1 + 3, AIR.hall.z1), rect(AIR.apron.x0 - 3, AIR.apron.z0, AIR.apron.x1 + 3, AIR.apron.z1 + 1),
     // אזור התובלה (city/airport/cargo): החצר, הדרך מהשער, הדרך הפנימית, ומשם עד המסוף ועמדות המטען; יציאת המשאיות
-    rect(CARGO.exit.x - 8, CARGO.yard.z0 - 1, 1268, 3430), rect(1268, CARGO.lane.z - 6, CARGO.lane.x1 + 6, 3502), rect(1139, 3429, 1269, 3502), rect(CARGO.exit.x - 8, CARGO.exit.z - 10, CARGO.exit.x + 8, CARGO.yard.z0), [[1176, 3320], [1196, 3316], [1240, 3366], [1212, 3366]],
+    rect(CARGO.yard.out.x - 8, CARGO.yard.z0 - 1, 1268, 3430), rect(1268, CARGO.lane.z - 6, CARGO.lane.x1 + 6, 3502), rect(1040, 3429, 1269, 3502), rect(CARGO.yard.out.x - 8, CARGO.yard.out.z - 10, CARGO.yard.out.x + 8, CARGO.yard.z0), [[1176, 3320], [1196, 3316], [1240, 3366], [1212, 3366]],
   ];
 }
 
