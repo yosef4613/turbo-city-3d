@@ -17,7 +17,7 @@ for (const g of P.gates.filter((q) => q.rot)) {
     for (let t = dir === 'out' ? -330 : 0; t < Q.n * e.gap + 200; t += step) { const q = []; for (let i = 0; i < e.n; i++) {
       if (!paxAt(e, i, t, W, S[i] || null, o)) { last.delete(i); continue; } samples++; seen.add(i); if (![o.x, o.z, o.y, o.yaw].every(Number.isFinite)) { nan.push(g.gate + dir + i); continue; }
       const k = last.get(i); if (k && Math.hypot(o.x - k[0], o.z - k[1]) > 1.9 * step + 0.25) jump.push(`${g.gate} ${dir} ${i} ${t}: ${Math.hypot(o.x - k[0], o.z - k[1]).toFixed(1)}`); last.set(i, [o.x, o.z]);
-      if (o.pose === 1) { seated++; continue; } const leaving = S[i] && Math.hypot(o.x - S[i].x, o.z - S[i].z) < 0.7;
+      if (o.pose) { seated++; continue; } const leaving = S[i] && Math.hypot(o.x - S[i].x, o.z - S[i].z) < 0.7;
       if (!leaving && !(o.z > 50.7 && Math.abs(o.x - W.x) < 1) && o.y === 0 && inBox(o.x, o.z)) { const key = `${g.gate} ${dir} ${Math.round(o.x - W.x)},${Math.round(o.z)}`; hits.set(key, (hits.get(key) || 0) + 1); }
       if (dir === 'out' && o.v === 0) q.push([o.x, o.z]);
     } maxQ = Math.max(maxQ, q.length); for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) if (Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]) < 0.4) close.push(`${g.gate} ${t}`); }

@@ -60,7 +60,7 @@ export function paxAt(e, i, t, W, seat, o) {
   const P = line([...from, [lane, M], [lane, tz], [tx, tz]]), v = 1.15 + h * 0.3, left = (tJoin - t) * v;
   if (left < P.len) { along(P, P.len - left, o); o.v = v; o.s = P.len - left; return true; }
   if (!seat || t < e.t0 - 60 - h2 * 260) return false;          // מגיעים למושבים לאט לאט, בארבע הדקות שלפני הקריאה
-  o.x = seat.x; o.z = seat.z; o.yaw = 0; o.pose = 1; return true;
+  o.x = seat.x; o.z = seat.z; o.yaw = 0; o.pose = h2 < 0.45 ? 13 : 1; return true;   // 13 — יושב ומדבר / שותה (peds/mesh.js · POSE)
 }
 
 /** המושבים שליד השערים: זוג לקהל, זוג לנוסעים של people.js (spot.crowd). הזוגות מעורבבים, כדי שלא יתיישבו שורה אחרי שורה */
@@ -87,7 +87,7 @@ export function createCrowd({ group, P, down, seats, held = null, layer = 0, qua
   const n = { near: 0, far: 0, seated: 0, queue: 0, walking: 0, out: 0 };
   function put(me, i, L, ph, amp, pose, head, yaw) {
     const k = L.h / 1.75, g = me.geometry.attributes, a = g.iAnim.array, j = i * 4;
-    m4.compose(pv.set(o.x, o.pose === 1 ? SEAT - L.hip * k : o.y, o.z), q4.setFromAxisAngle(up, yaw), sv.set(k, k, k)); m4.toArray(me.instanceMatrix.array, i * 16);
+    m4.compose(pv.set(o.x, o.pose ? SEAT - L.hip * k : o.y, o.z), q4.setFromAxisAngle(up, yaw), sv.set(k, k, k)); m4.toArray(me.instanceMatrix.array, i * 16);
     if (me.who[i] !== L) { me.who[i] = L; putPed(g, i, L, ph, amp, pose, head); } else { a[j] = ph; a[j + 1] = amp; a[j + 2] = pose; a[j + 3] = head; }
   }
   return {
@@ -115,7 +115,7 @@ export function createCrowd({ group, P, down, seats, held = null, layer = 0, qua
           const L = fam ? kids[(e.h + p) % kids.length] : men[(e.h + p * 7) % LOOKS], near = d < Q.close && i < Q.near; if (!near && j >= Q.far) continue;
           const ph = o.v ? o.s * (4.4 / (L.h / 1.6)) : hash(e.h, p) * 6, head = o.v ? 0 : Math.sin(t * 0.4 + p * 1.7) * 0.55;
           put(near ? M.near : M.far, near ? i++ : j++, L, ph, o.v ? Math.min(0.85, o.v * 0.72) : 0, o.pose, head, o.yaw);
-          if (o.pose === 1) n.seated++; else if (e.dir === 'in') n.out++; else if (o.v > 0.9) n.walking++; else n.queue++;
+          if (o.pose) n.seated++; else if (e.dir === 'in') n.out++; else if (o.v > 0.9) n.walking++; else n.queue++;
           if (!fam && d < 24 && bags.length && (e.h + p) % 5 < 2) { m4.makeRotationY(o.yaw + Math.PI); m4.setPosition(o.x, o.y, o.z); held.add((o.v > 0.9 ? bags : still)[(e.h + p) % BAGC.length], m4); }   // props.js: ‎-z קדימה
         }
       }
