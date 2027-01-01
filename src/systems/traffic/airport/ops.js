@@ -718,14 +718,17 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     p.nx = T.x0 + 330; p.nz = tz(p); p.x = p.nx + p.info.mainZ; p.z = p.nz; p.heading = 1.5 * Math.PI;
     p.phase = 'taxi_out'; p.v = TAXI_V; p.path = taxiOutPath(p); p.s = 0; p.lights = { nav: true, beacon: true, strobe: false, landing: false, taxi: true };
   }
-  let gT = 0, gN = 0;
   // המטען הכבד: בעמדה האף עולה והכבש נפרש, משאיות נכנסות ויוצאות (bigload.js); לפני היציאה — המשאית יוצאת, והאף נסגר
   function visor(p, dt) {
     const want = p.phase === 'parked' && p.t > 8 && !p.depPending && readyIn(p) > 45, o = p.open || 0;
     if (nose) nose.update(dt, p, want && o > 0.98);
     if (want) p.open = Math.min(1, o + dt / 10); else if (o > 0 && (!nose || nose.clear())) p.open = Math.max(0, o - dt / 10);
   }
+  // far — השחקן רחוק מהשדה: צעד אחד מכל FAR, עם הזמן שהצטבר (‎1/15 שנ'; live60 --dt 15). frame ממשיך את המטוסים לפי המהירות, ולכן מי שבאוויר חלק
+  const FAR = 4; let farT = 0, farN = 0;
   function update(dt, far = false) {
+    if (far && !atc && !(ground && ground.job && ground.job.active())) { farT += dt; if (++farN < FAR) return; dt = farT; } else dt += farT;
+    farT = 0; farN = 0;
     simT += dt;
     seePlayer();
     schedule();
@@ -738,8 +741,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
     }
     if (nose && nose.step) nose.step(dt, planes); // בדיקות node; במשחק אזור התובלה רץ עם הנמל
-    gT += dt; gN++;
-    if (ground && (!far || gN >= 4 || (ground.job && ground.job.active()))) { const g = gT; gT = gN = 0; try { ground.update(g, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
+    if (ground) { try { ground.update(dt, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
     flights.update(planes, fidsInfo, dt);
     fidsT += dt;
     if (fidsT >= 2) { fidsT = 0; const b = flights.rows(); emit('airport:flights', b); for (const g of flights.gateNews(planes, L.stands)) emit('airport:gate', g); emit('airport:turns', { rows: turnRows(b) }); }
@@ -761,7 +763,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function frame() {
     if (nose && nose.frame) nose.frame();
     for (const p of planes) {
-      fleet.set(p.h, { x: p.x, y: p.y, z: p.z, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, open: p.open, lights: p.lights, visible: !(hold && HOT.has(p.phase)), v: p.v });
+      fleet.set(p.h, { x: p.x + (p.vx || 0) * farT, y: p.y + (p.vyw || 0) * farT, z: p.z + (p.vz || 0) * farT, heading: p.heading, pitch: p.pitch, roll: p.roll, gear: p.gear, open: p.open, lights: p.lights, visible: !(hold && HOT.has(p.phase)), v: p.v });
     }
   }
   return {
