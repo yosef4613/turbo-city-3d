@@ -15,6 +15,8 @@
 
 import { flattenCrossing } from './crossing_ground.js';
 
+import { gseLots } from './gse_lots.js';
+
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const PI = Math.PI;
 
@@ -52,7 +54,8 @@ export const REMOTE_STANDS = [[1, 1154], [2, 1111], [3, 1068]].map(([n, x]) => (
 // פרטיים ומנהלים, ליד "טורבו אוויר": סילונים ישר מציר ההסעה; הקלים מאחוריהם, בנתיב משלהם (linkX צפונה, laneZ מזרחה). w — רוחב פנוי
 export const GA = {
   box: { x0: 2511, x1: 2641, z0: 3400, z1: 3511 }, laneZ: 3434, linkX: 2519, laneW: 12,
-  stands: [...[0, 1, 2, 3, 4].map((i) => ({ n: i + 1, x: 2539 + i * 22.6, zNose: 3478, w: 22.6, types: ['AC-BJ-01'] })), ...[0, 1, 2, 3, 4].map((i) => ({ n: i + 6, x: 2540 + i * 18, zNose: 3405, w: 18, types: ['AC-PR-01'], back: true }))]
+  // ארבעה סילונים: שלושה ממערב לדרך של מועדון הטיסה (pads.js · airport_ga, ‏x 2592–2604) ואחד ממזרח לה. hr — המסדרון של כלי השירות בימין, כשאין שם מקום לרוחב הכנף
+  stands: [...[2536.4, 2559, 2581.6, 2621].map((x, i) => ({ n: i + 1, x, zNose: 3478, w: 22.5, types: ['AC-BJ-01'], ...(i > 1 ? { hr: 5.5 } : null) })), ...[0, 1, 2, 3, 4, 5].map((i) => ({ n: i + 5, x: 2538 + i * 16, zNose: 3405, w: 16, types: ['AC-PR-01'], back: true }))]
     .map(({ n, ...q }) => ({ id: 'A' + n, name: 'פרטיים ' + n, gate: null, airline: null, ga: true, cls: 'A', bridge: null, ...q })),
 };
 /** קל אל עמדה אחורית: גלגל האף מהציר. רדיוסים [0, 10, 8, 7, 0]. הנתיב דו־כיווני: אחד בכל פעם */
@@ -113,13 +116,10 @@ export const parkOut = (x0, g, zNoseWheel, tz) => [[x0, RING.zS], [RING.e, RING.
 /** מעמדה בחניון אל עמדה אחרת בחניון או האנגר שמזרחה ממנה, בלי לעזוב את הציר. רדיוסים: [0, 25, 0] */
 export const parkMove = (x0, s, I) => [[x0, RING.zS], [s.x, RING.zS], [s.x, parkNoseZ(s, I)]];
 
-// ---------------------------------------------------------------- מגרשי כלי השירות (185): שורה לכל סוג. h — החזית. fuel — נקודת התדלוק והטעינה, wash — השטיפה
+// ---------------------------------------------------------------- מגרשי כלי השירות (185): ליד הרחבה — gse_lots.js ; כאן רק המגרש שליד החניון: שורה לכל סוג. h — החזית. fuel — נקודת התדלוק והטעינה, wash — השטיפה
 const PITCH = { tug: 3, cart: 2.6, belt: 3.4, fuel: 3.8, cater: 3.8, stairs: 3.8, bus: 4, gpu: 3, push: 4, water: 3.6, lav: 3.6, clean: 3.8, loader: 5, crew: 3.4 };
 const lot = (id, name, x0, z0, x1, z1, rows) => ({ id, name, x0, z0, x1, z1, rows: rows.map(([kind, n, x, z, h = PI]) => ({ kind, slots: Array.from({ length: n }, (_, i) => ({ x: Math.round((x + PITCH[kind] * (i + 0.5)) * 10) / 10, z, h })) })) });
 export const GSE = [
-  lot('east', 'מגרש המזרח', 2264, 3446, 2280, 3510, [['push', 3, 2266, 3454], ['tug', 4, 2266, 3465], ['cater', 3, 2266, 3477], ['bus', 3, 2266, 3496]]),
-  lot('west', 'מגרש המערב', 1654, 3436, 1688, 3478, [['fuel', 3, 1656, 3443], ['cater', 3, 1668, 3443], ['stairs', 2, 1680, 3443], ['belt', 4, 1656, 3456], ['gpu', 3, 1670, 3456], ['push', 2, 1680, 3456], ['water', 3, 1656, 3468], ['lav', 3, 1667, 3468], ['clean', 2, 1678, 3468]]),
-  lot('cargo', 'מגרש התובלה', 1403, 3471, 1477, 3497, [['fuel', 2, 1405, 3478], ['push', 3, 1414, 3478], ['stairs', 2, 1441, 3478], ['water', 3, 1449.5, 3478], ['crew', 2, 1469, 3478], ['belt', 2, 1405, 3490], ['gpu', 2, 1413, 3490], ['tug', 3, 1419, 3490], ['lav', 2, 1441, 3490], ['clean', 2, 1449, 3490], ['cart', 3, 1468.5, 3490]]),
   lot('park', 'מגרש החניון', 950, 3836, 1000, 3906, [['push', 5, 953, 3846], ['fuel', 3, 976, 3846], ['stairs', 4, 953, 3862], ['gpu', 4, 972, 3862], ['crew', 3, 953, 3878], ['water', 2, 966, 3878], ['lav', 2, 976, 3878], ['tug', 4, 953, 3892]]),
 ];
 
@@ -129,7 +129,8 @@ export const ROADS = {
   cargo: { name: 'דרך המטענים', from: [1182.7, 3054.4], to: [1640, 3345],
     a: [[1182.7, 3054.4], [1182.7, 3290]],
     b: [[1182.7, 3290], [1204, 3290], [1246, 3290], [1272, 3296], [1300, 3316], [1326, 3336], [1356, 3345], [1640, 3345]],
-    c: [[1182.7, 3290], [1182.7, 3318], [1174, 3334], [1152, 3341], [1026, 3345]] },   // אל שערי התובלה: נכנסים ב-gate, יוצאים ב-yard.out
+    c: [[1182.7, 3290], [1182.7, 3318], [1174, 3334], [1152, 3341], [1026, 3345]],
+    bulb: 9.5 },   // c — אל שערי התובלה: נכנסים ב-gate, יוצאים ב-yard.out. bulb — רחבת פנייה בקצה המערבי (city/roads.js · bulbCap)
   cross: { x: 1226.4, z: 3290 },                               // המפגש עם מסילת המשא
   park: { name: 'דרך החניון', from: [2649.8, 3233.6],           // מהצומת של כביש הטבעת עם שדרות האלונים, ממזרח לשדה, ולאורך הגדר הדרומית
     a: [[2649.8, 3233.6], [2653, 3256], [2672, 3273], [2770, 3276], [2808, 3296], [2824, 3340], [2824, 3905], [2804, 3927], [2760, 3927], [2690, 3926]],
@@ -161,14 +162,14 @@ export function extendAirport(L, F) {
     [[x0 + 16, P.lane + pw], [P.box.x0 - 8, P.lane + pw]], [[x0 + 30, P.lane - pw], [P.box.x0 - 8, P.lane - pw]], [[P.box.x1 + 8, P.lane + pw], [x1 - 16, P.lane + pw]], [[P.box.x1 + 8, P.lane - pw], [x1 - 30, P.lane - pw]]);
   L.paved.push(
     rect(1046, 3428, 1400, T.z - hw + 0.5), rect(1400, CARGO.hall.z1, 1481, T.z - hw + 0.5),      // המרוחקות, K3–K5, והרחבה שמדרום למסוף
-    rect(GA.box.x0, GA.laneZ - 32, GA.box.x1, T.z - hw + 0.5), rect(GSE[0].x0, GSE[0].z0, GSE[0].x1, T.z - hw + 0.5),
+    rect(GA.box.x0, GA.laneZ - 32, GA.box.x1, T.z - hw + 0.5),
     rect(x0 - pw, T.z - hw, T.x0 - 29.5, T.zH + hw), rect(T.x1 + 29.5, T.z - hw, x1 + pw, T.zH + hw),                                 // ההמשך של הציר
     rect(x0 - pw, T.zH + hw - 0.5, x0 + pw, P.lane + pw), rect(x1 - pw, T.zH + hw - 0.5, x1 + pw, P.lane + pw),                       // סביב הקצוות
     rect(x0 + pw - 0.5, P.lane - pw, P.box.x0 + 0.5, P.lane + pw), rect(P.box.x1 - 0.5, P.lane - pw, x1 - pw + 0.5, P.lane + pw),
-    rect(P.box.x0, P.box.z0, P.box.x1, P.box.z1), rect(GSE[3].x0, P.lane + pw - 0.5, P.box.x0 + 0.5, P.box.z1),
+    rect(P.box.x0, P.box.z0, P.box.x1, P.box.z1), rect(GSE[0].x0, P.lane + pw - 0.5, P.box.x0 + 0.5, P.box.z1),
   );
   void rz; void R;
-  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = GSE;
+  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = [...gseLots(L), ...GSE];
   L.remote = L.stands.filter((s) => s.id[0] === 'R' || s.remote);
   // הגדר: מצפון למסילה, ודרומה עד אחרי החניון. ‏gap — פתוחה עד הנקודה הבאה: המסילה, שער הכניסה ושער היציאה של התובלה
   const gap = (x, z) => { const p = [x, z]; p.gap = true; return p; };
@@ -203,7 +204,7 @@ function addRoads(world) {
   const mk = (a, b, pts, name, extra) => { const e = { id: id++, a, b, cls: 'street', pts, lanesF: 1, lanesB: 1, name, bridge: false, ...extra }; edges.push(e); return e; };
   const k = av.pts.findIndex((p) => near(p, jx, jz)), nJ = node(jx, jz), rest = av.pts.slice(k), end = av.b;
   av.pts = av.pts.slice(0, k + 1); av.b = nJ; mk(nJ, end, rest, av.name);
-  const [a, b, c, d, e] = roadLines(), at = (p) => p[p.length - 1], nX = node(...at(a)), nC = node(...at(c), 'end'), [rx, rz] = ROADS.park.from, ring = nodes.find((n) => Math.hypot(n.x - rx, n.z - rz) < 1), E = [];
+  const [a, b, c, d, e] = roadLines(), at = (p) => p[p.length - 1], nX = node(...at(a)), nC = node(...at(c), 'end'), _b = (nodes[nC].bulb = ROADS.cargo.bulb), [rx, rz] = ROADS.park.from, ring = nodes.find((n) => Math.hypot(n.x - rx, n.z - rz) < 1), E = [];
   term.kind = 'junction'; E.push(mk(nJ, nX, a, ROADS.cargo.name), mk(nX, term.id, b, ROADS.cargo.name), mk(nX, nC, c, ROADS.cargo.name));
   if (ring) { const nP = node(...at(d)), nV = node(...at(e), 'end'); E.push(mk(ring.id, nP, d, ROADS.park.name), mk(nP, nV, e, ROADS.park.name)); }
   return E.map((q) => q.id);
@@ -219,14 +220,14 @@ export function applyAirfield(world) {
   const edges = world.roads && Array.isArray(world.roads.edges) ? addRoads(world) : null, lines = edges ? roadLines() : [];
   // בלי עצים, פנסים ושלטים על הדרכים, בחצר ובחניון. פנסים לאורך הדרכים
   const pr = world.props || {}, Y = CARGO.yard, drv = smoothRoad(CARGO.drive);
-  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24;
+  const inBox = (x, z) => (x > FENCE.x0 - 2 && x < 2790 && z > 3392 && z < FENCE.z1 + 2) || (x > Y.x0 - 4 && x < Y.x1 + 4 && z > Y.z0 - 4 && z < Y.z1 + 4) || segDist(drv, x, z) < 7 || (x > 1215 && x < 1245 && z > 3345 && z < 3368) || Math.hypot(x - ROADS.lookout.x, z - ROADS.lookout.z) < 24 || Math.hypot(x - ROADS.cargo.c[4][0] + ROADS.cargo.bulb, z - ROADS.cargo.c[4][1]) < ROADS.cargo.bulb + 2.5;
   const free = (x, z, r) => !inBox(x, z) && !lines.some((l) => segDist(l, x, z) < r);
   if (Array.isArray(pr.trees)) pr.trees = pr.trees.filter((q) => free(q[0], q[1], 11));
   if (Array.isArray(pr.billboards)) pr.billboards = pr.billboards.filter((q) => !Number.isFinite(q.x) || free(q.x, q.z, 12));
   if (Array.isArray(pr.lamps)) {
     pr.lamps = pr.lamps.filter((q) => free(q[0], q[1], 6.2));
     const r1 = (v) => Math.round(v * 10) / 10;
-    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
+    for (const l of lines) { let acc = 14, side = 1; for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1], n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uz = (b[1] - a[1]) / n; acc += n; if (acc < 36) continue; side = -side; const o = 6.4 * side, x = b[0] - uz * o, z = b[1] + ux * o; if (pr.lamps.some((q) => Math.hypot(q[0] - x, q[1] - z) < 12)) { acc = 0; continue; } if (Math.hypot(x - ROADS.cross.x, z - ROADS.cross.z) < 16 || (Math.abs(x - CARGO.gate.x) < 30 && z > 3318 && z < 3350)) continue; acc = 0; let h = Math.atan2(uz * side, ux * side); if (h < 0) h += PI * 2; pr.lamps.push([r1(x), r1(z), Math.round(h * 1e3) / 1e3]); } }
   }
   if (Array.isArray(world.poi)) for (const q of [
     { id: CARGO.id, kind: 'place', name: CARGO.name, x: 1186.5, z: 3326, heading: 2.5, building: H.bld },

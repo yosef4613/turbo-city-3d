@@ -281,7 +281,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     applyLight(V, tod());
     // הכרטיס: מאגרים, אטלסים ברצועות, תוכניות (גם של המטוסים בחוץ)
     S.label('כרטיס');
-    yield* S.warm(group, { layer: TERMINAL_LAYER, extra: [findFleet()] });
+    yield* S.warm(group, { layer: TERMINAL_LAYER, extra: [findFleet(), findApron()] });
     yield 0.92; // interior_surf: אין מפת סביבה — ההשתקפות ברצפה באה מהמפה האפויה
     ms.total = Math.round(performance.now() - tA);
     return V;
@@ -294,9 +294,10 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     if (!fleet || !fleet.parent) { const sc = call('render', 'scene'); fleet = (sc && sc.getObjectByName('airport-fleet')) || null; }
     return fleet;
   }
+  const findApron = () => { if (!apron || !apron.parent) { const sc = call('render', 'scene'); apron = (sc && sc.getObjectByName('airport-ground')) || null; } return apron; };
   function showFleet() {
     const sky = !T || T.sky.mesh.visible; if (findFleet() && (sky || fleetOn)) { fleetOn = sky; fleet.traverse((o) => { if (sky) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // במפלס הנחיתות אין חלונות — המטוסים לא מצוירים
-    if (!apron || !apron.parent) { const sc = call('render', 'scene'); apron = (sc && sc.getObjectByName('airport-ground')) || null; } // רכבי השירות: עגלות המזוודות, המסוע, הגורר
+    findApron(); // רכבי השירות: עגלות המזוודות, המסוע, הגורר
     const on = !!T && T.walker.st.lv === 0 && (T.walker.st.z > 38 || T.walker.st.x < -146); if (apron && (on || apronOn)) { apronOn = on; apron.traverse((o) => { if (on) o.layers.enable(TERMINAL_LAYER); else o.layers.disable(TERMINAL_LAYER); }); } // נראים רק מצד החלונות
   }
 

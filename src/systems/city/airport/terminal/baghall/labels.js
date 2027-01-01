@@ -34,7 +34,7 @@ export function* hallLabelSteps(S) {
   BAYS.forEach((b) => rect.set('bay-' + b.k, bayCell(b.k))); rect.set('bh-board', BOARD);
   // הציור של תא חי — לתוך g במקום (ox, oy)
   const drawBay = (q, ox, oy, b, i) => {
-    dark(q, ox, oy, BW, BH, '#0b1219'); q.fillStyle = HUES[b.k]; q.fillRect(ox + BW - 66, oy, 66, BH); text(q, b.id[0] === 'G' ? 'שער' : 'חנייה', ox + BW - 33, oy + 20, 60, 20, '#ffffff', 'center', 700); text(q, b.name.replace(/\D/g, ''), ox + BW - 33, oy + 58, 60, 50, '#ffffff', 'center', 800);
+    dark(q, ox, oy, BW, BH, '#0b1219'); q.fillStyle = HUES[b.k]; q.fillRect(ox + BW - 66, oy, 66, BH); const at = (i && i.name) || b.name; text(q, at.replace(/\s*\d+/g, ''), ox + BW - 33, oy + 20, 60, 20, '#ffffff', 'center', 700); text(q, at.replace(/\D/g, ''), ox + BW - 33, oy + 58, 60, 50, '#ffffff', 'center', 800);
     if (!i) { text(q, 'אין טיסה כרגע', ox + BW - 78, oy + BH / 2, 160, 24, '#7f8b96'); return; }
     text(q, i.city || 'טיסה', ox + BW - 78, oy + 22, 110, 28, '#f3f7fa'); text(q, i.code || '', ox + 10, oy + 22, 70, 22, '#ffc34d', 'left');
     const u = i.n ? i.done / i.n : 0; q.fillStyle = '#26323c'; q.fillRect(ox + 10, oy + 70, BW - 88, 10); q.fillStyle = u >= 1 ? '#57d27a' : '#ffc34d'; q.fillRect(ox + 10 + (BW - 88) * (1 - u), oy + 70, (BW - 88) * u, 10);
@@ -57,7 +57,7 @@ export function* hallLabelSteps(S) {
     /** אחרי שהאטלס בכרטיס: הקנבס הגדול משתחרר. מכאן כל עדכון עולה מהקנבס הקטן */
     free() { if (freed) return; freed = true; cv.width = cv.height = 1; tex.source.data = { width: W, height: H }; tex.source.dataReady = false; },
     /** שלט המפרץ; מחזיר true אם צויר */
-    paintBay(k, i) { const key = i ? [i.code, i.city, i.done, i.n, i.out].join() : ''; if (key === keyB[k] || !freed) return false; keyB[k] = key; drawBay(mg, 0, 0, BAYS[k], i); S.patch(tex, mini, ...bayCell(k).slice(0, 2)); return true; },
+    paintBay(k, i) { const key = i ? [i.name, i.code, i.city, i.done, i.n, i.out].join() : ''; if (key === keyB[k] || !freed) return false; keyB[k] = key; drawBay(mg, 0, 0, BAYS[k], i); S.patch(tex, mini, ...bayCell(k).slice(0, 2)); return true; },
     paintBoard(rows, sum) { const key = JSON.stringify([rows, sum]); if (key === keyL || !freed) return false; keyL = key; if (!big) { big = document.createElement('canvas'); big.width = LW; big.height = LH; } drawBoard(big.getContext('2d', { willReadFrequently: true }), 0, 0, rows, sum); S.patch(tex, big, BOARD[0], BOARD[1]); return true; },
     dispose() { tex.dispose(); },
   };

@@ -68,7 +68,7 @@ export function createMoves(H) {
     p.phase = 'park_push'; p.t = 0; p.s = 0; p.v = 0; p.lights = { nav: true, beacon: true, strobe: false, landing: false, taxi: false };
     p.path = filletPath(parkPush(q.stand, p.info), 34, 1.5);
     standBusy.set(s.id, p);
-    flights.departure(p, 620);
+    flights.departure(p, 690);
     H.emit('airport:park', { dir: 'out', stand: q.stand.id, to: s.id, plane: p.id, type: p.type });
     next = now + PERIOD;
   }
@@ -81,7 +81,7 @@ export function createMoves(H) {
       if (west) {
         if ((q.phase === 'approach' || q.phase === 'flare') && (q.tdz || RW.tdz) - L.ring.w < 700) { const t = (L.ring.w - q.x) / Math.max(30, q.v); if (t > -3 && t < need + 4) return false; }
         // מי שנדחף בחניון סוגר את הציר שם
-        if (q.phase === 'park_push' || q.phase === 'park_start') return false;
+        if ((q.phase === 'park_push' && q.s > 0) || q.phase === 'park_start') return false;
       } else {
         const low = q.y - H.rY < 60;
         if ((q.phase === 'roll' && q.v > 18) || ((q.phase === 'rotate' || q.phase === 'climb') && low && q.x < L.ring.e + 70)) return false;
@@ -99,13 +99,15 @@ export function createMoves(H) {
   function step(p, dt) {
     const end = p.path[p.path.length - 1].s;
     if (p.phase === 'park_push') {
+      if (p.s === 0 && H.ground && H.ground.parkHook && !H.ground.parkHook(p)) { p.t = 0; return; }   // הגורר של החניון עוד בדרך (ground/services/parktow.js)
+      if (p.s === 0 && planes.some((q) => q.phase === 'tow_out' && q.nz > L.ring.holdW.z + 1)) return;   // מי שכבר בדרך לחניון עובר קודם
       p.v = towards(p.v, Math.min(3, Math.sqrt(Math.max(0, 0.8 * (end - p.s)))), dt, 0.5, 0.6); p.s += p.v * dt;
       const q = sampleAt(p.path, p.s, {}); p.x = q.x; p.z = q.z; p.heading = wrapA(q.h + Math.PI); noseFromMains(p);
       if (p.s >= end - 0.05 && p.v < 0.05) { p.phase = 'park_start'; p.t = 0; p.v = 0; }
       return;
     }
     if (p.phase === 'park_start') {
-      if (p.t < 12) return;
+      if (p.t < 12 || (H.ground && H.ground.parkClear && !H.ground.parkClear(p))) return;
       const s = p.stand, I = p.info;
       p.phase = 'tow_in'; p.t = 0; p.s = 0; p.lights.taxi = true;
       p.path = filletPath([[p.nx, p.nz], ...parkOut(p.nx + 1, s, s.zNose - I.noseZ, tz(p)).slice(1)], [0, 30, 30, 25, 0], 2);

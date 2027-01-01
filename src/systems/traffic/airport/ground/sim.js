@@ -18,6 +18,7 @@ import { createBags } from './bags.js';
 import { SERVICES } from './services/index.js';
 import { createRamp, WALK } from './services/ramp.js';
 import { createPush } from './services/push.js';
+import { createParkTow } from './services/parktow.js';
 import { createJob } from './services/job.js';
 import { rampAngle } from './services/belt.js';
 import { liftY, boxZ } from './services/cater.js';
@@ -114,11 +115,11 @@ export function createGroundSim({ layout, rng, emit }) {
     const list = [];
     for (const ta of tas.values()) {
       if (ta.gone || (ta.plane.phase !== 'parked' && ta.plane.phase !== 'docking')) continue;
-      if (ta.wantTug && ta.by.push.sv.pre.every((a) => ta.by[a].left) && tugTime(ta)) list.push({ ta, q: ta.by.push, late: 400 + G.simT - ta.tReq });
+      if (ta.wantTug && ta.by.push.sv.pre.every((a) => ta.by[a].left) && tugTime(ta)) list.push({ ta, q: ta.by.push, late: 400 + G.simT - ta.tReq + (ta.by.push.first ? 2000 : 0) });
       for (const q of ta.list) {
         if (q.state !== 'wait' || q.key === 'push' || q.sv.ext || (ta.player && ta.player.name === q.key)) continue;
-        const lead = leadOf(ta, q); if (ta.t < q.sv.at - lead || !preOk(ta, q)) continue;
-        list.push({ ta, q, late: ta.t - q.sv.at + (q.sv.long ? 60 : 0) + (ta.t > ta.P.D - 90 ? 200 : 0) });
+        const lead = leadOf(ta, q); if ((!q.first && ta.t < q.sv.at - lead) || !preOk(ta, q)) continue;
+        list.push({ ta, q, late: ta.t - q.sv.at + (q.sv.long ? 60 : 0) + (ta.t > ta.P.D - 90 ? 200 : 0) + (q.first ? 2000 : 0) });
       }
     }
     list.sort((a, b) => b.late - a.late || (a.ta.id < b.ta.id ? -1 : 1));
@@ -148,13 +149,13 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   function send(ta, q) {
     const sv = q.sv, name = q.key, hall = fromHall(ta, name);
     if (hall && !G.bags.canLeave(ta)) return false;   // עוד לא כל המזוודות על העגלות
-    const at = G.simT + Math.max(0, sv.at - ta.t - leadOf(ta, q)), foot = footOf(sv.kind, sv.pos.x, sv.pos.z, sv.pos.h, sv.scale || 1);
+    const at = G.simT + (q.first ? 0 : Math.max(0, sv.at - ta.t - leadOf(ta, q))), foot = footOf(sv.kind, sv.pos.x, sv.pos.z, sv.pos.h, sv.scale || 1);
     // הכלי הפנוי הקרוב שיש לו דרך פנויה; אם הדרך שלו עמוסה — מנסים גם את הבא אחריו (בדרך כלל מהחניון השני)
     const pool = hall ? [null] : G.depot.near(sv.kind, sv.xl, ta.stand); if (!pool.length) { stats.short++; return false; }
     const tries = hall ? pool : [pool[0], pool.find((s) => s.yard !== pool[0].yard)].filter(Boolean);
     for (const slot of tries) {
       const v = makeVehicle(sv.kind, ta, sv, { name, slot });
-      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? sv.from : null), () => startWork(ta, name, v), { at, foot, max: 60 })) { v.fail = 1; continue; }
+      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? G.bags.fromOf(ta) : null), () => startWork(ta, name, v), { at, foot, max: 60 })) { v.fail = 1; continue; }
       vehicles.push(v); if (slot) slot.busy = 1; v.state = 'drive'; G.road.step(v, 0); place0(v);
       ta.veh[name] = v; q.v = v; q.state = 'way'; q.t0 = ta.t; q.left = false;
       if (name === 'load') G.bags.loaded(ta, v);
@@ -239,12 +240,12 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.ramp.call(p);
     }
     G.ramp.step();
-    G.bags.tick(planes);
+    G.bags.tick(planes); G.tow.tick(planes);
     G.road.begin(planes);
     for (const ta of tas.values()) stepTA(ta, dt);
     if (G.simT >= cityT) { cityT = G.simT + 0.5; dispatchAll(); }
     for (const v of vehicles) {
-      if (G.push.step(v, dt)) continue;
+      if (G.tow.step(v, dt) || G.push.step(v, dt)) continue;
       if (v.trip) { const was = v.trip.tt; G.road.step(v, dt); if (v.onGo && (!v.trip || v.trip.tt > 2.5)) { v.onGo(); v.onGo = null; } void was; }
       else if (v.state === 'leave' && !(v.again > G.simT)) { v.again = G.simT + 0.5; if (v.ta) depart(v.ta, v.name, v); }
       else if (v.state === 'work') stepWork(v, dt);
@@ -302,14 +303,26 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       services: ta.list.map((q) => ({ key: q.key, he: q.sv.he, t0: q.t0 == null ? null : Math.round(q.t0), t1: q.t1 == null ? null : Math.round(q.t1), at: q.sv.at == null ? null : q.sv.at, state: q.state, player: !!(ta.player && ta.player.name === q.key), ...(q.sv.ext ? { ext: true } : null) })) };
   }
 
+  /** המגדל / השחקן: "קודם דלק לשער 4" — השירות הזה נשלח לפני כל האחרים, וגם לפני הזמן שלו. בלי key — כל מה שעוד לא יצא לדרך למטוס הזה.
+   *  מחזיר { ok, n — כמה שירותים קודמו, wait — למי הם עוד מחכים (שירותים שחוסמים אותם ליד המטוס) } */
+  function prefer(id, key) {
+    const ta = tas.get(id), out = { ok: false, n: 0, wait: [] }; if (!ta || ta.gone) return out;
+    for (const q of ta.list) if (q.state === 'wait' && !q.sv.ext && (!key || q.key === key)) { if (q.key === 'push') { if (!ta.ready) continue; requestTug(ta); } q.first = true; out.n++; for (const a of q.sv.pre) if (!ta.by[a].left) out.wait.push(ta.by[a].sv.he); }
+    out.ok = out.n > 0; return out;
+  }
+  const requestTug = (ta) => G.push.requestPush(ta.plane);
+
   // ---------- ציור: מה יש בעולם עכשיו ----------
   const _carts = [];
   /** visit(cb): cb(type, data) לכל דבר שצריך לצייר. type: 'veh' | 'cart' | 'item' | 'worker' | 'bag' | 'hose' */
   function visit(cb) {
     // חונים בחניון
     for (const s of G.depot.slots) if (!s.busy) {
-      if (s.kind === 'train') { cb('veh', { kind: 'tug', x: s.x, z: s.z, h: s.h }); const bx = -Math.sin(s.h), bz = Math.cos(s.h); for (let k = 0; k < 2; k++) { const d = VEH.tug.L / 2 + 0.6 + VEH.cart.L / 2 + k * (VEH.cart.L + VEH.cart.gap); cb('cart', { x: s.x + bx * d, z: s.z + bz * d, h: s.h, load: 0 }); } }
-      else cb('veh', { kind: s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: s.scale || 1 });
+      if (!s.still) {   // לא זזים, ולכן נבנים פעם אחת; parked — הציור מדלג על מעקב התנועה
+        s.still = [{ type: 'veh', kind: s.kind === 'train' ? 'tug' : s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: s.scale || 1, parked: true }];
+        if (s.kind === 'train') { const bx = -Math.sin(s.h), bz = Math.cos(s.h); for (let k = 0; k < 2; k++) { const d = VEH.tug.L / 2 + 0.6 + VEH.cart.L / 2 + k * (VEH.cart.L + VEH.cart.gap); s.still.push({ type: 'cart', x: s.x + bx * d, z: s.z + bz * d, h: s.h, load: 0, parked: true }); } }
+      }
+      for (const q of s.still) cb(q.type, q);
     }
     const pv = G.job.veh(), list = pv ? [...vehicles, pv] : vehicles;
     for (const v of list) {
@@ -330,7 +343,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   }
   function workerPose(w) {
     let y = w.y || 0;
-    if (w.stairs && w.pose === 'walk') {   // על המדרגות: הגובה יורד/עולה בין הדלת לרגל המדרגות
+    if (w.stairs && (w.pose === 'walk' || w.pose === 'climb')) {   // על המדרגות: הגובה יורד/עולה בין הדלת לרגל המדרגות
       const S = w.stairs, k = Math.max(0, Math.min(1, (w.x - S.x1) / ((S.x0 - S.x1) || 1)));
       y = S.y0 * k;
     }
@@ -342,6 +355,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   G.depot = createDepot(G);
   G.ramp = createRamp(G);
   G.push = createPush(G);
+  G.tow = createParkTow(G);
   G.job = createJob(G);
 
   return {
@@ -349,7 +363,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.planes = planes;
       update(dt, planes);
     },
-    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
+    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, parkHook: G.tow.hook, parkClear: G.tow.clear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, prefer, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
     /** ops: מזהה המטוס ← מספר הטיסה היוצאת (ללוח) */
     setFlightOf(f) { G.flightOf = f; }, turns: () => [...tas.keys()],
     job: G.job.api, bags: G.bags.api, people: { add: newWorker, walk: walkTo },   // people — הצוות של המטוס (../pax.js)
