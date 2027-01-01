@@ -22,6 +22,12 @@ const EXTRA = {
   'AC-XW-01': { wc: 10.4, sw: 16.2, tc: 1.9, eng: 0.325, ed: 3.65, gx: 5.2, wz: 2.75, dih: 6, rear: 0.87, dwell: 470, belt: true, small: true, tailUp: 4 },
   'AC-XG-01': { wc: 11.6, sw: 16.6, tc: 2.55, eng: 0.315, ed: 4.55, gx: 5.6, wz: 3.35, dih: 6.5, rear: 0.86, dwell: 475, belt: true, small: true, tailUp: 8 },
   'AC-TB-01': { wc: 2.6, sw: 0.5, tc: 1.65, eng: 0.29, ed: 3.92, gx: 2.05, wz: 4.1, dih: 1.2, rear: 0, dwell: 330, belt: false, cargo: true, high: true, small: true },
+  // r10-ga: תעופה כללית. eng/ed בסילון — המנועים שעל הגוף מאחור ; במטוס הקל — המדחף שבאף
+  'AC-BJ-01': { wc: 4, sw: 5, tc: 1.25, eng: 0.195, ed: 1.24, gx: 1.35, wz: 1.22, dih: 4, rear: 0, dwell: 220, belt: false, small: true, ga: true },
+  'AC-PR-01': { wc: 1.63, sw: 0.16, tc: 1.12, eng: 0, ed: 1.93, gx: 1.27, wz: 2.1, dih: 1.7, rear: 0, dwell: 150, belt: false, high: true, small: true, ga: true },
+  // r10-ga: תעופה כללית. eng/ed בסילון — המנועים שעל הגוף מאחור ; במטוס הקל — המדחף שבאף
+  'AC-BJ-01': { wc: 4, sw: 5, tc: 1.25, eng: 0.195, ed: 1.24, gx: 1.35, wz: 1.22, dih: 4, rear: 0, dwell: 220, belt: false, small: true, ga: true },
+  'AC-PR-01': { wc: 1.63, sw: 0.16, tc: 1.12, eng: 0, ed: 1.93, gx: 1.27, wz: 2.1, dih: 1.7, rear: 0, dwell: 150, belt: false, high: true, small: true, ga: true },
 };
 /** מידות הכלים (מטרים; S6A_TYPES של המשחק הקודם, בלי ההגדלה ×1.125) */
 export const VEH = {
