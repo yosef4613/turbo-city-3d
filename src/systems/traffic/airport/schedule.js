@@ -7,16 +7,19 @@
 import { PLANE_INFO } from './layout.js';
 
 export const PLAN_N = 8;
-const GAP = 73, GAP_RND = 5, MIN_GAP = 64;      // שנ' בין נגיעה לנגיעה: ביניהן נכנסת המראה אחת (מפונה ~33, המראה ~34)
+const DEP_T = 40, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
+const BACK = 9, BIG_X = 8;
 const BIG_GAP = 290;                            // בין רחב לרחב: שני רחבים לא עוברים זה ליד זה, אחד על המסלול ואחד על הציר
 const TURN = { A: 250, C: 430, E: 510 };        // סבב משוער בעמדה, כשעוד אין מטוס שאפשר לשאול עליו
 const ONE = new Set(['AC-LG-01', 'AC-HC-01', 'AC-XG-01']);   // הענקים — אחד מכל סוג בשדה
 export const isBig = (I) => I.span > 58;
 /** מאיפה מתחילה הגישה (מ' לפני נקודת המגע), וכמה זמן היא נמשכת עד הנגיעה */
 export const finalOf = (I) => (I.vapp < 45 ? 4200 : 9000);
-export const approachT = (I) => { const d = finalOf(I), a = Math.min(d, 4000), b = Math.max(0, Math.min(4000, d - 4000)), c = Math.max(0, d - 8000); return a / I.vapp + b / (I.vapp + 8) + c / (I.vapp + 16) + 3; };
+export const approachT = (I) => { const d = finalOf(I), a = Math.min(d, 4000), b = Math.max(0, Math.min(4000, d - 4000)), c = Math.max(0, d - 8000); return a / I.vapp + b / (I.vapp + 8) + c / (I.vapp + 16) + 2 + flareT(I); };
+/** היישור: המטוסים האיטיים מרחפים יותר מעל המסלול (נמדד: 1.5 שנ' ברחב, 7.5 בטורבו־פרופ) */
+export const flareT = (I) => (I.vapp < 45 ? 0 : Math.max(1, (78 - I.vapp) * 0.43));
 /** כמה זמן המסלול תפוס אחרי הנגיעה, וכמה בהמראה (מתחילת הריצה ועד אחרי הניתוק) */
-export const clearT = (I) => (I.vapp < 45 ? 22 : isBig(I) ? 40 : 30);
+export const clearT = (I) => (I.vapp < 45 ? 18 : isBig(I) ? 38 : 30);
 export const rollT = (I) => I.vr / (I.acc * 0.9) + 6;
 
 /**
@@ -25,7 +28,7 @@ export const rollT = (I) => I.vr / (I.acc * 0.9) + 6;
 export function createSchedule(H) {
   const { stands, planes, standBusy, rand, flights } = H;
   const plans = [];
-  let serial = 0, lastTt = H.now() + 65, lastBig = -1e9, sinceGA = 2, sinceCargo = 1, lateBy = 0;
+  let serial = 0, lastTt = H.now() - 30, lastBig = -1e9, bigAt = -1e9, lastClear = 30, sinceTwo = 1, sinceGA = 2, sinceCargo = 1, lateBy = 0;
 
   /** מתי העמדה צפויה להתפנות (זמן סימולציה), כולל הביקורים שכבר מתוכננים בה */
   function freeAt(s, skip = null) {
@@ -42,18 +45,20 @@ export function createSchedule(H) {
   }
   const inField = (t) => planes.some((p) => p.type === t && p.phase !== 'gone') || plans.some((q) => q.type === t);
 
+  const count = (t) => { let n = 0; for (const p of planes) if (p.type === t && p.phase !== 'climb' && p.phase !== 'gone') n++; for (const q of plans) if (q.type === t) n++; return n; };
+  const can = (s, t, tt) => PLANE_INFO[t] && count(t) < (t === 'AC-TB-01' ? 3 : s.cargo ? 4 : 6) && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP);
   function typeFor(s, tt) {
-    const ok = s.types.filter((t) => PLANE_INFO[t] && !(ONE.has(t) && inField(t)) && !(isBig(PLANE_INFO[t]) && tt - lastBig < BIG_GAP));
+    const ok = s.types.filter((t) => can(s, t, tt));
     if (!ok.length) return null;
+    if (ok.length > 1 && s.ga && rand() < 0.6) return 'AC-PR-01';
     const fresh = ok.filter((t) => !inField(t)), from = fresh.length && rand() < 0.7 ? fresh : ok;   // גיוון: בדרך כלל דגם שאין כרגע בשדה
     return from[Math.floor(rand() * from.length)];
   }
   function makePlan() {
-    let tt = Math.max(lastTt + GAP + rand() * GAP_RND, H.now() + 60);
-    if (tt - lastBig < 90) tt += 7;             // הרחב מפנה את המסלול רק ביציאה הרחוקה
+    let tt = Math.max(lastTt + lastClear + DEP_T + rand() * GAP_RND, H.now() + 40);
     let best = null, soon = null;
     for (const s of stands) {
-      if (!s.types.some((t) => PLANE_INFO[t])) continue;
+      if (!s.types.some((t) => can(s, t, tt))) continue;
       const f = freeAt(s), slack = tt - 45 - f;
       if (!soon || f < soon.f) soon = { s, f };
       if (slack < 0) continue;
@@ -62,14 +67,14 @@ export function createSchedule(H) {
       if (s.cargo) sc += sinceCargo < 2 ? -900 : 0;
       if (!best || sc > best.sc) best = { s, sc };
     }
-    let s = best ? best.s : soon.s, type = typeFor(s, tt);
-    if (!type) { const alt = stands.filter((q) => q !== s && freeAt(q) < tt - 45).find((q) => typeFor(q, tt)); if (alt) { s = alt; type = typeFor(s, tt); } }
-    if (!type) { tt = Math.max(tt, lastBig + BIG_GAP + 1); type = typeFor(s, tt) || s.types.find((t) => PLANE_INFO[t] && !ONE.has(t)) || s.types[0]; }
+    if (!soon) { soon = { s: stands[0], f: tt }; best = null; }
+    const s = best ? best.s : soon.s;
     if (!best) tt = Math.max(tt, soon.f + 45);
+    const type = typeFor(s, tt) || s.types.find((t) => PLANE_INFO[t]);
     const I = PLANE_INFO[type], q = { key: 'PL' + (++serial), type, I, s, tt, liv: H.livery(s, type, Math.floor(rand() * 64)) };
     if (isBig(I)) lastBig = tt;
     sinceGA = s.ga ? 0 : sinceGA + 1; sinceCargo = s.cargo ? 0 : sinceCargo + 1;
-    lastTt = tt; plans.push(q);
+    lastTt = tt; lastClear = clearT(I); plans.push(q);
     flights.planned(q.key, { id: q.key, type, livery: q.liv, stand: s }, tt - H.now());
     return q;
   }
@@ -77,22 +82,40 @@ export function createSchedule(H) {
   function shift(d) { for (const q of plans) q.tt += d; lastTt += d; lastBig += d; }
 
   const open = (s) => { const p = standBusy.get(s.id); return !p || p.phase === 'pushback'; };
+  /** עמדה פתוחה לטיסה q: שלה, או אחרת שמתאימה לסוג — עדיף כזו שאף ביקור קרוב לא מחכה לה; מי שתכנן אותה מקבל את העמדה של q */
+  function place(q) {
+    if (isBig(q.I) && H.now() - bigAt < BIG_GAP - 60) return null;   // (כשהסדר התחלף) לא שני רחבים קרוב זה לזה
+    if (open(q.s)) return q.s;
+    const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type));
+    return c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 20 ? c[0] : null) || null;
+  }
   /** הנחיתה הבאה: אם הגיע זמנה — נכנסת לגישה */
   function arrivals() {
     fill();
-    const q = plans[0], now = H.now();
+    const now = H.now();
+    let q = plans[0];
     if (now < q.tt - approachT(q.I)) return;
-    let need = 0;                                     // מרווח מהנוחת שלפניו
-    for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare' || p.phase === 'rollout') need = Math.max(need, (p.phase === 'rollout' ? -p.t : H.eta(p)) + MIN_GAP + (isBig(p.info) ? 8 : 0) - approachT(q.I));
+    // מרווח מהנוחת שלפניו: שתיכנס ביניהם המראה (רחב שכבר יצא לדרך — עוד 9 שנ')
+    let need = 0, back = 0, way = 0; for (const p of planes) { if (p.phase === 'parked' && p.readyT != null) back++; if (OUT.has(p.phase)) way++; }
+    const two = back >= BACK && way >= 2 && sinceTwo > 0 ? 35 : 0;   // הצטברו מוכנים בשערים — מרווח אחד לשתי המראות
+    const dep = DEP_T - 2 + two + (planes.some((p) => isBig(p.info) && (OUT.has(p.phase) || (p.phase === 'parked' && p.readyT != null && now - p.readyT > 20))) ? BIG_X : 0);
+    for (const p of planes) if (p.phase === 'approach' || p.phase === 'flare' || p.phase === 'rollout') need = Math.max(need, (p.phase === 'rollout' ? -p.t : H.eta(p)) + clearT(p.info) + dep - approachT(q.I));
     if (need > 0) { shift(Math.min(1, need)); return; }
-    if (!open(q.s)) {
-      // עמדה אחרת שמתאימה לסוג: פנויה, ועדיף שאף ביקור קרוב לא מחכה לה. מי שהעמדה הייתה שלו מקבל את שלנו, אם היא מתאימה לו
-      const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type)), a = c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 40 ? c[0] : null);
-      if (!a) { lateBy += 1 / 60; shift(1 / 60); return; }
+    let a = place(q);
+    if (!a) {
+      // אין לה עמדה: הבאה בתור שיש לה — נוחתת קודם (השעות מתחלפות), והתור לא נעצר
+      const j = plans.findIndex((o, i) => i && place(o));
+      if (j < 0) { lateBy += 1 / 60; shift(1 / 60); return; }
+      const o = plans[j], t = o.tt; o.tt = q.tt; q.tt = t; plans[0] = o; plans[j] = q;
+      if (now < o.tt - approachT(o.I)) return;
+      q = o; a = place(o);
+    }
+    if (a !== q.s) {
       for (const o of plans) if (o !== q && o.s === a && q.s.types.includes(o.type)) { o.s = q.s; flights.regate(o.key, o.s); }
       q.s = a; flights.regate(q.key, a);
     }
-    lateBy = 0; plans.shift();
+    if (isBig(q.I)) bigAt = now;
+    lateBy = 0; plans.shift(); sinceTwo = two ? 0 : sinceTwo + 1;
     H.spawn(q);
   }
 
@@ -104,21 +127,28 @@ export function createSchedule(H) {
     const now = H.now(); arrT.length = outQ.length = 0;
     let t = now;
     for (const q of planes) {
-      if (q.phase === 'approach' || q.phase === 'flare') arrT.push([now + H.eta(q), clearT(q.info)]);
+      if (q.phase === 'approach' || q.phase === 'flare') arrT.push([now + H.eta(q), clearT(q.info), isBig(q.info)]);
       else if (q.phase === 'rollout') t = Math.max(t, now + Math.max(2, clearT(q.info) - q.t));
       else if (q.phase === 'roll' || q.phase === 'rotate') t = Math.max(t, now + Math.max(3, rollT(q.info) - q.t));
       else if (OUT.has(q.phase)) outQ.push(q);
     }
-    for (const q of plans) arrT.push([q.tt, clearT(q.I)]);
+    for (const q of plans) arrT.push([q.tt, clearT(q.I), isBig(q.I)]);
     arrT.sort((a, b) => a[0] - b[0]);
-    outQ.sort((a, b) => hold(a) - hold(b)); if (p) outQ.push(p);
-    let d = t;
+    for (const q of outQ) q.toH = hold(q);
+    p.toH = hold(p);
+    run(t, now, 'd0');                               // בלי p
+    outQ.push(p); run(t, now, 'd1');
+    let delay = 0;
+    for (const q of outQ) if (q !== p) delay = Math.max(delay, q.d1 - q.d0);
+    return { at: p.d1, n: outQ.length - 1, delay };  // delay — בכמה p דוחה את מי שכבר בדרך
+  }
+  function run(t, now, key) {
+    outQ.sort((a, b) => a.toH - b.toH);              // מי שמגיע ראשון לקו ההמתנה — ראשון על המסלול
     for (const q of outQ) {
-      const T = rollT(q.info); d = Math.max(t, now + hold(q) + 12);
-      for (const [a, c] of arrT) { if (d + T + 2 <= a) break; if (d < a + c) d = a + c; }
-      t = d + T + 2;
+      const T = rollT(q.info); let d = Math.max(t, now + q.toH + 12);
+      for (const [a, c, w] of arrT) { if (d + T + 2 <= a) break; const e = a + c + (w && isBig(q.info) ? 45 : 0); if (d < e) d = e; }   // רחב לא יוצא מיד אחרי רחב שנחת: הוא עוד על הציר
+      q[key] = d; t = d + T + 2;
     }
-    return { at: d, n: outQ.length - 1 };
   }
   return { plans, arrivals, shift, slotFor, freeAt, fill, isOut: (p) => OUT.has(p.phase), restart(t) { const d = t - (plans[0] ? plans[0].tt : t); if (d > 0) shift(d); }, skipBig(t) { lastBig = Math.max(lastBig, t); } };
 }

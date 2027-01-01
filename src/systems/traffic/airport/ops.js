@@ -9,7 +9,7 @@
 import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
 import { createFlights } from './flights.js';
 import { shapeOf } from './ground/plan.js';
-import { createSchedule, finalOf, approachT, clearT, rollT, isBig } from './schedule.js';
+import { createSchedule, finalOf, approachT, flareT, clearT, rollT, isBig } from './schedule.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const GLIDE = Math.tan(3 * D2R);
@@ -83,8 +83,8 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const ls = fleet.liveries ? fleet.liveries() : [];
     const pick = (air) => { const id = ls.find((x) => String(x).split(':')[0] === air); return id || air + ':0'; };
     // לא שני מטוסים זהים בשדה: אם כבר יש כזה מאותו סוג ובאותם צבעים — החברה הבאה ברשימה
-    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id))) return id; } return pick(A[k % A.length]); };
-    if (s && s.ga) return 'private:' + (k % 4);
+    const any = (A) => { for (let i = 0; i < A.length; i++) { const id = pick(A[(k + i) % A.length]); if (!planes.some((p) => p.type === type && String(p.livery) === String(id)) && !(simT && sched.plans.some((q) => q.type === type && q.liv === id))) return id; } return pick(A[k % A.length]); };
+    if (s && s.ga) { for (let i = 0; i < 4; i++) { const id = 'private:' + ((k + i) % 4); if (!planes.some((p) => p.type === type && p.livery === id)) return id; } return 'private:' + (k % 4); }
     if (CARGO.has(type) || (s && s.cargo)) return any(CARGO_AIRLINES);
     if (s && s.airline && !simT) return pick(s.airline);
     if (home && !planes.some((p) => String(p.livery).split(':')[0] === home)) return pick(home); // r5-econ: תמיד יש מטוס של טורבו בשדה
@@ -196,7 +196,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   const TUG_LEAD = 70;      // שנ' לפני סוף הסבב — הגורר יוצא לדרך
   const readyIn = (p) => (ground ? ground.readyIn(p) : Math.max(0, 180 - p.t));
   const ready = (p) => (ground ? ground.ready(p) : p.t > 180);
-  const etaT = (p) => Math.max(0, ((p.tdz || RW.tdz) - p.x) / Math.max(25, (p.v + p.info.vapp) / 2)) + 2;
+  const etaT = (p) => Math.max(0, ((p.tdz || RW.tdz) - p.x) / Math.max(25, (p.v + p.info.vapp) / 2)) + 2 + flareT(p.info);
   const sched = createSchedule({ stands: L.stands, planes, standBusy, rand, flights, livery: liveryFor, readyIn, eta: etaT, now: () => simT, spawn: (q) => startArrival(q.type, q.s, q) });
   /** בעוד כמה שניות המטוס יהיה בקו ההמתנה, אם יוצא עכשיו (או ממשיך, אם כבר יצא) */
   function toHold(p) {
@@ -227,10 +227,13 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (out >= 5 || !cand.length) return;
     cand.sort((a, b) => pref(b) - pref(a) || a.readyT - b.readyT);
     // השחקן מחובר עם הגורר — לא מחכה לתור, רק לרחבה פנויה (r8-story-c)
+    // מי שמחכה הרבה כי עוברים מאחוריו (העמדות המערביות — כולם עוברים שם): שומרים לו את הציר, ומי שמזרחית לו לא יוצא עד שהוא נדחף
+    let keep = null;
     for (const p of cand) {
-      if (!laneFree(p, 30)) continue;
+      if (keep && !p.ga && p.x > keep.x - 60) continue;
+      if (!laneFree(p, 30)) { if (globalThis.WHY) globalThis.WHY(p, 'lane', out); if (!keep && !p.ga && !laneWhy && simT - p.readyT > 75) keep = p; continue; }
       const q = sched.slotFor(p, toHold);
-      if (!pref(p) && simT + toHold(p) + 12 < q.at - 30) continue;
+      if (!pref(p) && (simT + toHold(p) + 12 < q.at - 60 || (q.delay > 12 && simT - p.readyT < 240))) { if (globalThis.WHY) globalThis.WHY(p, 'slot', out); continue; }
       undock(p); return;
     }
   }
@@ -244,13 +247,17 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     const liv = plan ? plan.liv : liveryFor(s, type, Math.floor(rand() * 64));
     const p = newPlane(type, liv), D = plan ? finalOf(p.info) : 9000;
     p.stand = s; standBusy.set(s.id, p);
-    p.ga = !!s.ga; p.tdz = RW.tdz + (!plan ? 0 : p.info.vapp < 45 ? 620 : p.info.cls === 'A' ? 260 : 0);   // הקטנים נוגעים רחוק יותר, קרוב ליציאה שלהם
+    p.ga = !!s.ga; p.tdz = RW.tdz + (!plan ? 0 : p.info.vapp < 45 ? 620 : 0);   // המטוס הקל נוגע רחוק יותר, קרוב ליציאה שלו
     p.phase = 'approach'; p.t = 0;
     p.x = p.tdz - D; p.z = RW.z; p.heading = Math.PI / 2;
     p.v = p.info.vapp + (D > 8000 ? 16 : 0); p.y = rY + D * GLIDE; p.vy = -p.v * GLIDE;
     p.pitch = 2.5 * D2R; p.gear = p.info.fixed ? 1 : 0;
     p.lights = { nav: true, beacon: true, strobe: true, landing: true, taxi: false };
-    flights.arrival(p, approachT(p.info), plan && plan.key);
+    // בפתיחת המשחק: שתי הנחיתות הראשונות כבר באמצע הגישה
+    if (s.ga) { const used = planes.filter((q) => q !== p && q.type === type).map((q) => q.livery); if (used.includes(liv)) for (let i = 0; i < 4; i++) if (!used.includes('private:' + i)) { fleet.remove(p.h); p.livery = 'private:' + i; p.h = fleet.add(type, p.livery); break; } }
+    const late = plan ? approachT(p.info) - (plan.tt - simT) : 0;
+    if (late > 3) { const d = Math.max(900, D - late * (p.info.vapp + 7)); p.x = p.tdz - d; p.v = p.info.vapp + 16 * Math.max(0, Math.min(1, (d - 4000) / 4000)); p.y = rY + d * GLIDE; p.vy = -p.v * GLIDE; if (d < 5200) p.gear = 1; }
+    flights.arrival(p, approachT(p.info) - Math.max(0, late), plan && plan.key);
   }
 
   // ---------- תנועה על הקרקע ----------
@@ -283,7 +290,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if (q === p || q.phase === 'gone' || q.y - gY > 30) continue;
       // r9-planes: במשמרת — מי שאושרה לו דחיפה עומד להיכנס לציר: עוצרים לפני המקום שבו יעמוד, ולא רק כשהוא כבר על הציר
       // r10-flights: וכך גם מחוץ למשמרת, מרגע שהדחיפה התחילה (היא לא מתחילה כשמישהו קרוב — laneFree)
-      if ((p.phase === 'taxi_in' || p.phase === 'taxi_out') && !p.ga === !q.ga && p.nz < RW.z - RW.w / 2 && p.nz > (p.ga ? L.ga.z : T.z) - 8 && (q.phase === 'pushback' || (q.phase === 'undock' && atc && q.atc && p.atc))) {
+      if ((p.phase === 'taxi_in' || p.phase === 'taxi_out') && (!q.ga || p.nz < T.z - 15) && p.nz < RW.z - RW.w / 2 && p.nz > (q.ga ? L.ga.z : T.z) - 8 && (q.phase === 'pushback' || (q.phase === 'undock' && atc && q.atc && p.atc))) {
         const ex = q.phase === 'pushback' ? q.path[q.path.length - 1].x : q.x + 44, gap = p.nx - ex - q.info.L * 0.5 - 22;
         if (p.nx > ex && !(p.stand && p.stand.x > ex + q.info.L * 0.5 + p.info.span * 0.5)) v = Math.min(v, Math.sqrt(2 * TAXI_DEC * 0.7 * Math.max(0, gap)));
       }
@@ -315,7 +322,9 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
 
   // r9-planes: אישור דחיפה כמו במגדל — רק כשאף מטוס לא נדחף, מונע או עומד לעבור על הציר שמאחורי העמדה
   // ahead — כמה שניות לפניו המסיע שמתקרב צריך להיות כדי שהדחיפה תתחיל
+  let laneWhy = '';   // 'big' — מחכים לרחב אחר (אז לא שומרים לו את הציר)
   function laneFree(p, ahead = 26) {
+    laneWhy = '';
     for (const q of planes) {
       if (q === p) continue;
       if (p.ga) {   // התעופה הכללית — נתיב משלה; מפריע רק מי שנדחף בו, או נכנס לעמדה שלידו
@@ -329,21 +338,30 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       if ((q.phase === 'pushback' || q.phase === 'start') && d < side + 40) return false;
       // שני רחבים, אחד על הציר ואחד על המסלול: הכנפיים כמעט נוגעות. רק אחד יוצא בכל פעם, ולא לפני רחב שעומד לנחות
       if (isBig(p.info) && isBig(q.info)) {
-        if (['undock', 'taxi_out', 'hold', 'start', 'flare'].includes(q.phase) || (q.phase === 'rollout' && q.nx < p.x + 40)) return false;
-        if (q.phase === 'approach' && etaT(q) < (p.nx - T.x0) / 12 + 52) return false;
+        laneWhy = 'big';
+        if (['undock', 'pushback', 'start', 'taxi_out', 'hold', 'lineup', 'flare'].includes(q.phase) || ((q.phase === 'rollout' || q.phase === 'roll') && q.nx < p.x + 40)) return false;
+        if (q.phase === 'approach' && etaT(q) < (p.nx - T.x0) / 12 + 72) return false;
+        laneWhy = '';
       }
       // מי שעומד לצאת מהמסלול ביציאה האמצעית, ממש ליד העמדות המזרחיות
-      if (!p.atc && p.x > T.xM - 190 && ((q.phase === 'rollout' && q.xe === T.xM) || (q.phase === 'flare' && !isBig(q.info)) || (q.phase === 'taxi_in' && q.nz > T.zH + 2 && q.nx > p.x - 20))) return false;
-      const to = q.phase === 'taxi_in' ? (q.stand ? q.stand.x : p.x) : q.phase === 'taxi_out' && q.nz < holdZ - 20 ? T.x0 : null;
+      if (!p.atc && p.x > T.xM - 190 && ((q.phase === 'rollout' && q.xe === T.xM) || (q.phase === 'flare' && !isBig(q.info)) || (q.phase === 'approach' && !isBig(q.info) && p.x > T.xM - 160 && etaT(q) < 26) || (q.phase === 'taxi_in' && q.nz > T.zH + 2 && q.nx > p.x - 20))) return false;
+      const to = q.phase === 'taxi_in' ? (q.stand ? q.stand.x : p.x) : q.phase === 'taxi_out' && q.nz < T.zH + 5 ? T.x0 : null;
       if (to != null && q.nx > p.x - side && d < ahead * TAXI_V && p.x > Math.min(q.nx, to) - side && p.x < Math.max(q.nx, to) + side) return false;
     }
     return true;
   }
   // הקישור המערבי: הנתיב של התעופה הכללית נפגש בו עם הציר. קודם מי שעל הציר; מי שכבר נכנס לקישור — גומר
-  function mergeStop(p) {
-    if (p.nz > T.z + 4) return false;
-    if (p.ga) { if (p.nx < T.x0 + 18) return false; return planes.some((q) => q !== p && !q.ga && (q.phase === 'taxi_out' || q.phase === 'hold') && q.nx < T.x0 + 130 && q.nz < holdZ + 6) ? T.x0 + 24 : false; }
-    return planes.some((q) => q.ga && (q.phase === 'taxi_out' || q.phase === 'hold') && q.nx < T.x0 + 18 && q.nz < holdZ + 6) ? T.x0 + 62 : false;
+  const inLink = (q) => q.phase === 'taxi_out' || q.phase === 'hold' || (q.phase === 'lineup' && q.nz < holdZ + 24);
+  const MERGE_MAX = 35;     // שנ': מי שחיכה בנתיב יותר מזה — הבא שעל הציר נותן לו להיכנס
+  function mergeStop(p, dt) {
+    if (p.ga) {
+      if (p.nz > L.ga.z + 4 || p.nx < T.x0 + 18) return 0;
+      const near = (p.mw || 0) > MERGE_MAX ? 110 : 200, busy = planes.some((q) => q !== p && !q.ga && inLink(q) && (q.nx < T.x0 + near || (q.v > 3 && q.nx < T.x0 + 200)));
+      if (busy && p.v < 0.5) p.mw = (p.mw || 0) + dt;
+      return busy ? T.x0 + 24 : 0;
+    }
+    if (p.nx < T.x0 + 40) return 0;
+    return planes.some((q) => q.ga && inLink(q) && (q.nx < T.x0 + 18 || ((q.mw || 0) > MERGE_MAX && p.nx > T.x0 + 110))) ? T.x0 + (planes.some((q) => q.ga && inLink(q) && q.nx < T.x0 + 18) ? 66 : 112) : 0;
   }
 
   // ---------- צעד ----------
@@ -393,7 +411,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         const sHold = holdS(p.path);
         let target = groundTarget(p, p.atc ? 15 : TAXI_V, true);
         const runwayBusy = p.atc ? needs(p, 'takeoff') || runwayBlocked(p) : p.s > sHold - 60 && !mayLineup(p);
-        if (!p.atc) { const m = mergeStop(p); if (m) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - m)))); }
+        if (!p.atc) { const m = mergeStop(p, dt); if (m) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - m)))); }
         // (גם מי שכבר על קו ההמתנה — עומד; קודם המגבלה נגמרה בדיוק על הקו, והמטוס זחל ממנו אל מסלול תפוס)
         if (runwayBusy && p.s < sHold + 3) target = Math.min(target, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (sHold - p.s))));
         // משמרת: תור לקו ההמתנה — עומדים על הציר עד שמי שלפנינו עלה (אורך מטוס שלם בין השניים)
@@ -415,7 +433,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         p.y = rY;
         if (go && p.s >= end - 30) { p.phase = 'roll'; p.t = 4; p.heading = Math.PI / 2; p.z = RW.z; p.lights.taxi = false; break; }   // המסלול פנוי — ממריאים בתנועה, בלי עצירה
         if (p.atc && p.s >= end - 42) { p.phase = 'roll'; p.t = 4; p.heading = Math.PI / 2; p.z = RW.z; p.lights.taxi = false; break; } // משמרת: המראה בתנועה, בלי עצירה
-        if (p.s >= end - 0.4 && p.v < 0.1 && (p.atc || go)) { p.phase = 'roll'; p.t = 0; p.v = 0; p.heading = Math.PI / 2; p.z = RW.z; p.lights.taxi = false; }
+        if (p.s >= end - 0.4 && p.v < 0.1 && (p.atc || go)) { p.phase = 'roll'; p.t = p.atc ? 0 : 3; p.v = 0; p.heading = Math.PI / 2; p.z = RW.z; p.lights.taxi = false; }
         break;
       }
       case 'roll': case 'rotate': {
@@ -482,7 +500,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
           p.vy = -p.v * GLIDE + (yG - p.y) * 0.5;
           p.pitch = towards(p.pitch, 2.5 * D2R, dt, 1 * D2R, 1 * D2R);
           // מישהו על המסלול: סיבוב נוסף — מטפסים, מתרחקים וחוזרים לגישה חדשה (סוף climb)
-          if (hAGL > 9 && ((hAGL < (atc && p.atc ? 16 : 45) && (playerOnRunway() || needs(p, 'land'))) || (hAGL < 16 && !runwayFreeFor(p)))) { p.phase = 'climb'; p.t = 0; p.around = true; p.vLift = p.v; stats.arounds = (stats.arounds || 0) + 1; break; }
+          if (hAGL > 9 && ((hAGL < (atc && p.atc ? 16 : 45) && (playerOnRunway() || needs(p, 'land'))) || (hAGL < (p.atc ? 16 : Math.max(9.6, p.v * 0.23)) && !runwayFreeFor(p)))) { p.phase = 'climb'; p.t = 0; p.around = true; p.vLift = p.v; if (globalThis.WHY) globalThis.AROUND = [p, planes.filter((q) => q !== p && !['parked', 'docking', 'approach'].includes(q.phase)).map((q) => q.type.slice(3, 5) + ' ' + q.phase + ' ' + Math.round(q.x) + ',' + Math.round(q.z) + ' v' + Math.round(q.v)).join('; ')]; stats.arounds = (stats.arounds || 0) + 1; break; }
           if (hAGL < 9) { p.phase = 'flare'; p.t = 0; p.slow = false; }
         } else {
           p.vy = towards(p.vy, -0.9, dt, 0.65, 0.65);
@@ -544,7 +562,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   // המסלול פנוי לנחיתה של p: אף מטוס או רכב עליו. הכלל מהמשחק הקודם: מי שכבר ממריא וגבוה מ-4 מ' — לא תופס אותו
   function runwayFreeFor(p) {
     if (atc && atc.block) return false;
-    for (const q of planes) if (q !== p && (q.phase === 'rollout' || q.phase === 'lineup' || q.phase === 'roll' || (q.phase === 'rotate' && (p.atc || q.x < p.x + 900)) || (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 && (!p.atc || q.nx < T.x1 - 60)))) return false;
+    for (const q of planes) if (q !== p && (q.phase === 'rollout' || q.phase === 'lineup' || (q.phase === 'roll' && (p.atc || q.v < q.info.vr - (p.ga ? 10 : 4))) || ((q.phase === 'rotate' || q.phase === 'roll') && (p.atc || q.x < p.x + 900)) || (q.phase === 'taxi_in' && q.nz > RW.z - RW.w / 2 && (!p.atc || q.nx < T.x1 - 60)))) return false;
     return true;
   }
   const onRunway = (q) => (q.phase === 'rollout' || q.phase === 'taxi_in') && q.z > RW.z - RW.w / 2 - 3;
@@ -552,25 +570,26 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   function rollWait() {
     let w = 0;
     for (const q of planes) {
-      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 3 : Math.max(3, ((q.xe || T.x1) - q.nx) / Math.max(18, q.v * 0.62) + 7));
+      if (onRunway(q)) w = Math.max(w, q.phase === 'taxi_in' ? 3 : q.info.vapp < 45 ? Math.max(3, ((q.xe || T.xM) - q.nx) / 28 + 4) : Math.max(3, ((q.xe || T.x1) - q.nx) / Math.max(18, q.v * 0.62) + 7));
       else if (q.phase === 'roll' || q.phase === 'rotate') w = Math.max(w, Math.max(0, (q.info.vr - q.v) / (q.info.acc * 0.85)) + 7 + (isBig(q.info) ? 8 : 0));
       else if (q.phase === 'climb' && !q.around) w = Math.max(w, 3 + (isBig(q.info) ? 8 : 0) - (q.tAir || 0));
     }
     return w;
   }
-  const LINE_T = 14;
+  const LINE_T = 14, LINE_M = 3;
   /** קו ההמתנה → המסלול (בשגרה): הנוחת כבר עבר, ויש זמן לרוץ ולהתנתק לפני הנוחת הבא */
   function mayLineup(p) {
     if (playerOnRunway()) return false;
-    const need = Math.max(LINE_T, rollWait()) + rollT(p.info) + 1;
+    const need = Math.max(LINE_T, rollWait()) + rollT(p.info) + LINE_M;
     for (const q of planes) {
       if (q === p) continue;
       if (q.phase === 'lineup') return false;
       if ((q.phase === 'taxi_out' || q.phase === 'hold') && q.ga !== p.ga && q.nz > holdZ - 30 && q.nx < T.x0 + 15 && holdS(q.path) - q.s < holdS(p.path) - p.s) return false;
       if ((q.phase === 'roll' || q.phase === 'rollout') && q.x < T.x0 + 420) return false;
-      if (q.phase === 'flare') return false;
+      if (q.phase === 'flare' && q.x < T.x0 + 420) return false;
       if (q.phase === 'approach' && etaT(q) < need) return false;
-      if (isBig(q.info) && isBig(p.info) && ((q.phase === 'taxi_in' && q.nz > T.z + 4) || q.phase === 'pushback')) return false;   // שני ענקים במקביל — הכנפיים כמעט נוגעות
+      // שני רחבים במקביל, אחד על הציר — הכנפיים כמעט נוגעות. מותר רק אם הוא יפנה לעמדה שלו לפני שנגיע אליו
+      if (isBig(q.info) && isBig(p.info) && (q.phase === 'pushback' || onRunway(q) || (q.phase === 'taxi_in' && q.nz > T.z + 4 && (q.nx - q.stand.x) / 11 + 14 > 18 + Math.sqrt(Math.max(0, q.stand.x - T.x0 - 130) / 1.2)))) return false;
     }
     return true;
   }
@@ -620,6 +639,12 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     },
   };
   sched.fill();   // הנחיתות הבאות — כבר על הלוח
+  {   // בפתיחה: מטוס אחד כבר מסיע למסלול, כך שההמראה הראשונה באה מיד אחרי הנחיתה הראשונה
+    const s = L.stands.find((q) => q.id === 'G4'), p = newPlane('AC-QJ-01', liveryFor(s, 'AC-QJ-01', 3));
+    parkAt(p, s); p.t = 500; flights.parked(p); standBusy.delete(s.id); p.stand = null;
+    p.nx = T.x0 + 330; p.nz = tz(p); p.x = p.nx + p.info.mainZ; p.z = p.nz; p.heading = 1.5 * Math.PI;
+    p.phase = 'taxi_out'; p.v = TAXI_V; p.path = taxiOutPath(p); p.s = 0; p.lights = { nav: true, beacon: true, strobe: false, landing: false, taxi: true };
+  }
   let gT = 0, gN = 0;
   // המטען הכבד: בעמדה האף עולה והכבש נפרש, משאיות נכנסות ויוצאות (bigload.js); לפני היציאה — המשאית יוצאת, והאף נסגר
   function visor(p, dt) {
