@@ -758,9 +758,10 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (want) p.open = Math.min(1, o + dt / 10); else if (o > 0 && (!nose || nose.clear())) p.open = Math.max(0, o - dt / 10);
   }
   // far — השחקן רחוק מהשדה: צעד אחד מכל FAR, עם הזמן שהצטבר (‎1/15 שנ'; live60 --dt 15). frame ממשיך את המטוסים לפי המהירות, ולכן מי שבאוויר חלק
+  // far = 2 — רחוק מאוד (מעל 900 מ'): אחד מכל 8 (live60 --dt 7.5)
   const FAR = 4; let farT = 0, farN = 0;
   function update(dt, far = false) {
-    if (far && !atc && !(ground && ground.job && ground.job.active())) { farT += dt; if (++farN < FAR) return; dt = farT; } else dt += farT;
+    if (far && !atc && !(ground && ground.job && ground.job.active())) { farT += dt; if (++farN < FAR * far) return; dt = farT; } else dt += farT;
     farT = 0; farN = 0;
     simT += dt;
     seePlayer();

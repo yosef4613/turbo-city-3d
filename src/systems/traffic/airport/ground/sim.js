@@ -374,6 +374,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.planes = planes;
       update(dt, planes);
     },
+    you(o) { G.you = o; },   // השחקן: { ok, x, z, h, car } — הכלים עוצרים לפניו (road.js · follow)
     ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, parkHook: G.tow.hook, parkClear: G.tow.clear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, prefer, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
     /** ops: מזהה המטוס ← מספר הטיסה היוצאת (ללוח) */
     setFlightOf(f) { G.flightOf = f; }, turns: () => [...tas.keys()],

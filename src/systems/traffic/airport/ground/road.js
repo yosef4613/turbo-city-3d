@@ -221,6 +221,12 @@ export function createRoad(G) {
     const J = G.job && G.job.veh(); if (J && J.ta !== undefined) {
       const dx = J.x - v.x, dz = J.z - v.z; if (dx * dx + dz * dz < 625) { const hr = [rectOf(J.x, J.z, J.h, lenOf(J) + 0.6, widOf(J) + 0.6)]; for (let e = 0; e < 11; e += 1.5) { pose(R, Math.min(R.len, s + hl * 0 + e), _p); if (polyHit(rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)), hr[0], 0)) { if (e > 0) { lim = Math.min(lim, e - 2); v.why = 'השחקן'; } break; } } }
     }
+    // השחקן — ברגל או ברכב — עומד על הדרך: עוצרים לפניו. מי שלא זז 20 שנ': עוקפים לאט, שהשדה לא ייתקע בגללו
+    const Y = G.you; if (Y && Y.ok) {
+      const dx = Y.x - v.x, dz = Y.z - v.z; let on = false;
+      if (dx * dx + dz * dz < 400) { const r = Y.car ? 1.3 : 0.55, me = rectOf(Y.x, Y.z, Y.h || 0, Y.car ? 4.6 : 1.1, 2 * r); for (let e = 0; e < 13; e += 1.2) { pose(R, Math.min(R.len, s + e), _p); if (polyHit(rectOf(_p.x, _p.z, _p.h, lenOf(v) + 0.4, widOf(v) + 0.4), me, 0)) { on = true; if (e > 0 && (R.you || 0) < 20) { lim = Math.min(lim, e - 2.4); v.why = 'השחקן'; } break; } } }
+      R.you = on ? (R.you || 0) + 0.1 : 0;
+    }
     return Math.max(0, lim);
   }
 

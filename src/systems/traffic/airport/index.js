@@ -88,8 +88,8 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     transit.update(dt, focus, t);
     simT += dt;
     brandCheck(dt);
-    // מעל 450 מ' משפת השדה: כל השדה — צעד אחד מכל 4, עם הזמן שהצטבר (ops.js · FAR)
-    const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 202500);
+    // מעל 450 מ' משפת השדה: כל השדה — צעד אחד מכל 4, ומעל 900 מ' אחד מכל 8, עם הזמן שהצטבר (ops.js · FAR)
+    const d2 = focus ? Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 : 0, far = d2 > 810000 ? 2 : d2 > 202500 ? 1 : 0;
     try { ops.update(dt, far); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
   };
   out.frame = function (alpha, real, focus) {

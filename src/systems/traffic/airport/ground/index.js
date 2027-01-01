@@ -30,7 +30,10 @@ export function createGround({ ctx, root, layout }) {
   const sim = createGroundSim({ layout, rng: rng || mulberry(31), emit: (t, p) => { try { ctx.emit(t, p); } catch { /* מתעלמים */ } } });
   // הדלתות של המטוסים: הציור צריך את הרשימה שהסימולציה מקבלת
   let planes = [];
-  const update0 = sim.update; sim.update = (dt, list) => { planes = list || planes; return update0.call(sim, dt, list); };
+  // השחקן, פעם בצעד: כלי השירות עוצרים לפניו (road.js · follow). רק ליד הרצפה של השדה, ולא כשהוא עצמו נוהג בכלי שירות (job)
+  const you = { ok: false, x: 0, y: 0, z: 0 };
+  const seeYou = () => { you.ok = false; try { const P = ctx.api('player'); if (P && P.positionInto(you)) { you.car = P.mode() === 'drive'; you.h = you.heading; you.ok = Math.abs(you.y - L.ground) < 2.5 && !(sim.job && sim.job.active()); } } catch { /* בלי שחקן (בדיקות node) */ } sim.you(you); };
+  const update0 = sim.update; sim.update = (dt, list) => { planes = list || planes; seeYou(); return update0.call(sim, dt, list); };
   const group = new THREE.Group();
   group.name = 'airport-ground';
   root.add(group);
