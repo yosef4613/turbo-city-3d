@@ -294,14 +294,14 @@ const SCN = {
     S.ph('hall'); await X.open(); await S.fa(60, 1); S.T.stepOnly(1); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); await S.fa(10, 1);
     S.ph('come'); const d = S.A('city').mall().gates()[0]; X.order({ name: 'קניון', x: d.x, z: d.z, nx: d.out[0], nz: d.out[1] }, 'watch'); await S.until(300, () => ph() === 'go'); S.ph('cab'); S.f(70, 5); S.ph('look'); for (let i = 0; i < 12; i++) { S.A('player').view(i * 0.55, -0.1); S.f(3, 2); }
     S.ph('out'); S.T.input.tap('camera'); S.f(70, 5); S.ph('arrive'); X.arrive(); await S.until(200, () => ph() !== 'go' && ph() !== 'jump'); S.f(30, 4); S.look(8);
-    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
+    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.fa(20, 2); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
   } },
   taxi_night: { tod: 22, run: async () => {
     const S = window.__NC, X = S.A('taxi'), ph = () => (X.state() || {}).ph; S.foot(); S.A('economy').add(5000, 'בדיקה'); S.go(1700, 3352, false); await X.load();
     S.ph('hall'); await X.open(); await S.fa(60, 1); S.T.stepOnly(1); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })); await S.fa(10, 1);
     S.ph('come'); const d = S.A('city').mall().gates()[0]; X.order({ name: 'קניון', x: d.x, z: d.z, nx: d.out[0], nz: d.out[1] }, 'watch'); await S.until(300, () => ph() === 'go'); S.ph('cab'); S.f(70, 5); S.ph('look'); for (let i = 0; i < 12; i++) { S.A('player').view(i * 0.55, -0.1); S.f(3, 2); }
     S.ph('out'); S.T.input.tap('camera'); S.f(70, 5); S.ph('arrive'); X.arrive(); await S.until(200, () => ph() !== 'go' && ph() !== 'jump'); S.f(30, 4); S.look(8);
-    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
+    S.ph('now'); X.order({ name: 'העירייה', x: 1861.5, z: 1690.6 }, 'now'); await S.fa(20, 2); await S.until(300, () => !ph() || ph() === 'leave'); S.f(30, 4); S.look(8); if (ph() && ph() !== 'leave') S.note('לא הגענו: ' + ph());
   } },
   skytower: { tod: 12, run: async () => {
     const S = window.__NC, K = S.A('city').skytower(), P = S.A('player'), T = S.T, d = K.door(); S.calm(); S.foot(); const C = () => K.in();
