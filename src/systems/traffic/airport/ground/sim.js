@@ -111,6 +111,7 @@ export function createGroundSim({ layout, rng, emit }) {
       if (p.phase === 'pushback' && !inPlaneBox(p, v.x, v.z, 2, TAIL) && (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 2, TAIL) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 2, TAIL))) { block = true; break; }
       if (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 5) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 5)) { block = true; break; }
     }
+    if (v.kind === 'train' && G.bags.red(v)) block = true;   // הרמזור של אולם המיון
     if (!block && v.blocked < 8) for (const o of vehicles) {
       if (o === v || o.state === 'gone') continue;
       const dx = o.x - v.x, dz = o.z - v.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
@@ -225,6 +226,7 @@ export function createGroundSim({ layout, rng, emit }) {
   function dispatch(ta, name, sv) {
     if (ta.gone || ta.veh[name] || ta.done[name]) return;
     if (ta.player && ta.player.name === name) return;   // השחקן עושה את השירות הזה (עבודת שירותי קרקע)
+    if (name === 'load' && !G.bags.canLeave(ta)) { ta.events.unshift({ at: ta.t + 0.5, fn: () => dispatch(ta, name, sv) }); return; }   // עוד לא כל המזוודות על העגלות
     const kind = sv.kind;
     let slot = null;
     if (kind === 'bus') { idleBus.busy++; }
@@ -264,7 +266,7 @@ export function createGroundSim({ layout, rng, emit }) {
     if (v.kind === 'push' || !sv.leave) { v.state = 'gone'; return; }
     drive(v, legsOf(sv.leave), () => {
       v.state = 'gone';
-      if (sv.toDoor) G.bags.delivered(ta);
+      if (sv.toDoor) G.bags.delivered(ta, false, v);
     });
   }
 
@@ -284,6 +286,7 @@ export function createGroundSim({ layout, rng, emit }) {
       G.ramp.call(p);
     }
     G.ramp.step();
+    G.bags.tick(planes);
     for (const ta of tas.values()) stepTA(ta, dt);
     for (const v of vehicles) {
       if (G.push.step(v, dt)) continue;
@@ -367,6 +370,7 @@ export function createGroundSim({ layout, rng, emit }) {
         if (v.anim.hose > 0) { const S = SERVICES[v.kind]; if (S && S.hose) cb('hose', S.hose(v)); }
       }
     }
+    G.bags.visit(cb);
     for (const ta of tas.values()) for (const it of ta.items) if (it.on) cb('item', it);
     for (const w of workers) if (!w.gone) cb('worker', workerPose(w));
   }
@@ -392,7 +396,7 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const v of vehicles) if (v.state === 'pivot2') G.push.stepPivot2(v, dt);
     },
     ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, clearFor, visit, C, depot: DEPOT,
-    job: G.job.api,
+    job: G.job.api, bags: G.bags.api,
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};
