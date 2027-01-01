@@ -21,7 +21,7 @@ const RAMP0 = -1.96, RAMP1 = 7.1, DECK = 2.3;
 export const LD = { half: 5.5, gap: 0.3, back: 4, low: TRAILER_Y };
 const wrap = (d, L) => ((d % L) + L) % L, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** opts: { ledger (הפנקס: S, makeUnit, kill, stage), rng, gY, stands, rail: {x, top, here(), loaded(), take(i), ready(i), next(), free(), put(i, u)}, playerAt() } */
+/** opts: { ledger (הפנקס: S, makeUnit, kill, stage), rng, gY, stands, rail: {x, top, here(), loaded(), take(i), ready(i), next(), free(), put(i, u)}, playerAt(), emit(type, e) — 'airport:cargo' לכל מכולה שעלתה למטוס; from: 'train' | 'truck' | 'yard' (עמדה בחצר מתחילת המשחק) } */
 export function createCargoSim(opts) {
   const { ledger: P, gY } = opts, rnd = () => opts.rng.next();
   const R = makeRoute(LOOP, 7, true), L = R.L, _p = {}, sOf = (x, z) => nearS(R, x, z);
@@ -49,7 +49,7 @@ export function createCargoSim(opts) {
   function place(u, c) { u.x = c.x; u.z = c.z; u.y = cellY(c.us.length); u.h = E; u.held = null; u.truck = null; u.cell = c; u.t = S.t; c.us.push(u); P.stage(u, 'airyard'); }
   function one(kind) { const u = P.makeUnit(kind); u.boxes.length = 1; u.boxes[0].oz = 0; u.busy = false; return u; }
   const freeCell = (out) => { let b = null, bs = 1e9; for (const c of S.cells) { const n = c.us.length + c.rsv; if (c.out !== out || n >= Y.tiers || c.lock) continue; const s = n + rnd() * 0.8; if (s < bs) { bs = s; b = c; } } return b; };
-  const topOf = (out, big = null) => { let b = null, t = 1e9; for (const c of S.cells) { const u = c.us[c.us.length - 1]; if (!u || c.out !== out || c.lock || c.rsv || u.busy || (big !== null && (u.boxes[0].len > 9) !== big)) continue; const q = u.t - (u.boxes[0].hist.includes('train') || u.boxes[0].hist.includes('truck') ? 1e5 : 0); if (q < t) { t = q; b = u; } } return b; };
+  const topOf = (out, big = null) => { let b = null, t = 1e9; for (const c of S.cells) { const u = c.us[c.us.length - 1]; if (!u || c.out !== out || c.lock || c.rsv || u.busy || (big !== null && (u.boxes[0].len > 9) !== big)) continue; const q = u.t - (u.boxes[0].hist.includes('sts') ? 2e5 : u.boxes[0].hist.length > 2 ? 1e5 : 0); if (q < t) { t = q; b = u; } } return b; };
   const count = (out) => S.cells.reduce((n, c) => n + (c.out === out ? c.us.length : 0), 0);
   for (let i = 0; i < 13; i++) place(one(rnd() < 0.5 ? '40' : '20'), freeCell(i < 9));
 
@@ -152,7 +152,7 @@ export function createCargoSim(opts) {
       if (!go && q.who === t) { q.who = null; t.brKind = null; }
     }
   }
-  const hide = (u, q) => { u.truck = HID; u.hidden = true; u.held = null; u.x = q.s.x; u.z = q.s.zNose + 25; u.y = gY + 3; P.stage(u, 'plane'); q.p.boxes.push(u); };
+  const hide = (u, q) => { u.truck = HID; u.hidden = true; u.held = null; u.x = q.s.x; u.z = q.s.zNose + 25; u.y = gY + 3; const h = u.boxes[0].hist, from = h.includes('train') ? 'train' : h.includes('truck') ? 'truck' : 'yard'; P.stage(u, 'plane'); q.p.boxes.push(u); if (opts.emit && q.p.phase === 'parked') opts.emit('airport:cargo', { plane: q.p.id, stand: q.s.id, from, n: 1, num: u.boxes[0].num }); };
   const HID = { hid: true }; // view.js של הנמל לא מצייר יחידה שיש לה truck
 
   // ---------- העמדות והמעמיסים ----------

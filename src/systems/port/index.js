@@ -75,7 +75,7 @@ export function createPort(E, group, freight) {
   function makeCargo() {
     const A = PORT.airport, gY = groundAt(T1.x, CRANE_Z) + 0.05, up = () => freight.T.at === T1.id || (freight.at() === T1.id) || (!freight.at() && freight.T.dir > 0);
     cargo = PORT.airCargo = createCargoSim({
-      ledger: sim, rng: ctx.rng('aircargo'), gY, stands: A.layout.stands.filter((s) => s.cargo && s.cls === 'E'), playerAt: () => (cP ? pl : null),
+      ledger: sim, rng: ctx.rng('aircargo'), emit: (k, e) => ctx.emit(k, e), gY, stands: A.layout.stands.filter((s) => s.cargo && s.cls === 'E'), playerAt: () => (cP ? pl : null),
       rail: { x: T1.x, z: T1.z, top: T1.y + 9.2, deck: T1.y + 1.33, here: () => freight.at() === T1.id, loaded: () => (up() ? W.reduce((n, u) => n + (u && !u.back ? 1 : 0), 0) : 0), next: () => W.findIndex((u) => u && !u.back), free: () => W.findIndex((u) => !u), open: (i) => !W[i], put: (i, u) => { u.back = true; u.truck = null; u.wagon = i + 1; W[i] = u; sim.stage(u, 'train'); }, ready: (i) => freight.aligned(i), take: (i) => { const u = W[i]; W[i] = null; u.wagon = 0; return u; } },
     });
     rail.airCrane = cargo.rail; cDraw = createCargoDraw(cargo, E.far, ctx); view.extra.push(cDraw);
