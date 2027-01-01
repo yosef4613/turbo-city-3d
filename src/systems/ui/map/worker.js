@@ -3,7 +3,8 @@
 import { createPainter } from './painter.js';
 
 let world = null, painter = null, making = null, looks = null, region = null, area = null;
-const mk = (w, h) => new OffscreenCanvas(w, h);
+// הציור במעבד, בחוט הזה: קנבס של הכרטיס היה תופס את הכרטיס באמצע פריים של המשחק, וכל convertToBlob היה מחכה לו (pc2, ‏3.6: פריימים של 100–133 מ"ש בעמידה)
+const mk = (w, h) => { const c = new OffscreenCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
 const cvs = {};
 const pause = () => new Promise((r) => setTimeout(r, 0));
 

@@ -28,7 +28,8 @@ export const num = (text, cls) => h('bdi', { class: cls ? 'num ' + cls : 'num', 
 export const fmtMoney = (n) => '₪' + nf.format(Math.round(n || 0));
 
 /** קנבס חד לפי devicePixelRatio (עד 2): מחזיר {c, g, w, h, dpr}; g כבר מותאם ליחידות CSS */
-export function hiCanvas(w, hgt, cls, maxDpr = 2) {
+/** cpu — קנבס בזיכרון הרגיל: למי שקורא ממנו (toDataURL). בלי זה כל קריאה מחכה שהכרטיס יגמור את הפריים */
+export function hiCanvas(w, hgt, cls, maxDpr = 2, cpu = false) {
   const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
   const c = document.createElement('canvas');
   c.width = Math.round(w * dpr);
@@ -36,7 +37,7 @@ export function hiCanvas(w, hgt, cls, maxDpr = 2) {
   c.style.width = w + 'px';
   c.style.height = hgt + 'px';
   if (cls) c.className = cls;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', cpu ? { willReadFrequently: true } : undefined);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { c, g, w, h: hgt, dpr };
 }

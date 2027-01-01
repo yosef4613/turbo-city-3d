@@ -15,7 +15,7 @@ export function createPlaceList(U, o) {
   const icon = (name, size, color) => {
     const key = name + size + color;
     let src = icons.get(key);
-    if (!src) icons.set(key, (src = iconEl(name, size, color, 'ico', 2.1).toDataURL()));
+    if (!src) icons.set(key, (src = iconEl(name, size, color, 'ico', 2.1, true).toDataURL()));
     return h('img', { class: 'ico', src, width: size, height: size, alt: '' });
   };
   const input = h('input', { class: 'pl-q tc-interactive', type: 'text', placeholder: 'חיפוש — פשוט להקליד', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'חיפוש מקום' });

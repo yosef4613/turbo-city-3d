@@ -120,8 +120,8 @@ export function drawIcon(g, name, x, y, size, color, lw) {
 }
 
 /** אייקון כאלמנט קנבס (לממשק ב-DOM) */
-export function iconEl(name, size = 22, color = '#ffffff', cls = 'ico', lw) {
-  const { c, g } = hiCanvas(size, size, cls);
+export function iconEl(name, size = 22, color = '#ffffff', cls = 'ico', lw, cpu = false) {
+  const { c, g } = hiCanvas(size, size, cls, 2, cpu);
   drawIcon(g, name, 0, 0, size, color, lw);
   return c;
 }
