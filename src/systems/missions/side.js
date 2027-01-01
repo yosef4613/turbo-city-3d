@@ -50,6 +50,7 @@ export function createSide(E, side, acts) {
     jmap: false, // נקנתה המפה של כל הדפים
     jgo: null, // הדף שה-GPS מוביל אליו עכשיו
     dlv: {}, // עבודת המשלוחים (jobs/delivery.js): משימות מיוחדות לפי דרגה, מונה
+    careers: {}, // קריירה → מה שהיא זוכרת (המשמרות והתואר במגדל הפיקוח)
     gigs: { done: [], told: [] }, // משימות הצד (jobs/gigs.js): אילו הושלמו, ועל אילו כבר הודיעו
   };
   const inst = new Map(); // job → def שהוצע (יציב עד שמסיימים)
@@ -66,6 +67,7 @@ export function createSide(E, side, acts) {
   // הקריירות החדשות (jobs/careers — נטענות ב-missions/index.js): {list, make(J, career, used)}
   const CR = acts.careers || { list: [], make: () => null };
   const careerOf = (id) => CR.list.find((c) => c.id === id) || null;
+  for (const c of CR.list) if (c.mem) c.mem(() => S.careers[c.id] || (S.careers[c.id] = {}));
   const unlocked = (feature, after) => !!E.api('economy').unlocked(feature) || (after && E.isDone(after));
   const jobUnlocked = (id) => {
     const j = jobs[id];
@@ -373,6 +375,7 @@ export function createSide(E, side, acts) {
       if (!s) return;
       for (const k of Object.keys(S)) if (s[k] != null) S[k] = s[k];
       if (!s.jhint) S.jhint = null;
+      S.careers = s.careers || {};
       S.jmap = !!s.jmap; S.jgo = s.jgo || null;
       lockedN = null;
       jhintSync();
