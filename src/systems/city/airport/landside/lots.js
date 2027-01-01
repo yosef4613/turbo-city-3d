@@ -8,7 +8,7 @@ import { man } from './prims.js';
 
 const ALEF = ['א', 'ב', 'ג', 'ד'];
 export function* buildLotsSteps(Z, env0) {
-  const T = createKit(Z, env0), { H, Y, box, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, bush, txt, cell, sign, floor, letter, cross, geo, c3 } = T, B = Z.B;
+  const T = createKit(Z, env0), { H, Y, box, cyl, rod, rect, lineX, lineZ, arrow, zebra, solid, spot, flood, mast, hedge, fence, bush, stop, txt, cell, sign, floor, letter, cross, geo, c3 } = T, B = Z.B;
   Z.gates = [];
   const P = { bus: false };
   for (const l of CAR_LOTS) {
@@ -20,10 +20,10 @@ export function* buildLotsSteps(Z, env0) {
     for (const L of by.values()) {
       const r = l.rows[L[0].row], back = r.open > 0 ? r.z - STALL.d / 2 : r.z + STALL.d / 2, front = r.open > 0 ? r.z + STALL.d / 2 : r.z - STALL.d / 2; let last = -9;
       for (const s of L) { if (s.i !== last + 1) lineZ(s.x - STALL.w / 2, Math.min(back, front), Math.max(back, front), 0.1); lineZ(s.x + STALL.w / 2, Math.min(back, front), Math.max(back, front), 0.1); last = s.i;
-        const z = back + r.open * 0.42, y = Y(s.x, z); box(s.x, z, y - 0.03, 1.66, 0.15, 0.14, s.i % 2 ? '#c6c2b8' : '#bdb9af', M.CONC); }
+        stop(s.x, back + r.open * 0.42, 1.66, s.i % 2 ? '#d2cec4' : '#c6c2b8'); }
       const a = L[0].x - STALL.w / 2, b = L[L.length - 1].x + STALL.w / 2; lineX(a, b, back, 0.1);
       // קצות השורה: אי משופה עם שיחים
-      for (const [e, s] of [[a, -1], [b, 1]]) { const w = 0.62, x = e + s * (w / 2 + 0.06), zc = r.z, y = H(x, zc); box(x, zc, y - 0.25, w, STALL.d - 0.5, 0.48, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-1.55, 0.1, 1.5]) bush(x, zc + q, y + 0.2, 0.3, Math.round(zc + q + x)); }
+      for (const [e, s] of [[a, -1], [b, 1]]) { const w = 0.62, x = e + s * (w / 2 + 0.06), zc = r.z, y = H(x, zc); box(x, zc, y - 0.25, w, STALL.d - 0.5, 0.48, C.curb, M.CONC, { topCol: C.lawn, topPar: M.GRASS }); for (const q of [-1.35, 1.2]) bush(x, zc + q, y + 0.2, 0.33, Math.round(zc + q + x)); }
     }
     yield;
     // ---------- המעברים: חצים, וסימון חד־סטרי אל השדרה ----------

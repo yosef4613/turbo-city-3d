@@ -51,7 +51,7 @@ export function createLive(ctx) {
       for (let s = 0; s < STOPS.length; s++) { const d = ((stopAt[s] - b.i + n) % n) * 0.8; if (d < 42 && b.last !== s) { want = Math.min(want, Math.max(0, d - 0.3) * 0.42 + (d > 0.5 ? 0.35 : 0)); if (d <= 1.2 && b.v < 1.1) { b.last = s; b.stop = s; b.wait = STOPS[s].wait; b.v = 0; want = 0; ctx.emit('landlots:stop', { stop: STOPS[s].id, vid: b.vid }); if (riding === b) { leave.x = b.x; leave.z = b.z; leave.sub = STOPS[s].name; call('ui', 'addPlace', leave); call('ui', 'toast', `${STOPS[s].name} · F, לרדת`, { icon: 'car', ms: 4200 }); } } } }
       if (b.last >= 0 && ((b.i - stopAt[b.last] + n) % n) * 0.8 > 30 && ((b.i - stopAt[b.last] + n) % n) < n / 2) b.last = -1;
       for (const [x, dir, h] of sig) { const d = (x - b.x) * dir - b.half; if (d > -1 && d < 34 && Math.abs(b.z - (dir > 0 ? RE : RW)) < 3) { const s = call('traffic', 'signal', NODE, h), st = s && (s.state || s); if (st === 'red' || st === 'yellow' && d > 9) want = Math.min(want, Math.max(0, d - 1) * 0.5); } }
-      const a = ahead(b, 1, L, riding === b ? null : foot); if (a < 1e9) want = Math.min(want, Math.max(0, a - 2.2) * 0.7); b.stuck = b.v < 0.15 && want < 0.2 ? b.stuck + dt : 0;
+      const a = ahead(b, 1, L, riding === b ? null : foot); if (a < 1e9) want = Math.min(want, Math.max(0, a - 2.2) * 0.7); b.stuck = b.v < 0.15 && a - 2.2 < 0.3 ? b.stuck + dt : 0; // באדום לא נחשב תקוע
     }
     advance(b, loop, 1, want, dt, true); V().carry(b.vid, pose(b), dt);
   }
