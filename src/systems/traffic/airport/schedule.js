@@ -7,8 +7,8 @@
 import { PLANE_INFO } from './layout.js';
 
 export const PLAN_N = 8;
-const DEP_MIN = 32, EARLY = 12, GAP_M = 6;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
-const DEP_T = 43, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
+const DEP_MIN = 30, EARLY = 12, GAP_M = 9;                     // נוחת עד 12 שנ' לפני השעה שעל הלוח, אם המסלול פנוי לו; מרווח הביטחון בין ההמראה לנוחת שאחריה
+const DEP_T = 44, GAP_RND = 4;     // בין נגיעה לנגיעה: הנוחת מפנה (clearT), ואז המראה אחת (DEP_T)
 const BIG_GAP = 290;                            // בין רחב לרחב: שני רחבים לא עוברים זה ליד זה, אחד על המסלול ואחד על הציר
 const TURN = { A: 250, C: 430, E: 510 };        // סבב משוער בעמדה, כשעוד אין מטוס שאפשר לשאול עליו
 const ONE = new Set(['AC-LG-01', 'AC-HC-01', 'AC-XG-01']);   // הענקים — אחד מכל סוג בשדה
@@ -19,8 +19,8 @@ export const finalOf = (I) => (I.vapp < 45 ? 4200 : 9000);
 export const etaFrom = (I, d) => { const c = Math.max(0, Math.min(4000, d - 4000)); return Math.max(0, Math.min(d, 4000)) / I.vapp + (c > 0 ? c / (I.vapp + c / 500) : 0) + Math.max(0, d - 8000) / (I.vapp + 16) + Math.max(0.5, 1.7 + (69 - I.vapp) * 0.13 * (I.vapp > 45)); };
 export const approachT = (I) => etaFrom(I, finalOf(I));
 /** כמה זמן המסלול תפוס אחרי הנגיעה, וכמה בהמראה (מתחילת הריצה ועד אחרי הניתוק) */
-export const clearT = (I) => (I.vapp < 45 ? 18 : isBig(I) ? 38 : 30);
-export const rollT = (I) => (I.vr < 45 ? 32 : I.vr / (I.acc * 0.972) + 5);   // הקל איטי: הנוחת שאחריו מחכה שיתרחק
+export const clearT = (I) => (I.vapp < 45 ? 16 : isBig(I) ? 35 : 28);
+export const rollT = (I) => (I.vr < 45 ? 30 : I.vr / (I.acc * 1.044) + 5);   // הקל איטי: הנוחת שאחריו מחכה שיתרחק
 
 /**
  * H — מה ש-ops.js נותן: { stands, planes, standBusy, rand, flights, livery(s, type, k), readyIn(p), spawn(plan), eta(p), now() }
