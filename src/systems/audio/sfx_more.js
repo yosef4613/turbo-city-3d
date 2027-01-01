@@ -357,6 +357,22 @@ Object.assign(MORE_ONE, {
   pavo(c, o, t, p) { const v = V(p), k = rr(0.94, 1.08); for (let i = 0; i < 2; i++) { const q = t + i * 0.55, bp = filt(c, 'bandpass', 1300 * k, 1.6, o), g = env(c, bp, q, 0.05, 0.24 * v, 0.2, 0.2), s = osc(c, 'sawtooth', 560 * k, q, q + 0.55, g); s.frequency.linearRampToValueAtTime(980 * k, q + 0.16); s.frequency.linearRampToValueAtTime(600 * k, q + 0.45); } return t + 1.2; },
 });
 
+/* רחבת שדה התעופה (r10-ramp): מנוע דיזל של כלי שירות עם משאבה הידראולית (mo 0..1 — כמה היא עובדת), מסוע, שחרור אוויר ומזוודה שנוחתת. שקטים; המרחק — במערבל */
+Object.assign(MORE_LOOP, {
+  gse(c, o, p) {
+    const t = c.currentTime, lp = filt(c, 'lowpass', 300, 0.9, o), g = gn(c, 0, lp), a = osc(c, 'sawtooth', 31, t, 0, g), am = lfo(c, 15.5, 0.05, g.gain, 'square', t), nb = filt(c, 'bandpass', 620, 0.8, o), ng = gn(c, 0, nb), n = noise(c, 'pink', t, 0, ng), hb = filt(c, 'bandpass', 940, 5, o), hg = gn(c, 0, hb), h = osc(c, 'sawtooth', 235, t, 0, hg);
+    return { set(q, tt) { const v = V(q), m = cl(q.mo || 0), f = 29 + m * 11; a.frequency.setTargetAtTime(f, tt, 0.25); am.frequency.setTargetAtTime(f / 2, tt, 0.25); lp.frequency.setTargetAtTime(230 + m * 260, tt, 0.25); g.gain.setTargetAtTime(v * (0.2 + 0.08 * m), tt, 0.2); ng.gain.setTargetAtTime(v * (0.035 + 0.05 * m), tt, 0.2); h.frequency.setTargetAtTime(215 + m * 60, tt, 0.4); hg.gain.setTargetAtTime(v * 0.05 * m, tt, 0.25); }, stop(tt) { stopAll([a, am, n, h], tt); } };
+  },
+  conveyor(c, o, p) {
+    const t = c.currentTime, bp = filt(c, 'bandpass', 420, 0.9, o), g = gn(c, 0, bp), n = noise(c, 'pink', t, 0, g), l = lfo(c, 9, 0, g.gain, 'sine', t), wg = gn(c, 0, filt(c, 'lowpass', 700, 1, o)), w = osc(c, 'triangle', 142, t, 0, wg);
+    return { set(q, tt) { const v = V(q), m = cl(q.mo == null ? 1 : q.mo); g.gain.setTargetAtTime(v * 0.16 * m, tt, 0.2); wg.gain.setTargetAtTime(v * 0.06 * m, tt, 0.2); }, stop(tt) { stopAll([n, l, w], tt); } };
+  },
+});
+Object.assign(MORE_ONE, {
+  airHiss(c, o, t, p) { const v = V(p), hp = filt(c, 'highpass', 1900, 0.6, o), g = env(c, hp, t, 0.01, 0.16 * v, 0.05, 0.4); noise(c, 'white', t, t + 0.6, g); return t + 0.6; },
+  bagThud(c, o, t, p) { const v = V(p), lp = filt(c, 'lowpass', 420, 0.8, o), g = env(c, lp, t, 0.004, 0.5 * v, 0.02, 0.12); noise(c, 'brown', t, t + 0.25, g); const s = osc(c, 'sine', 96 * rr(0.85, 1.2), t, t + 0.2, env(c, o, t, 0.003, 0.22 * v, 0.015, 0.1)); s.frequency.exponentialRampToValueAtTime(52, t + 0.15); return t + 0.3; },
+});
+
 /** רושם את הצלילים הנוספים בספרייה (פעם אחת) ומחזיר כמה יש בסך הכול */
 export function registerMore() {
   Object.assign(ONE, MORE_ONE);

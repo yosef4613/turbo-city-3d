@@ -80,7 +80,7 @@ export function createGroundSim({ layout, rng, emit }) {
     v.legs = legs; v.li = 0; v.s = 0; v.state = 'drive'; v.then = then;
     const P = legs[0].path, q = P[0];
     v.x = q.x; v.z = q.z; v.h = legs[0].rev ? wrapA(q.h + Math.PI) : q.h;
-    if (v.kind === 'train') v.trail = G.bags.buildTrail(legs);
+    if (v.kind === 'train') { v.trail = G.bags.buildTrail(legs); v.ts = 0; }   // ts — מאפס: בלי זה העגלות קפצו לסוף הדרך ביציאה מהמטוס
   }
   const _q = {}, _q2 = {};
   function stepDrive(v, dt, planes) {
@@ -111,10 +111,13 @@ export function createGroundSim({ layout, rng, emit }) {
       if (p.phase === 'pushback' && !inPlaneBox(p, v.x, v.z, 2, TAIL) && (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 2, TAIL) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 2, TAIL))) { block = true; break; }
       if (inPlaneBox(p, v.x + fx * 7, v.z + fz * 7, 5) || inPlaneBox(p, v.x + fx * 14, v.z + fz * 14, 5)) { block = true; break; }
     }
-    if (!block && v.blocked < 8) for (const o of vehicles) {
+    if (v.kind === 'train') { vt = Math.min(vt, G.bags.limit(v)); if (G.bags.red(v)) block = true; }   // הרמזור של אולם המיון
+    const strict = G.bags.strict(v);
+    if (!block && (v.blocked < 8 || strict)) for (const o of vehicles) {
       if (o === v || o.state === 'gone') continue;
       const dx = o.x - v.x, dz = o.z - v.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       const need = ((VEH[v.kind] || VEH.tug).L + (VEH[o.kind] || VEH.tug).L) * 0.5 + 2.5;
+      if (strict && o.kind === 'train') { if (G.bags.ahead(v, o, fx, fz)) { block = true; break; } continue; }
       if (ahead > 0.5 && ahead < need && side < 2.2) { block = true; break; }
     }
     if (block) { vt = 0; v.blocked += dt; } else v.blocked = Math.max(0, v.blocked - dt * 0.5);
@@ -155,6 +158,7 @@ export function createGroundSim({ layout, rng, emit }) {
     for (const v of vehicles) {
       if (v.state === 'gone' || v.state === 'work' || v.state === 'hooked') continue;
       if (v.kind === 'push' && v.ta && v.ta.plane === p) continue;
+      if (v.state === 'drive' && v.li === 0 && v.s < 1.5 && v.v < 0.05) continue;   // עוד לא יצא מהחניון — מחכה שם שהמטוס יעבור
       if (v.state === 'drive' && v.v < 0.05 && v.blocked > 20 && !sweeps(p, v)) continue;
       if (inPlaneBox(p, v.x, v.z, 1.5)) return false;
     }
@@ -195,14 +199,14 @@ export function createGroundSim({ layout, rng, emit }) {
     G.job.adopt(ta);
     G.bags.plan(ta);
     // לוח הזמנים
-    const ev = (at, fn) => ta.events.push({ at, fn });
+    const ev = (at, fn, name) => ta.events.push({ at, fn, name });
     ev(1.5, () => G.rampAgent(ta, 'place'));
     for (const [name, sv] of Object.entries(P.svc)) {
       if (name === 'push' || sv.at == null) continue;
       // היציאה מתוזמנת כך שהכלי יגיע בערך בזמן (הנסיעה מהחניון לוקחת זמן)
       const len = (sv.arrive.pts.length > 1 ? estLen(sv.arrive.pts) : 0);
       const lead = Math.min(sv.at, len / ((VEH[sv.kind] || VEH.tug).v * 0.8));
-      ev(sv.at - lead, () => dispatch(ta, name, sv));
+      ev(sv.at - lead, () => dispatch(ta, name, sv), name);
     }
     ta.events.sort((a, b) => a.at - b.at);
     // מטוס שכבר חונה בהתחלה: הסבב מתחיל באמצע — מה שכבר היה צריך לעבוד, מופיע במקום ועובד
@@ -213,7 +217,7 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const [name, sv] of Object.entries(P.svc)) {
         if (name === 'push' || sv.at == null) continue;
         if (elapsed >= sv.at && elapsed < sv.end - 4) placeWorking(ta, name, sv, elapsed);
-        else if (elapsed >= sv.at - 30 && elapsed < sv.at) ta.events.push({ at: elapsed + 0.5, fn: () => dispatch(ta, name, sv) });
+        else if (elapsed < sv.at && !ta.events.some((e) => e.name === name)) ta.events.push({ at: elapsed + 0.5, fn: () => dispatch(ta, name, sv) });
         if (elapsed >= sv.end) ta.done[name] = true;
       }
       ta.events.sort((a, b) => a.at - b.at);
@@ -225,6 +229,7 @@ export function createGroundSim({ layout, rng, emit }) {
   function dispatch(ta, name, sv) {
     if (ta.gone || ta.veh[name] || ta.done[name]) return;
     if (ta.player && ta.player.name === name) return;   // השחקן עושה את השירות הזה (עבודת שירותי קרקע)
+    if (name === 'load' && !G.bags.canLeave(ta)) { ta.events.push({ at: ta.t + 0.5, fn: () => dispatch(ta, name, sv) }); ta.events.sort((a, b) => a.at - b.at); return; }   // עוד לא כל המזוודות על העגלות
     const kind = sv.kind;
     let slot = null;
     if (kind === 'bus') { idleBus.busy++; }
@@ -249,6 +254,7 @@ export function createGroundSim({ layout, rng, emit }) {
     v.state = 'work'; v.t = 0; v.trail = null;
     const sv = v.sv;
     v.x = sv.pos.x; v.z = sv.pos.z; v.h = sv.pos.h;
+    if (instant && name === 'busIn') sv.end = Math.max(sv.end, ta.t + 30);   // מטוס שכבר חונה בפתיחה: שהנוסעים יספיקו לרדת
     if (instant) { v.anim.lift = 1; v.anim.ramp = 1; v.anim.hose = 1; v.anim.doors = 1; }
     // המדרגות הגיעו (מהחניון — דרך ארוכה): אוטובוס ההגעה מחכה להן, וזמן הירידה של הנוסעים נספר מעכשיו
     if (name === 'stairs' && !instant && ta.P.svc.busIn && !ta.done.busIn) ta.P.svc.busIn.end = Math.max(ta.P.svc.busIn.end, ta.t + 60);
@@ -264,7 +270,7 @@ export function createGroundSim({ layout, rng, emit }) {
     if (v.kind === 'push' || !sv.leave) { v.state = 'gone'; return; }
     drive(v, legsOf(sv.leave), () => {
       v.state = 'gone';
-      if (sv.toDoor) G.bags.delivered(ta);
+      if (sv.toDoor) G.bags.delivered(ta, false, v);
     });
   }
 
@@ -284,6 +290,7 @@ export function createGroundSim({ layout, rng, emit }) {
       G.ramp.call(p);
     }
     G.ramp.step();
+    G.bags.tick(planes);
     for (const ta of tas.values()) stepTA(ta, dt);
     for (const v of vehicles) {
       if (G.push.step(v, dt)) continue;
@@ -367,6 +374,7 @@ export function createGroundSim({ layout, rng, emit }) {
         if (v.anim.hose > 0) { const S = SERVICES[v.kind]; if (S && S.hose) cb('hose', S.hose(v)); }
       }
     }
+    G.bags.visit(cb);
     for (const ta of tas.values()) for (const it of ta.items) if (it.on) cb('item', it);
     for (const w of workers) if (!w.gone) cb('worker', workerPose(w));
   }
@@ -376,7 +384,7 @@ export function createGroundSim({ layout, rng, emit }) {
       const S = w.stairs, k = Math.max(0, Math.min(1, (w.x - S.x1) / ((S.x0 - S.x1) || 1)));
       y = S.y0 * k;
     }
-    return { role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
+    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
   }
 
 
@@ -392,7 +400,7 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const v of vehicles) if (v.state === 'pivot2') G.push.stepPivot2(v, dt);
     },
     ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, clearFor, visit, C, depot: DEPOT,
-    job: G.job.api,
+    job: G.job.api, bags: G.bags.api,
     rampAngle, liftY, boxZ,
     counts() {
       const by = {};
