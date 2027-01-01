@@ -141,7 +141,7 @@ try {
     });
     ok('spawnAi עם route: עובר דרך כל הנקודות לפי הסדר', r.reached >= r.n && r.n >= 3, JSON.stringify(r));
     const p0 = r.pl0;
-    ok('transit().planes: מערך מיקומים {id,x,y,z,vx,vy,vz,phase}', r.planes >= 3 && p0 && typeof p0.id === 'string' && [p0.x, p0.y, p0.z, p0.vx, p0.vy, p0.vz].every(Number.isFinite) && ['taxi', 'takeoff', 'climb', 'approach', 'landing', 'parked'].includes(p0.phase), JSON.stringify(p0));
+    ok('transit().planes: מערך מיקומים {id,x,y,z,vx,vy,vz,phase}', r.planes >= 3 && p0 && typeof p0.id === 'string' && [p0.x, p0.y, p0.z, p0.vx, p0.vy, p0.vz].every(Number.isFinite) && /^(parked|docking|undock|pushback|start|taxi_in|taxi_out|tow_in|tow_out|ring_hold|park_push|park_start|hold|lineup|roll|rotate|climb|approach|flare|rollout|gone)$/.test(p0.phase), JSON.stringify(p0));
     ok('אין שגיאות בקונסול (מסלול)', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();
   }
