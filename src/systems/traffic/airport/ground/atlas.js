@@ -1,5 +1,7 @@
 // שירותי הקרקע — האטלס: הכיתובים, הספרות, הפחים, התריסים, הפנסים ומה שרואים דרך החלונות. מצויר בקוד, קנבס אחד.
 // אזור = [u0, v0, u1, v1] (v למטה). הרקע שקוף: במקום שאין ציור נשאר הצבע של הדגם.
+import { turboLong } from '../../../../shared/turbo_logo.js';
+
 export const ATLAS_W = 1024, ATLAS_H = 512;
 const PX = {
   // שורות של כיתוב (גובה 48)
@@ -26,8 +28,8 @@ export function drawAtlas(g) {
   const RR = (c, x, y, w, h, r) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
   const T = (s, x, y, px, c, al = 'center', maxW) => { g.font = `bold ${px}px Arial, "Noto Sans Hebrew", sans-serif`; g.textAlign = al; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = c; g.fillText(s, x, y, maxW); };
   g.clearRect(0, 0, ATLAS_W, ATLAS_H);
-  // הסמל של טורבו שירותי קרקע: ברק בתוך עיגול, והשם
-  at('brand', (w, h) => { g.fillStyle = '#e8701a'; g.beginPath(); g.arc(w - 26, h / 2, 21, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w - 22, 6); g.lineTo(w - 38, 27); g.lineTo(w - 27, 27); g.lineTo(w - 31, 42); g.lineTo(w - 14, 20); g.lineTo(w - 25, 20); g.closePath(); g.fill(); T('טורבו', w - 52, h / 2 + 1, 42, '#173a63', 'right'); T('שירותי קרקע', w - 158, h / 2 + 2, 27, '#173a63', 'right', 140); });
+  // הלוגו של טורבו (shared/turbo_logo.js) על לוח כהה, ולידו "שירותי קרקע" — נקרא על לבן ועל צהוב
+  at('brand', (w, h) => { RR('#ffb400', 0, 0, w, h, 9); RR('#15181d', 2, 2, w - 4, h - 4, 8); turboLong(g, w - 138, 3, 132, h - 6); T('שירותי קרקע', w - 145, h / 2 + 2, 30, '#ffffff', 'right', 146); });
   const title = (k, s, c, px = 32) => at(k, (w, h) => T(s, w / 2, h / 2 + 2, px, c, 'center', w - 10));
   title('water', 'מי שתייה למטוסים', '#0e5fa8', 30); title('lav', 'פינוי שפכים', '#ffffff', 34); title('clean', 'ניקיון מטוסים', '#ffffff', 34);
   title('cater', 'קייטרינג', '#ffffff', 40); title('jet', 'דלק סילוני A-1', '#173a63', 32); title('flam', 'סכנה! דליק', '#c02a24', 33); title('crew', 'צוות קרקע', '#173a63', 33); title('loader', 'מעמיס מטען', '#173a63', 33);
@@ -37,11 +39,23 @@ export function drawAtlas(g) {
   haz('hazY', '#f0b41c', '#16181b'); haz('hazR', '#eef0f1', '#c02a24');
   at('plate', (w, h) => { RR('#15171a', 0, 0, w, h, 4); RR('#f4c31a', 2, 2, w - 4, h - 4, 3); R('#1d4fa0', 2, 2, 12, h - 4); g.direction = 'ltr'; T('73·418·26', w / 2 + 6, h / 2 + 1, 22, '#15171a', 'center', w - 24); });
   // פנים התא: מושבים, הגה, לוח מחוונים ונהג עם כובע
-  const man = (x, y, s, vest = '#d8621a') => { g.fillStyle = vest; g.beginPath(); g.ellipse(x, y + 46 * s, 25 * s, 30 * s, 0, 0, 7); g.fill(); g.fillStyle = '#d9dfc0'; g.fillRect(x - 14 * s, y + 26 * s, 5 * s, 40 * s); g.fillRect(x + 9 * s, y + 26 * s, 5 * s, 40 * s); g.fillStyle = '#9d7256'; g.beginPath(); g.ellipse(x, y, 11 * s, 14 * s, 0, 0, 7); g.fill(); g.fillStyle = '#33261d'; g.beginPath(); g.ellipse(x, y + 8 * s, 10.5 * s, 9 * s, 0, 0, 3.15); g.fill(); g.fillStyle = '#173a63'; g.beginPath(); g.ellipse(x, y - 6 * s, 12.5 * s, 9 * s, 0, 3.14, 6.29); g.fill(); g.fillRect(x - 14 * s, y - 7 * s, 28 * s, 3 * s); };
-  const cabBg = (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#1d2933'); q.addColorStop(0.55, '#121a21'); q.addColorStop(1, '#090c0f'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
-  at('wind', (w, h) => { cabBg(w, h); RR('#222b33', 30, 42, 62, 90, 14); RR('#222b33', 164, 42, 62, 90, 14); man(195, 52, 1.05); R('#0c0f12', 0, h - 26, w, 26); g.strokeStyle = '#050607'; g.lineWidth = 5; g.beginPath(); g.ellipse(195, h - 18, 27, 16, 0, 0, 7); g.stroke(); R('#26313a', 20, h - 29, 110, 4); g.strokeStyle = '#0a0c0e'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); R('rgba(150,180,205,.16)', 0, 7, w, 15); });
-  at('sideD', (w, h) => { cabBg(w, h); RR('#222b33', 78, 40, 46, 100, 12); man(84, 50, 1.05); g.strokeStyle = '#050607'; g.lineWidth = 5; g.beginPath(); g.moveTo(30, 88); g.lineTo(44, 120); g.stroke(); g.strokeStyle = '#0a0c0e'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); });
-  at('sideE', (w, h) => { cabBg(w, h); RR('#222b33', 70, 40, 50, 100, 12); g.strokeStyle = '#0a0c0e'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); });
+  // הנהג: כתפיים, זרועות אל ההגה, אפוד עם פסים, זקן וכובע. f — פונה הצידה
+  const man = (x, y, s, wx, wy) => {
+    const L = (c, w, ...q) => { g.strokeStyle = c; g.lineWidth = w * s; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.stroke(); }, E = (c, ex, ey, rx, ry, a0 = 0, a1 = 7) => { g.fillStyle = c; g.beginPath(); g.ellipse(ex, ey, rx * s, ry * s, 0, a0, a1); g.fill(); };
+    g.fillStyle = '#2b4366'; g.beginPath(); g.moveTo(x - 38 * s, y + 90 * s); g.lineTo(x - 35 * s, y + 34 * s); g.quadraticCurveTo(x - 30 * s, y + 21 * s, x, y + 18 * s); g.quadraticCurveTo(x + 30 * s, y + 21 * s, x + 35 * s, y + 34 * s); g.lineTo(x + 38 * s, y + 90 * s); g.fill();
+    g.fillStyle = '#c25a1c'; g.beginPath(); g.moveTo(x - 24 * s, y + 90 * s); g.lineTo(x - 24 * s, y + 24 * s); g.lineTo(x - 7 * s, y + 19 * s); g.lineTo(x, y + 32 * s); g.lineTo(x + 7 * s, y + 19 * s); g.lineTo(x + 24 * s, y + 24 * s); g.lineTo(x + 24 * s, y + 90 * s); g.fill();
+    L('#c9d0b8', 4, x - 15 * s, y + 24 * s, x - 15 * s, y + 88 * s); L('#c9d0b8', 4, x + 15 * s, y + 24 * s, x + 15 * s, y + 88 * s);
+    for (const sd of [-1, 1]) { L('#2b4366', 13, x + sd * 33 * s, y + 36 * s, x + sd * 36 * s, y + 60 * s, wx + sd * 16 * s, wy); E('#a87a5a', wx + sd * 15 * s, wy, 6, 6); }
+    E('#8f674a', x, y + 15 * s, 7, 8); E('#b08262', x, y, 12, 15); g.fillStyle = '#3a2b20'; g.beginPath(); g.ellipse(x, y + 7 * s, 12 * s, 11 * s, 0, 0, 3.15); g.fill(); E('#1d1611', x - 5 * s, y - 1 * s, 1.6, 1.6); E('#1d1611', x + 5 * s, y - 1 * s, 1.6, 1.6);
+    g.fillStyle = '#1d4677'; g.beginPath(); g.ellipse(x, y - 6 * s, 13 * s, 11 * s, 0, 3.14, 6.29); g.fill(); g.fillRect(x - 15 * s, y - 7 * s, 30 * s, 3.5 * s);
+  };
+  const cabBg = (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#34444f'); q.addColorStop(0.5, '#1b262e'); q.addColorStop(1, '#0b0f12'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  // ברק של שמיים על הזכוכית: שני פסים אלכסוניים עדינים, ומסגרת
+  const shine = (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(170,205,232,.30)'); q.addColorStop(0.75, 'rgba(170,205,232,0)'); g.fillStyle = q; for (const [a, b] of [[0.08, 0.3], [0.36, 0.43]]) { g.beginPath(); g.moveTo(w * a + h * 0.45, 0); g.lineTo(w * b + h * 0.45, 0); g.lineTo(w * b, h); g.lineTo(w * a, h); g.fill(); } g.strokeStyle = '#0a0c0e'; g.lineWidth = 7; g.strokeRect(0, 0, w, h); };
+  const wheel = (x, y, rx, ry) => { g.strokeStyle = '#050607'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.stroke(); };
+  at('wind', (w, h) => { cabBg(w, h); RR('#26313a', 30, 40, 62, 90, 14); RR('#26313a', 163, 30, 64, 100, 14); R('#0c0f12', 0, h - 20, w, 20); man(195, 42, 1.12, 195, h - 27); wheel(195, h - 20, 30, 15); shine(w, h); });
+  at('sideD', (w, h) => { cabBg(w, h); RR('#26313a', 74, 34, 52, 100, 12); man(88, 42, 1.12, 52, 104); wheel(44, 110, 8, 22); shine(w, h); });
+  at('sideE', (w, h) => { cabBg(w, h); RR('#26313a', 70, 40, 50, 100, 12); shine(w, h); });
   at('busW', (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2a3943'); q.addColorStop(1, '#10171c'); g.fillStyle = q; g.fillRect(0, 0, w, h); R('#8f9aa2', 0, 12, w, 3); for (let i = 0; i < 9; i++) { RR(i % 3 === 1 ? '#173a63' : '#1d4677', 8 + i * 50, 48, 30, 60, 8); R('#d9a51c', 44 + i * 50, 12, 3, 90); } for (let i = 0; i < 4; i++) { g.strokeStyle = '#c9cfd4'; g.lineWidth = 2; g.beginPath(); g.arc(28 + i * 112, 26, 7, 0, 7); g.stroke(); } });
   at('lamps', (w, h) => { RR('#20262c', 0, 0, w, h, 6); for (const x of [14, 40]) { const q = g.createRadialGradient(x + 3, 16, 1, x + 3, 16, 12); q.addColorStop(0, '#ffffff'); q.addColorStop(0.7, '#dfe7ec'); q.addColorStop(1, '#7d878e'); g.fillStyle = q; g.beginPath(); g.arc(x + 3, 16, 11, 0, 7); g.fill(); } R('#ff9d12', 56, 4, 6, 24); });
   const tl = (flip) => (w, h) => { RR('#15181b', 0, 0, w, h, 4); const c = ['#c81812', '#c81812', '#ff8d10', '#e9edef']; if (flip) c.reverse(); c.forEach((q, i) => { RR(q, 3 + i * 23, 4, 20, h - 8, 3); R('rgba(255,255,255,.25)', 5 + i * 23, 7, 16, 4); }); };
