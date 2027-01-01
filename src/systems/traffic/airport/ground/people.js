@@ -102,7 +102,7 @@ function pose(name, t) {
 const R = new THREE.Matrix4(), T = new THREE.Matrix4(), A = new THREE.Matrix4(), B = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 const at = (out, par, x, y, z, rx, ry = 0, rz = 0, ord = 'XYZ') => { e.set(rx, ry, rz, ord); return out.compose(v.set(x, y, z), q.setFromEuler(e), one).premultiply(par); };
 
-const CREW = { pilot: 4, captain: 4, copilot: 3, steward: 0, loadmaster: 0 };
+const CREW = { pilot: 4, captain: 4, copilot: 3, steward: 0, cabin: 0, loadmaster: 0 };
 export const isCrew = (role) => role in CREW;
 /** w: { x, y, z, h, pose, t, look, pax, role, airline?, vest? } (y בעולם). far — הדגם הפשוט */
 export function drawPerson(w, put, far) {

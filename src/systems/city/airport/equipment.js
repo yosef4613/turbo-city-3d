@@ -3,28 +3,13 @@
 import { col } from '../geo.js';
 import { K } from '../materials.js';
 import { lotsOf } from '../../../shared/gse_lots.js';
-import { stripe, dashed, polyStripe, flatRect } from './util.js';
+import { stripe, dashed, flatRect } from './util.js';
 
 const PL = [K.PLAIN, 0, 3, 0];
-const NAME = { push: 'גורר', fuel: 'דלק', water: 'מים', lav: 'שירות', clean: 'ניקיון', cater: 'מזון', crew: 'צוות', loader: 'מעמיס', bus: 'הסעה' };
-// אותיות מקווים: רשת 4×6 (x ימינה, y למעלה)
-const G6 = {
-  ד: [[[0, 6], [4, 6]], [[3.2, 6], [3.2, 0]]], ל: [[[0.8, 7.4], [0.8, 5], [4, 5], [4, 3.6], [2, 0]]], ק: [[[0, 6], [4, 6], [4, 3], [2.6, 1]], [[0.6, 4], [0.6, -1.6]]],
-  מ: [[[0, 6], [0.8, 4.6], [0, 0]], [[0.8, 4.6], [2, 6], [3.4, 6], [4, 4.6], [4, 0], [1.6, 0]]], ם: [[[0, 6], [4, 6], [4, 0], [0.4, 0], [0.4, 6]]], י: [[[1.4, 6], [2.8, 6], [2.8, 3.4]]], ו: [[[1.4, 6], [2.8, 6], [2.8, 0]]],
-  ג: [[[1, 6], [3, 6], [3, 2], [4, 0]], [[3, 2], [0.6, 0]]], ר: [[[0, 6], [3, 6], [4, 5], [4, 0]]], נ: [[[1.6, 6], [3, 6], [3, 0], [0.6, 0]]], ן: [[[1.4, 6], [2.8, 6], [2.8, -1.6]]], ז: [[[1, 6], [3.4, 6]], [[2.4, 6], [2.4, 0]]],
-  צ: [[[0, 6], [3.6, 1.2], [3.6, 0], [0, 0]], [[4, 6], [4, 4.4], [2.2, 3]]], ת: [[[0, 6], [3, 6], [4, 5], [4, 0]], [[1, 6], [1, 0], [0, 0]]], ש: [[[0, 6], [0.6, 0], [3, 0], [4, 2], [4, 6]], [[2, 6], [2, 3.2], [0.4, 2]]],
-  ע: [[[0, 6], [1.8, 1.2]], [[4, 6], [4, 3], [2.6, 1], [0, 0]]], ס: [[[0, 6], [3, 6], [4, 4.6], [4, 1.6], [3, 0], [1.2, 0], [0.3, 1.6], [0.3, 6]]], ה: [[[0, 6], [3, 6], [4, 5], [4, 0]], [[0.7, 3.6], [0.7, 0]]],
-};
-
 export function buildEquipment(L, env) {
   const G = L.ground, D = lotsOf(L), y = G + 0.135, zF = L.terminal.zFace;   // y — כמו שאר הסימונים (ground.js: yMark)
   const m = env.geo(L.terminal.x0, zF, 'marks'), white = col('#E9E9E4'), yellow = col('#F2C230'), blue = col('#2F7FC4');
-  // r — ימינה של הקורא, u — למעלה
-  const write = (str, x, z, h, r, u, c) => {
-    const k = h / 6, adv = 5.4 * k, ch = [...str].reverse(); let o = -(ch.length * adv - 1.4 * k) / 2;
-    for (const q of ch) { for (const ln of G6[q] || []) polyStripe(m, ln.map(([a, b]) => { const p = o + a * k, v = b * k - h / 2; return [x + r[0] * p + u[0] * v, z + r[1] * p + u[1] * v]; }), h * 0.12, y, c); o += adv; }
-  };
-  // ---- מקומות החניה: קו בין מקום למקום, קו בראש, ושם הכלי ----
+  // ---- מקומות החניה: קו בין מקום למקום, וקו בראש. השמות של השורות — ground/index.js (floorNames) ----
   for (const id of ['W', 'E', 'C', 'P', 'B', 'T']) {
     const S = D.slots.filter((s) => s.yard === id);
     for (const s of S) {
@@ -33,7 +18,6 @@ export function buildEquipment(L, env) {
       const P = (a, b) => (side ? [s.x + c * a, s.z + b] : [s.x + b, s.z - n * a]);   // a — קדימה, b — לצד
       for (const b of [-w, w]) stripe(m, ...P(-hl, b), ...P(hl, b), 0.1, y, s.kind === 'train' ? yellow : white);
       if (id !== 'P') stripe(m, ...P(hl, -w), ...P(hl, w), 0.14, y, s.kind === 'train' ? yellow : white);
-      if (NAME[s.kind]) write(NAME[s.kind], ...P(0.4, 0), 1.25, side ? [1, 0] : [0, -1], side ? [0, -1] : [-1, 0], white);
     }
   }
   // ---- השחקן מחזיר לכאן את הכלי (עבודת "שירותי קרקע") ----

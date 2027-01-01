@@ -1,11 +1,11 @@
 // מגרשי כלי השירות של השדה (185): איפה כל כלי חונה, והמעברים שבתוך המגרש. קוד טהור, בלי three.
 // מכאן קוראים גם הסימולציה (traffic/airport/ground/depot.js) וגם הסימונים על האספלט (city/airport/equipment.js), ולכן תמיד יש התאמה.
 //   W — מערב הרחבה, לאורך המעבר ; E — מזרח, צפונית לעמדות R ; C — ליד מסוף המטען, למטען ולמרוחקות W ; P — הפרטיים ; T — רכבות המזוודות ; B — אוטובוסים
-// כמה כלים מכל סוג, ובאיזה חניון. הסדר — מהקרוב לכביש
-const WEST = ['push', 'fuel', 'water', 'lav', 'cater', 'clean', 'push', 'fuel', 'loader', 'clean', 'loader', 'cater', 'push'];
-const EAST = ['push', 'fuel', 'cater', 'clean', 'push', 'water', 'lav', 'fuel', 'cater', 'clean', 'push', 'crew', 'fuel', 'cater', 'clean', 'water', 'lav', 'push', 'crew', 'fuel', 'cater', 'clean', 'push'];
+// כמה כלים מכל סוג, ובאיזה חניון. שורה לכל סוג; הסדר — מהקרוב לכביש
+const WEST = ['push', 'push', 'push', 'water', 'lav', 'fuel', 'fuel', 'cater', 'cater', 'clean', 'clean', 'loader', 'loader'];
+const EAST = ['push', 'push', 'push', 'push', 'push', 'water', 'water', 'lav', 'lav', 'fuel', 'fuel', 'fuel', 'fuel', 'cater', 'cater', 'cater', 'cater', 'clean', 'clean', 'clean', 'clean', 'crew', 'crew'];
 // מגרש התובלה (ליד המסוף): משרת את המטען ואת המרוחקות שבמערב. מהעמודות שבמזרח אל קצה המגרש
-const CARGO = ['bus', 'bus', 'bus', 'push', 'fuel', 'water', 'lav', 'cater', 'clean', 'push', 'loader', 'crew', 'fuel', 'cater', 'clean', 'push'];
+const CARGO = ['bus', 'bus', 'bus', 'push', 'push', 'push', 'loader', 'water', 'lav', 'fuel', 'fuel', 'cater', 'cater', 'clean', 'clean', 'crew'];
 // המגרש של הפרטיים: שני גושים, משני צדי מועדון הטיסה. נכנסים מדרום ויוצאים קדימה, צפונה, אל הנתיב
 const GA = [['crew', 'push', 'fuel'], ['lav', 'crew', 'push']];
 const N_BUS = 3;
