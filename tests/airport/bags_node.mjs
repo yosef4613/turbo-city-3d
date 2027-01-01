@@ -18,7 +18,8 @@ for (let seed = 1; seed <= opt('seeds', 2); seed++) {
     if (i % 8) continue;
     const V = g.debug().vehicles;
     // הרכבות באולם: אף אחת לא נכנסת באחרת, ואף אחת לא עומדת מעל 90 שנ' במקום
-    const H = V.filter((v) => v.kind === 'train' && v.z < ZF + 2);
+    const H = V.filter((v) => v.kind === 'train' && v.z < ZF + 2), W = V.filter((v) => v.kind === 'train' && v.state !== 'work' && v.z >= ZF + 2);
+    for (const a of W) { const q = still.get(a.id); if (!q || Math.hypot(q.x - a.x, q.z - a.z) > 0.5) still.set(a.id, { x: a.x, z: a.z, t: T }); else if (T - q.t > 200) { stuck++; q.t = T; if (av.includes('--list')) console.log('תקוע בחוץ', a.name, T | 0, Math.round(a.x - X0 - 210), Math.round(a.z - ZF + 52)); } }
     for (const a of H) { for (const b of H) if (a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 1.9) crash.set(a.id + b.id, `${a.name}/${b.name} ${(a.x - X0 - 210).toFixed(0)},${(a.z - ZF + 52).toFixed(0)}`); const q = still.get(a.id); if (!q || Math.hypot(q.x - a.x, q.z - a.z) > 0.5) still.set(a.id, { x: a.x, z: a.z, t: T }); else if (T - q.t > 90) { stuck++; q.t = T; if (av.includes('--list')) console.log('תקוע', a.name, a.state, T | 0); } }
     for (const p of ops.atc.live()) {
       if (ph[p.id] === p.phase) continue; const was = ph[p.id]; ph[p.id] = p.phase;
@@ -32,6 +33,6 @@ const miss = rows.filter((r) => r.n != null && r.up !== r.n), none = rows.filter
 ok('כל מטוס שיצא: המזוודות שיצאו מהאולם הן אלה שעלו לבטן', !miss.length && rows.length > 5, `${flights} יציאות, ${miss.length} שונות ${JSON.stringify(miss.slice(0, 3))}`);
 ok('כל מטוס שיצא קיבל רכבת מהאולם (חוץ ממי שחנה בהתחלה)', none.every((r) => +r.id.slice(2) <= 11), `${none.length} בלי`);
 ok('נמסרו = מוינו = עלו לעגלה, בכל רכבת שיצאה', held.every((X) => X.carted >= X.left && X.sorted === X.carted && X.delivered >= X.carted), JSON.stringify(held));
-ok('רכבות נכנסות ויוצאות מהאולם', evs.in > 3 && evs.out > 3, JSON.stringify(evs)); ok('הרכבות באולם לא נכנסות זו בזו', !crash.size, [...crash.values()].slice(0, 6).join(' | ')); ok('אף רכבת לא תקועה באולם', !stuck, String(stuck));
+ok('רכבות נכנסות ויוצאות מהאולם', evs.in > 3 && evs.out > 3, JSON.stringify(evs)); ok('הרכבות באולם לא נכנסות זו בזו', !crash.size, [...crash.values()].slice(0, 6).join(' | ')); ok('אף רכבת לא תקועה, באולם וברחבה', !stuck, String(stuck));
 const S = stages.map((q) => q[1]); ok('מזוודה עם תג: מהדלפק ועד הבטן', ['wall', 'in', 'sort', 'cart', 'ride', 'stand', 'hold'].every((k, i, A) => S.includes(k) && (!i || S.indexOf(k) > S.indexOf(A[i - 1]))), stages.map((q) => q.join(' ')).join(' ← '));
 process.exitCode = bad ? 1 : 0;

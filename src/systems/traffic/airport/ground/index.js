@@ -20,8 +20,7 @@ const HIDE = 1300;           // מ' מהרחבה: מעבר לזה — הכול �
 const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240; // המעברים בין רמות הפירוט
 const KITS = ['big', 'bits', 'shadows', 'glow'];
 const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const BAGS = BAG_COLORS.map(lin);
-const MINE = lin('#ff5a24');
+const BAGS = BAG_COLORS.map(lin), MINE = lin('#ff5a24');   // MINE — המזוודה של השחקן
 const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
 const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
@@ -183,8 +182,8 @@ export function createGround({ ctx, root, layout }) {
     if (b.y < -10) return;
     bagsAt.push(b.x, b.z);
     if (!near(b.x, b.z)) return;
-    const c = b.c % BAGS.length, mine = b.c === 8;   // 8 — המזוודה של השחקן
-    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), mine ? MINE : BAGS[c]);
+    const c = b.c % BAGS.length;
+    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), b.c === 8 ? MINE : BAGS[c]);   // 8 — המזוודה של השחקן
   }
   const person = { x: 0, y: 0, z: 0, h: 0, pose: 'stand', t: 0, look: 0, pax: false, role: '' };
   const putBit = (part, m, c) => K.bits.add(part, m, c);

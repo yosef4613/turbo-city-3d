@@ -119,8 +119,11 @@ export function createBags(G) {
   const limit = (v) => (locZ(v) < 53 && Math.abs(locX(v) + 178) < 32 ? 4 : 99);
   /** בתור לאולם ובתוכו לא עוקפים רכבת שעומדת, ושומרים מרחק גם מהעגלות שלה */
   const strict = (v) => v.kind === 'train' && locZ(v) < 124 && Math.abs(locX(v) + 178) < 32;
+  const togo = (v) => { const P = v.legs[v.li] && v.legs[v.li].path; return P ? Math.round(P[P.length - 1].s - v.s) : 0; };
   /** הטרקטור או אחת העגלות של o לפני v, בתוך מרחק הבלימה? */
   function ahead(v, o, fx, fz) {
+    // נכנסו לתור זו על זו (בכביש השירות עוקפים אחרי המתנה): מי שנשארה לה פחות דרך עוברת, והשנייה מחכה עד שהיא מתרחקת
+    if (Math.hypot(o.x - v.x, o.z - v.z) < 4.6 && Math.cos(o.h - v.h) > 0 && o.state !== 'inb') { const a = togo(v), b = togo(o); return a > b || (a === b && +v.id.slice(2) > +o.id.slice(2)); }
     cartPoses(o, _c); const need = 4.6 + v.v * v.v / 4;
     for (let i = -1; i < _c.length; i++) { const p = i < 0 ? o : _c[i], dx = p.x - v.x, dz = p.z - v.z, f = dx * fx + dz * fz; if (f > 0.5 && f < need && Math.abs(dx * fz - dz * fx) < 1.9) return true; }
     return false;
@@ -216,13 +219,21 @@ export function createBags(G) {
   };
   const _c = [];
   const hit = (cx, cz, h, hl, hw, x, z, r) => { const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dz = z - cz; return Math.abs(dx * c + dz * s) < hw + r && Math.abs(-dx * s + dz * c) < hl + r; };
+  // המעמיס של המפרץ: מתכופף אל הגלילים, מסתובב ומניח בעגלה; בין מזוודה למזוודה עומד ומביט אל המסוע
+  function loader(cb, B, F) {
+    const t = G.simT, b = F.bags[F.picked - 1], u = b && b.tl != null ? t - b.tl : 9, far = F.picked > CART_CAP ? 4.2 : 1.2;
+    const z = u < 0.3 ? 13.1 : u < 1 ? 13.1 - (u - 0.3) / 0.7 * far : u < 1.9 ? 13.1 - far * (1 - (u - 1) / 0.9) : 13.1;
+    cb('worker', { id: 'HL' + B.k, role: 'loader', x: OX + B.x + 1.22, y: 0, z: OZ + z, h: u < 0.3 ? Math.PI / 2 : u < 1 ? (u < 0.75 ? 0 : 1.5 * Math.PI) : u < 1.9 ? Math.PI : Math.PI / 2, pose: u < 0.3 || (u > 0.75 && u < 1) ? 'bend' : u < 1.9 && far > 2 ? 'walk' : 'stand', t: t + B.k, look: 0 });
+  }
   /** הרכבות שעומדות במפרצים — רק כשמישהו באולם */
   function visit(cb) {
     if (!api.view) return;
+    for (const v of G.vehicles) if (v.state === 'inb') cb('worker', { id: 'HI', role: 'loader', x: v.x - 5.2 + Math.sin(G.simT * 0.9), y: 0, z: v.z + 1.15, h: Math.sin(G.simT * 2.8) > 0 ? 0 : Math.PI, pose: Math.sin(G.simT * 2.8) > 0.4 ? 'bend' : 'stand', t: G.simT, look: 0 });
     for (const B of BAYS) {
       if (G.vehicles.some((v) => v.bay === B.k && v.state !== 'gone')) continue;
       const F = flow.bay(B.k), n = F ? flow.carts(F.plane, G.simT) : [0, 0]; cb('veh', { kind: 'tug', x: OX + B.x, z: OZ + BAY_TUG, h: Math.PI });
       for (let k = 0; k < 2; k++) cb('cart', { x: OX + B.x, z: OZ + BAY_TUG - 3.5 - k * 3.7, h: Math.PI, load: n[k] });
+      if (F) loader(cb, B, F);
     }
   }
   const tagged = (ta, i) => { for (const g of tags.values()) if (g.plane === ta.id && g.i === i) return true; return false; };

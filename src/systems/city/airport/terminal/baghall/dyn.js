@@ -35,8 +35,8 @@ export function createHallDyn(group, { glass, doorMat }) {
   const put = (i, x, y, z, sx, sy, sz, c) => { leaves.setMatrixAt(i, M.compose(V.set(x, y, z), Q.identity(), S.set(sx, Math.max(0.001, sy), sz))); leaves.setColorAt(i, K.set(c)); };
   function setDoors() {
     if (open.every((o, i) => Math.abs(o - shown[i]) < 1e-3)) return; open.forEach((o, i) => { shown[i] = o; });
-    put(0, D.land.x - 0.1, D.land.h / 2, D.land.z + open[0] * (D.land.w - 0.1), 0.07, D.land.h, D.land.w, '#5d6d78'); put(1, D.air.x + open[1] * (D.air.w - 0.1), D.air.h / 2, D.air.z - 0.02, D.air.w, D.air.h, 0.07, '#5d6d78');
-    const h = D.apron.h / SL; for (let i = 0; i < SL; i++) { const y = h * (i + 0.5) + open[2] * D.apron.h; put(2 + i, D.apron.x, Math.min(y, D.apron.h + 0.45), D.apron.z - 0.12, D.apron.w, y > D.apron.h + 0.3 ? 0.001 : h - 0.03, 0.06, i % 3 ? '#8f989e' : '#d0a52c'); }
+    put(0, D.land.x - 0.1, D.land.h / 2, D.land.z + open[0] * (D.land.w - 0.1), 0.07, D.land.h, D.land.w, '#8fa0ac'); put(1, D.air.x + open[1] * (D.air.w - 0.1), D.air.h / 2, D.air.z - 0.02, D.air.w, D.air.h, 0.07, '#8fa0ac');
+    const h = D.apron.h / SL; for (let i = 0; i < SL; i++) { const y = h * (i + 0.5) + open[2] * D.apron.h; put(2 + i, D.apron.x, Math.min(y, D.apron.h + 0.45), D.apron.z - 0.12, D.apron.w, y > D.apron.h + 0.3 ? 0.001 : h - 0.03, 0.06, i % 3 ? '#c3cacf' : '#eab83a'); }
     leaves.instanceMatrix.needsUpdate = true; leaves.instanceColor.needsUpdate = true;
   }
   setDoors(); void glass; void ROLL; void BAYS;
