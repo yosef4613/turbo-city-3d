@@ -2,7 +2,7 @@
 // הקרקע והקווים — ground.js. הכול בגאומטריית האריחים ובאטלס השלטים של העיר; רק הזרועות של המחסום נעות (קריאה אחת, מקרוב).
 // המטוסים עצמם — traffic/airport/parking.js.
 import * as THREE from 'three';
-import { PARK } from '../../../../shared/airfield_ext.js';
+import { PARK, LOOKOUT } from '../../../../shared/airfield_ext.js';
 import { col } from '../../geo.js';
 import { K } from '../../materials.js';
 import { FONT } from '../../brands.js';
@@ -80,7 +80,7 @@ export function buildAirpark(L, env, ctx) {
   // הגדר הדרומית והמערבית — עוצרת
   solid('park-fence-s', 886, g.z - 0.12, g.x - g.half - 0.5, g.z + 0.12, G - 0.3, G + 3.3); solid('park-fence-e', g.x + g.half + 0.5, g.z - 0.12, L.field.x1, g.z + 0.12, G - 0.3, G + 3.3); solid('park-fence-w', 857.9, 3520, 858.1, 3886, G - 0.3, G + 3.3);
 
-  const view = buildLookout({ L, env, ctx, w, gr, mk, solid, sign, cell });
+  const view = !LOOKOUT.on ? { step() {}, frame() {} } : buildLookout({ L, env, ctx, w, gr, mk, solid, sign, cell });
   // ---------- המחסומים: נפתחים לשחקן (ברכב או ברגל) משני הצדדים ----------
   const B = buildBarriers([{ x: g.x + 0.35, z: g.z + 1, yaw: Math.PI / 2, y: G + 1.35 }, { x: g.x - 0.35, z: g.z - 1, yaw: -Math.PI / 2, y: G + 1.35 }], { len: g.half - 0.65 }); B.group.name = 'airpark-barriers'; B.group.visible = false; const want = [false, false];
   return {
