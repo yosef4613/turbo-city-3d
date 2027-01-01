@@ -72,11 +72,12 @@ let casters = null;
 function typeCasters() {
   if (casters) return casters;
   const g = new THREE.BoxGeometry(0.1, 0.1, 0.1), m = new THREE.MeshStandardMaterial(), c = new THREE.Color(1, 1, 1), M = new THREE.Matrix4();
-  const I = new THREE.InstancedMesh(g, m, 1), IC = new THREE.InstancedMesh(g, m, 1), B = new THREE.BatchedMesh(1, 24, 36, m), BC = new THREE.BatchedMesh(1, 24, 36, m);
+  const m2 = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });   // B2, BC2 — אצווה דו־צדדית (traffic-far ליד הטיילת): תוכנית עומק אחרת
+  const I = new THREE.InstancedMesh(g, m, 1), IC = new THREE.InstancedMesh(g, m, 1), B = new THREE.BatchedMesh(1, 24, 36, m), BC = new THREE.BatchedMesh(1, 24, 36, m), B2 = new THREE.BatchedMesh(1, 24, 36, m2), BC2 = new THREE.BatchedMesh(1, 24, 36, m2);
   for (const o of [I, IC]) o.setMatrixAt(0, M); IC.setColorAt(0, c);
-  for (const o of [B, BC]) o.setMatrixAt(o.addInstance(o.addGeometry(g)), M); BC.setColorAt(0, c);
-  casters = [I, IC, B, BC];
-  for (const o of casters) { const d = new THREE.MeshDepthMaterial(); d.name = 'tc-depth-prewarm'; d.side = SHADOW_SIDE[m.side]; o.userData.depth = d; }
+  for (const o of [B, BC, B2, BC2]) o.setMatrixAt(o.addInstance(o.addGeometry(g)), M); BC.setColorAt(0, c); BC2.setColorAt(0, c);
+  casters = [I, IC, B, BC, B2, BC2];
+  for (const o of casters) { const d = new THREE.MeshDepthMaterial(); d.name = 'tc-depth-prewarm'; d.side = SHADOW_SIDE[o.material.side]; o.userData.depth = d; }
   return casters;
 }
 
