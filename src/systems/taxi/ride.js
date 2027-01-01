@@ -7,7 +7,7 @@ import { createMeter } from './meter.js';
 import { LINES, speak } from './talk.js';
 import { headingOf, wrapAngle } from '../../core/util.js';
 
-const TYPE = 'turbo_taxi', SIT = 0.46, IN_T = 1.5, OUT_T = 1.3, NEAR = 15, WAIT_MAX = 100;
+const TYPE = 'turbo_taxi', SIT = 0.46, IN_T = 1.5, OUT_T = 1.3, NEAR = 20, WAIT_MAX = 100;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const fwd = (h) => [Math.sin(h), -Math.cos(h)];
 const km = (m) => (m >= 950 ? (m / 1000).toFixed(1) + ' ק"מ' : Math.max(0, Math.round(m / 50) * 50) + " מ'"); // בלי bdi: ביחידות בעברית המספר נשאר מימין
@@ -22,7 +22,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   const car = () => (S && S.vid ? V().getInto(S.vid, tv) : null);
   const local = (v, x, z) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return { x: v.x + x * c - z * s, z: v.z + x * s + z * c }; };
   const groundAt = (x, z) => { const g = call('world', 'raycastGround', x, z); return Number.isFinite(g) ? g : call('world', 'heightAt', x, z) || 0; };
-  const riding = () => !!S && /^(in|go|park|out)$/.test(S.ph);
+  const riding = () => !!S && /^(in|yard|go|park|out)$/.test(S.ph); // step — כבר בחוץ, עולה על המדרכה
 
   // ---------- המקומות ----------
   /** המושב האחורי שבצד המדרכה, והנקודה שעומדים בה לידו (מקומי לרכב) */
@@ -33,12 +33,15 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   const dry = (x, z) => P().canStand(x, z) && !wet(x, z);
   /** איפה עומדים אחרי שיורדים: ליד הדלת של המונית; תפוס או מים — הנקודה הקרובה על המדרכה */
   function footBy(v) {
-    const q = seat(); for (const [x, z] of [[q.sx + 0.25, q.dz], [q.sx + 0.9, q.dz], [q.sx + 0.25, 0], [q.sx + 0.4, q.L + 0.8], [q.sx + 1.6, 0]]) { const p = local(v, x, z); if (dry(p.x, p.z) && Math.abs(groundAt(p.x, p.z) - v.y) < 1) return p; }
+    const q = seat(), walk = (p) => dry(p.x, p.z) && !call('city', 'onRoad', p.x, p.z) && Math.abs(groundAt(p.x, p.z) - v.y) < 1;
+    for (let x = q.sx + 0.2; x < q.sx + 6; x += 0.4) for (const z of [q.dz, q.dz - 1.4, q.dz + 1.6]) { const p = local(v, x, z); if (walk(p)) return p; }
+    for (let r = 3; r < 16; r += 1.5) for (let i = 0; i < 12; i++) { const a = v.heading + Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52, p = { x: v.x + Math.sin(a) * r, z: v.z - Math.cos(a) * r }; if (walk(p)) return p; } // כביש רחב או רחבה: המדרכה הקרובה, קודם בצד של הדלת
     const r = P().roadSpot(v.x, v.z); return { x: r.x, z: r.z };
   }
   /** ליד הדלת של המקום: על הרצפה, לא במים ולא בתוך קיר, ופונים אל הדלת */
   function footDoor(d) {
-    const n = Number.isFinite(d.nx) ? [d.nx, d.nz] : null, y0 = groundAt(d.x, d.z), ok = (x, z) => dry(x, z) && Math.abs(groundAt(x, z) - y0) < 2.5;
+    let n = Number.isFinite(d.nx) ? [d.nx, d.nz] : null; if (!n) { const q = call('world', 'nearestRoad', d.x, d.z, 200), D = q ? Math.hypot(q.x - d.x, q.z - d.z) : 0; if (D > 3) n = [(q.x - d.x) / D, (q.z - d.z) / D]; } // בלי כיוון לדלת: לצד הכביש
+    const y0 = groundAt(d.x, d.z), ok = (x, z) => dry(x, z) && !call('city', 'onRoad', x, z) && Math.abs(groundAt(x, z) - y0) < 2.5;
     const face = (x, z) => ({ x, z, heading: headingOf(d.x - x, d.z - z) });
     if (n) for (const r of [2.6, 3.6, 5, 7, 9]) for (const a of [0, 0.5, -0.5]) { const c = Math.cos(a), s = Math.sin(a), x = d.x + (n[0] * c - n[1] * s) * r, z = d.z + (n[0] * s + n[1] * c) * r; if (ok(x, z)) return face(x, z); }
     if (!n && ok(d.x, d.z)) return { x: d.x, z: d.z, heading: 0 };
@@ -51,8 +54,8 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
 
   // ---------- ההזמנה ----------
   function start(dest, mode, q) {
-    abort('new'); S = { ph: 'call', t: 0, dest, mode, q, vid: null, n: store.n, gone: 0, len: 1, pay: 0 }; look.init = false; view = 'cab'; call('vehicles', 'prep', TYPE, null);
-    const road = q.ferry || roadOf(dest); S.road = road; S.ferry = q.ferry && mode === 'watch' ? q.ferry : null; S.name = S.ferry ? S.ferry.name : dest.name || 'הנקודה שסימנת';
+    abort('new'); view = 'cab'; S = { ph: 'call', t: 0, dest, mode, q, vid: null, n: store.n, gone: 0, len: 1, pay: 0 }; look.init = false; call('vehicles', 'prep', TYPE, null);
+    const road = q.at || q.ferry || null; S.road = road; S.ferry = q.ferry && mode === 'watch' ? q.ferry : null; S.name = S.ferry ? S.ferry.name : dest.name || 'הנקודה שסימנת';
     if (!q.pick || (mode === 'watch' && !road)) { S.mode = 'now'; S.ph = 'jump'; hop(); return; } // מאי או מהשטח: מגיעים ישר
     toast('המונית בדרך אליך', { kind: 'ok', ms: 2200 }); ctx.emit('taxi:called', { mode, name: S.name });
   }
@@ -60,7 +63,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   function begin() {
     const p = P().position(), pl = K().plan(p, TYPE, null); if (!pl) { toast('אין כאן מקום שהמונית תעצור בו. כמה צעדים משם, ומזמינים שוב', { kind: 'warn', ms: 4200 }); S = null; return; }
     const a = pl.pts[pl.pts.length - 1], vid = V().spawn(TYPE, { x: a.x, z: a.z, heading: a.h }, { driver: 'ai' }); if (!vid) { toast('אין מונית פנויה כרגע', { kind: 'warn' }); S = null; return; }
-    S.vid = vid; V().setLocked(vid, true, 'המונית מחכה לנוסע'); park(pl, a.d > 5 ? Math.max(6, (2 * a.d) / clamp(a.d / 11, 0.9, 2.3)) : 0); phase('come');
+    S.yard = pl.s.off == null; S.vid = vid; V().setLocked(vid, true, 'המונית מחכה לנוסע'); park(pl, a.d > 5 ? Math.max(6, (2 * a.d) / clamp(a.d / 11, 0.9, 2.3)) : 0); phase('come');
   }
   /** עצירה ליד המדרכה לאורך pl.pts. v0 — המהירות עכשיו; from — המקום של המונית, אם היא כבר נוסעת */
   function park(pl, v0, from) {
@@ -98,12 +101,14 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
 
   // ---------- נוסעים ----------
   function depart() {
+    // אספה אותנו מרחבה רחוקה מהכביש: מעבר רגעי, והיא כבר על הכביש
+    if (S.yard) { S.yard = false; const v = car(), r = roadOf({ x: v.x, z: v.z }, 300), pl = r && kerbAt(r); if (pl) { const vid = S.vid, go = () => { if (!S || S.vid !== vid) return; V().teleport(vid, { x: pl.s.x, z: pl.s.z, heading: pl.s.h }); place(); look.init = false; if (!ctx.sync) setTimeout(() => call('ui', 'fade', false, 260), 120); depart(); }; phase('yard'); if (ctx.sync) go(); else { call('ui', 'fade', true, 180); setTimeout(go, 200); } return; } }
     const pl = kerbAt(S.road); S.plan = pl; const q = pl && pl.pts[pl.pts.length - 1], to = pl ? { x: q.x, z: q.z, h: q.h } : { x: S.road.x, z: S.road.z };
-    if (!ctx.api('traffic').driveTo(S.vid, to)) { if (S.mode === 'watch') toast('הכביש סגור לשם עכשיו, אז מגיעים ישר', { ms: 3000 }); S.mode = 'now'; S.to = to; phase('go'); S.cut = 0.2; near(true); return; }
-    S.to = to; const i = ctx.api('traffic').driveInfo(S.vid, to, di); S.len = Math.max(60, (i && i.left) || S.q.way || 100); S.left = S.len; phase('go'); near(true); S.best = S.left; S.bestT = 0; S.talk = 2.2; S.lines = 0; S.cut = S.mode === 'now' ? 2.6 : 0;
+    if (!ctx.api('traffic').driveTo(S.vid, to)) { if (S.mode === 'watch') toast('הכביש סגור לשם עכשיו, אז מגיעים ישר', { ms: 3000 }); if (S.mode === 'watch') S.q = { ...S.q, now: S.q.watch }; S.mode = 'now'; S.to = to; phase('go'); S.cut = 0.2; inside(true); return; }
+    S.to = to; const i = ctx.api('traffic').driveInfo(S.vid, to, di); S.len = Math.max(60, (i && i.left) || S.q.way || 100); S.left = S.len; phase('go'); inside(true); S.best = S.left; S.bestT = 0; S.talk = 2.2; S.lines = 0; S.cut = S.mode === 'now' ? 2.6 : 0;
     if (S.mode === 'watch') { meter.show({ name: S.name, free: S.q.free }); hideGps(); } ctx.emit('taxi:ride', { on: true, mode: S.mode });
   }
-  const near = (on) => { const c = call('render', 'camera'); if (!c) return; if (on) { S.near = c.near; c.near = 0.1; } else if (S.near) { c.near = S.near; } c.updateProjectionMatrix(); };
+  const inside = (on) => V().passenger(on && view === 'cab' ? S.vid : null); // התא החי של הרכב, והחיתוך הקרוב של המצלמה (vehicles)
   function hideGps() { const r = call('ui', 'gps'); S.hadGps = r || null; call('ui', 'setGps', { x: S.dest.x, z: S.dest.z, kind: 'user', label: S.name }); }
   const k01 = () => clamp(1 - (S.left || 0) / S.len, 0, 1);
   function drive(dt) {
@@ -164,9 +169,9 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     if (S.vid) gone = { vid: S.vid, t: 0 }; S = null; ctx.emit('taxi:ride', { on: false });
   }
   /** המצלמה, הרדיו והבובה חוזרים לרגיל; השחקן עומד */
-  function camOff() { call('render', 'setCameraOverride', null); near(false); S.near = 0; }
+  function camOff() { call('render', 'setCameraOverride', null); V().passenger(null); }
   function free() { if (!S) return; camOff(); meter.hide(); call('audio', 'roomRadio', false); P().puppet(null); if (P().aloft() ) P().setAloft(null); P().setControlEnabled(true); if (S.vid && S.seat) V().setDoor(S.vid, S.seat.open, 0); }
-  function clean() { if (!S) return; const q = S; if (q.ph !== 'call' && q.ph !== 'come' && q.ph !== 'wait') free(); else meter.hide(); S = null; if (q.vid && V().get(q.vid)) gone = { vid: q.vid, t: 3 }; ctx.emit('taxi:ride', { on: false }); }
+  function clean() { if (!S) return; const q = S; if (q.mark) call('ui', 'removeMarker', 'taxi'); if (q.ph !== 'call' && q.ph !== 'come' && q.ph !== 'wait') free(); else meter.hide(); S = null; if (q.vid && V().get(q.vid)) gone = { vid: q.vid, t: 3 }; ctx.emit('taxi:ride', { on: false }); }
   function abort(why) {
     if (gone && (why === 'load' || why === 'dispose')) { V().despawn(gone.vid); gone = null; } if (!S || S.ph === 'jump' && why === 'moved') return false;
     const was = S.vid; if (S.ph === 'walk') P().walkTo(null); clean(); if (why === 'load' || why === 'dispose') { if (was) V().despawn(was); gone = null; } return true;
@@ -186,7 +191,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
       case 'come': if (!car()) { clean(); return; } if (parkStep(dt)) { honk(); phase('wait'); } return;
       case 'wait': {
         const v = car(); if (!v) { clean(); return; } if (S.t > WAIT_MAX) { toast('המונית לא חיכתה יותר. אפשר להזמין אחרת', { kind: 'warn' }); clean(); return; }
-        const p = P().position(), d = Math.hypot(p.x - v.x, p.z - v.z); if (d > NEAR) { if (!S.mark) { S.mark = true; call('ui', 'setMarker', 'taxi', { x: v.x, z: v.z, y: v.y, label: 'המונית שלך', kind: 'user', icon: 'taxi', color: '#f2b51c' }); toast(`המונית מחכה לך, ${Math.round(d)} מ' מכאן`, { ms: 4200 }); } return; }
+        const p = P().position(), d = Math.hypot(p.x - v.x, p.z - v.z); if (d > NEAR) { if (S.mode === 'now') { hop(); return; } /* הכביש רחוק, והשחקן ביקש מיד */ if (!S.mark) { S.mark = true; call('ui', 'setMarker', 'taxi', { x: v.x, z: v.z, y: v.y, label: 'המונית שלך', kind: 'user', icon: 'taxi', color: '#f2b51c' }); toast(`המונית מחכה לך, ${Math.round(d)} מ' מכאן`, { ms: 4200 }); } return; }
         if (S.mark) { S.mark = false; call('ui', 'removeMarker', 'taxi'); }
         if (P().vehicle()) { if (!S.exit) { S.exit = true; P().exit(); } if (S.t > 6) { toast('יורדים מהרכב, והמונית כאן', { ms: 3000 }); S.t = 0; S.exit = false; } return; }
         if (P().mode() === 'foot' && P().controlEnabled()) boardWalk(); return;
@@ -200,8 +205,9 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
       case 'park': { if (!car()) { lost(); return; } place(); if (!S.parked) { if (parkStep(dt)) { S.parked = true; S.t = 0; V().setControls(S.vid, { brake: 1, handbrake: 1 }); } } else if (S.t > 0.35) getOut(); return; }
       case 'out': {
         const v = car(); if (!v) { lost(); return; } const k = S.t / OUT_T; V().setDoor(S.vid, seat().open, k < 0.25 ? sm(k / 0.25) : k > 0.8 ? 1 - sm((k - 0.8) / 0.2) : 1); body(1 - clamp((k - 0.2) / 0.6, 0, 1), v);
-        if (k >= 1) { const q = footBy(v), D = S.stop || S.ferry ? null : S.dest, n = S.ferry ? S.ferry.name : S.dest.name; free(); P().teleport(q.x, q.z, D && Math.hypot(D.x - q.x, D.z - q.z) > 1 ? headingOf(D.x - q.x, D.z - q.z) : v.heading + Math.PI / 2); end(S.pay, n); } return;
+        if (k >= 1) { const q = footBy(v), D = S.stop || S.ferry ? null : S.dest, n = S.ferry ? S.ferry.name : S.dest.name, s = seat(), o = local(v, s.sx, s.dz), turn = D && Math.hypot(D.x - q.x, D.z - q.z) > 1 ? headingOf(D.x - q.x, D.z - q.z) : v.heading + Math.PI / 2; free(); P().teleport(o.x, o.z, turn); S.land = { x: q.x, z: q.z, turn, n }; P().setControlEnabled(false); P().walkTo(q.x, q.z); phase('step'); } return;
       }
+      case 'step': if (!P().walking() || S.t > 3) { const q = S.land, p = P().position(); P().walkTo(null); if (Math.hypot(p.x - q.x, p.z - q.z) > 0.7) P().teleport(q.x, q.z, q.turn); P().setControlEnabled(true); end(S.pay, q.n); } return; // עולים על המדרכה
       default:
     }
   }
@@ -209,7 +215,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     const I = ctx.input, tap = (a) => { if (!I.pressed(a)) return false; I.consume(a); return true; };
     if (call('ui', 'isOpen') || S.mode === 'now') return; if (tap('camera')) swap(); if (tap('radio')) call('audio', 'nextStation'); if (tap('action')) { api.arrive(); return; } if (tap('use')) api.stopHere();
   }
-  function swap() { if (!riding()) return; view = view === 'cab' ? 'out' : 'cab'; look.init = false; look.y = look.p = 0; pup.visible = view === 'out'; if (S.ph === 'go' || S.ph === 'park') P().puppet(pup); const c = call('render', 'camera'); if (c) { c.near = view === 'cab' ? 0.1 : S.near || 0.4; c.updateProjectionMatrix(); } }
+  function swap() { if (!riding()) return; view = view === 'cab' ? 'out' : 'cab'; look.init = false; look.y = look.p = 0; pup.visible = view === 'out'; if (S.ph === 'go' || S.ph === 'park') P().puppet(pup); inside(true); }
 
   // ---------- המצלמה ----------
   function frame(alpha, dt) {
@@ -221,11 +227,11 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     if (S.mode === 'now') { // רואים אותה יוצאת לדרך
       const r = 7.5 + S.t * 1.2, a = look.yaw + 2.5, v = o.position; if (!look.h) look.h = { x: v.x + Math.sin(a) * r, y: v.y + 2.1, z: v.z - Math.cos(a) * r }; clearLine(v, look.h); cam.x = look.h.x; cam.y = look.h.y; cam.z = look.h.z; cam.lx = v.x; cam.ly = v.y + 0.9; cam.lz = v.z; cam.ux = 0; cam.uy = 1; cam.uz = 0; cam.fov = 50;
     } else if (view === 'cab') {
-      const s = Math.sin(look.y), c = Math.cos(look.y), px = 0.03 + s * 0.06, py = 1.19, pz = 0.8, t = Math.tan(look.p - 0.045); cam.x = X(px, py, pz); cam.y = Y(px, py, pz); cam.z = Z(px, py, pz);
-      const qx = px + s * 5, qy = py + t * 5, qz = pz - c * 5; cam.lx = X(qx, qy, qz); cam.ly = Y(qx, qy, qz); cam.lz = Z(qx, qy, qz); const u = 0.5; cam.ux = e[4] * u; cam.uy = e[5] * u + (1 - u); cam.uz = e[6] * u; cam.fov = 66;
+      const s = Math.sin(look.y), c = Math.cos(look.y), px = 0.05 + s * 0.06, py = 1.2, pz = 0.47, t = Math.tan(look.p - 0.045); cam.x = X(px, py, pz); cam.y = Y(px, py, pz); cam.z = Z(px, py, pz);
+      const qx = px + s * 5, qy = py + t * 5, qz = pz - c * 5; cam.lx = X(qx, qy, qz); cam.ly = Y(qx, qy, qz); cam.lz = Z(qx, qy, qz); const u = 0.5; cam.ux = e[4] * u; cam.uy = e[5] * u + (1 - u); cam.uz = e[6] * u; cam.fov = 68;
     } else {
       const h = Math.atan2(-e[8], e[10]); look.yaw = wrapAngle(look.yaw + wrapAngle(h - look.yaw) * (1 - Math.exp(-3.2 * dt))); const a = look.yaw + look.y, el = 0.3 - look.p, r = 7.4, v = o.position, q = { x: v.x - Math.sin(a) * r * Math.cos(el), y: v.y + 1.1 + r * Math.sin(el), z: v.z + Math.cos(a) * r * Math.cos(el) };
-      clearLine(v, q); q.y = Math.max(q.y, groundAt(q.x, q.z) + 0.45); cam.x = q.x; cam.y = q.y; cam.z = q.z; cam.lx = v.x + Math.sin(a) * 1.5; cam.ly = v.y + 1.15; cam.lz = v.z - Math.cos(a) * 1.5; cam.ux = 0; cam.uy = 1; cam.uz = 0; cam.fov = 60;
+      clearLine(v, q); q.y = Math.max(q.y, groundAt(q.x, q.z) + 0.45); cam.x = q.x; cam.y = q.y; cam.z = q.z; cam.lx = v.x + Math.sin(a) * 1.5; cam.ly = v.y + 0.25; cam.lz = v.z - Math.cos(a) * 1.5; cam.ux = 0; cam.uy = 1; cam.uz = 0; cam.fov = 60;
     }
     call('render', 'setCameraOverride', cam);
   }
@@ -233,7 +239,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   function clearLine(v, q) { const y = v.y + 1.4, dx = q.x - v.x, dy = q.y - y, dz = q.z - v.z, D = Math.hypot(dx, dy, dz) || 1, h = call('city', 'raycast', { x: v.x, y, z: v.z }, { x: dx / D, y: dy / D, z: dz / D }, D); if (h && Number.isFinite(h.distance)) { const k = Math.max(1.6, h.distance - 0.35) / D; if (k < 1) { q.x = v.x + dx * k; q.y = y + dy * k; q.z = v.z + dz * k; } } }
 
   const api = {
-    start, update, frame, abort, busy: () => !!S,
+    start, update, frame, abort, busy: () => !!S, aboard: () => !!S && !/^(call|come|wait)$/.test(S.ph), // בדרך אלינו — אפשר להזמין מחדש, והקודמת מבוטלת
     arrive() { if (!S || S.mode === 'now') return false; if (S.ph !== 'go' || S.cut > 0) return false; say('now'); S.cut = 0.9; return true; },
     stopHere() { if (!S || S.ph !== 'go' || S.stop || S.mode === 'now' || S.cut > 0) return false; S.stop = 1; say('stop'); meter.set({ stop: true }); return true; },
     keys: () => (S && (S.ph === 'go' || S.ph === 'park') && S.mode === 'watch' ? [['F', 'להגיע עכשיו', true], ['E', 'לעצור כאן'], ['C', view === 'cab' ? 'מבט מבחוץ' : 'מבט מהמושב'], ['R', 'להחליף תחנה'], ['העכבר', 'להסתכל מסביב']] : null),
