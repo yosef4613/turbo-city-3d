@@ -18,6 +18,7 @@ import { createBags } from './bags.js';
 import { SERVICES } from './services/index.js';
 import { createRamp, WALK } from './services/ramp.js';
 import { createPush } from './services/push.js';
+import { createParkTow } from './services/parktow.js';
 import { createJob } from './services/job.js';
 import { rampAngle } from './services/belt.js';
 import { liftY, boxZ } from './services/cater.js';
@@ -239,12 +240,12 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.ramp.call(p);
     }
     G.ramp.step();
-    G.bags.tick(planes);
+    G.bags.tick(planes); G.tow.tick(planes);
     G.road.begin(planes);
     for (const ta of tas.values()) stepTA(ta, dt);
     if (G.simT >= cityT) { cityT = G.simT + 0.5; dispatchAll(); }
     for (const v of vehicles) {
-      if (G.push.step(v, dt)) continue;
+      if (G.tow.step(v, dt) || G.push.step(v, dt)) continue;
       if (v.trip) { const was = v.trip.tt; G.road.step(v, dt); if (v.onGo && (!v.trip || v.trip.tt > 2.5)) { v.onGo(); v.onGo = null; } void was; }
       else if (v.state === 'leave' && !(v.again > G.simT)) { v.again = G.simT + 0.5; if (v.ta) depart(v.ta, v.name, v); }
       else if (v.state === 'work') stepWork(v, dt);
@@ -351,6 +352,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   G.depot = createDepot(G);
   G.ramp = createRamp(G);
   G.push = createPush(G);
+  G.tow = createParkTow(G);
   G.job = createJob(G);
 
   return {
@@ -358,7 +360,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.planes = planes;
       update(dt, planes);
     },
-    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, prefer, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
+    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, parkHook: G.tow.hook, parkClear: G.tow.clear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, prefer, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
     /** ops: מזהה המטוס ← מספר הטיסה היוצאת (ללוח) */
     setFlightOf(f) { G.flightOf = f; }, turns: () => [...tas.keys()],
     job: G.job.api, bags: G.bags.api, people: { add: newWorker, walk: walkTo },   // people — הצוות של המטוס (../pax.js)

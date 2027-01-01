@@ -265,7 +265,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   }
   let schedN = 0;
   const turnRows = createTurns({ planes, ground, flights });   // מה כל מטוס מקבל עכשיו (לטלפון ולמגדל)
-  const moves = createMoves({ L, planes, STANDS, standBusy, rand, sched, flights, newPlane, trail, noseFromMains, groundTarget, yieldMid, towards, liveryFor, etaT, gY, rY, park, emit, now: () => simT, V: TAXI_V, ACC: TAXI_ACC, DEC: TAXI_DEC });
+  const moves = createMoves({ L, ground, planes, STANDS, standBusy, rand, sched, flights, newPlane, trail, noseFromMains, groundTarget, yieldMid, towards, liveryFor, etaT, gY, rY, park, emit, now: () => simT, V: TAXI_V, ACC: TAXI_ACC, DEC: TAXI_DEC });
   function undock(p) {
     p.depPending = false;
     p.phase = 'undock'; p.t = 0; p.pushP = pushPath(p);   // pushP — שירותי הקרקע מפנים את כביש השירות עוד לפני הדחיפה

@@ -214,7 +214,7 @@ export function createRoad(G) {
     // מסתובב ליד ציר ההסעה, והכנף של מטוס שמסיע עוברת שם: ממתין שתעבור (עד 25 שנ')
     if (taxiing.length && v.z > C.ZE - 5 && v.z < C.ZE + 12 && !(R.wing > 25) && !(v.kind === 'push' && v.z > C.ZE + 4)) for (const g of taxiing) {
       if (Math.abs(g.p.nx - v.x) > 125) continue; let hit = false;
-      for (const e of [0, 3, 6, 9, 12, 15]) { const sk = Math.min(R.len, s + e); let on = false; for (const p of R.pieces) if (p.T && sk >= p.a && sk <= p.b) on = true; if (on) continue; pose(R, sk, _p); const q = rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)); if (g.P.some((w) => polyHit(w, q, 0.2))) { if (e > 0) { hit = true; lim = Math.min(lim, e - 3); v.why = g.p.id; } break; } }
+      for (const e of [0, 3, 6, 9, 12, 15]) { const sk = Math.min(R.len, s + e); let on = false; for (const p of R.pieces) if (p.T && sk >= p.a && sk <= p.b) on = true; if (on) continue; pose(R, sk, _p); const q = rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)); if (g.P.some((w) => polyHit(w, q, 0.25))) { if (e > 0 || R.rate < 0.3) { hit = true; lim = Math.min(lim, e - 5.5); v.why = g.p.id; } break; } }
       if (hit) { R.wing = (R.wing || 0) + G.dt; break; }
     }
     const J = G.job && G.job.veh(); if (J && J.ta !== undefined) {

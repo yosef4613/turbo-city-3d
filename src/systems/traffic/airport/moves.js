@@ -68,7 +68,7 @@ export function createMoves(H) {
     p.phase = 'park_push'; p.t = 0; p.s = 0; p.v = 0; p.lights = { nav: true, beacon: true, strobe: false, landing: false, taxi: false };
     p.path = filletPath(parkPush(q.stand, p.info), 34, 1.5);
     standBusy.set(s.id, p);
-    flights.departure(p, 620);
+    flights.departure(p, 690);
     H.emit('airport:park', { dir: 'out', stand: q.stand.id, to: s.id, plane: p.id, type: p.type });
     next = now + PERIOD;
   }
@@ -99,13 +99,14 @@ export function createMoves(H) {
   function step(p, dt) {
     const end = p.path[p.path.length - 1].s;
     if (p.phase === 'park_push') {
+      if (p.s === 0 && H.ground && H.ground.parkHook && !H.ground.parkHook(p)) { p.t = 0; return; }   // הגורר של החניון עוד בדרך (ground/services/parktow.js)
       p.v = towards(p.v, Math.min(3, Math.sqrt(Math.max(0, 0.8 * (end - p.s)))), dt, 0.5, 0.6); p.s += p.v * dt;
       const q = sampleAt(p.path, p.s, {}); p.x = q.x; p.z = q.z; p.heading = wrapA(q.h + Math.PI); noseFromMains(p);
       if (p.s >= end - 0.05 && p.v < 0.05) { p.phase = 'park_start'; p.t = 0; p.v = 0; }
       return;
     }
     if (p.phase === 'park_start') {
-      if (p.t < 12) return;
+      if (p.t < 12 || (H.ground && H.ground.parkClear && !H.ground.parkClear(p))) return;
       const s = p.stand, I = p.info;
       p.phase = 'tow_in'; p.t = 0; p.s = 0; p.lights.taxi = true;
       p.path = filletPath([[p.nx, p.nz], ...parkOut(p.nx + 1, s, s.zNose - I.noseZ, tz(p)).slice(1)], [0, 30, 30, 25, 0], 2);
