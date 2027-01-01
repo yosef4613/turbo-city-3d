@@ -3,6 +3,7 @@
 // city מציירת לפיה את החניות, הקווים, האורות והשרוולים; traffic מזיזה לפיה את המטוסים.
 // צירים: X מזרחה, Z דרומה, Y למעלה; heading — 0 צפון (‎-Z), עם כיוון השעון; וקטור הכיוון (sin h, ‎-cos h).
 // נקודת הייחוס של מטוס: גלגל האף על הקרקע (כמו planeMesh: האף ל-‎-Z, ימין ל-‎+X, y=0 בקרקע).
+import { extendAirport } from '../../../shared/airfield_ext.js'; // אזור התובלה וחניון המטוסים (189)
 
 /** המידות של המטוסים שבשימוש (מ-quarry/vehicles/planes.js: TYPES ו-planeMesh().info) — במטרים אמיתיים */
 export const PLANE_INFO = {
@@ -200,7 +201,7 @@ export function airportLayout(world) {
   // הגדר: מהפינה המערבית של הטרמינל, סביב השדה, אל הפינה המזרחית (קו פתוח — הטרמינל הוא חלק מהגבול)
   const zN = T.z0 + 24;
   const fence = [[T.x0, zN], [F.x0, zN], [F.x0, F.z1], [F.x1, F.z1], [F.x1, zN], [T.x1, zN]];
-  return { ground, runway, taxi, terminal, apron, stands, lines, taxiEdges, paved, tower, view, windsock, papi, fence, field: F };
+  return extendAirport({ ground, runway, taxi, terminal, apron, stands, lines, taxiEdges, paved, tower, view, windsock, papi, fence, field: F }, { filletPath, standOriginZ });
 }
 
 /** הנקודה של גלגל האף כשהמטוס חונה בחנייה s (האף בצפון, אל הטרמינל) */

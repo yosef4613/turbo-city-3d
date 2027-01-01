@@ -6,6 +6,7 @@ import { applyDealer } from '../../shared/dealer.js';
 import { applyImport } from '../../shared/importlot.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import { applyDepots } from '../../shared/depots.js';
+import { applyAirfield } from '../../shared/airfield_ext.js';
 import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
 import { DEFAULT_POIS, DEFAULT_SPAWN } from './pois.js';
@@ -84,7 +85,7 @@ export default function createWorldFallback() {
     needs: ['render'],
     async init(c) {
       ctx = c;
-      world = applyDepots(applyImport(applyAquarium(applyShuls(applyDealer(applySite(await ctx.data.parts('world/world'))))))); // + המגרש של בית הכנסת הגדול (r4-synagogue)
+      world = applyDepots(applyAirfield(applyImport(applyAquarium(applyShuls(applyDealer(applySite(await ctx.data.parts('world/world')))))))); // + המגרש של בית הכנסת הגדול (r4-synagogue)
       if (world && Array.isArray(world.poi) && world.poi.length) pois = world.poi;
       if (world && world.water && Array.isArray(world.water.sea) && world.water.sea.length) {
         // sea: מצולע אחד [[x,z]...] או רשימת מצולעים
