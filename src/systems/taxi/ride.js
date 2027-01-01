@@ -164,7 +164,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   function clock(min) { const t = call('core', 'time') || {}; if (!Number.isFinite(t.tod)) return; let h = t.tod + min / 60, d = Number.isFinite(t.day) ? t.day : null; if (h >= 24) { h -= 24; if (d != null) d++; } if (d != null) call('core', 'setTime', h, d); else call('core', 'setTime', h); }
 
   // ---------- יורדים ----------
-  function getOut() { phase('out'); S.pay = fare(S.q, S.stop === 1 ? k01() : 1, false); meter.hide(); camOff(); pup.visible = true; say(S.ferry ? 'pier' : 'bye'); }
+  function getOut() { phase('out'); S.pay = fare(S.q, S.stop === 1 ? k01() : 1, false); meter.hide(); camOff(); pup.visible = true; say(S.stop === 1 ? 'off' : S.ferry ? 'pier' : 'bye'); }
   /** סוף הנסיעה: תשלום, הודעה, ומה עם הרכב שלי */
   function end(pay, name) {
     const q = S.q, got = pay > 0 && call('economy', 'spend', Math.min(pay, call('economy', 'money') || 0), 'taxi'); void got; const mine = call('economy', 'favoriteCar');
