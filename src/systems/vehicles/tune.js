@@ -62,7 +62,7 @@ export function fitsOf(info) {
   O.plate = mark || has('taxiSign') ? [] : [1];
   O.cal = two || b === 'atv' || b === 'truck' || info.kind !== 'car' ? [] : CAL_COLORS;
   O.size = two || b === 'atv' ? [] : RIM_SIZES;
-  O.stk = two || b === 'atv' || info.siren ? [] : STK_PLACES; // מה מהם באמת קיים — נמדד על הפח (stickers.js · placesOf)
+  O.stk = two || b === 'atv' || info.siren || info.kind !== 'car' ? [] : STK_PLACES; // משאית לא נמדדת, ואין לה מקומות; מה מהם באמת קיים — נמדד על הפח (stickers.js · placesOf)
   for (const k of info.ds.nofit || []) O[k] = []; // דגם שאין בו מקום לחלק (looks_c): גג משולש, כלוב, כנף משלו
   return O;
 }
