@@ -9,7 +9,7 @@ const CARGO = ['bus', 'bus', 'bus', 'push', 'push', 'push', 'loader', 'water', '
 // המגרש של הפרטיים: שני גושים, משני צדי מועדון הטיסה. נכנסים מדרום ויוצאים קדימה, צפונה, אל הנתיב
 const GA = [['crew', 'push', 'fuel'], ['lav', 'crew', 'push']];
 const N_BUS = 3;
-const PITCH = (k) => (k === 'loader' ? 4.2 : k === 'bus' ? 5 : 3.2);
+const PITCH = (k) => ({ loader: 4.4, bus: 5, fuel: 4, cater: 3.6, clean: 3.5 }[k] || 3.2);   // הארוכים רחבים יותר: החזית שלהם מסתובבת אל השכן כשהם יוצאים ברוורס
 
 /** כל המקומות: { id, yard, kind, x, z, h, busy } */
 export function lotsOf(L) {

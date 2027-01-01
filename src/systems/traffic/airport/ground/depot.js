@@ -39,6 +39,11 @@ export function createDepot(G) {
     return filletPath(P, R, 1);
   }
   // ---------- הקווים ----------
+  /** מ-xa אל xb על הכביש. כלי ארוך שפונה בולט החוצה, אל הכנפיים שעל ציר ההסעה: במסלול הדרומי הוא פונה מעט לפני הנתיב ונכנס אליו בהדרגה */
+  function along(kind, A, xa, xb, rc, add) {
+    const Ln = (VEH[kind === 'train' ? 'tug' : kind] || VEH.tug).L, k = xb > xa && A === C && xb - xa > 44 ? (Ln > 7.4 ? 1.3 : Ln > 6.2 ? 0.7 : 0) : 0, z = xb > xa ? A.ZE : A.ZW;
+    add([xa, z - k], rc); if (k) { add([xa + 18, z], 30); add([xb - 18, z], 30); } add([xb, z - k], rc);
+  }
   /** מהמקום (slot, או from — נקודות מתוך אולם המיון) אל השירות sv */
   function toStand(kind, slot, sv, from) {
     if (sv.local) return [{ path: line(sv.local, [0, sv.r, sv.r, 0]) }];
@@ -49,14 +54,14 @@ export function createDepot(G) {
     else if (slot.yard === 'P') { col = slot.x; add([slot.x, slot.z], 0); }
     else if (slot.yard === 'B') return [{ path: line([[slot.x, slot.z], [slot.x, E.bus], [sv.xl, E.bus], ...sv.in], [0, rc, rc, 0]) }];   // אוטובוס: לאורך החזית, ודרומה אל ליד המטוס
     else { col = slot.x; add([col, slot.z], 0); }
-    const A = lanes(slot), xl = sv.xi == null ? sv.xl : sv.xi, lz = xl > col ? A.ZE : A.ZW;
-    add([col, lz], rc); add([xl, lz], rc); for (const p of sv.in) add(p, sv.r);
+    const A = lanes(slot), xl = sv.xi == null ? sv.xl : sv.xi;
+    along(kind, A, col, xl, rc, add); for (const p of sv.in) add(p, sv.r);
     legs.push({ path: line(pts, rs) }); return legs;
   }
   // מהכביש (נקודה xl) אל המקום: הנקודות הנוספות
   function tail(kind, slot, home, xl, add) {
-    const rc = RC(kind), A = lanes(slot), y = slot && Y[slot.yard], col = home ? home[0][0] : y ? y.N : slot.yard === 'P' ? slot.col : slot.yard === 'B' ? slot.x : slot.yard === 'T' ? slot.n : W.N, lz = col > xl ? A.ZE : A.ZW;
-    add([xl, lz], rc); add([col, lz], rc);
+    const rc = RC(kind), A = lanes(slot), y = slot && Y[slot.yard], col = home ? home[0][0] : y ? y.N : slot.yard === 'P' ? slot.col : slot.yard === 'B' ? slot.x : slot.yard === 'T' ? slot.n : W.N;
+    along(kind, A, xl, col, rc, add);
     if (home) home.forEach((p) => add(p, 3.5));
     else if (slot.yard === 'W') { add([col, slot.z], 4.5); add([slot.x, slot.z], 0); }
     else if (y) { add([col, y.le], 4.5); add([slot.x, y.le], 4.5); add([slot.x, slot.z], 0); }
@@ -75,10 +80,10 @@ export function createDepot(G) {
   }
   /** ישר ממטוס למטוס, בלי לחזור לחניון */
   function between(kind, a, b) {
-    const legs = [], pts = [], rs = [], rc = RC(kind), add = (p, r) => { pts.push(p); rs.push(r); }, A = b.ga ? ga : C, lz = b.xl > a.xl ? A.ZE : A.ZW;
+    const legs = [], pts = [], rs = [], rc = RC(kind), add = (p, r) => { pts.push(p); rs.push(r); }, A = b.ga ? ga : C;
     if (a.out[0].rev) legs.push({ path: line(a.out[0].pts, [0, a.r, 0]), rev: true });
     for (const p of a.out[a.out.length - 1].pts) add(p, a.r);
-    add([a.xl, lz], rc); add([b.xl, lz], rc); for (const p of b.in) add(p, b.r); legs.push({ path: line(pts, rs) }); return legs;
+    along(kind, A, a.xl, b.xl, rc, add); for (const p of b.in) add(p, b.r); legs.push({ path: line(pts, rs) }); return legs;
   }
   /** מנקודה על הרחבה (הגורר אחרי הניתוק) */
   function fromPoint(kind, slot, x, z, via) { const pts = [[x, z]], rs = [0]; if (via) for (const p of via) { pts.push(p); rs.push(4.5); } tail(kind, slot, null, via ? via[via.length - 1][0] : x, (p, r) => { pts.push(p); rs.push(r); }); return [{ path: line(pts, rs) }]; }

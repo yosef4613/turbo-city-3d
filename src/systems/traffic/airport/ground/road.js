@@ -39,9 +39,9 @@ export function createRoad(G) {
   const far = (a, b, m) => a.x1 + m < b.x0 || b.x1 + m < a.x0 || a.z1 + m < b.z0 || b.z1 + m < a.z0;
   function hits(a, b, m) { if (far(a, b, m)) return false; for (const r of a.rects) { if (far(r, b, m)) continue; for (const q of b.rects) if (!far(r, q, m) && polyHit(r, q, m)) return true; } return false; }
   function zoneHit(a, b) {
-    if (far(a, b, 0.25)) return false; if (!a.key || !b.key) return hits(a, b, 0.25);
+    if (far(a, b, 0.35)) return false; if (!a.key || !b.key) return hits(a, b, 0.34);
     const k = a.key < b.key ? a.key + '/' + b.key : b.key + '/' + a.key; let h = HIT.get(k);
-    if (h === undefined) { if (HIT.size > 20000) HIT.clear(); HIT.set(k, h = hits(a, b, 0.22)); } return h;
+    if (h === undefined) { if (HIT.size > 20000) HIT.clear(); HIT.set(k, h = hits(a, b, 0.34)); } return h;
   }
   /** הקטע [u0, u1] שהמעבר תופס על נתיב T, לכלי ברוחב w ; null — לא נוגע */
   function span(m, T, w) {

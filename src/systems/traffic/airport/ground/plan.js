@@ -252,7 +252,7 @@ function makePlan(s, type, oz, C0, visit) {
   }
   // ---- תעופה כללית: כלי אחד בכל צד של הגוף, לפני הכנף. נכנסים מלפנים עם החזית דרומה, ויוצאים ברוורס לשורה שלפני האף ----
   function general() {
-    const zr = nz - 5.2, half = Math.min(S.H + WL, s.w ? s.w / 2 : 99), tz = nz - 2.95, hf = (sgn) => (sgn > 0 && s.hr ? s.hr : half);
+    const zr = nz - 5.2, half = Math.min(S.H + WL, s.w ? s.w / 2 : 99), tz = nz - 2.95, hf = (sgn) => (sgn > 0 ? s.hr : s.hl) || half;
     if (!E.nopush) svc.push = { he: SVC_HE.push, kind: 'push', pos: { x: ox, z: oz + tz, h: Math.PI }, xl: ox + hf(1), r: 3.5, in: s.hr ? [w(hf(1), zr)] : [w(half, zr), w(3.6, zr)], off: -nz + 0.45 + VEH.push.L / 2 };
     const slot = (sgn, W, Ln) => { const x = sgn * (R + 1.1 + W / 2), z = Math.min(0.6, S.LE(Math.abs(x) + W / 2) - Ln / 2 - 0.9); return { pos: { x: ox + x, z: oz + z, h: Math.PI }, xl: ox + sgn * hf(sgn), r: 4,
       in: [w(sgn * hf(sgn), zr), w(x, zr), w(x, z)], out: [{ rev: true, pts: [w(x, z), w(x, zr), w(x - sgn * 7, zr)] }, { pts: [w(x - sgn * 7, zr), w(sgn * hf(sgn), zr)] }] }; };
