@@ -21,7 +21,7 @@ export function createBags(G) {
   const world = (pts) => pts.map(([x, z]) => [OX + x, OZ + z]);
   const flow = createBagFlow();
   const tags = new Map();      // התג של השחקן → { tag, plane, stage, he, i }
-  const nOf = (p) => { let h = 7; for (const c of String(p.id)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; const [a, b] = { 'AC-TP-01': [9, 6], 'AC-RJ-01': [10, 7], 'AC-QJ-01': [11, 7], 'AC-NB-01': [14, 7] }[p.type] || [17, 7]; return a + (h >>> 5) % b; };   // לפי גודל המטוס; שתי עגלות מלאות = 24
+  const nOf = (p) => { let h = 7; for (const c of String(p.id)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; const [a, b] = { 'AC-TP-01': [14, 3], 'AC-RJ-01': [14, 4], 'AC-QJ-01': [14, 5], 'AC-NB-01': [14, 8] }[p.type] || [17, 7]; return a + (h >>> 5) % b; };   // לפי גודל המטוס; שתי עגלות מלאות = 24
   // רכבת: כל הנתיב רציף אחד (בלי רוורס) — העגלות דוגמות מאחור על אותו נתיב
   function buildTrail(legs) {
     const out = [];
@@ -51,7 +51,7 @@ export function createBags(G) {
   }
   /** כמה מזוודות בסבב הזה (n+n: אותה כמות יורדת ועולה) */
   function plan(ta) {
-    const nB = nOf(ta.plane), U = ta.P.svc.unload, Ld = ta.P.svc.load; ta.bags.nDown = nB; ta.bags.nUp = nB;
+    const nB = nOf(ta.plane), U = ta.P.svc.unload, Ld = ta.P.svc.load; ta.bags.nDown = U ? nB : 0; ta.bags.nUp = Ld ? nB : 0;
     const B = bayOf(ta.stand.id); ta.bay = B;
     if (!U || !Ld || !B) return;   // מטען: לא דרך הטרמינל — מהחניון ואליו
     // הפריקה — אל המסוע של הנחיתות; ההעמסה — מהמפרץ, וחזרה אליו. הדרך ביניהם: depot.js
@@ -107,7 +107,7 @@ export function createBags(G) {
   const locZ = (v) => v.z - OZ, locX = (v) => v.x - OX;
   // רכבת הפריקה: נסיעה אחת מהמטוס אל המסוע של הנחיתות, עצירה שם עד שהתרוקנה, ומשם לרציף הרכבות — הכול מתוכנן מראש, ולכן לא נפגשות באולם
   let seenT = 0, avg = 200, tickT = 0;
-  const IN_T = 1.7;
+  const IN_T = 1.1;
   function homeOf(ta, v) {
     if (v.name !== 'unload') return { pts: ta.P.svc[v.name].home };
     return { pts: world(pathToInb()), wait: ta.bags.down * IN_T + 5, exit: world(pathFromInb()) };
@@ -118,7 +118,7 @@ export function createBags(G) {
     flow.unload(v.inId, v.n, dipOfGate(ta.stand.gate || 8), G.simT + 3);
   }
   function stepInb(v) { v.carts = split(flow.inbLeft(v.inId, G.simT)).reverse(); if (v.carts[0] > v.carts[1]) v.carts.reverse(); if (!v.carts[0] && !v.carts[1]) v.inId = null; }
-  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1 };
+  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1 }, EST = { approach: 1, flare: 0.6, rollout: 0.5, taxi_in: 0.1 };   // כמה מהדרך עוד נשאר עד העמדה
   /** בכל צעד (זול): מטוס שקיבל עמדה — המזוודות של הטיסה היוצאת מתחילות להגיע ; העמסה לעגלות ; התגים */
   function tick(planes) {
     const t = G.simT;
@@ -126,7 +126,7 @@ export function createBags(G) {
     if (t < tickT) return; tickT = t + 0.25; seenT++;
     for (const p of planes) {
       if (!p.stand || !SOON[p.phase] || flow.flights.has(p.id) || !bayOf(p.stand.id)) continue;
-      const F = openFor(p, t, t + avg + 120); if (F) F.seen = t;
+      const F = openFor(p, t, t + avg * EST[p.phase] + 110); if (F && p.phase === 'approach') F.seen = t;
     }
     for (const F of flow.flights.values()) {
       const ta = G.tas.get(F.plane);
@@ -156,7 +156,7 @@ export function createBags(G) {
     if (g.stage === 'hold' && (!ta || ta.plane.phase === 'gone')) g.end = true;
   }
   const api = {
-    flow, tags, view: false, OX, OZ,
+    flow, tags, view: false, me: null, OX, OZ,   // view — מישהו באולם ; me — השחקן (מקומי), והרכבות עוצרות לפניו
     flightOf: () => null,            // traffic/airport/index.js מחבר ללוח הטיסות
     now: () => G.simT,
     /** אפשר עוד למסור מזוודה לטיסה הזאת? x — הדלפק (מקומי). מחזיר שניות עד העגלה, או null */
@@ -174,6 +174,8 @@ export function createBags(G) {
     each: (cb) => flow.each(G.simT, cb),
     /** רכבות שנוסעות עכשיו ליד דלת הרחבה (לדלת הנגללת) */
     atDoor() { for (const v of G.vehicles) if (v.kind === 'train' && Math.abs(v.x - OX + 202) < 4 && Math.abs(locZ(v) - 52) < 13) return true; return false; },
+    /** לבדיקות: כל הרכבות שבאולם ובתור אליו — [{ id, name, parts: [[x, z]…] }] מקומי */
+    trains: () => G.vehicles.filter((v) => v.kind === 'train' && v.state !== 'gone' && locZ(v) < 124 && Math.abs(locX(v) + 178) < 32).map((v) => { cartPoses(v, _c); return { id: v.id, name: v.name, parts: [[locX(v), locZ(v)], ..._c.map((c) => [c.x - OX, c.z - OZ])] }; }),
     /** גוף של רכבת בנקודה? (מקומי) — כדי שהשחקן לא ילך דרכה */
     solid(x, z, r = 0.3) {
       for (const B of BAYS) if (Math.abs(x - B.x) < 0.75 + r && z > BAY_TUG - 8.6 - r && z < BAY_TUG + 1.5 + r && !G.vehicles.some((v) => v.bay === B.k && v.state !== 'gone')) return true;
@@ -183,13 +185,21 @@ export function createBags(G) {
   };
   const _c = [];
   const hit = (cx, cz, h, hl, hw, x, z, r) => { const c = Math.cos(h), s = Math.sin(h), dx = x - cx, dz = z - cz; return Math.abs(dx * c + dz * s) < hw + r && Math.abs(-dx * s + dz * c) < hl + r; };
+  // המעמיס של המפרץ: מתכופף אל הגלילים, מסתובב ומניח בעגלה; בין מזוודה למזוודה עומד ומביט אל המסוע
+  function loader(cb, B, F) {
+    const t = G.simT, b = F.bags[F.picked - 1], u = b && b.tl != null ? t - b.tl : 9, far = F.picked > CART_CAP ? 4.2 : 1.2;
+    const z = u < 0.3 ? 13.1 : u < 1 ? 13.1 - (u - 0.3) / 0.7 * far : u < 1.9 ? 13.1 - far * (1 - (u - 1) / 0.9) : 13.1;
+    cb('worker', { id: 'HL' + B.k, role: 'loader', x: OX + B.x + 1.22, y: 0, z: OZ + z, h: u < 0.3 ? Math.PI / 2 : u < 1 ? (u < 0.75 ? 0 : 1.5 * Math.PI) : u < 1.9 ? Math.PI : Math.PI / 2, pose: u < 0.3 || (u > 0.75 && u < 1) ? 'bend' : u < 1.9 && far > 2 ? 'walk' : 'stand', t: t + B.k, look: 0 });
+  }
   /** הרכבות שעומדות במפרצים — רק כשמישהו באולם */
   function visit(cb) {
     if (!api.view) return;
+    for (const v of G.vehicles) if (v.inId) cb('worker', { id: 'HI', role: 'loader', x: v.x - 5.2 + Math.sin(G.simT * 0.9), y: 0, z: v.z + 1.15, h: Math.sin(G.simT * 2.8) > 0 ? 0 : Math.PI, pose: Math.sin(G.simT * 2.8) > 0.4 ? 'bend' : 'stand', t: G.simT, look: 0 });
     for (const B of BAYS) {
       if (G.vehicles.some((v) => v.bay === B.k && v.state !== 'gone')) continue;
       const F = flow.bay(B.k), n = F ? flow.carts(F.plane, G.simT) : [0, 0]; cb('veh', { kind: 'tug', x: OX + B.x, z: OZ + BAY_TUG, h: Math.PI });
       for (let k = 0; k < 2; k++) cb('cart', { x: OX + B.x, z: OZ + BAY_TUG - 3.5 - k * 3.7, h: Math.PI, load: n[k] });
+      if (F) loader(cb, B, F);
     }
   }
   const tagged = (ta, i) => { for (const g of tags.values()) if (g.plane === ta.id && g.i === i) return true; return false; };

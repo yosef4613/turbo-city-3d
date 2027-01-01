@@ -162,6 +162,8 @@ export function createRoad(G) {
     if (!p.T) return hits(p.mv, X.mv, 0.5) ? [p.a, p.e] : null;
     const iv = span(X.mv, p.T, w); if (!iv) return null; const c = cut(0, 0, p, [iv[0] - 1, iv[1] + 1], h, tail, true); return c && [c[0], c[1]];
   }
+  /** מבין כמה דרכים [{ route }] — זו שיוצאים בה הכי מוקדם */
+  function best(v, list, at, max) { now = G.simT; relag(); let b = null, t = INF; for (const q of list) { const P = plan(q.route, Math.max(now, at || 0), max, null, null); if (P && P.t < t) { t = P.t; b = q; } } return b; }
   /** יוצאים לדרך: מחזיר true אם נמצאה שעה. legs → v נוסע, ובסוף then(v). at — לא לפני. foot — איפה הוא יעמוד (מלבנים) */
   function go(v, legs, then, o = {}) {
     now = G.simT; relag(); const R = o.route || route(v, legs), dest = o.foot ? boxOf({ rects: o.foot }) : null, P = plan(R, Math.max(now, o.at || 0), o.max == null ? 40 : o.max, dest, o.skip);
@@ -206,7 +208,8 @@ export function createRoad(G) {
     let lim = INF; const hl = lenOf(v) / 2;
     if (R.slow || stats.any) for (const p of R.pieces) {
       if (!p.T || p.b < s || p.a > s + 16) continue; const u = p.u + s - p.a;
-      for (const o of trips) { if (o === R || o.tt < 0 || o.holds.some((h) => !h.ok && h.o === R)) continue; const so = sAt(o, o.tt); for (const q of o.pieces) { if (q.T !== p.T || so < q.a - 0.01 || so > q.b + tailOf(o.v)) continue; const g = q.u + so - q.a - u; if (g > 0 && g < 60) { const d = g - hl - tailOf(o.v) - 2.2; if (d < lim) { lim = d; v.why = o.v.id; } } } }
+      for (const o of trips) { if (o === R || o.tt < 0 || (s < p.a && o.holds.some((h) => !h.ok && h.o === R))) continue;   // עוד לא על הנתיב, והוא מחכה לי — אני קודם
+        const so = sAt(o, o.tt); for (const q of o.pieces) { if (q.T !== p.T || so < q.a - 0.01 || so > q.b + tailOf(o.v)) continue; const g = q.u + so - q.a - u; if (g > 0 && g < 60) { const d = g - hl - tailOf(o.v) - 2.2; if (d < lim) { lim = d; v.why = o.v.id; } } } }
     }
     const J = G.job && G.job.veh(); if (J && J.ta !== undefined) {
       const dx = J.x - v.x, dz = J.z - v.z; if (dx * dx + dz * dz < 625) { const hr = [rectOf(J.x, J.z, J.h, lenOf(J) + 0.6, widOf(J) + 0.6)]; for (let e = 0; e < 11; e += 1.5) { pose(R, Math.min(R.len, s + hl * 0 + e), _p); if (polyHit(rectOf(_p.x, _p.z, _p.h, lenOf(v), widOf(v)), hr[0], 0)) { if (e > 0) { lim = Math.min(lim, e - 2); v.why = 'השחקן'; } break; } } }
@@ -216,28 +219,42 @@ export function createRoad(G) {
 
   // ---------- מטוסים ----------
   const TUGGED = new Map();
+  const KINDS = { taxi_in: 1, pushback: 1, undock: 1 };
+  // הדרך של המטוס. בזמן שהשרוול נסוג — הדחיפה שעומדת להתחיל (ops: p.pushP), כדי להזמין את החלון מראש
+  const pathOf = (p) => (p.phase === 'undock' ? p.pushP : p.path), sOf = (p) => (p.phase === 'undock' ? 0 : p.s), isBack = (p) => p.phase !== 'taxi_in';
   // בדחיפה: המטוס והגורר שלפניו הם גוף אחד
-  function shapes(p) { const A = polysOf(p.type); if (p.phase !== 'pushback') return A; let q = TUGGED.get(p.type); if (!q) { const n = shapeOf(p.type).nz; q = [...A, [[-1.4, n - 6.2], [1.4, n - 6.2], [1.4, n + 1], [-1.4, n + 1]]]; TUGGED.set(p.type, q); } return q; }
+  function shapes(p) { const A = polysOf(p.type); if (!isBack(p) || shapeOf(p.type).E.nopush) return A; let q = TUGGED.get(p.type); if (!q) { const n = shapeOf(p.type).nz; q = [...A, [[-1.4, n - 6.2], [1.4, n - 6.2], [1.4, n + 1], [-1.4, n + 1]]]; TUGGED.set(p.type, q); } return q; }
   function sweep(p, s0, s1, st) {
-    const rev = p.phase === 'pushback', P = p.path, end = P[P.length - 1].s, S = shapeOf(p.type), q = {}, m = { rects: [] }; s1 = Math.min(s1, end);
+    const rev = isBack(p), P = pathOf(p), end = P[P.length - 1].s, S = shapeOf(p.type), q = {}, m = { rects: [] }; s1 = Math.min(s1, end);
     for (let s = s0; ; s = Math.min(s1, s + st)) { sampleAt(P, s, q); const h = rev ? q.h + Math.PI : q.h, x = rev ? q.x + Math.sin(h) * S.mainZ : q.x, z = rev ? q.z - Math.cos(h) * S.mainZ : q.z; for (const A of shapes(p)) m.rects.push(placePoly(A, x, z, h)); if (s >= s1) break; }
     return boxOf(m);
   }
   const body = (p) => boxOf({ rects: shapes(p).map((A) => placePoly(A, p.nx, p.nz, p.heading)) });
-  const inBand = (m) => m.rects.some((r) => r.z1 > C.ZW - 1.6 && r.z0 < C.ZE + 1.6 && bandHit(r));
-  const bandHit = (r) => polyHit(r, [[-1e5, C.ZW - 1.5], [1e5, C.ZW - 1.5], [1e5, C.ZE + 1.5], [-1e5, C.ZE + 1.5]], 0);
-  const KINDS = { taxi_in: 1, pushback: 1 };
+  const BAND = [[-1e5, C.ZW - 1.5], [1e5, C.ZW - 1.5], [1e5, C.ZE + 1.5], [-1e5, C.ZE + 1.5]];
+  const inBand = (m) => m.rects.some((r) => r.z1 > C.ZW - 1.6 && r.z0 < C.ZE + 1.6 && polyHit(r, BAND, 0));
+  const undockLeft = (p) => (p.phase === 'undock' ? Math.max(0, (p.stand && p.stand.bridge ? 18 : 6) - p.t) : 0);
+  // בעוד כמה שניות המטוס נכנס לכביש, לפי המהירות שלו
+  const reach = (p, s0) => undockLeft(p) + Math.max(0, s0 - sOf(p)) / (isBack(p) ? 2 : Math.max(5, Math.abs(p.v) || 0));
   function openX(p) {
-    now = G.simT; const end = p.path[p.path.length - 1].s, rev = p.phase === 'pushback', m = sweep(p, p.s, end, rev ? 2 : 2.5), v = Math.abs(p.v) || 0;
+    now = G.simT; const P = pathOf(p), end = P[P.length - 1].s, rev = isBack(p), s = sOf(p), m = sweep(p, s, end, rev ? 2 : 2.5);
     // איפה נכנסים לכביש ואיפה יוצאים ממנו
-    let s0 = end, s1 = end; for (let s = p.s; s <= end + 2; s += 3) if (inBand(sweep(p, Math.min(s, end), Math.min(s, end), 9))) { s0 = Math.min(s, end); break; }
-    if (rev) for (let s = end; s > p.s; s -= 2) if (inBand(sweep(p, s, s, 9))) { s1 = Math.min(end, s + 2); break; }
-    const ta = Math.max(0, s0 - p.s) / (rev ? 2 : Math.max(5, v)), tb = (s1 - p.s) / (rev ? 2.2 : 4.5) + (rev ? 5 : 3);
-    const X = { p, mv: m, before: [], ta: now + ta, tb: now + tb, t0: now + ta, w: tb - ta, s0, s1, done: false, ver: 1, on: false, still: 0, t: now };
+    let s0 = end, s1 = end, any = false; for (let k = s; k <= end + 2; k += 2) if (inBand(sweep(p, Math.min(k, end), Math.min(k, end), 9))) { s0 = Math.min(k, end); any = true; break; }
+    if (rev) for (let k = end; k > s; k -= 2) if (inBand(sweep(p, k, k, 9))) { s1 = Math.min(end, k + 2); break; }
+    const ta = reach(p, s0), tb = ta + (s1 - s0) / (rev ? 2.4 : 4.5) + 3;
+    const X = { p, mv: m, before: [], ta: now + ta, tb: now + tb, t0: now + ta, w: tb - ta, s0, s1, any, done: false, ver: 1, on: false, still: 0, t: now };
     // החלון הפנוי הראשון בין הכלים שכבר בדרך
     const bad = [], list = [], own = ownTug(p); relag();
-    for (const o of trips.slice()) { if (o.v === own) continue; if (o.tt < -1 && !trips.some((w) => w.holds.some((h) => !h.ok && h.o === o)) && o.pieces.some((q) => meetX(q, X, lenOf(o.v) / 2, tailOf(o.v), widOf(o.v))) && G.cancel(o.v)) continue;   // עוד לא יצא — המטוס קודם, והוא יתוכנן מחדש
-      const so = sAt(o, o.tt), hl = lenOf(o.v) / 2, tl = tailOf(o.v); for (const q of o.pieces) { if (q.e + (q.T ? tl : 0) < so) continue; const a = meetX(q, X, hl, tl, widOf(o.v)); if (!a || a[1] < so) continue; const oa = when(o, a[0]), ob = when(o, a[1]); const sure = so > a[0] - 9; bad.push([sure ? -INF : oa - X.tb - 1, ob - X.ta + 0.5]); list.push({ o, a, mid: (oa + ob - X.ta - X.tb) / 2, sure }); } }
+    for (const o of trips.slice()) {
+      if (o.v === own) continue; const hl = lenOf(o.v) / 2, tl = tailOf(o.v), w = widOf(o.v);
+      // עוד לא יצא — המטוס קודם, והוא יתוכנן מחדש
+      if (o.tt < -1 && !trips.some((g) => g.holds.some((h) => !h.ok && h.o === o)) && o.pieces.some((q) => meetX(q, X, hl, tl, w)) && G.cancel(o.v)) continue;
+      const so = sAt(o, o.tt);
+      for (const q of o.pieces) {
+        if (q.e + (q.T ? tl : 0) < so) continue; const a = meetX(q, X, hl, tl, w); if (!a || a[1] < so) continue;
+        const oa = when(o, a[0]), ob = when(o, a[1]), sure = so > a[0] - 9;
+        bad.push([sure ? -INF : oa - X.tb - 1, ob - X.ta + 0.5]); list.push({ o, a, mid: (oa + ob - X.ta - X.tb) / 2, sure });
+      }
+    }
     bad.sort((a, b) => a[0] - b[0]); let d = 0; for (let k = 0; k < 2; k++) for (const b of bad) if (b[1] > d && b[0] < d) d = b[1] + 0.01;
     X.ta += d; X.tb += d; X.d = d;
     for (const k of list) { if (d >= k.mid || k.sure) X.before.push({ o: k.o, s: k.a[1] }); else { k.o.holds.push({ at: k.a[0], x: X, a: k.a, R: k.o }); k.o.holds.sort((x, y) => x.at - y.at); } }
@@ -245,31 +262,41 @@ export function createRoad(G) {
   }
   const ownTug = (p) => { const ta = G.tas.get(p.id); return ta ? ta.push : null; };
   function dropX(X) { X.done = true; cross.delete(X.p.id); }
+  /** החצייה של המטוס אושרה? */
+  function passed(p, X) {
+    if (X.ok) return true;
+    for (const b of X.before) if (!b.o.end && sAt(b.o, b.o.tt) < b.s) { p._why = b.o.v.id; return false; }
+    const own = ownTug(p); for (const o of vehicles) if (!o.trip && o.state !== 'gone' && o !== own && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3)) { p._why = o.id + ' עומד'; return false; }
+    return (X.ok = true);
+  }
+  const getX = (p) => (p._cool > G.simT ? null : cross.get(p.id) || openX(p));
   /** ops: אפשר להמשיך? (דחיפה, וכניסה לעמדה) */
   function clearFor(p) {
-    if (!KINDS[p.phase] || !p.path) return true; if (p._cool > G.simT) return false; const X = cross.get(p.id) || openX(p);
-    if (X.ok) return true;
-    const brake = (p.v * p.v) / 1.8 + 5; if (X.s0 - p.s > brake) { X.green = G.simT; return true; }     // עוד רחוק מהכביש
-    for (const b of X.before) if (!b.o.end && sAt(b.o, b.o.tt) < b.s) { p._why = b.o.v.id; return false; }
-    for (const o of vehicles) if (!o.trip && o.state !== 'gone' && o.state !== 'player' && o !== ownTug(p) && hits(X.mv, boxOf({ rects: rectsOf(o) }), 0.3)) { p._why = o.id + ' עומד'; return false; }
-    X.ok = true; return true;
+    if (!KINDS[p.phase] || !pathOf(p)) return true; const X = getX(p); if (!X) return false;
+    if (X.s0 - sOf(p) > (p.v * p.v) / 1.8 + 5) { X.green = G.simT; return true; }     // עוד רחוק מהכביש
+    return passed(p, X);
+  }
+  /** ops: המהירות המותרת למטוס שמסיע לעמדה, כדי שיספיק לעצור לפני כביש השירות אם הוא לא פנוי */
+  function taxiCap(p) {
+    if (p.phase !== 'taxi_in' || !p.path || p.path[p.path.length - 1].s - p.s > 190) return INF;
+    const X = getX(p); if (X && passed(p, X)) return INF;
+    return Math.sqrt(2 * 0.85 * Math.max(0, (X ? X.s0 : p._s0 || 0) - 2.5 - p.s));
   }
   let pt = 0;
   function planes(list) {
     if (now < pt) return; pt = now + 0.2;
     for (const X of [...cross.values()]) {
-      const p = X.p, end = p.path ? p.path[p.path.length - 1].s : 0;
-      if (!KINDS[p.phase] || !p.path || p.phase === 'gone' || (p.phase === 'pushback' && p.s > X.s1)) { dropX(X); continue; }
-      X.on = X.on || inBand(body(p));
-      if (Math.abs(p.v) < 0.05) X.still += 0.2; else { X.still = 0; if (X.ok || X.on) { X.mv = sweep(p, p.s, end, p.phase === 'pushback' ? 2 : 2.5); X.ver++; } }
-      const rev = p.phase === 'pushback', left = Math.max(0, (rev ? X.s1 : end) - p.s);
-      if (X.ok || X.on) X.tb = now + left / (rev ? 2.4 : 4.5) + 2;
-      else { X.t0 = now + Math.max(0, X.s0 - p.s) / (rev ? 2 : Math.max(5, Math.abs(p.v))); X.ta = Math.max(X.ta, X.t0); X.tb = X.ta + X.w; }
+      const p = X.p, P = pathOf(p), s = sOf(p), rev = isBack(p), end = P ? P[P.length - 1].s : 0;
+      if (!KINDS[p.phase] || !P || (rev && s > X.s1) || (p.phase === 'undock' && !undockLeft(p))) { dropX(X); continue; }   // השרוול נסוג, והמטוס מחכה לציר פנוי — לא סוגרים בינתיים את הכביש
+      X.on = X.on || inBand(body(p)); p._s0 = X.s0;
+      if (Math.abs(p.v) >= 0.05) { X.still = 0; if (X.ok || X.on) { X.mv = sweep(p, s, end, rev ? 2 : 2.5); X.ver++; } } else if (p.phase !== 'undock') X.still += 0.2;
+      if (p.phase !== 'undock' && (X.ok || X.on)) X.tb = now + Math.max(0, (rev ? X.s1 : end) - s) / (rev ? 2.4 : 4.5) + 2;
+      else { X.t0 = now + reach(p, X.s0); X.ta = Math.max(X.ta, X.t0); X.tb = X.ta + X.w; }
       // קיבל אישור ולא זז (מחכה למטוס אחר): מוותרים על החלון, וייקח חלון חדש בעוד 6 שנ׳ (בינתיים הכלים שחיכו לו עוברים)
       if (!X.on && X.still > 7 && (X.ok || X.green > now - 1 || X.still > 100)) { stats.drops++; dropX(X); p._cool = now + 6; }
     }
-    // מטוס שבדרך לעמדה: מזמינים לו חלון כ-15 שנ׳ מראש
-    for (const p of list) if (p.phase === 'taxi_in' && p.path && !(p._cool > now) && !cross.has(p.id) && Math.abs(p.v) > 0.5) { const end = p.path[p.path.length - 1].s; if (end - p.s < 175) openX(p); }
+    // מזמינים חלון מראש: מי שבדרך לעמדה, ומי שעומד להידחף
+    for (const p of list) if ((p.phase === 'undock' ? p.pushP && undockLeft(p) > 0.5 : p.phase === 'taxi_in' && p.path && Math.abs(p.v) > 0.5 && p.path[p.path.length - 1].s - p.s < 190) && !(p._cool > now) && !cross.has(p.id)) openX(p);
   }
 
   // ---------- איפה כל כלי ----------
@@ -280,7 +307,7 @@ export function createRoad(G) {
     return R;
   }
   return {
-    when, addTrack, route, go, step, clearFor, rectsOf, lenOf, stats, trips, cross, shapes,
+    when, addTrack, route, go, best, step, clearFor, taxiCap, rectsOf, lenOf, stats, trips, cross, shapes,
     begin(list) { now = G.simT; stats.any = trips.some((o) => o.rate < 0.98); planes(list); },
     /** הנסיעה מבוטלת (הכלי הוסר) */
     drop(v) { const R = v.trip; if (!R) return; R.end = true; v.trip = null; const i = trips.indexOf(R); if (i >= 0) trips.splice(i, 1); },

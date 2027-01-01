@@ -86,7 +86,7 @@ export function createGroundSim({ layout, rng, emit }) {
   // ---------- הסבב ----------
   function begin(p, elapsed) {
     const s = p.stand; if (!s) return;
-    const oz = standOriginZ(s, p.type), P = planFor(s, p.type, oz, C);
+    const oz = standOriginZ(s, p.type), P = planFor(s, p.type, oz, C, p.visit || 'full');
     const ta = { plane: p, id: p.id, stand: s, type: p.type, P, tag: s.id + '|' + p.type + '|', t: 0, items: P.items.map((q) => ({ ...q, on: false })), done: {}, ready: false,
       bags: { down: 0, up: 0, nDown: 0, nUp: 0 }, veh: {}, by: {}, workers: [], pushReq: false, wantTug: false, push: null, cleared: false, gone: false };
     // השירותים לפי הסדר: wait — מחכה, way — הכלי בדרך, work — עובד, done — גמר. left — הכלי כבר יצא מהעמדה
@@ -118,7 +118,7 @@ export function createGroundSim({ layout, rng, emit }) {
       for (const q of ta.list) {
         if (q.state !== 'wait' || q.key === 'push' || (ta.player && ta.player.name === q.key)) continue;
         const lead = leadOf(ta, q); if (ta.t < q.sv.at - lead || !preOk(ta, q)) continue;
-        list.push({ ta, q, late: ta.t - q.sv.at + (q.sv.long ? 60 : 0) + (ta.t > ta.P.S.dwell - 90 ? 200 : 0) });
+        list.push({ ta, q, late: ta.t - q.sv.at + (q.sv.long ? 60 : 0) + (ta.t > ta.P.D - 90 ? 200 : 0) });
       }
     }
     list.sort((a, b) => b.late - a.late || (a.ta.id < b.ta.id ? -1 : 1));
@@ -141,7 +141,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   const tugTime = (ta) => remain(ta) < (Math.min(...G.depot.slots.filter((s) => s.kind === 'push').map((s) => G.depot.etaOf(s, ta.stand.x))) + 12);
   /** הערכה: בעוד כמה שניות כל השירותים ייגמרו */
   function remain(ta) {
-    let r = Math.max(0, ta.P.S.dwell - 10 - ta.t);
+    let r = Math.max(0, ta.P.D - 10 - ta.t);
     for (const q of ta.list) { if (q.key === 'push' || q.state === 'done') continue; const sv = q.sv; if (q.key === 'belt' || q.key === 'stairs') continue; r = Math.max(r, q.state === 'work' ? leftOf(ta, q) : q.state === 'way' ? 15 + sv.dur : Math.max(0, sv.at - ta.t) + 30 + (sv.long ? 0 : sv.dur)); }
     return r;
   }
@@ -283,7 +283,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       leave(ta, q.key, v);
     }
     // מוכן לדחיפה: כל השירותים גמרו, והזמן עבר
-    if (!ta.ready && !busy && ta.t >= ta.P.S.dwell - 10) { ta.ready = true; stats.turns++; }
+    if (!ta.ready && !busy && ta.t >= ta.P.D - 10) { ta.ready = true; stats.turns++; }
   }
   function stepWork(v, dt) {
     v.t += dt;
@@ -297,7 +297,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   /** הסבב של מטוס (החוזה, BRIEF.md סעיף 4): { flight, stand, t, dwell, ready, services: [{ key, he, t0, t1, state }] } או null */
   function turn(id) {
     const ta = tas.get(id); if (!ta) return null;
-    return { flight: G.flightOf ? G.flightOf(id) : null, stand: ta.stand.id, t: r1(ta.t), dwell: ta.P.S.dwell, ready: ta.ready, left: Math.round(ta.ready ? 0 : remain(ta)),
+    return { flight: G.flightOf ? G.flightOf(id) : null, stand: ta.stand.id, t: r1(ta.t), dwell: ta.P.D, ready: ta.ready, left: Math.round(ta.ready ? 0 : remain(ta)),
       services: ta.list.map((q) => ({ key: q.key, he: q.sv.he, t0: q.t0 == null ? null : Math.round(q.t0), t1: q.t1 == null ? null : Math.round(q.t1), at: q.sv.at == null ? null : q.sv.at, state: q.state, player: !!(ta.player && ta.player.name === q.key) })) };
   }
 
@@ -333,7 +333,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       const S = w.stairs, k = Math.max(0, Math.min(1, (w.x - S.x1) / ((S.x0 - S.x1) || 1)));
       y = S.y0 * k;
     }
-    return { role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
+    return { id: w.id, role: w.role, x: w.x, y, z: w.z, h: w.h, pose: w.pose, t: w.t + w.ph, look: w.look || 0 };
   }
 
   G.bags = createBags(G);
@@ -348,7 +348,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
       G.planes = planes;
       update(dt, planes);
     },
-    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, clearFor: G.road.clearFor, turn, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
+    ready, readyIn, requestPush: G.push.requestPush, pushReady: G.push.pushReady, noseClear: G.push.noseClear, clearFor: G.road.clearFor, taxiCap: G.road.taxiCap, turn, visit, C, depot: G.depot.slots, yard: DL.yard, get _road() { return G.road; }, get _G() { return G; },
     /** ops: מזהה המטוס ← מספר הטיסה היוצאת (ללוח) */
     setFlightOf(f) { G.flightOf = f; }, turns: () => [...tas.keys()],
     job: G.job.api, bags: G.bags.api,

@@ -43,7 +43,7 @@ export function createPush(G) {
     return !!(ta.push && ta.push.state === 'hooked');
   }
   /** ops: הגורר פינה את הדרך שלפני האף */
-  function noseClear(p) { const ta = tas.get(p.id), v = ta && ta.push; return !v || v.state === 'gone' || v.z < C.ZE + 2; }
+  function noseClear(p) { const ta = tas.get(p.id), v = ta && ta.push; return !v || !v.detach || v.state === 'gone' || Math.abs(v.z - C.ZW - 1.85) < 4; }
   function onUndock(p) {
     const ta = tas.get(p.id); if (!ta) return;
     // מי שעוד ליד המטוס — יוצא (חשמל, ומה שלא סיים)
@@ -80,7 +80,13 @@ export function createPush(G) {
     if (v.state === 'push') { v.state = 'pivot2'; v.p0 = { x: v.x, z: v.z, h: v.h }; v.t = 0; stats.pushes++; }
   }
   const BACK = 2.4, HOLD = 16;   // HOLD — הנעת המנועים, הניתוק והסיבוב, עד שהגורר נוסע
-  const plan = (v, x, z, at, max) => road.go(v, depot.fromPoint('push', v.slot, x, z), () => { v.state = 'gone'; }, { at, max });
+  // הביתה: לחניון שהדרך אליו מתפנה קודם (מזרח או מערב)
+  function plan(v, x, z, at, max) {
+    const alt = depot.near('push', x).find((s) => s.yard !== v.slot.yard), R = [v.slot, alt].filter(Boolean).map((s) => ({ s, route: road.route(v, depot.fromPoint('push', s, x, z)) }));
+    const b = road.best(v, R, at, max); if (!b || !road.go(v, null, () => { v.state = 'gone'; }, { at, max, route: b.route })) return false;
+    if (b.s !== v.slot) { v.slot.busy = 0; v.slot = b.s; b.s.busy = 1; }
+    return true;
+  }
   function onPushEnd(p) {
     const ta0 = tas.get(p.id);
     // המטוס יצא בלי הגורר של השחקן (הדחיפה כבר התחילה לפני שלקחו את העבודה) — לא נחשב שהוא דחף
@@ -94,10 +100,12 @@ export function createPush(G) {
   // סיבוב במקום אחרי הניתוק, ואז נסיעה הביתה
   function stepPivot2(v, dt) {
     v.t += dt; const k = Math.min(1, v.t / 2.2), q = v.trip ? v.trip.L[0].path[0] : null;
-    v.h = wrapA(v.p0.h + dAng(v.p0.h, 0) * k); if (q) { v.x = v.p0.x + (q.x - v.p0.x) * k; v.z = v.p0.z + (q.z - v.p0.z) * k; }
+    v.h = wrapA(v.p0.h + dAng(v.p0.h, v.p0.z < C.ZW ? Math.PI : 0) * k); if (q) { v.x = v.p0.x + (q.x - v.p0.x) * k; v.z = v.p0.z + (q.z - v.p0.z) * k; }
     if (k < 1) return;
-    if (v.trip) { v.trip.tt = 0; v.state = 'leave'; return; }
-    if (v.again > G.simT) return; v.again = G.simT + 0.25; if (plan(v, v.x, v.z, 0, 40)) v.state = 'leave';
+    if (v.trip && v.trip.tt > -2.5) { v.trip.tt = 0; v.state = 'leave'; return; }
+    // הכביש עוד לא פנוי: מחכה במקום, והמטוס מחכה שיתפנה (ops: noseClear)
+    if (v.trip) road.drop(v);
+    v.state = 'wait'; v.again = 0;
   }
   /** צעד לגורר לפי המצב שלו; false — לא שלי */
   function step(v, dt) {
@@ -105,6 +113,7 @@ export function createPush(G) {
     if (v.kind === 'push' && (v.state === 'push' || v.state === 'hooked' || v.state === 'pivot') && v.ta && v.ta.plane.phase === 'gone') { road.drop(v); v.state = 'gone'; return true; }
     if (v.state === 'push') stepPush(v, dt);
     else if (v.state === 'pivot2') stepPivot2(v, dt);
+    else if (v.state === 'wait') { if (!(v.again > G.simT)) { v.again = G.simT + 0.3; if (plan(v, v.x, v.z, 0, 60)) { v.state = 'leave'; } } }
     else if (v.state === 'pivot') stepPivot(v, dt);
     else return false;
     return true;

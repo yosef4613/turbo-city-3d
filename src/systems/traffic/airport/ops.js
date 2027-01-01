@@ -241,7 +241,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   let schedN = 0;
   function undock(p) {
     p.depPending = false;
-    p.phase = 'undock'; p.t = 0;
+    p.phase = 'undock'; p.t = 0; p.pushP = pushPath(p);   // pushP — שירותי הקרקע מפנים את כביש השירות עוד לפני הדחיפה
     if (p.stand && p.stand.bridge) emitB({ stand: p.stand.id, dock: false, door: doorOf(p) });
   }
   function startArrival(type, s, plan = null) {
@@ -406,6 +406,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       }
       case 'start': {
         p.v = 0;
+        if (ground && !ground.noseClear(p)) p.t = Math.min(p.t, p.atc ? 5 : START_T);   // הגורר עוד לפני האף
         if (needs(p, 'taxi')) p.t = Math.min(p.t, 24);   // מבקש אישור הסעה
         if ((!p.atc && p.t > START_T) || p.t > 25 || (p.atc && p.t > 6 && !needs(p, 'taxi'))) { p.phase = 'taxi_out'; p.t = 0; p.path = taxiOutPath(p); p.s = 0; p.lights.taxi = true; }
         break;
@@ -543,7 +544,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
         else if (p.phase === 'rollout') { const lim = needs(p, 'gate') ? Math.sqrt(2 * TAXI_DEC * 0.75 * Math.max(0, exitS(p.path) - p.s)) : roll; /* r9-planes: גם הענק נעצר ביציאה וממתין לשער */ p.v = towards(p.v, Math.min(target, roll, lim), dt, 0.5, I.dec); if (p.v <= 13.05 && p.nx > RW.x1 - 160) { p.phase = 'taxi_in'; p.lights.landing = false; p.lights.strobe = false; p.lights.taxi = true; } }
         else {
           // בכניסה לעמדה (מצפון לציר ההסעה): כלי שירות בדרך — עוצרים עד שיפנה
-          let tgt = ground && p.nz < T.z - 4 && !ground.clearFor(p) ? 0 : target;
+          let tgt = ground ? Math.min(target, ground.taxiCap(p)) : target;
           // מי שבא מהיציאה המזרחית נותן לעבור למי שיוצא (או עומד לצאת) ביציאה האמצעית: שם אין איפה לחכות
           if (!p.atc && p.nx > T.xM + 45 && p.nz < T.zH + 6 && planes.some((q) => q !== p && q.xe === T.xM && ((q.phase === 'rollout' && q.nx > T.xM - 520) || (q.phase === 'flare' && q.ga) || (q.phase === 'taxi_in' && q.nz > T.z + 2 && q.nx > T.xM - 30)))) tgt = Math.min(tgt, Math.sqrt(Math.max(0, 2 * TAXI_DEC * 0.8 * (p.nx - T.xM - 62))));
           // תעופה כללית: מי שכבר מסיע בנתיב שלפני העמדה — עובר קודם
