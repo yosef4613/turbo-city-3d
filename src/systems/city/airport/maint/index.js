@@ -6,7 +6,7 @@ import { G, brush } from './kit.js';
 import { H } from './plan.js';
 import { buildShell } from './shell.js';
 import { buildYard } from './yard.js';
-import { solidsOf } from './inside.js';
+import { solidsOf } from './hangar_in.js';
 import { buildLive } from './live.js';
 import { signKit } from './signs.js';
 import { LAMP_LED } from '../../lamps.js';
