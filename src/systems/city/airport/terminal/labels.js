@@ -7,7 +7,7 @@ import { FONT, drawBrand, loadArt, brandBitmap, drawBrandBitmap } from '../../br
 import { logoOf } from '../signs.js';
 import { BRANDS } from '../../../../../quarry/brands/meta.js';
 import { AIR, AIR_NAME, AIRCO, isOurs, airLogoBox } from '../../../../shared/turbo_air.js';
-import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, hhmm, statusOf } from './plan.js';
+import { AIRLINES, SHOPS, FOOD, CAFE, HOTEL, STATUS, boardRows, gateFlight, hhmm, statusOf } from './plan.js';
 import { dish } from './foodart.js';
 import { textureSteps } from '../../../../core/interior_loader.js';
 
@@ -68,7 +68,7 @@ export function wayfind(g, x, y, w, h, main, sub, icon, iconSide = 'right', bg =
 }
 
 // ---------- התאים (שם → [רוחב, גובה] בפיקסלים, וציור) ----------
-function cellList() {
+function cellList(gates) {
   const L = [];
   const add = (name, w, h, draw) => L.push({ name, w, h, draw });
   add('welcome', 1600, 196, (g, x, y, w, h) => {
@@ -141,12 +141,15 @@ function cellList() {
     rr(g, x + w - 4 - 168, y + 4, 168, h - 8, 10); g.fillStyle = '#F2C230'; g.fill();
     text(g, 'שער', x + w - 88, y + 42, 150, 34, '#111', 'center');
     text(g, String(n), x + w - 88, y + 118, 150, 110, '#111', 'center', 800);
-    const id = GATE_AIRLINE[n];
-    if (id) logoBox(g, id, x + 14, y + 14, w - 196, h - 28, 8);
+    // הטיסה של המטוס שבעמדה, או הנחיתה הבאה (gt.now — 'airport:gate'), כמו השלט שבחוץ (signs.js)
+    const gt = gates.find((q) => q.gate === n), q = (gt && gt.now) || {}, lw = w - 196;
+    if (!q.airline) { text(g, 'אין טיסה כרגע', x + 14 + lw / 2, y + h / 2, lw - 20, 40, '#9fb7cc', 'center', 600); return; }
+    logoBox(g, q.airline, x + 14, y + 12, lw, 116, 8);
+    text(g, (q.kind === 'arr' ? 'מ' : 'ל') + q.city, x + 14 + lw - 4, y + 157, 168, 42, '#ffffff', 'right', 700);
+    text(g, q.flight, x + 18, y + 157, 132, 38, '#ffc34d', 'left', 700);
   });
   return L;
 }
-let GATE_AIRLINE = {};
 function adPanel(g, x, y, w, h, id, line) {
   const c = bcol(id);
   const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, c.deep || '#13294b'); grd.addColorStop(1, '#0b1520');
@@ -156,12 +159,11 @@ function adPanel(g, x, y, w, h, id, line) {
 }
 
 const HAS_LOGO = /^(welcome|rental|hotel|ad-|ck-|shop-|gate-|food-|cafe$)/; // התאים שמשתנים כשלוגו נטען
-/** labelSteps(P) → { tex, uvOf(name), refreshSteps(renderer), logos() } — אטלס ברוחב 2048 עם אריזה במדפים. בצעדים: כל שלט — צעד (core/interior_loader.js) */
+/** labelSteps(P) → { tex, uvOf(name), refreshSteps(renderer), gateSteps(getRenderer), logos() } — אטלס ברוחב 2048 עם אריזה במדפים. בצעדים: כל שלט — צעד (core/interior_loader.js) */
 export function* labelSteps(P) {
-  GATE_AIRLINE = {}; askArt();
-  for (const g of P.gates) GATE_AIRLINE[g.gate] = g.airline;
+  askArt();
   const W = 2048;
-  const cells = cellList();
+  const cells = cellList(P.gates);
   const rect = new Map();
   let x = 0, y = 0, rowH = 0;
   for (const c of cells.slice().sort((a, b) => b.h - a.h)) {
@@ -176,6 +178,9 @@ export function* labelSteps(P) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   function countLogos() { let n = 0; for (const id of Object.keys(AIRLINES).concat(SHOPS.map((s) => s.id), [HOTEL.id, 'airport-taxi'])) if (logoOf(id)) n++; return n + artOk.size + (AIRCO.own ? 1000 : 0); }
   const drawOne = (c) => { g.save(); g.beginPath(); g.rect(...c.rect); g.clip(); c.draw(g, ...c.rect); g.restore(); };
+  const gateKey = (gt) => { const q = gt.now; return q ? `${q.airline}|${q.flight}|${q.city}|${q.kind}` : ''; }, gateSeen = new Map();
+  for (const gt of P.gates) gateSeen.set(gt.gate, gateKey(gt));
+  let patcher = null, rend = null;
   let seen = countLogos(); // לפני הציור: לוגו שנטען באמצע — ייצבע ב-refreshSteps
   g.fillStyle = '#1b1e21'; g.fillRect(0, 0, W, H);
   yield;
@@ -190,14 +195,29 @@ export function* labelSteps(P) {
       seen = n;
       return (function* () { for (const c of cells) if (HAS_LOGO.test(c.name)) { drawOne(c); yield; } yield* textureSteps(renderer, tex); })();
     },
+    // שלט של שער שהטיסה שלו התחלפה: מצוירים ועולים לכרטיס רק התאים האלה (tex_patch.js), ברצועות. null — אין מה
+    gateSteps(getRenderer) {
+      const ch = P.gates.filter((gt) => gateSeen.get(gt.gate) !== gateKey(gt));
+      if (!ch.length) return null;
+      rend = getRenderer; patcher ||= createPatcher(tex, () => rend());
+      return (function* () {
+        for (const gt of ch) {
+          const c = cells.find((q) => q.name === 'gate-' + gt.gate); if (!c) continue;
+          gateSeen.set(gt.gate, gateKey(gt)); drawOne(c);
+          if (patcher.queue(...c.rect)) { yield; while (patcher.pump()) yield; } else tex.needsUpdate = true;   // עוד לא בכרטיס — יעלה עם כל האטלס
+          yield;
+        }
+        patcher.mips();
+      })();
+    },
     logos: () => countLogos(),
-    dispose() { tex.dispose(); },
+    dispose() { if (patcher) patcher.dispose(); tex.dispose(); },
   };
 }
 
 // ---------- הלוח החי ----------
 // board: 1024×512 (המראות מימין, נחיתות משמאל; 5 עמודות מימין לשמאל: שעה, טיסה, יעד, שער, מצב — כמו הלוח הישן)
-// gscreen-N: 8 מסכים של 256×128 (הטיסה הבאה מהשער)
+// gscreen-N: 8 מסכים של 256×128 (הטיסה של המטוס שבעמדה, או המטוס הבא)
 // r4-stall-drive: הלוח צויר כולו ועלה כולו לכרטיס (1024×1024) בכל דקת משחק — פעם בשנייה כל עוד קרובים לשדה, 10 מ"ש ויותר
 // בכל פעם. עכשיו כל תא (המראות, נחיתות, השעון, מסך של שער) מצויר רק כשהתוכן שלו השתנה, תא אחד לפריים (בלוח — כל שורה תא), ועולה לבד
 // ברצועות (tex_patch.js). getRenderer — בלעדיו העלאה מלאה כמו קודם · screens: false — בלי מסכי השערים (הלוח שבחוץ) ·
@@ -212,7 +232,7 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
   P.gates.forEach((gt, i) => { RECT['gscreen-' + gt.gate] = [(i % 4) * 256, 528 + Math.floor(i / 4) * 136, 256, 128]; });
   let lastMin = -1;
   // עמודות (מימין לשמאל): שעה, טיסה, יעד, שער, מצב
-  const colsOf = (x0, w) => ({ time: x0 + w - 14, flight: x0 + w - 104, city: x0 + w - 214, gate: x0 + 120, st: x0 + 12 });
+  const colsOf = (x0, w) => ({ time: x0 + w - 14, flight: x0 + w - 104, city: x0 + w - 214, gate: x0 + 128, st: x0 + 12 });
   function head(x0, w, title, en) {
     g.fillStyle = '#1c2a3a'; g.fillRect(x0, 0, w, 64);
     text(g, title, x0 + w - 18, 33, 220, 40, '#ffffff');
@@ -231,7 +251,7 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
     text(g, `${f.code} ${f.num}`, cols.flight, ry + RH / 2, 100, 24, amber, 'right', 600);
     text(g, f.city, cols.city, ry + RH / 2, cols.city - cols.gate - 40, 26, '#f3f7fa', 'right', 600);
     text(g, String(f.gate), cols.gate, ry + RH / 2, 40, 28, '#F2C230', 'center', 800);
-    text(g, st.he, cols.st, ry + RH / 2, 92, 20, st.c, 'left', 700);
+    text(g, st.he, cols.st, ry + RH / 2, 94, 20, st.c, 'left', 700);
   }
   const patcher = getRenderer ? createPatcher(tex, getRenderer) : null;
   const rowsKey = (L) => L.map((r) => `${r.f.code}${r.f.num},${r.f.t},${r.f.late},${r.f.gate},${r.st}`).join('|');
@@ -254,7 +274,7 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
       text(g, String(gt.gate), x + w - 25, y + h / 2, 44, 44, '#111', 'center', 800);
       if (r) {
         const st = STATUS[r.st];
-        text(g, `${r.f.city}`, x + w - 60, y + 30, w - 70, 30, '#ffffff');
+        text(g, (r.f.kind === 'arr' ? 'הבא: מ' : 'ל') + r.f.city, x + w - 60, y + 30, w - 70, 30, '#ffffff');
         text(g, `${r.f.code} ${r.f.num} · ${hhmm(r.f.t + r.f.late)}`, x + w - 60, y + 68, w - 70, 22, '#ffc34d', 'right', 600);
         text(g, st.he, x + w - 60, y + 102, w - 70, 22, st.c, 'right', 700);
       } else text(g, 'אין טיסה כרגע', x + w - 60, y + h / 2, w - 70, 22, '#9aa3ad');
@@ -262,12 +282,13 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
   // התאים: key(now) — מה שמוצג; משתנה → paint(now) והעלאה של rect. כל שורה בלוח — תא לעצמה (צד שלם עלה 35 מ"ש בפריים)
   let memoMin = -1; const memo = {};
   const list = (now, kind) => { if (memoMin !== now) { memoMin = now; memo.dep = memo.arr = null; } return memo[kind] || (memo[kind] = boardRows(flights, now, kind, ROWS)); };
+  const nextAt = (gt, now) => { const f = gateFlight(flights, gt); return f ? { f, st: statusOf(f, now) } : null; };
   const cells = [];
   const SIDES = [['dep', 512, 512, 'המראות', 'DEPARTURES'], ['arr', 0, 508, 'נחיתות', 'ARRIVALS']]; // הצד השמאלי צר ב-4 (הקו המפריד)
   for (const [, x0, w, title, en] of SIDES) cells.push({ rect: [x0, 0, 512, 512], key: () => 'h', paint: (now) => { g.fillStyle = '#0b0d10'; g.fillRect(x0, 0, w, 512); head(x0, w, title, en); divider(); paintClock(now); } });
   for (const [kind, x0, w] of SIDES) for (let k = 0; k < ROWS; k++) cells.push({ rect: [x0, rowY(k), 512, RH], key: (now) => { const r = list(now, kind)[k]; return r ? rowsKey([r]) : ''; }, paint: (now) => paintRow(list(now, kind)[k], k, x0, w, now) });
   cells.push({ rect: [412, 486, 200, 26], key: (now) => hhmm(now), paint: paintClock });
-  if (screens) for (const gt of P.gates) cells.push({ rect: RECT['gscreen-' + gt.gate], key: (now) => rowsKey(boardRows(flights, now, 'dep', 1, gt.gate)), paint: (now) => paintScreen(gt, boardRows(flights, now, 'dep', 1, gt.gate)[0]) });
+  if (screens) for (const gt of P.gates) cells.push({ rect: RECT['gscreen-' + gt.gate], key: (now) => { const r = nextAt(gt, now); return r ? r.f.kind + rowsKey([r]) : ''; }, paint: (now) => paintScreen(gt, nextAt(gt, now)) });
   g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
   // בצעדים: כל yield — תא שצויר או רצועה שעלתה. אם הטקסטורה עוד לא בכרטיס — העלאה מלאה (הראשונה)
   function* paint(now) {
@@ -293,7 +314,7 @@ export function createBoard(P, flights, { getRenderer = null, screens = true, sy
     },
     // אותו דבר בצעדים, למי שמריץ אותם בתקציב שלו (null — אותה דקה, אין מה לצייר)
     updateSteps(now) { const m = Math.floor(now); if (m === lastMin) return null; lastMin = m; return paint(m); },
-    nextFor(gate, now) { return boardRows(flights, now, 'dep', 1, gate)[0] || null; },
+    nextFor(gate, now) { return nextAt(P.gates.find((q) => q.gate === gate), now); },
     rows: (now, kind = 'dep', n = 8) => boardRows(flights, now, kind, n).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, gate: r.f.gate, time: hhmm(r.f.t + r.f.late), status: STATUS[r.st].he, st: r.st })),
     statusOf,
     dispose() { tex.dispose(); },

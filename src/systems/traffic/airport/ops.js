@@ -682,7 +682,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (ground && (!far || gN >= 4 || (ground.job && ground.job.active()))) { const g = gT; gT = gN = 0; try { ground.update(g, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
     flights.update(planes, fidsInfo, dt);
     fidsT += dt;
-    if (fidsT >= 2) { fidsT = 0; emit('airport:flights', flights.rows()); }
+    if (fidsT >= 2) { fidsT = 0; emit('airport:flights', flights.rows()); for (const g of flights.gateNews(planes, L.stands)) emit('airport:gate', g); }
     // מטוסים שעזבו — משחררים
     for (let i = planes.length - 1; i >= 0; i--) if (planes[i].phase === 'gone') { fleet.remove(planes[i].h); planes.splice(i, 1); }
   }
