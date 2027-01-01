@@ -80,13 +80,13 @@ export function uld(g, x, y, z, a, tint) {
 }
 /** משטח אלומיניום גדול (3.18 × 2.44) עם ארגזים ורשת קשורה */
 export function netted(g, x, y, z, a, seed, h = 1.9) {
-  const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + u * c - v * s, z + u * s + v * c], NET = C.yellow; g.box(x, y, z, 3.18, 2.44, 0.05, a, C.alu, PL);
-  const B = (u, v, w, d, y0, hh, n) => { const p = P(u, v), k = pick(n); g.box(p[0], y + y0, p[1], w, d, hh, a, k, PL, { topCol: mixCol(k, C.white, 0.2) }); };
-  B(-0.72, 0, 1.4, 2.14, 0.05, h * 0.55, seed); B(0.74, 0, 1.4, 2.14, 0.05, h * 0.5, seed + 1); B(-0.3, 0.1, 2.1, 1.9, 0.05 + h * 0.55, h * 0.42, seed + 2);
-  const t = 0.035, e1 = 1.48, e2 = 1.12, top = y + h + 0.06;
-  for (const u of [-1.05, -0.35, 0.35, 1.05]) { for (const e of [-1, 1]) { const p = P(u * 1.3, e * e2 * 1.05), q = P(u * 0.85, e * 0.86); g.beam(p[0], y + 0.05, p[1], q[0], top, q[1], t, NET, PL); } const p = P(u * 0.85, -0.86), q = P(u * 0.85, 0.86); g.beam(p[0], top, p[1], q[0], top, q[1], t, NET, PL); }
-  for (const v of [-0.6, 0, 0.6]) { for (const e of [-1, 1]) { const p = P(e * e1, v * 1.4), q = P(e * 1.12, v); g.beam(p[0], y + 0.05, p[1], q[0], top, q[1], t, NET, PL); } const p = P(-1.12, v), q = P(1.12, v); g.beam(p[0], top, p[1], q[0], top, q[1], t, NET, PL); }
-  for (const hh of [0.35, 0.7]) { const w = 1 - hh * 0.2, R = [[-e1 * w, -e2 * w], [e1 * w, -e2 * w], [e1 * w, e2 * w], [-e1 * w, e2 * w]].map(([u, v]) => P(u, v)); for (let i = 0; i < 4; i++) { const p = R[i], q = R[(i + 1) % 4]; g.beam(p[0], y + 0.05 + h * hh, p[1], q[0], y + 0.05 + h * hh, q[1], t, NET, PL); } }
+  const c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x + u * c - v * s, z + u * s + v * c], NET = C.line; g.box(x, y, z, 3.18, 2.44, 0.05, a, C.alu, PL);
+  const h1 = 0.05 + h * 0.55, top = 0.05 + h, B = (u, w, d, y0, y1, n) => { const p = P(u, 0), k = pick(n); g.box(p[0], y + y0, p[1], w, d, y1 - y0, a, k, PL, { topCol: mixCol(k, C.white, 0.2) }); };
+  B(-0.74, 1.42, 2.14, 0.05, h1, seed); B(0.74, 1.42, 2.14, 0.05, h1, seed + 1); B(0, 2.3, 1.76, h1, top, seed + 2);
+  // הרשת: רצועות דקות צמודות לפאות
+  const o = 0.014, w = 0.028, face = (hu, hv, y0, y1, side, n) => { const along = side < 2, e = side % 2 ? 1 : -1, L = along ? hu : hv, D = (along ? hv : hu) + o, Q = (t, yy) => { const p = along ? P(t, e * D) : P(e * D, t); return [p[0], y + yy, p[1]]; }, q = (t0, t1, a0, a1) => { if ((along ? e : -e) > 0) g.quadAuto(Q(t0, a0), Q(t1, a0), Q(t1, a1), Q(t0, a1), NET, PL); else g.quadAuto(Q(t1, a0), Q(t0, a0), Q(t0, a1), Q(t1, a1), NET, PL); }; for (let i = 0; i < n; i++) { const t = -L + (2 * L * (i + 0.5)) / n; q(t - w, t + w, y0, y1); } q(-L, L, (y0 + y1) / 2 - w, (y0 + y1) / 2 + w); };
+  for (let k = 0; k < 4; k++) { face(1.45, 1.07, 0.05, h1, k, k < 2 ? 5 : 4); face(1.15, 0.88, h1, top, k, k < 2 ? 4 : 3); }
+  const T = (u0, v0, u1, v1) => { const q = (u, v) => { const p = P(u, v); return [p[0], y + top + o, p[1]]; }; g.quadAuto(q(u0, v1), q(u1, v1), q(u1, v0), q(u0, v0), NET, PL); }; for (const u of [-0.86, -0.29, 0.29, 0.86]) T(u - w, -0.88, u + w, 0.88); for (const v of [-0.59, 0, 0.59]) T(-1.15, v - w, 1.15, v + w);
 }
 /** עגלת מטען נמוכה עם גלגיליות, יצול קדמי. ‏w — 3.3 (למשטח) או 2.0 (למכל) */
 export function dolly(g, x, y, z, a, w = 3.3) {

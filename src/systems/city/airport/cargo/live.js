@@ -8,6 +8,7 @@ import { makeLook } from '../../../peds/sim.js';
 import { F as PF, HELMET, POSE, STYLE } from '../../../peds/mesh.js';
 import { pallet as palletGeo, truckBody, truckForks, truckMast } from '../../../port/life_mesh.js';
 import { partOf } from '../../pull.js';
+import { K } from '../../materials.js';
 import { filletPath, sampleAt } from '../layout.js';
 import { P } from './inside.js';
 
@@ -25,6 +26,12 @@ const MEN = [
   { x: 1435.2, z: 3424.6, yaw: 2.4, pose: 'NONE', y: P.dock.y - 0.1 }, { x: 1439.6, z: 3466.2, yaw: -0.5, pose: 'NONE' }, { x: 1440.4, z: 3474.4, yaw: 0.2, pose: 'WAVE', out: true },
 ];
 
+/** המלגזה לא יוצאת מהאולם: אותו אור אפוי כמו כל מה שבפנים */
+function indoor(geo) {
+  const n = geo.attributes.position.count, N = geo.attributes.normal, Q = geo.attributes.color, par = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { par[i * 4] = K.INDOOR; par[i * 4 + 2] = 3; const y = N.getY(i), f = y > 0.5 ? 1 : y < -0.5 ? 0.45 : 0.68 + 0.16 * Math.abs(N.getX(i)); Q.setXYZ(i, Q.getX(i) * f, Q.getY(i) * f, Q.getZ(i) * f); }
+  geo.setAttribute('aPar', new THREE.Float32BufferAttribute(par, 4)); return geo;
+}
 export function buildLive(kit, ctx) {
   const { G, env } = kit, yF = G + 0.1, list = MEN.map((m, i) => ({ x: m.x, z: m.z, y: yF + (m.y || 0), yaw: m.yaw, sit: !!m.sit, pose: POSE[m.pose || 'NONE'], L: look(i, false, m.office) })), q = CARGO.gate;
   { const r = [Math.cos(q.h), Math.sin(q.h)], x = q.x + r[0] * 1.45, z = q.z + r[1] * 1.45; void x; void z; const f = [Math.sin(q.h), -Math.cos(q.h)], gx = q.x - f[0] * 2.1 + r[0] * 0.1, gz = q.z - f[1] * 2.1 + r[1] * 0.1; list.push({ x: gx, z: gz, y: G + 0.24, yaw: Math.atan2(-f[0] + r[0] * 0.5, -f[1] + r[1] * 0.5), pose: POSE.NONE, L: look(20, true) }); }
@@ -32,7 +39,7 @@ export function buildLive(kit, ctx) {
   // ---------- המלגזה ----------
   const pull = env.pull, path = filletPath([[1413.1, 3446], [1413.1, 3434.3], [1420.1, 3434.3], [1436, 3434.3], [1436, 3463.9], [1420.1, 3463.9], [1413.1, 3463.9], [1413.1, 3446]], 2.9, 0.5), LEN = path[path.length - 1].s;
   const T = { s: 0, v: 0, x: 1413.1, z: 3446, h: 0, wait: 3, lift: 0.07, n: 0, blocked: false }, STOPS = [[0, 5, 1.4], [LEN * 0.34, 4, 0.5], [LEN * 0.66, 3.5, 0.07]]; // [היכן, כמה שניות, גובה השיניים]
-  const items = []; if (pull) { const mk = (k, build) => pull.kindOf('cargo-fork-' + k, () => { const geo = build(), a = partOf(geo); geo.dispose(); return [a]; }), I = new THREE.Matrix4(); for (const [k, b] of [['body', truckBody], ['mast', truckMast], ['forks', truckForks], ['pal', () => palletGeo(1)]]) items.push(pull.add(mk(k, b), I, null, 4, k === 'body')); }
+  const items = []; if (pull) { const mk = (k, build) => pull.kindOf('cargo-fork-' + k, () => { const geo = indoor(build()), a = partOf(geo); geo.dispose(); return [a]; }), I = new THREE.Matrix4(); for (const [k, b] of [['body', truckBody], ['mast', truckMast], ['forks', truckForks], ['pal', () => palletGeo(1)]]) items.push(pull.add(mk(k, b), I, null, 4, k === 'body')); }
   const m = new THREE.Matrix4(), e = new THREE.Euler(), qt = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const draw = () => { if (!items.length) return; qt.setFromEuler(e.set(0, -T.h, 0)); const put = (i, y, back = 0) => { m.compose(p.set(T.x + Math.sin(T.h) * back, yF + y, T.z - Math.cos(T.h) * back), qt, one); pull.setMatrix(items[i], m.elements); }; put(0, 0); put(1, T.lift * 0.5); put(2, T.lift); put(3, T.lift, 1.15); };
   draw();
