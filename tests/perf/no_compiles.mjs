@@ -236,6 +236,17 @@ const SCN = {
       S.ph('gates ' + v); m.walkTo(0, 42, Math.PI); S.f(20, 6); S.ph('arrivals ' + v); m.walkTo(104, 30, -Math.PI / 2, -0.1, 1); S.f(30, 6);
       S.ph('exit ' + v); m.exit(); await S.until(300, () => m.state() === 'out' && P.controlEnabled()); await S.fa(20); S.ph('outside ' + v); await S.fa(20); S.look(6); }
   } },
+  // אולם מיון המזוודות: נטען כשמתקרבים, נכנסים, רכבות נטענות ויוצאות, הטיילת, הרחבה וחזרה — יום ולילה
+  baghall: { tod: 12, run: async () => {
+    const S = window.__NC, m = S.A('city').terminal(), d = m.door(), P = S.A('player'); S.calm(); S.foot(); P.teleport(d.x + 3, d.z + 3, 0); S.f(8); S.ph('enter', 'transition'); m.enter(); if (!await S.until(400, () => m.inside())) S.note('לא נכנס'); await S.fa(20);
+    for (const v of ['', ' night']) {
+      if (v) { S.ph('night'); S.T.setTime(21); S.f(8); } S.ph('load' + v); m.walkTo(-142, 3.4, -Math.PI / 2, 0, 0); S.f(4); if (!await S.until(200, () => m.bagHall().ready)) S.note('האולם לא נטען'); S.ph('door' + v); S.T.input.hold('up'); await S.fa(30, 6); S.T.input.clear();
+      for (const [n, x, z, y] of [['bays', -158, 18.6, -1.2], ['cart', -180.6, 17.6, 0.25], ['xray', -156.2, 15.4, 2.4], ['inbound', -195, 30.5, 1.5], ['ramp', -198, 36, 2.9]]) { S.ph(n + v); m.walkTo(x, z, y, 0, 0); await S.fa(12, 90); }
+      S.ph('air door' + v); m.walkTo(-190.7, 31.4, Math.PI, 0, 0); S.T.input.hold('up'); await S.fa(40, 6); S.T.input.clear(); await S.fa(6);
+      S.ph('drop' + v); { const B = m.bags(); for (const F of B.flow.flights.values()) if (B.drop(F.plane, 'TC-1111' + v.length, 34)) break; } m.walkTo(-176, 18.6, -0.35, 0, 0); await S.fa(40, 120);
+      S.ph('apron' + v); m.walkTo(-202, 48, Math.PI, 0, 0); S.T.input.hold('up'); await S.until(200, () => m.state() === 'out', 4); S.T.input.clear(); await S.fa(20); S.look(6); S.ph('back' + v); P.teleport(1698, 3434, 0); S.f(20); S.T.input.hold('up'); if (!await S.until(300, () => m.inside(), 4)) S.note('לא חזר'); S.T.input.clear(); await S.fa(10);
+    }
+  } },
   // בית השחקן בכל רמה (חוץ + פנים), ואחר כך בית השכן — יום ולילה
   home: { tod: 12, run: async () => {
     const S = window.__NC, H = S.A('home'), P = S.A('player'), T = S.T; S.calm(); S.foot();

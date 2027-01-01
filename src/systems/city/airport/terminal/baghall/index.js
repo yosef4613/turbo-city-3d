@@ -11,7 +11,7 @@ import { DOORS as D, BAYS, HALLBOX, RAMP, inHall } from '../../../../../shared/b
 const NEAR = 46, FAR = 120;   // מ' מהדלת: מתחילים לטעון ; משחררים
 /** hosted — { ctx, V (הטרמינל הבנוי), layer, flights() , toast, ground() → bags של הקרקע או null, event(k) } */
 export function createBagHall({ ctx, V, layer, flights, ground, event }) {
-  let H = null, run = null, farT = 0, labT = 0, labK = 0, told = false, dead = false;
+  let H = null, run = null, farT = 0, labT = 0, labK = 0, told = false, dead = false, pos = null;
   const S = V.S, doors = [D.land, D.air, D.apron];
   const gap = (x, z) => (inHall(x, z) ? 0 : Math.min(...doors.map((d) => Math.hypot(d.x - x, d.z - z))));
 
@@ -25,7 +25,9 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
     const doorMat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, emissive: 0x30363a }); doorMat.fog = false;
     const dyn = createHallDyn(group, { doorMat });
     group.traverse((o) => { o.layers.set(layer); if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.userData.shadow = false; o.userData.tcShadowSet = true; } });
-    yield* S.warm(group, { layer }); labels.free(); yield GAP;
+    // האורות שייכים לקבוצה של הטרמינל: מחממים מולם, ואז כל החומרים כאן מוצאים תוכנית שכבר קיימת (בלי הידור באמצע המשחק)
+    const lit = Object.create(group); lit.traverse = (f) => group.traverse(f); lit.traverseVisible = (f) => { group.traverseVisible(f); V.group.traverseVisible((o) => { if (o.isLight) f(o); }); };
+    yield* S.warm(lit, { layer }); labels.free(); yield GAP;
     return { group, main, signs, signMat, labels, dyn, doorMat, tris: G.tris };
   }
   function free(h) { V.group.remove(h.group); h.main.geometry.dispose(); h.signs.geometry.dispose(); h.signMat.dispose(); h.doorMat.dispose(); h.labels.dispose(); h.dyn.dispose(); }
@@ -50,12 +52,14 @@ export function createBagHall({ ctx, V, layer, flights, ground, event }) {
       if (x > -148 || (x > -172 && z > 24)) return false;
       if (Math.abs(x - D.land.x) < 0.35 && Math.abs(z - D.land.z) < D.land.w / 2 && !(H && H.dyn.open[0] > 0.7)) return true;
       if (Math.abs(z - D.air.z) < 0.35 && Math.abs(x - D.air.x) < D.air.w / 2 && !(H && H.dyn.open[1] > 0.7)) return true;
-      const B = H && inHall(x, z, 0.5) ? ground() : null; return !!B && B.solid(x, z);
+      const B = H && inHall(x, z, 0.5) ? ground() : null; if (!B || !B.solid(x, z)) return false;
+      return !(pos && B.solid(pos.x, pos.z));   // רכבת נכנסה למקום שהוא עומד בו — נותנים לו לצאת
     },
     /** רכבת במקום הזה — המצלמה לא נכנסת אליה */
     solid(x, z) { const B = H && inHall(x, z, 0.5) ? ground() : null; return !!B && B.solid(x, z, 0.25); },
     /** בכל צעד. st — ההולך; exitAmount — כמה דלת הרחבה פתוחה בשביל השחקן */
     step(dt, st, exitAmount = 0) {
+      pos = st;
       const d = st.lv === 0 ? gap(st.x, st.z) : 999, B = ground();
       if (d < NEAR) { farT = Math.min(0, farT + dt); if (!H && !run && farT >= 0) load(); } else if (d > FAR && H && (farT += dt) > 15) { free(H); H = null; farT = 0; }
       const inside = st.lv === 0 && inHall(st.x, st.z, 0.2); if (B) { B.view = !!H && d < 25; B.me = inside ? st : null; }
