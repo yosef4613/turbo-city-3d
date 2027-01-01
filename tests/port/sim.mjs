@@ -14,12 +14,13 @@ for (const seed0 of [5, 77, 4242, 31337, 9]) {
   [2648, 2674, 2700, 2726].forEach((z, k) => sim.addSts({ k, z, y0: 2.7 }));
   sim.setTrain({ at: true, y: 4.6, want: 0, ready: () => true });
   let req = null, maxWait = 0, overlap = 0, dup = 0;
-  const road = [], train = [];
+  const road = [], train = []; let gave = 0;
   for (let i = 0; i < 60 * 1800; i++) {
     const t = i / 60, cyc = t % 480;
     sh.ph = cyc < 300 ? 0 : 1;
     sim.shipLoads([sh]); sim.setShip(cyc < 300 ? { sh, docked: cyc < 250 } : null);
     if (cyc > 400 && cyc < 400.1) for (let k = 0; k < 4; k++) if (sim.S.wagons[k]) { const u = sim.S.wagons[k]; if (u.tq) train.push(u.tOn - u.tq); sim.kill(u); sim.S.wagons[k] = null; }
+    if (cyc > 400.99 && cyc < 401.005 && t > 480 && process.argv.includes('--back')) for (let k = 0; k < 3; k++) if (!sim.S.wagons[k] && !sim.wagonPending.has(k)) { const u = sim.makeUnit(k ? '40' : '20'); u.back = true; u.busy = true; u.wagon = k + 1; sim.stage(u, 'train'); sim.S.wagons[k] = u; gave++; } // r10-cargo: חזרו משדה התעופה
     for (const u of sim.S.wagons) if (u && !u.tOn) u.tOn = t;
     if (!req && i % 900 === 0) { req = sim.requestRoad(); if (req) req.load({ x: 1241.5, z: req.z, y: 4, ready: () => true, got: (u) => { if (u.tq) road.push(t - u.tq); sim.kill(u); req = null; } }); }
     sim.step(1 / 60);
@@ -39,7 +40,8 @@ for (const seed0 of [5, 77, 4242, 31337, 9]) {
   ok(dup === 0, `כל מכולה אצל מחזיק אחד בדיוק (${dup})`);
   ok(sim.S.stats.sts >= 34, `עגורני הרציף פורקים (${sim.S.stats.sts})`);
   ok(road.length >= 10 && min(road) < 300, `אונייה ← משאית: ${road.length} מכולות, חציון ${med(road)} שנ', הקצר ${min(road)}`);
-  ok(sim.S.stats.railOut >= 10, `קרונות הועמסו (${sim.S.stats.railOut}); מהאונייה לקרון: ${train.length}, הקצר ${train.length ? min(train) : '-'} שנ'`);
+  if (gave) ok((sim.S.stats.railBack || 0) >= gave - 3, `מה שחזר ברכבת ירד לערימה (${sim.S.stats.railBack} מתוך ${gave})`);
+  ok(sim.S.stats.railOut >= (gave ? 6 : 10), `קרונות הועמסו (${sim.S.stats.railOut}); מהאונייה לקרון: ${train.length}, הקצר ${train.length ? min(train) : '-'} שנ'`);
 }
 console.log(fails ? `נכשלו ${fails}` : 'הכול עבר');
 process.exit(fails ? 1 : 0);

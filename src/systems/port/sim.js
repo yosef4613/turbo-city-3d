@@ -272,7 +272,7 @@ export function createPortSim(opts) {
     if (t.stop && t.s > t.stop.s) { t.s = t.stop.s; t.v = 0; }
     t.wait = t.v < 0.05 ? t.wait + dt : 0;
     // סוף הסיבוב: בוחרים את המסלול הבא לפי המטען (אותה נקודה בשני המסלולים)
-    if (t.s >= t.R.L - 0.01) { t.s = 0; t.R = B && t.cargo && t.cargo.dest === 'rail' && t.cargo.out ? B : A; if (t.R === B) setStop(t, railStop - TRAILER_MID, 'rail', null); }
+    if (t.s >= t.R.L - 0.01) { t.s = 0; t.R = B && ((t.cargo && t.cargo.dest === 'rail' && t.cargo.out) || (!t.cargo && !t.toRail && backs() && !S.tractors.some((o) => o !== t && o.R === B && !o.cargo))) ? B : A; if (t.R === B) setStop(t, railStop - TRAILER_MID, 'rail', null); }
     t.gy = roadY(t.R, t.s) + 0.02;
     pose(t);
     void inner;
@@ -388,6 +388,16 @@ export function createPortSim(opts) {
     }
     return null;
   }
+  /** משאית שחזרה עם מכולה (מאזור התובלה): מנוף החצר מוריד אותה לערימה, במפרץ הראשון שעל הדרך. → { z — איפה לעצור, run(u, truck), cancel() } | null */
+  function returnRoad() {
+    const cr = rtg[2]; if (cr.manual && !cr.open) return null; const cell = freeCell(cr.zone); if (!cell) return null; cell.rsv++;
+    return {
+      z: cell.z, cancel() { cell.rsv--; },
+      run(u, truck) { cr.queue.push({ u, can: () => truck.ready(), from: () => ({ a: truck.z, b: truck.x, y: truck.y }), ready: () => truck.ready(), take: () => { truck.gone(); return u; }, to: () => ({ a: cell.z, b: cell.x, y: cellY(cell, cell.us.length), x: cell.x, z: cell.z }), dropReady: () => true, put: (q) => { cell.rsv--; q.busy = false; q.truck = null; q.dest = q.boxes[0].len > 9 ? 'rail' : 'road'; place(q, cell); S.stats.back = (S.stats.back || 0) + 1; } }); },
+    };
+  }
+  /** רחוק מהשחקן: אותו דבר, בלי מנוף */
+  function returnNow(u) { const c = freeCell(RTG_ZONE[2]) || freeCell(RTG_ZONE[1]); if (!c) { kill(u); return; } u.busy = false; u.truck = null; u.dest = u.boxes[0].len > 9 ? 'rail' : 'road'; place(u, c); S.stats.back = (S.stats.back || 0) + 1; }
   // רחוק מהשחקן: מכולת 20 מראש ערימה, בלי מנוף (או חדשה, כשהערימה נמוכה)
   function takeNow(kind = '20') {
     let u = null;
@@ -396,11 +406,20 @@ export function createPortSim(opts) {
     u.busy = true; stage(u, 'truck'); S.stats.road++;
     return u;
   }
+  // מכולות שחזרו ברכבת משדה התעופה (back): גורר שמתרוקן ליד המסילה, או אחד שבא ריק, לוקח אותן לערימה
+  const backs = () => S.wagons.some((u) => u && u.back) && !!train && train.at;
   // הרכבת: גורר → ערימת הרכבת או ישר לקרון; ערימה → קרון. train: { ready(i) — הקרון i מתחת לעגורן, y — ראש הקרון }
   let train = null;
   const wagonPending = new Set();
   function dispatchTrain() {
     if (!rail || rail.job || rail.queue.length || rail.manual) return;
+    const te = S.tractors.find((t) => t.stop && t.stop.kind === 'rail' && t.stop.here && !t.cargo);
+    if (te) {
+      const k = train && train.at ? S.wagons.findIndex((u) => u && u.back) : -1; if (k < 0) { te.stop = null; return; }
+      const u = S.wagons[k]; wagonPending.add(k); train.want = k;
+      rail.queue.push({ u, from: () => ({ a: opts.rail.x, b: 0, y: train.y }), ready: () => train.ready(k), take: () => { S.wagons[k] = null; wagonPending.delete(k); u.wagon = 0; u.back = false; u.dest = 'road'; return u; }, to: () => { const p = trailerPoint(te); return { a: p.x, b: p.z - opts.rail.z, y: p.y }; }, dropReady: () => true, put: (q) => { S.stats.railBack = (S.stats.railBack || 0) + 1; put2tractor(te, false)(q); assignIn(te); } });
+      return;
+    }
     const tr = S.tractors.find((t) => t.stop && t.stop.kind === 'rail' && t.stop.here && t.cargo);
     const i = train && train.at ? S.wagons.findIndex((w, k) => !w && !wagonPending.has(k)) : -1;
     const toWagon = (u, take, from, ready) => {
@@ -408,7 +427,7 @@ export function createPortSim(opts) {
       rail.queue.push({ u, from, ready, take, to: () => ({ a: opts.rail.x, b: 0, y: train.y }), dropReady: () => train.ready(i), put: (q) => { S.wagons[i] = q; wagonPending.delete(i); q.busy = false; S.stats.railOut++; stage(q, 'train'); } });
     };
     const trFrom = () => { const p = trailerPoint(tr); return { a: p.x, b: p.z - opts.rail.z, y: p.y }; };
-    const trTake = () => { const u = tr.cargo; tr.cargo = null; tr.stop = null; return u; };
+    const trTake = () => { const u = tr.cargo; tr.cargo = null; if (!backs()) tr.stop = null; return u; };
     if (i >= 0 && tr) { toWagon(tr.cargo, trTake, trFrom, () => true); return; }
     if (i >= 0 && S.buf.length) {
       let u = null;
@@ -457,7 +476,7 @@ export function createPortSim(opts) {
   }
   for (const t of S.tractors) { t.gy = gy; pose(t); }
   return {
-    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, takeNow, count, kill, stage, makeUnit, shipPoint, place, freeCell, cellY, face,
+    S, step, addSts, sts, rtg, rail, setShip, shipLoads, requestRoad, returnRoad, returnNow, takeNow, count, kill, stage, makeUnit, shipPoint, place, freeCell, cellY, face,
     setTrain(t) { train = t; }, train: () => train, routes: { A, B }, wagonPending, gy, railY, onQuay,
     find: (num) => { for (const u of S.units) for (const b of u.boxes) if (b.num === num) return { b, u }; return null; },
   };

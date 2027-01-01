@@ -194,7 +194,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
   let preCand = null;
   // (השחקן בעבודת שירותי קרקע עם הגורר על מטוס — הוא הבא בתור)
   const pref = (q) => (ground && ground.job && ground.job.prefer(q) ? 1 : 0);
-  const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
+  const pickDep = () => planes.filter((q) => q.phase === 'parked' && !q.depPending && q.t > 180 && (!ground || ground.ready(q)) && (!nose || nose.ready(q))).sort((a, b) => pref(b) - pref(a) || b.t - a.t)[0];
   function schedule() {
     if (atc) { nextSlot += 1 / 60; return; } // משמרת במגדל — השחקן קובע
     if (hold) { nextSlot = Math.max(nextSlot, simT + 140); return; }
@@ -584,6 +584,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
       else if (p.info.fold) { const out = ['approach', 'flare', 'rollout', 'hold', 'lineup', 'roll', 'rotate', 'climb'].includes(p.phase) || (p.phase === 'taxi_out' && p.nx < T.x0 + 260); p.open = p.open == null ? +out : out ? Math.min(1, p.open + dt / 12) : Math.max(0, p.open - dt / 12); }
       p.vx = (p.x - p.px) / dt; p.vyw = (p.y - p.py) / dt; p.vz = (p.z - p.pz) / dt;
     }
+    if (nose && nose.step) nose.step(dt, planes); // בדיקות node; במשחק אזור התובלה רץ עם הנמל
     gT += dt; gN++;
     if (ground && (!far || gN >= 4 || (ground.job && ground.job.active()))) { const g = gT; gT = gN = 0; try { ground.update(g, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
     flights.update(planes, fidsInfo, dt);
