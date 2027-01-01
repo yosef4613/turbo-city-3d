@@ -53,11 +53,6 @@ export function buildCargoGround(kit, lay) {
   for (const s of lay.stands) { if (!s.box || !s.cargo) continue; const { x, z } = s.box; if (s.load === 'nose') { box(x - 2.1, s.zNose - 17, x + 2.1, s.zNose - 2.6, 0.16, C.line); arrow(x, s.zNose - 10, 0, 1); continue; }
     box(x - 7, z - 1.7, x - 0.2, z + 1.7, 0.16, C.line); arrow(x - 4, z, 1, 0, 0.8); box(x, z - 2.3, s.x - 3.6, z + 2.3, 0.16, C.red); hatch(x, z - 2.3, s.x - 3.6, z + 2.3, C.red, 1.6, 0.14); }
 
-  // ---------- מגרש כלי השירות שמדרום למסוף (GSE 'cargo'): שורות ומשבצות. הכלים עצמם — systems/traffic ----------
-  const lot = (lay.gse || []).find((q) => q.id === 'cargo');
-  if (lot) { const two = [...new Set(lot.rows.map((r) => r.slots[0].z))].sort((p, q) => p - q), D = 4.9; let n = 0;
-    for (const r of lot.rows) { const w = r.slots.length > 1 ? r.slots[1].x - r.slots[0].x : 4.2, z = r.slots[0].z, a = r.slots[0].x - w / 2, b = r.slots[r.slots.length - 1].x + w / 2; n++; for (let i = 0; i <= r.slots.length; i++) line(a + i * w, z - D, a + i * w, z + D, 0.1); line(a, z - D, b, z - D, 0.16, C.yellow); word(String(n), (a + b) / 2, z + D + 0.05, 0.8, C.yellow); }
-    for (const x of [1412, 1446, 1470]) arrow(x, (two[0] + two[1]) / 2, x === 1446 ? 1 : -1, 0, 0.7); line(H.x0 - 1, CARGO.staging.z1 + 1.4, H.x1 + 1, CARGO.staging.z1 + 1.4, 0.2, C.yellow); }
   // מחסומי בטון נמוכים בקצה הדרך הפנימית
   for (let i = 0; i < 4; i++) { const z = L.z - 3 + i * 2; bx(g, L.x1 + 2.6, L.x1 + 3.1, 0.1, 0.9, z - 0.9, z + 0.9, i % 2 ? C.white : C.red); } solid('end', L.x1 + 2.5, L.x1 + 3.2, L.z - 4, L.z + 4, 1);
 

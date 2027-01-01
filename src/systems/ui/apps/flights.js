@@ -1,13 +1,14 @@
 // אפליקציה: לוח הטיסות (flights) — הטיסות שבאמת קורות בשדה התעופה, בזמן אמת.
 // הנתונים: האירוע 'airport:flights' מ-traffic (src/systems/traffic/airport/flights.js) — { now, arr: [...], dep: [...] },
 // כל שורה: { time, late, lateTime (עיכוב), flight, name (החברה), city, gate, he (סטטוס), c (צבע), cargo, ga }. נשלח כל 2 שניות סימולציה.
-// שתי לשוניות: המראות / נחיתות. שעה · טיסה · חברה · יעד/מוצא · שער · סטטוס (כמו הלוח בטרמינל).
+// לשוניות: המראות / נחיתות / על הרחבה (turnboard.js) / המזוודה שלי (mybag.js). שעה · טיסה · חברה · יעד/מוצא · שער · סטטוס (כמו הלוח בטרמינל).
 import './apps.css';
 import { createMyBag } from './mybag.js';
+import { createTurnBoard } from './turnboard.js';
 
 export default function create(K) {
   const { h, sec, empty, iconEl, tok } = K;
-  const S = { data: null, tab: 'dep', cargo: false }, bag = createMyBag(K);
+  const S = { data: null, tab: 'dep', cargo: false }, bag = createMyBag(K), turns = createTurnBoard(K);
   const onView = () => { const v = K.view(); return K.isOpen() && v && v.app === 'flights'; };
 
   function row(r, kind) {
@@ -25,11 +26,11 @@ export default function create(K) {
   function view() {
     const out = [];
     const tabs = h('div', { style: { display: 'flex', gap: '6px', margin: '4px 0 8px' } },
-      ...[['dep', 'המראות', 'plane'], ['arr', 'נחיתות', 'plane'], ['bag', 'המזוודה שלי', 'briefcase']].map(([k, label]) => h('button', {
+      ...[['dep', 'המראות', 'plane'], ['arr', 'נחיתות', 'plane'], ['turn', 'על הרחבה', 'plane'], ['bag', 'המזוודה שלי', 'briefcase']].map(([k, label]) => h('button', {
         class: 'btn small tc-interactive' + (S.tab === k ? ' primary' : ''), style: { flex: '1', justifyContent: 'center' }, data: { nav: '1', id: 'fl_' + k }, text: label,
         on: { click: () => { S.tab = k; K.refresh(); } }, // לא onclick: h() שם פונקציה בתכונת HTML והיא לא רצה — הלשונית "נחיתות" לא נפתחה
       })));
-    out.push(tabs); if (S.tab === 'bag') return out.concat(bag.view());
+    out.push(tabs); if (S.tab === 'bag') return out.concat(bag.view()); if (S.tab === 'turn') return out.concat(turns.view());
     const D = S.data;
     if (!D) { out.push(empty('plane', 'הלוח מתעדכן מהשדה… (טיסות מופיעות כשהשדה פעיל)')); return out; }
     const list = (D[S.tab] || []).filter((r) => S.cargo || !r.cargo);
@@ -47,11 +48,12 @@ export default function create(K) {
     views: { flights: view },
     onEvent(type, e) {
       if (type === 'airport:bagtag') { if (bag.event(e) && onView() && S.tab === 'bag') K.refresh(); return; }
+      if (type === 'airport:turns') { turns.event(e); const t = Date.now(); if (S.tab === 'turn' && onView() && t - last > 900) { last = t; K.refresh(); } return; }
       if (type !== 'airport:flights' || !e) return;
       S.data = e;
       // מרעננים את המסך רק כשהוא פתוח, ולכל היותר פעם בשנייה
       const t = Date.now();
-      if (onView() && S.tab !== 'bag' && t - last > 900) { last = t; K.refresh(); }
+      if (onView() && S.tab !== 'bag' && S.tab !== 'turn' && t - last > 900) { last = t; K.refresh(); }
     },
   };
 }

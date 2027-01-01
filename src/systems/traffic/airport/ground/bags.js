@@ -118,14 +118,14 @@ export function createBags(G) {
     flow.unload(v.inId, v.n, dipOfGate(ta.stand.gate || 8), G.simT + 3);
   }
   function stepInb(v) { v.carts = split(flow.inbLeft(v.inId, G.simT)).reverse(); if (v.carts[0] > v.carts[1]) v.carts.reverse(); if (!v.carts[0] && !v.carts[1]) v.inId = null; }
-  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1 }, EST = { approach: 1, flare: 0.6, rollout: 0.5, taxi_in: 0.1 };   // כמה מהדרך עוד נשאר עד העמדה
+  const SOON = { approach: 1, flare: 1, rollout: 1, taxi_in: 1, tow_in: 1 }, EST = { tow_in: 1, approach: 1, flare: 0.6, rollout: 0.5, taxi_in: 0.1 };   // כמה מהדרך עוד נשאר עד העמדה
   /** בכל צעד (זול): מטוס שקיבל עמדה — המזוודות של הטיסה היוצאת מתחילות להגיע ; העמסה לעגלות ; התגים */
   function tick(planes) {
     const t = G.simT;
     for (const v of G.vehicles) if (v.inId) stepInb(v);
     if (t < tickT) return; tickT = t + 0.25; seenT++;
     for (const p of planes) {
-      if (!p.stand || !SOON[p.phase] || flow.flights.has(p.id) || !bayOf(p.stand.id)) continue;
+      if (!p.stand || p.visit === 'in' || !SOON[p.phase] || flow.flights.has(p.id) || !bayOf(p.stand.id)) continue;
       const F = openFor(p, t, t + avg * EST[p.phase] + 110); if (F && p.phase === 'approach') F.seen = t;
     }
     for (const F of flow.flights.values()) {

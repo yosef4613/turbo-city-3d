@@ -9,6 +9,7 @@
 import { PLANE_INFO, standOriginZ, doorLocal, filletPath, sampleAt, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
 import { createFlights } from './flights.js';
 import { shapeOf } from './ground/plan.js';
+import { createTurns } from './turns.js';
 import { createMoves } from './moves.js';
 import { createSchedule, finalOf, approachT, etaFrom, clearT, rollT, isBig } from './schedule.js';
 
@@ -263,6 +264,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     }
   }
   let schedN = 0;
+  const turnRows = createTurns({ planes, ground, flights });   // מה כל מטוס מקבל עכשיו (לטלפון ולמגדל)
   const moves = createMoves({ L, planes, STANDS, standBusy, rand, sched, flights, newPlane, trail, noseFromMains, groundTarget, yieldMid, towards, liveryFor, etaT, gY, rY, park, emit, now: () => simT, V: TAXI_V, ACC: TAXI_ACC, DEC: TAXI_DEC });
   function undock(p) {
     p.depPending = false;
@@ -740,7 +742,7 @@ export function createOps({ ctx, layout, fleet, emit, ground = null, nose = null
     if (ground && (!far || gN >= 4 || (ground.job && ground.job.active()))) { const g = gT; gT = gN = 0; try { ground.update(g, planes); } catch (e) { if (ctx && ctx.warn) ctx.warn('שירותי הקרקע: ' + e.message); ground = null; } }
     flights.update(planes, fidsInfo, dt);
     fidsT += dt;
-    if (fidsT >= 2) { fidsT = 0; emit('airport:flights', flights.rows()); for (const g of flights.gateNews(planes, L.stands)) emit('airport:gate', g); }
+    if (fidsT >= 2) { fidsT = 0; const b = flights.rows(); emit('airport:flights', b); for (const g of flights.gateNews(planes, L.stands)) emit('airport:gate', g); emit('airport:turns', { rows: turnRows(b) }); }
     // מטוסים שעזבו — משחררים
     for (let i = planes.length - 1; i >= 0; i--) if (planes[i].phase === 'gone') { fleet.remove(planes[i].h); planes.splice(i, 1); }
   }

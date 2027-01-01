@@ -23,7 +23,7 @@ for (let seed = 1; seed <= opt('seeds', 2); seed++) {
     for (const a of H) { for (const b of H) if (a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 1.9) crash.set(a.id + b.id, `${a.name}/${b.name} ${(a.x - X0 - 210).toFixed(0)},${(a.z - ZF + 52).toFixed(0)}`); const q = still.get(a.id); if (!q || Math.hypot(q.x - a.x, q.z - a.z) > 0.5) still.set(a.id, { x: a.x, z: a.z, t: T }); else if (T - q.t > 90) { stuck++; q.t = T; if (av.includes('--list')) console.log('תקוע', a.name, a.state, T | 0); } }
     for (const p of ops.atc.live()) {
       if (ph[p.id] === p.phase) continue; const was = ph[p.id]; ph[p.id] = p.phase;
-      if (p.phase === 'pushback' && p.stand && bayOf(p.stand.id)) { flights++; const o = out.get(p.id), s = g.snapshot().stands.find((q) => q.plane === p.id); rows.push({ id: p.id, stand: p.stand.id, n: o ? o.n : null, up: s ? s.bags[1] : null, out: o ? Math.round(o.t) : null, t: Math.round(T) }); } void was;
+      if (p.phase === 'pushback' && p.visit !== 'in' && p.stand && bayOf(p.stand.id)) { flights++; const o = out.get(p.id), s = g.snapshot().stands.find((q) => q.plane === p.id); rows.push({ id: p.id, stand: p.stand.id, n: o ? o.n : null, up: s ? s.bags[1] : null, out: o ? Math.round(o.t) : null, t: Math.round(T) }); } void was;
     }
   }
   const X = B.flow.total; held.push(X); sig.push(JSON.stringify([X, g.snapshot().stats.bagsUp]));

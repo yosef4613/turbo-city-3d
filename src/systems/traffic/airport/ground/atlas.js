@@ -2,7 +2,7 @@
 // אזור = [u0, v0, u1, v1] (v למטה). הרקע שקוף: במקום שאין ציור נשאר הצבע של הדגם.
 import { turboLong } from '../../../../shared/turbo_logo.js';
 
-export const ATLAS_W = 1024, ATLAS_H = 512;
+export const ATLAS_W = 1024, ATLAS_H = 576;   // 512–576: השמות שעל האספלט במגרשי הכלים
 const PX = {
   // שורות של כיתוב (גובה 48)
   brand: [0, 0, 300, 48], water: [300, 0, 250, 48], lav: [550, 0, 250, 48], clean: [800, 0, 224, 48],
@@ -14,8 +14,11 @@ const PX = {
   lamps: [576, 240, 64, 32], tailL: [640, 240, 96, 32], tailR: [736, 240, 96, 32], noStep: [832, 240, 128, 32], drop: [960, 240, 32, 32], flame: [992, 240, 32, 32],
   // משטחים
   grille: [0, 272, 192, 96], louver: [192, 272, 128, 96], shutter: [320, 272, 192, 192], tread: [512, 272, 192, 96], panel: [704, 272, 192, 96], rim: [896, 272, 128, 128],
+  fl_fuel: [0, 512, 146, 32], fl_cater: [146, 512, 146, 32], fl_stairs: [292, 512, 146, 32], fl_belt: [438, 512, 146, 32], fl_gpu: [584, 512, 146, 32], fl_push: [730, 512, 146, 32], fl_water: [876, 512, 146, 32], fl_lav: [0, 544, 146, 32], fl_crew: [146, 544, 146, 32], fl_tug: [292, 544, 146, 32], fl_bus: [438, 544, 146, 32], fl_clean: [584, 544, 146, 32], fl_loader: [730, 544, 146, 32],
   belt: [0, 368, 64, 96], ribs: [64, 368, 256, 96], warn: [512, 368, 64, 64], arrows: [576, 368, 192, 48], ulda: [768, 368, 128, 128], grid: [576, 416, 192, 80], curtain: [0, 464, 320, 48], seats: [320, 464, 256, 48], galley: [900, 404, 60, 106], hold: [962, 404, 60, 106],
 };
+/** השמות על האספלט, לפי סוג הכלי */
+export const FLOOR = { fuel: 'דלק', cater: 'קייטרינג', stairs: 'מדרגות', belt: 'מסועים', gpu: 'חשמל', push: 'גוררים', water: 'מים', lav: 'שפכים', crew: 'צוות', tug: 'כבודה', bus: 'אוטובוסים', clean: 'ניקיון', loader: 'מעמיסים' };
 const IN = 0.7;
 export const REG = Object.fromEntries(Object.entries(PX).map(([k, [x, y, w, h]]) => [k, [(x + IN) / ATLAS_W, (y + IN) / ATLAS_H, (x + w - IN) / ATLAS_W, (y + h - IN) / ATLAS_H]]));
 REG.dig = [0, PX.dig[1] / ATLAS_H + 0.001, 32 / ATLAS_W, (PX.dig[1] + 48) / ATLAS_H - 0.001];
@@ -78,5 +81,6 @@ export function drawAtlas(g) {
   at('curtain', (w, h) => { for (let x = 0; x < w; x += 16) { R('#1f5a98', x, 0, 9, h); R('#2e74bd', x + 9, 0, 4, h); R('#184a80', x + 13, 0, 3, h); } });
   at('galley', (w, h) => { R('#d9d4c6', 0, 0, w, h); R('#8d8a80', 0, h - 10, w, 10); R('#f6e9c4', 0, 0, w, 9); R('#a9a595', 6, 14, 22, h - 30); for (let y = 18; y < h - 24; y += 20) R('#c9ced2', 9, y, 16, 15); R('#1f5a98', 36, 12, 20, h - 24); R('#2e74bd', 40, 12, 3, h - 24); R('#2e74bd', 49, 12, 3, h - 24); R('rgba(0,0,0,.35)', 0, 0, 4, h); R('rgba(0,0,0,.35)', w - 4, 0, 4, h); });
   at('hold', (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#54595c'); q.addColorStop(1, '#24282b'); g.fillStyle = q; g.fillRect(0, 0, w, h); R('#e6e2cf', 18, 6, 24, 5); for (const x of [8, 29, 50]) R('#1d2022', x, 12, 2, h); R('#8b959d', 0, h - 12, w, 12); R('#b3322b', 8, h - 42, 20, 30); R('#2f7fbf', 31, h - 34, 22, 22); R('#3b3f46', 14, h - 58, 24, 16); });
+  for (const [k, t] of Object.entries(FLOOR)) at('fl_' + k, (w, h) => { R('#f0b41c', 0, 0, w, h); R('#1c2026', 2, 2, w - 4, h - 4); T(t, w / 2, h / 2 + 1, 25, '#ffffff', 'center', w - 12); });
   at('seats', (w, h) => { R('#12181d', 0, 0, w, h); for (let i = 0; i < 5; i++) RR('#1d4677', 10 + i * 50, 10, 32, 50, 7); });
 }

@@ -12,7 +12,7 @@ ok('שני העותקים של הפריסה זהים', JSON.stringify(L) === JSO
 const cargo = L.stands.filter((s) => s.cargo), nose = cargo.filter((s) => s.load === 'nose');
 ok('5 עמדות מטען, שתיים דרך האף', cargo.length === 5 && nose.length === 2, `${cargo.length}, ${nose.length}`);
 ok('40 עמדות חניון לפחות', PARK_STANDS.length >= 40, PARK_STANDS.length);
-ok('6 מרוחקות, 10 פרטיים, 4 האנגרים, 4 מגרשי כלים', L.remote.length === 6 && L.ga.stands.length === 10 && L.maint.stands.length === 4 && L.gse.length === 4 && L.remote.every((s) => L.stands.includes(s)));
+ok('6 מרוחקות, 10 פרטיים, 4 האנגרים, 5 מגרשי כלים', L.remote.length === 6 && L.ga.stands.length === 10 && L.maint.stands.length === 4 && L.gse.length === 5 && L.remote.every((s) => L.stands.includes(s)));
 
 // התיבה של מטוס (הגדול מכל הסוגים של העמדה)
 const big = (s) => { const I = s.ga ? [s.back ? { span: 11, L: 8.3 } : { span: 20.3, L: 21 }] : s.types.map((t) => PLANE_INFO[t]); return { span: Math.max(...I.map((i) => i.span)), L: Math.max(...I.map((i) => i.L)) }; };
@@ -43,7 +43,7 @@ for (const s of [...PARK_STANDS, ...MAINT_STANDS]) for (const ty of s.types) {
 ok('כניסה, דחיפה ויציאה לכל עמדה ולכל סוג', !pb.length, pb.slice(0, 5).join(' '));
 ok('אף מסלול לא חוצה את מסלול ההמראה', !run, run); ok('בקצוות: כנף הענק רחוקה מהגדר', west >= 5, west.toFixed(1) + ' מ\'');
 const mb = []; for (const s of MAINT_STANDS) for (const ty of s.types) { const I = PLANE_INFO[ty], h = MAINT.hangars.find((q) => q.id === s.id); if (I.span + 5 > s.w || h.z1 - 4 - I.L < h.z0 - 0.5 || I.H + 2 > h.h) mb.push(s.id + ty); } ok('המטוסים נכנסים להאנגרים שלהם', !mb.length, mb.join(' '));
-const gs = GSE.flatMap((g) => g.rows.flatMap((r) => r.slots.map((q) => ({ g, k: r.kind, ...q })))), gb = gs.filter((q) => q.x < q.g.x0 + 1 || q.x > q.g.x1 - 1 || q.z < q.g.z0 || q.z > q.g.z1 || all.some((a) => a.s.id !== 'K2' && gap(a.b, { x0: q.x - 1.3, x1: q.x + 1.3, z0: q.z - 4, z1: q.z + 4 }) < 1)); ok('מגרשי הכלים: בתוך השטח ולא מתחת למטוס', !gb.length, `${gs.length} מקומות ${gb.slice(0, 5).map((q) => q.g.id + q.k + q.x).join(' ')}`);
+const gs = L.gse.flatMap((g) => g.rows.flatMap((r) => r.slots.map((q) => ({ g, k: r.kind, ...q })))), gb = gs.filter((q) => q.x < q.g.x0 + 1 || q.x > q.g.x1 - 1 || q.z < q.g.z0 || q.z > q.g.z1 || all.some((a) => a.s.id !== 'K2' && gap(a.b, { x0: q.x - 1.3, x1: q.x + 1.3, z0: q.z - 4, z1: q.z + 4 }) < 1)); ok('מגרשי הכלים: בתוך השטח ולא מתחת למטוס', !gb.length, `${gs.length} מקומות ${gb.slice(0, 5).map((q) => q.g.id + q.k + q.x).join(' ')}`);
 // הקרקע: ישרה בכל הריצוף החדש ובתוך הגדר
 let lo = 9, hi = -9; for (let x = 872; x <= 2788; x += 11) for (let z = 3452; z <= 3932; z += 9) { const h = heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
 ok('הקרקע ישרה, 3.0', hi - lo < 0.02, `${lo.toFixed(2)}–${hi.toFixed(2)}`);
