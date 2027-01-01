@@ -3,9 +3,11 @@
 // בעמדות המרוחקות הנוסעים יורדים במדרגות ונוסעים באוטובוס (ground/services) — שם הספירה של הסימולציה עצמה.
 // p.visit (נקבע ב-ops): 'full' — יורדים ועולים; 'in' — רק יורדים, והמטוס ממשיך לחניון; 'out' — בא ריק מהחניון, ורק עולים.
 // המקור: 074x3_S15pax.js (S15PAX_P.seats — הכמות לפי הסוג; זרם צפוף ולא 8–14 אנשים) ו-074m (s15fbFlight).
-//   האירוע 'airport:pax' { plane, stand, gate, type, dir: 'in' | 'out', n, gap, at } — פעם אחת לכל כיוון, ברגע שהמטוס עוצר.
+//   האירוע 'airport:pax' { plane, stand, gate, type, dir, n, gap, at, airline } — פעם אחת לכל כיוון, ברגע שהמטוס עוצר.
+//   dir: 'in' נוסעים יורדים · 'crewOff' הצוות הקודם יורד אחרי האחרון שבהם · 'crewOn' הצוות החדש עולה לפני הנוסעים · 'out' נוסעים עולים
 //   at — בעוד כמה שניות הנוסע הראשון עובר בדלת (שלילי: כבר התחיל). הנוסע ה-i עובר ב-at + i * gap. הטרמינל מצייר מזה הכול.
 import { shapeOf } from './ground/plan.js';
+import { crewOf } from '../../../shared/aircrew.js';
 
 /** הכמות בכל טיסה (בקנה המידה של הטרמינל: terminal/plan.js · SEATS) */
 export const PAX_N = { 'AC-RJ-01': 42, 'AC-NB-01': 66, 'AC-MW-01': 96, 'AC-TP-01': 34, 'AC-LG-01': 136, 'AC-QJ-01': 54, 'AC-XW-01': 104, 'AC-XG-01': 120 };
@@ -13,13 +15,16 @@ const DOOR = 25;        // השרוול מחובר (docking 22 שנ') והדלת
 const IN_MAX = 95;      // כל היורדים — עד כאן, כדי שהניקיון יתחיל
 const OUT_LEAD = 150;   // העלייה מתחילה כל כך לפני סוף העמידה
 const OUT_END = 35;     // ונגמרת כל כך לפניו
+const CREW_GAP = 1.15;  // שנ' בין איש צוות לאיש צוות
+const CREW_LEAD = 34;   // הצוות החדש בדלת כל כך לפני הנוסע הראשון
 
 /** לוח הנוסעים של סוג אחד, בשניות מהעצירה. בביקור 'in' אין out, ובביקור 'out' אין in */
 export function paxPlan(type, visit = 'full') {
   const n = PAX_N[type]; if (!n) return null;
-  const D = shapeOf(type).dwell, gi = Math.min(1.15, IN_MAX / n), end = DOOR + n * gi, a = Math.max(end + 20, D - OUT_LEAD), go = Math.min(1.15, Math.max(0.6, (D - OUT_END - a) / n));
+  const D = shapeOf(type).dwell, gi = Math.min(1.15, IN_MAX / n), end = DOOR + n * gi, a = Math.max(end + 48, D - OUT_LEAD), go = Math.min(1.15, Math.max(0.6, (D - OUT_END - a) / n));
   const I = { at: DOOR, gap: gi }, O = { at: a, gap: go };
-  return { n, in: visit === 'out' ? null : I, out: visit === 'in' ? null : O, done: visit === 'in' ? end : a + n * go };
+  const c = crewOf(type).length, off = { at: end + 4, gap: CREW_GAP, n: c }, on = { at: a - CREW_LEAD, gap: CREW_GAP, n: c };
+  return { n, in: visit === 'out' ? null : I, out: visit === 'in' ? null : O, crewOff: visit === 'out' ? null : off, crewOn: visit === 'in' ? null : on, done: visit === 'in' ? off.at + c * CREW_GAP : a + n * go };
 }
 const count = (q, n, t) => !q ? 0 : Math.max(0, Math.min(n, Math.floor((t - q.at) / q.gap) + 1));
 
@@ -28,7 +33,7 @@ export function withPax(sim, { emit = null } = {}) {
   function begin(p, t) {
     const P = p.stand && p.stand.bridge ? paxPlan(p.type, p.visit) : null; if (!P) return;
     const r = { p, P, t }; on.set(p.id, r);
-    if (emit) for (const dir of ['in', 'out']) if (P[dir]) emit('airport:pax', { plane: p.id, stand: p.stand.id, gate: p.stand.gate, type: p.type, dir, n: P.n, gap: P[dir].gap, at: P[dir].at - t });
+    if (emit) for (const dir of ['in', 'crewOff', 'crewOn', 'out']) if (P[dir]) emit('airport:pax', { plane: p.id, stand: p.stand.id, gate: p.stand.gate, type: p.type, dir, n: P[dir].n || P.n, gap: P[dir].gap, at: P[dir].at - t, airline: String(p.livery || '').split(':')[0] });
   }
   const api = Object.create(sim);
   api.update = (dt, planes) => {
@@ -46,8 +51,8 @@ export function withPax(sim, { emit = null } = {}) {
   // הלוח של הסדרן (החוזה, סעיף 4): שתי שורות נוספות — ירידה ועלייה
   api.turn = (id) => {
     const T = sim.turn ? sim.turn(id) : null, r = on.get(id); if (!T || !r) return T;
-    const row = (key, he, q) => ({ key, he, t0: q.at, t1: q.at + r.P.n * q.gap, state: r.t < q.at ? 'wait' : r.t < q.at + r.P.n * q.gap ? 'work' : 'done' });
-    return { ...T, services: [...T.services, ...(r.P.in ? [row('deplane', 'נוסעים יורדים', r.P.in)] : []), ...(r.P.out ? [row('board', 'נוסעים עולים', r.P.out)] : [])] };
+    const row = (key, he, q) => { if (!q) return []; const t1 = q.at + (q.n || r.P.n) * q.gap; return [{ key, he, t0: q.at, t1, state: r.t < q.at ? 'wait' : r.t < t1 ? 'work' : 'done' }]; };
+    return { ...T, services: [...T.services, ...row('deplane', 'נוסעים יורדים', r.P.in), ...row('crewOff', 'הצוות יורד', r.P.crewOff), ...row('crewOn', 'צוות חדש עולה', r.P.crewOn), ...row('board', 'נוסעים עולים', r.P.out)] };
   };
   return api;
 }

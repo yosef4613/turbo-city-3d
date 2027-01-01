@@ -12,9 +12,9 @@ const boxes = G.colliders.boxes, r = 0.16, inBox = (x, z) => boxes.some((b) => {
 const seats = crowdSeats(G.spots), hits = new Map(), jump = [], close = [], nan = []; let samples = 0, seated = 0, maxQ = 0, missing = 0; const o = {};
 for (const g of P.gates.filter((q) => q.rot)) {
   const W = gateWays(g, down), S = seats.get(g.gate) || [], types = Object.keys(PAX_N).filter((t) => (g.cls === 'E' ? true : ['AC-NB-01', 'AC-RJ-01', 'AC-QJ-01', 'AC-TP-01'].includes(t)));
-  for (const type of types) { const Q = paxPlan(type); for (const dir of ['in', 'out']) {
-    const e = { dir, n: Q.n, gap: Q[dir].gap, t0: 0, h: g.gate * 977 + Q.n }, last = new Map(), seen = new Set(), step = 0.5;
-    for (let t = dir === 'out' ? -330 : 0; t < Q.n * e.gap + 200; t += step) { const q = []; for (let i = 0; i < e.n; i++) {
+  for (const type of types) { const Q = paxPlan(type); for (const dir of ['in', 'crewOff', 'crewOn', 'out']) {
+    const e = { dir, n: Q[dir].n || Q.n, gap: Q[dir].gap, t0: 0, h: g.gate * 977 + Q.n }, last = new Map(), seen = new Set(), step = 0.5;
+    for (let t = dir === 'out' ? -330 : dir === 'crewOn' ? -190 : 0; t < e.n * e.gap + 200; t += step) { const q = []; for (let i = 0; i < e.n; i++) {
       if (!paxAt(e, i, t, W, S[i] || null, o)) { last.delete(i); continue; } samples++; seen.add(i); if (![o.x, o.z, o.y, o.yaw].every(Number.isFinite)) { nan.push(g.gate + dir + i); continue; }
       const k = last.get(i); if (k && Math.hypot(o.x - k[0], o.z - k[1]) > 1.9 * step + 0.25) jump.push(`${g.gate} ${dir} ${i} ${t}: ${Math.hypot(o.x - k[0], o.z - k[1]).toFixed(1)}`); last.set(i, [o.x, o.z]);
       if (o.pose) { seated++; continue; } const leaving = S[i] && Math.hypot(o.x - S[i].x, o.z - S[i].z) < 0.7;
@@ -27,5 +27,5 @@ for (const g of P.gates.filter((q) => q.rot)) {
 ok('כל הנוסעים של כל הסוגים ובכל השערים מופיעים', missing === 0 && nan.length === 0, `${samples} דגימות, ${seated} יושבים, עד ${maxQ} עומדים בתור; חסרים ${missing}, שגויים ${nan.length}`);
 ok('אף נוסע לא בתוך קיר, דלפק, ספסל או עציץ', !hits.size, `${hits.size} מקומות: ${[...hits].sort((a, b) => b[1] - a[1]).slice(0, list ? 99 : 8).map(([k, n]) => `${k} (${n})`).join(' | ')}`);
 ok('אף נוסע לא קופץ ממקום למקום', !jump.length, `${jump.length} ${jump.slice(0, 5).join(' | ')}`); ok('בתור לא עומדים זה בתוך זה', !close.length, `${close.length} ${close.slice(0, 4).join(' | ')}`);
-{ const all = Object.keys(PAX_N).map((t) => [t, paxPlan(t)]); ok('כל סוג: היורדים נגמרים לפני שהעולים מתחילים, והעלייה נגמרת לפני סוף העמידה', all.every(([, q]) => q.in.at + q.n * q.in.gap <= q.out.at), all.map(([t, q]) => `${t.slice(3, 5)} ${q.n}: ${Math.round(q.in.at + q.n * q.in.gap)}→${Math.round(q.out.at)}–${Math.round(q.done)}`).join(', ')); }
+{ const all = Object.keys(PAX_N).map((t) => [t, paxPlan(t)]); ok('כל סוג, בסדר: נוסעים יורדים, הצוות יורד, צוות חדש עולה, נוסעים עולים', all.every(([, q]) => q.in.at + q.n * q.in.gap <= q.crewOff.at && q.crewOff.at + q.crewOff.n * q.crewOff.gap <= q.crewOn.at && q.crewOn.at + q.crewOn.n * q.crewOn.gap <= q.out.at), all.map(([t, q]) => `${t.slice(3, 5)} ${q.n}: ${Math.round(q.in.at + q.n * q.in.gap)}→${Math.round(q.out.at)}–${Math.round(q.done)}`).join(', ')); }
 void createWalker; process.exitCode = bad ? 1 : 0;

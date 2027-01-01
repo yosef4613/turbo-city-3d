@@ -11,13 +11,13 @@ await p.goto(`${srv.url}?test&nosave&nomenu&quality=${Q}&tod=12&seed=3`); await 
 await p.evaluate(() => { const T = window.__TC3D, P = T.api('player'); T.step(5); if (P.mode() === 'drive') { P.exit(); T.step(40); } const t = T.api('city').terminal(), d = t.door(); P.teleport(d.x, d.z, Math.PI); T.step(5); t.enter(); });
 await p.waitForFunction(() => { const T = window.__TC3D; T.step(1); return T.api('city').terminal().inside(); }, null, { polling: 300 });
 // [שם, x מהדלת של שער 4, z, כיוון, גובה מבט, הטיסה: dir, at (שלילי — כבר באמצע)]
-const S = [['queue', 9, 41.2, Math.PI + 0.75, 0.04, 'out', -14], ['queue_head', 3.6, 45.4, Math.PI + 0.62, 0.02, 'out', -14], ['wait', 14, 42.2, Math.PI - 0.25, -0.02, 'out', 8], ['arrive', -11, 41.5, Math.PI - 0.9, 0.02, 'in', -40], ['promenade', 8, 43, Math.PI / 2 - 0.02, 0, 'in', -62]];
+const S = [['queue', 9, 41.2, Math.PI + 0.75, 0.04, 'out', -14], ['queue_head', 3.6, 45.4, Math.PI + 0.62, 0.02, 'out', -14], ['wait', 14, 42.2, Math.PI - 0.25, -0.02, 'out', 8], ['crew', -5.5, 42.0, Math.PI - 0.85, 0.02, 'crewOn', 4], ['arrive', -11, 41.5, Math.PI - 0.9, 0.02, 'in', -40], ['promenade', 8, 43, Math.PI / 2 - 0.02, 0, 'in', -62]];
 try {
   for (const [name, dx, z, yaw, pitch, dir, at] of S) {
     if (ONLY && ONLY !== name) continue;
     const r = await p.evaluate(([dx, z, yaw, pitch, dir, at, name]) => {
       const T = window.__TC3D, tm = T.api('city').terminal(), V = tm._internal(), g = V.crowd.gate(4);
-      V.crowd.clear(); T.emit('airport:pax', { plane: 'T' + name, stand: 'G4', gate: 4, type: 'AC-NB-01', dir, n: 66, gap: 1, at }); tm.walkTo(g.x + dx, z, yaw, pitch, 0); T.step(90); tm.walkTo(g.x + dx, z, yaw, pitch, 0); T.step(2); T.render();
+      V.crowd.clear(); T.emit('airport:pax', { plane: 'T' + name, stand: 'G4', gate: 4, type: 'AC-NB-01', dir, n: dir === 'crewOn' ? 6 : 66, gap: 1, at, airline: 'coral' }); tm.walkTo(g.x + dx, z, yaw, pitch, 0); T.step(90); tm.walkTo(g.x + dx, z, yaw, pitch, 0); T.step(2); T.render();
       const i = T.api('render').renderer().info.render; return { ...V.crowd.stats(), held: V.held.mesh.count, calls: i.calls, tris: i.triangles };
     }, [dx, z, yaw, pitch, dir, at, name]);
     await p.waitForTimeout(300); await p.evaluate(() => window.__TC3D.render()); await p.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 84 }); console.log(name, JSON.stringify(r));
