@@ -39,12 +39,12 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
 
   // ---------- מה פנוי ----------
   const W = { cars: [], slots: [], peds: [], me: null };
-  function look(P, self) { // הסביבה נאספת פעם אחת לכל הזמנה
+  function look(P, self, away) { // הסביבה נאספת פעם אחת לכל הזמנה. away — מקום אחר בעיר, לא לידי (המונית: systems/taxi)
     const near = (o, r) => (o.x - P.x) ** 2 + (o.z - P.z) ** 2 < r * r;
     W.cars = (call('vehicles', 'list') || []).filter((v) => v.id !== self && near(v, 110)).map((v) => { const s = call('vehicles', 'spec', v.type) || {}; return { id: v.id, x: v.x, z: v.z, h: v.heading, L: (s.len || 4.5) / 2, W: (s.w || 1.9) / 2, sp: Math.abs(v.speed || 0) }; });
     W.slots = (call('city', 'parkedSlots') || []).filter((s) => near(s, 110) && (s.on || s.vid)).map((s) => ({ x: s.x, z: s.z, h: s.h, L: s.L, W: s.W, sp: 0 }));
     W.peds = (call('peds', 'near', P.x, P.z, 60) || []).map((p) => ({ x: p.x, z: p.z }));
-    W.me = playerVid() ? null : { x: P.x, z: P.z }; W.P = P;
+    W.me = playerVid() || away ? null : { x: P.x, z: P.z }; W.P = P;
   }
   const ground = (x, z) => { const g = call('world', 'raycastGround', x, z); return Number.isFinite(g) ? g : call('world', 'heightAt', x, z) || 0; };
   const wet = (x, z) => !!call('world', 'isWater', x, z) && ground(x, z) < ((call('world', 'waterLevel', x, z) || 0) + 0.1);
@@ -111,9 +111,12 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
     for (let r = 5; r <= 30; r += 3) for (let k = 0; k < 16; k++) { const a = h0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), [fx, fz] = fwd(a), x = P.x + fx * r, z = P.z + fz * r, y = ground(x, z); if (Math.abs(y - P.y) > 0.6 + r * 0.12) continue; const h = a + Math.PI / 2; if (free(x, z, h, L, w) && !hits(P.x, P.y + 1.5, P.z, x, y + 1.2, z)) return { x, z, h, y, d: r }; }
     return null;
   }
-  function plan(P, type, self) {
-    const sp = call('vehicles', 'spec', type) || {}, L = (sp.len || 4.5) / 2, w = (sp.w || 1.9) / 2; look(P, self);
+  function plan(P, type, self, away = false) {
+    const sp = call('vehicles', 'spec', type) || {}, L = (sp.len || 4.5) / 2, w = (sp.w || 1.9) / 2; look(P, self, away);
     const list = spots(P, L, w); let best = null;
+    // ליעד רחוק: המקום הקרוב ביותר שיש לפניו דרך ישרה לעצור בה, וכל הדרך (עוצרים לאט)
+    if (away) for (const s of list.slice(0, 10)) { const pts = path(s, L, w), c = s.d + Math.max(0, 20 - (pts[pts.length - 1].d || 0)) * 0.8; if (!best || c < best.c) best = { c, s, pts, hid: true }; }
+    if (away && best) return best;
     for (const s of list.slice(0, 7)) {
       const pts = path(s, L, w), D = pts[pts.length - 1].d; let i = pts.length - 1, hid = false;
       for (let n = 0; n < pts.length; n++) if (pts[n].d >= 13 && !onCamera(pts[n].x, pts[n].z)) { i = n; hid = true; break; }
@@ -126,6 +129,19 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
     for (const k of [0, 12, -12, 24, -24, 40, -40]) for (const dir of [0, Math.PI]) { const [fx, fz] = fwd(r.heading), s = lane(r.x + fx * k, r.z + fz * k, r.heading + dir, r.width / 2 - w - 0.32); if (s && free(s.x, s.z, s.h, L, w)) return { s: { ...s, d: Math.hypot(s.x - P.x, s.z - P.z) }, pts: [s], hid: false }; }
     return null;
   }
+
+  /** המונית: מקום לעצור בהמשך הדרך של רכב נוסע (לעצור כאן). min..max — כמה מ' קדימה */
+  function ahead(v, type, self, min, max) {
+    const sp = call('vehicles', 'spec', type) || {}, L = (sp.len || 4.5) / 2, w = (sp.w || 1.9) / 2; look(v, self, true);
+    let q = roadAt(v.x, v.z, 14), h = v.heading, x = v.x, z = v.z; if (!q) return null;
+    for (let d = 3; d <= max; d += 3) {
+      const [fx, fz] = fwd(h); q = roadAt(x + fx * 3, z + fz * 3, 9); if (!q) return null; const s0 = lane(q.x, q.z, h, 0, 4); if (!s0) return null; h = s0.h; x = q.x; z = q.z;
+      if (d < min || q.bridge) continue; const off = q.width / 2 - w - 0.32; if (off < w + 0.1) continue;
+      const s = lane(x, z, h, off, 4); if (!s || !free(s.x, s.z, s.h, L, w)) continue; const S = { ...s, off, rx: x, rz: z }, pts = path(S, L, w); if (pts[pts.length - 1].d < Math.min(d, min) * 0.75) continue; return { s: S, pts };
+    }
+    return null;
+  }
+  const clear = (p, type, self) => { const sp = call('vehicles', 'spec', type) || {}; look(p, self, true); return free(p.x, p.z, p.heading, (sp.len || 4.5) / 2, (sp.w || 1.9) / 2, true); };
 
   // ---------- ההזמנה ----------
   function favorite() { for (const id of [fav, last, fallbackId()]) if (id && isMine(id)) return id; return null; }
@@ -160,8 +176,9 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
     if (R.D < 5) { arrive(); return; }
     call('vehicles', 'setDriver', vid, 'ai');
   }
-  function at(d) { // הנקודה במרחק d מהסוף
-    const L = run.pts; let i = 1; while (i < L.length - 1 && L[i].d < d) i++; const a = L[i - 1], b = L[i], k = clamp((d - a.d) / Math.max(0.01, b.d - a.d), 0, 1);
+  const at = (d) => along(run.pts, d);
+  function along(L, d) { // הנקודה במרחק d מהסוף
+    if (L.length < 2) return { x: L[0].x, z: L[0].z, heading: L[0].h }; let i = 1; while (i < L.length - 1 && L[i].d < d) i++; const a = L[i - 1], b = L[i], k = clamp((d - a.d) / Math.max(0.01, b.d - a.d), 0, 1);
     return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, heading: a.h + dAng(b.h, a.h) * k };
   }
   function arrive(pose) {
@@ -182,7 +199,7 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
   }
   let acc = 0;
   return {
-    reason, order, update, favorite,
+    reason, order, update, favorite, indoors,
     api: {
       /** למה אי אפשר להזמין עכשיו (או null) */
       callReason: (id) => { const w = reason(id || favorite()); return w; },
@@ -190,6 +207,8 @@ export function createSummon({ ctx, call, isMine, modelOf, resolveType, customOf
       favoriteCar: () => favorite(), starredCar: () => (fav && isMine(fav) ? fav : null),
       starCar(id) { if (id && !isMine(id)) return false; fav = id || null; ctx.emit('garage:star', { id: fav }); return true; },
       callState: () => (run ? { id: run.id, phase: run.ph, vid: run.vid || null, D: run.D || 0, T: run.T || 0, hid: !!run.hid } : null),
+      /** למונית (systems/taxi): plan(P, type, self, away) · ahead(v, type, self, min, max) → { s, pts } · clear(pose, type, self) · indoors() */
+      kerb: () => ({ plan, ahead, clear, indoors, along: (pts, d) => along(pts, d), roadAt }),
       /** לבדיקות: איפה הרכב היה עומד ומאיפה היה בא */
       callPlan: (type, at0) => { const p = plan(at0 || call('player', 'position'), type, null); return p && { spot: { x: p.s.x, z: p.s.z, h: p.s.h, d: p.s.d }, len: p.pts[p.pts.length - 1].d || 0, hid: !!p.hid }; },
     },

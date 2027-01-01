@@ -363,6 +363,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     swapOut(ov, door);
     return true;
   }
+  // r10-taxi: יוצאים לתחנת המוניות, ושם נפתח מסך היעדים של מוניות טורבו (systems/taxi)
+  let cabT = 0;
+  function cab() { if (!api('taxi')) { exit('taxi', { smooth: true }); return; } cabT = performance.now(); exit('taxi', { smooth: true }); }
   const to0 = (door) => door.to;
   function swapOut(ov, door) {
     leaving = null;
@@ -381,7 +384,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     state = 'out';
     ov.close(450);
     ctx.emit('terminal:exited', { to });
-    if (to === 'taxi') setTimeout(() => toast('תחנת המוניות של הטרמינל · נוסעים יוצאים מאולם הנחיתות עם מזוודות', 'car', 4200), 600);
+    if (to === 'taxi' && cabT && performance.now() - cabT < 8000) { cabT = 0; const go = () => call('taxi', 'open', {}); if (ctx.sync) go(); else setTimeout(go, 750); } else if (to === 'taxi') setTimeout(() => toast('תחנת המוניות של הטרמינל · נוסעים יוצאים מאולם הנחיתות עם מזוודות', 'car', 4200), 600);
   }
 
   // ================= פעולות =================
@@ -469,7 +472,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }));
     add('rental', P.counters.rental.x, P.counters.rental.z + 1.6, 3.6, 'השכרת רכב · מוניות', () => ({
       title: 'השכרת רכב · מוניות', opts: [
-        { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, item: { name: 'מונית לעיר', note: `פתיחה ₪${TAXI_BASE}, ואחר כך לפי המונה`, verb: 'להזמין מונית', art: { car: { type: 'taxi', color: '#f2b51c' } } }, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
+        { label: `להזמין מונית (פתיחה ₪${TAXI_BASE} + מונה)`, item: { name: 'מונית לכל מקום', note: `פתיחה ₪${TAXI_BASE}, ואחר כך לפי המונה. בוחרים לאן, ואם לצפות בנסיעה או להגיע מיד`, verb: 'להזמין מונית', art: { car: { type: 'turbo_taxi', color: '#f2b51c' } } }, run: () => cab() },
         { label: 'לשאול על השכרת רכב', item: { verb: 'לשאול', art: { car: { type: 'polo', color: '#2f6fd0' } } }, run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
       ],
     }));
@@ -519,7 +522,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       { label: 'לפתוח את המזוודה לבדיקה', run: () => { cusPassed = 'red'; toast('הכול תקין. "שיהיה ביקור נעים!"', 'check', 3800); ctx.emit('terminal:customs', { lane: 'red' }); } },
     ] }));
     L1('arr-rental', A.rental.x, A.rental.z + 1.8, 3.0, 'השכרת רכב · מוניות', () => ({ title: 'השכרת רכב · מוניות', opts: [
-      { label: `מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה`, run: () => exit('taxi', { smooth: true }) },
+      { label: `מונית לכל מקום (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה ולבחור יעד`, run: () => cab() },
       { label: 'לשאול על השכרת רכב', run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
     ] }));
     L1('arr-atm', 147, 3.4, 1.6, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });

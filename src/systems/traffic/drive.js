@@ -715,7 +715,7 @@ export function createDriver(env) {
   // נשארה מספיק דרך כדי לסטות ולעבור לידו; אחרת עוצרים. קודם נסעו לתוכו ב-9 קמ"ש ודחפו אותו (ליד הקניון: 22 מ' ב-40 שנ')
   function playerAhead(a) {
     a.tight = false;
-    const F = env.focus; if (!F || !F.ok || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
+    const F = env.focus; if (!F || !F.ok || F.cab || F.mode === 'view' || Math.abs(F.v) > 1.5) return;
     const dx = F.x - a.x, dz = F.z - a.z; if (dx * dx + dz * dz > 400) return;
     const sn = Math.sin(a.h), cs = Math.cos(a.h), al = dx * sn - dz * cs; if (al < 0) return;
     const car = F.mode === 'drive' && F.vid, L2 = car ? ((F.spec && F.spec.len) || 4.6) / 2 : 0.35, W2 = car ? ((F.spec && F.spec.w) || 1.9) / 2 : 0.35;

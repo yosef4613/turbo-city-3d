@@ -734,7 +734,7 @@ export default function createPlayer() {
         if (pup && pup.layer && char) char.mesh.layers.disable(pup.layer);
         if (pup) charGroup.rotation.order = 'XYZ'; // r4-ch34
         if (pup && char) { char.mesh.material = matOf(); char.mesh.castShadow = true; }
-        pup = null; if (body) body.reset();
+        pup = null; charGroup.userData.rider = false; if (body) body.reset();
         return true;
       }
       if (![p.x, p.y, p.z].every(Number.isFinite)) return false;
@@ -743,6 +743,7 @@ export default function createPlayer() {
         char.mesh.castShadow = false; // בתוך מבנה הגג מצל ממילא — בלי מעבר צל לדמות (קריאת ציור פחות)
       }
       if (!pup) { if (body) body.reset(); pup = { x: p.x, y: p.y, z: p.z, heading: p.heading || 0, prevH: p.heading || 0, speed: 0, run: 0, seat: 0, seatH: 0.46, climb: 0, layer: 0, visible: true, phase: 0, moving: 0, runW: 0, seatK: 0, turn: 0, climbK: 0 }; }
+      charGroup.userData.rider = !!p.rider; // נוסע ולא נהג (vehicles/look.js)
       const L = p.layer | 0;
       if (L !== pup.layer && char) { if (pup.layer) char.mesh.layers.disable(pup.layer); if (L) char.mesh.layers.enable(L); pup.layer = L; }
       pup.x = p.x; pup.y = p.y; pup.z = p.z; pup.heading = Number.isFinite(p.heading) ? p.heading : pup.heading;
