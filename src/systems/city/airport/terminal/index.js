@@ -12,7 +12,7 @@
 import { farSleep } from '../../../../shared/far_sleep.js';
 import * as THREE from 'three';
 import { AIR_NAME, AIRCO, isOurs } from '../../../../shared/turbo_air.js';
-import { makePlan, schedule, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
+import { makePlan, liveFlights, hhmm, SHOPS, FOOD, CAFE, HOTEL, LOUNGE, AIRLINES, ZSEC, statusOf, STATUS, SLEEP, sleepPrice, EAT_SIT, TAXI_BASE } from './plan.js';
 import { createWalker, rampY, LOWER_Y } from './walker.js';
 import { showOverlay } from '../../../../core/interior_overlay.js';
 import { createInteriorLoader, settled, enterSay } from '../../../../core/interior_loader.js';
@@ -51,15 +51,16 @@ const MIN_SHOW = 450;   // מסך המעבר — לפחות (מ"ש)
 export function withTerminal(lm, { L, ctx, world, env }) {
   const P = makePlan(L);
   const A = makeArrivals(P);
-  const flights = schedule(P.gates);
+  const flights = [];
   // הטיסות האמיתיות (traffic/airport/flights.js — כל 2 שנ׳): מחליפים את התוכן של אותו מערך (הלוח, מסכי השערים והפעולות
-  // קוראים ממנו); עד שמגיע האירוע הראשון — לוח הזמנים הקבוע
+  // קוראים ממנו). מה שכל שער מציג עכשיו ('airport:gate') — ב-P.gates[].now
   try {
     ctx.on('airport:flights', (e) => {
       const list = liveFlights(e, ctx.clock ? ctx.clock.tod : 12);
       if (!list) return;
       flights.length = 0; flights.push(...list);
     });
+    ctx.on('airport:gate', (e) => { const g = P.gates.find((q) => q.gate === e.gate); if (g) g.now = e; });
   } catch { /* מתעלמים */ }
   const getFlights = () => flights;   // נקודת החיבור ללוח הטיסות (שירותי הקרקע / ops.js יכולים להחליף את הרשימה)
   // בחוץ (מתואם עם מכונה 35, airport/landside): דלתות "יציאה · מוניות" ב-(OX+124, OZ-1.5); סככת הנוסעים של תחנת המוניות
@@ -285,7 +286,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     ms.total = Math.round(performance.now() - tA);
     return V;
   }
-  function* boardSteps(V) { const it = V.board.updateSteps(nowMin()); if (it) yield* it; }
+  const rendererOf = () => call('render', 'renderer');
+  function* boardSteps(V) { const it = V.board.updateSteps(nowMin()); if (it) yield* it; const gs = V.labels.gateSteps(rendererOf); if (gs) yield* gs; }
   // המטוסים בחוץ: הצי של התנועה (InstancedMesh) — גם בשכבה שלנו
   let fleet = null, apron = null, apronOn = false, fleetOn = false;
   function findFleet() {
@@ -342,7 +344,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   let trip = null, tripSaved = null;
   function getTrip() {
     if (trip || !LIBT) return trip;
-    trip = LIBT.createTrip({ ctx, P, A, L, call, toast, nowMin, skip, flights: getFlights, lowY: LOWER_Y, belts: () => { if (T) T.arrDyn.onOwn = () => trip.onBelt(); return T ? T.arrDyn : null; }, bags: bagSim, pay: (item, price) => buy('trip', item, price), reset: () => { secPassed = false; } });
+    trip = LIBT.createTrip({ ctx, P, A, L, call, toast, nowMin, skip, flights: getFlights, where: () => (T ? T.walker.st : null), lowY: LOWER_Y, belts: () => { if (T) T.arrDyn.onOwn = () => trip.onBelt(); return T ? T.arrDyn : null; }, bags: bagSim, pay: (item, price) => buy('trip', item, price), reset: () => { secPassed = false; } });
     if (tripSaved) { trip.load(tripSaved); tripSaved = null; }
     return trip;
   }
@@ -375,6 +377,9 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     swapOut(ov, door);
     return true;
   }
+  // r10-taxi: יוצאים לתחנת המוניות, ושם נפתח מסך היעדים של מוניות טורבו (systems/taxi)
+  let cabT = 0;
+  function cab() { if (!api('taxi')) { exit('taxi', { smooth: true }); return; } cabT = performance.now(); exit('taxi', { smooth: true }); }
   const to0 = (door) => door.to;
   function swapOut(ov, door) {
     leaving = null;
@@ -393,7 +398,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     state = 'out';
     ov.close(450);
     ctx.emit('terminal:exited', { to });
-    if (to === 'taxi') setTimeout(() => toast('תחנת המוניות של הטרמינל · נוסעים יוצאים מאולם הנחיתות עם מזוודות', 'car', 4200), 600);
+    if (to === 'taxi' && cabT && performance.now() - cabT < 8000) { cabT = 0; const go = () => call('taxi', 'open', {}); if (ctx.sync) go(); else setTimeout(go, 750); } else if (to === 'taxi') setTimeout(() => toast('תחנת המוניות של הטרמינל · נוסעים יוצאים מאולם הנחיתות עם מזוודות', 'car', 4200), 600);
   }
 
   // ================= פעולות =================
@@ -416,7 +421,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const st = STATUS[statusOf(f, nowMin())];
     return `${f.code} ${f.num} ל${f.city} · ${hhmm(f.t + f.late)} · שער ${f.gate} · ${st.he}`;
   }
-  const nextOf = (pred) => { const now = nowMin(); return flights.find((f) => f.kind === 'dep' && f.t + f.late >= now - 5 && pred(f)) || null; };
+  const ahead = (f) => f.kind === 'dep' && f.st !== 'gone' && f.st !== 'dep';   // עוד לא יצאה
+  const nextOf = (pred) => flights.find((f) => ahead(f) && pred(f)) || null;
   const shopMenu = (id, name, items, sit = false) => ({ title: name, opts: items.map((it) => ({ label: `${it[0]} · ₪${it[1]}`, run: () => buy(id, it[0], it[1]) }))
     .concat(sit ? [{ label: `${EAT_SIT.label} (${EAT_SIT.minutes} דק׳) · ₪${EAT_SIT.price}`, run: () => { if (buy(id, EAT_SIT.label, EAT_SIT.price)) { sitNear(); skip(EAT_SIT.minutes, 'ישבת ואכלת · הזמן עבר'); } } }] : []) });
   // r3-interior-cam: לשבת על המושב הפנוי הקרוב (עד 12 מ') — יוסף נראה יושב באמת, לא באוויר
@@ -437,8 +443,10 @@ export function withTerminal(lm, { L, ctx, world, env }) {
   // הדלפק: כרטיס, ואחר כך מסירת המזוודה
   function tripDesk(id) {
     const tp = getTrip(); if (!tp) return []; const a = tp.active(), c = AIRLINES[id] && AIRLINES[id].color;
-    if (a && a.airline === id && a.step === 'bag') return [{ label: 'למסור את המזוודה ולקבל כרטיס עלייה', item: { note: `${a.code} ${a.num} ל${a.city} · שער ${a.gate}`, verb: 'למסור', art: { kind: 'suitcase', c } }, run: () => tp.dropBag() }];
-    if (a) return []; const f = tp.next(id); if (!f) return [];
+    if (a && a.airline === id && a.step === 'bag' && !a.wait) return [{ label: 'למסור את המזוודה ולקבל כרטיס עלייה', item: { note: `${a.code} ${a.num} ל${a.city} · שער ${a.gate}`, verb: 'למסור', art: { kind: 'suitcase', c } }, run: () => tp.dropBag() }];
+    if (a) return []; const f = tp.next(id);
+    // המטוס של החברה הזאת עוד לא נחת, או שכבר לא מספיקים לשער: הפקיד אומר מי טס עכשיו
+    if (!f) { const q = tp.next(), say = q && `${airlineOf(q.airline).name} ל${q.city} · ${hhmm(q.t + q.late)} · שער ${q.gate}`; return q ? [{ label: 'איזו טיסה אפשר לתפוס עכשיו?', item: { note: say, verb: 'לשאול', art: { kind: 'plane', c } }, run: () => toast('אפשר להספיק: ' + say, 'plane', 5200) }] : []; }
     return [{ label: `לטוס ל${f.city} · הלוך וחזור · ₪${tp.TICKET}`, item: { name: `לטוס ל${f.city}`, price: tp.TICKET, note: `${f.code} ${f.num} · ${hhmm(f.t + f.late)} · שער ${f.gate} · הלוך וחזור`, verb: 'לקנות כרטיס', art: { kind: 'plane', c } }, run: () => tp.buy(id) }];
   }
   const airlineOf = (id) => (isOurs(id) ? { ...AIRLINES[id], name: AIR_NAME, code: AIRCO.code } : AIRLINES[id]);
@@ -454,8 +462,8 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       ],
     }));
     add('board', P.board.x, P.board.z - 3.5, 3.6, 'לקרוא את לוח הטיסות', () => {
-      const rows = T.board.rows(nowMin(), 'dep', 3);
-      toast('המראות: ' + rows.map((r) => `${r.time} ${r.city} (שער ${r.gate}, ${r.status})`).join(' · '), 'plane', 6500);
+      const rows = T.board.rows(nowMin(), 'dep', 99).filter((r) => r.st !== 'gone' && r.st !== 'dep').slice(0, 3);   // מה שעוד לא יצא
+      toast(!rows.length ? 'אין המראות כרגע' : 'המראות: ' + rows.map((r) => `${r.time} ${r.city} (שער ${r.gate}, ${r.status})`).join(' · '), 'plane', 6500);
       return null;
     });
     for (const ck of P.checkin) {
@@ -481,7 +489,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     }));
     add('rental', P.counters.rental.x, P.counters.rental.z + 1.6, 3.6, 'השכרת רכב · מוניות', () => ({
       title: 'השכרת רכב · מוניות', opts: [
-        { label: `להזמין מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה)`, item: { name: 'מונית לעיר', note: `פתיחה ₪${TAXI_BASE}, ואחר כך לפי המונה`, verb: 'להזמין מונית', art: { car: { type: 'taxi', color: '#f2b51c' } } }, run: () => toast('המונית מחכה בתחנת המוניות, מול היציאה', 'car', 4200) },
+        { label: `להזמין מונית (פתיחה ₪${TAXI_BASE} + מונה)`, item: { name: 'מונית לכל מקום', note: `פתיחה ₪${TAXI_BASE}, ואחר כך לפי המונה. בוחרים לאן, ואם לצפות בנסיעה או להגיע מיד`, verb: 'להזמין מונית', art: { car: { type: 'turbo_taxi', color: '#f2b51c' } } }, run: () => cab() },
         { label: 'לשאול על השכרת רכב', item: { verb: 'לשאול', art: { car: { type: 'polo', color: '#2f6fd0' } } }, run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
       ],
     }));
@@ -499,13 +507,15 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       add('lounge-bar', r.x1 - 4, (r.z0 + r.z1) / 2 - 1, 2.6, 'הבר של הטרקלין', () => ({ title: 'הבר של הטרקלין (חופשי)', opts: [{ label: 'קפה ועוגה', run: () => toast('קפה ועוגה — על חשבון הטרקלין', 'shop') }, { label: 'לנוח חצי שעה בכורסה', run: () => { sitNear(); skip(30, 'נחת חצי שעה בכורסה'); } }] })); }
     for (const g of P.gates) {
       const rx = g.rot ? g.rot.x : g.x - 12, dx = rx + 3.6;
-      add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => ({
-        title: `שער ${g.gate} · ${(airlineOf(g.airline) || { name: '' }).name}`, opts: [
-          ...(trip && trip.atGate(g.gate) ? [{ label: `לעלות למטוס ל${trip.active().city}`, item: { note: 'סורקים את כרטיס העלייה, והולכים בשרוול', verb: 'לעלות', art: { kind: 'plane', c: AIRLINES[g.airline] && AIRLINES[g.airline].color } }, run: () => { boardPlane(); } }] : []),
-          { label: `לבדוק את הטיסה משער ${g.gate}`, item: { note: T.board.nextFor(g.gate, nowMin()) ? flightLine(T.board.nextFor(g.gate, nowMin()).f) : '', verb: 'לבדוק', art: { kind: 'plane', c: AIRLINES[g.airline] && AIRLINES[g.airline].color } }, run: () => toast(`שער ${g.gate}: ` + flightLine(T.board.nextFor(g.gate, nowMin()) && T.board.nextFor(g.gate, nowMin()).f), 'plane', 5200) },
+      // הטיסה שהשער מציג עכשיו — מתחלפת עם המטוס
+      add('gate-' + g.gate, dx, 48.4, 2.8, `שער ${g.gate} — דלפק`, () => { const q = T.board.nextFor(g.gate, nowMin()), f = q && q.f, air = f && airlineOf(f.airline), c = f && AIRLINES[f.airline] && AIRLINES[f.airline].color, line = !f ? 'אין טיסה כרגע' : f.kind === 'dep' ? flightLine(f) : f.st === 'atgate' ? `המטוס מ${f.city} הגיע (${f.code} ${f.num}) · אין ממנו המראה עכשיו` : `מחכים למטוס מ${f.city} · ${f.code} ${f.num} · ${hhmm(f.t + f.late)}`, soon = trip && trip.waitGate(g.gate); return {
+        title: `שער ${g.gate}${air ? ' · ' + air.name : ''}`, opts: [
+          ...(trip && trip.atGate(g.gate) ? [{ label: `לעלות למטוס ל${trip.active().city}`, item: { note: 'סורקים את כרטיס העלייה, והולכים בשרוול', verb: 'לעלות', art: { kind: 'plane', c } }, run: () => { boardPlane(); } }] : []),
+          ...(soon ? [{ label: 'מתי עולים למטוס?', item: { note: soon, verb: 'לשאול', art: { kind: 'plane', c } }, run: () => toast(soon, 'plane', 4200) }] : []),
+          { label: `לבדוק את הטיסה משער ${g.gate}`, item: { note: f ? line : '', verb: 'לבדוק', art: { kind: 'plane', c } }, run: () => toast(`שער ${g.gate}: ` + line, 'plane', 5200) },
           { label: 'לשבת ולחכות לטיסה (חצי שעה)', item: { name: 'לשבת ולחכות לטיסה', note: 'חצי שעה ליד החלון', verb: 'לשבת', art: { kind: 'chair' } }, run: () => { sitAtGate(g.gate); skip(30, 'חצי שעה ליד החלון — המטוסים בחוץ'); } },
         ],
-      }));
+      }; });
     }
     arrivalActions(add);
     return AC;
@@ -531,7 +541,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
       { label: 'לפתוח את המזוודה לבדיקה', run: () => { cusPassed = 'red'; toast('הכול תקין. "שיהיה ביקור נעים!"', 'check', 3800); ctx.emit('terminal:customs', { lane: 'red' }); } },
     ] }));
     L1('arr-rental', A.rental.x, A.rental.z + 1.8, 3.0, 'השכרת רכב · מוניות', () => ({ title: 'השכרת רכב · מוניות', opts: [
-      { label: `מונית לעיר (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה`, run: () => exit('taxi', { smooth: true }) },
+      { label: `מונית לכל מקום (פתיחה ₪${TAXI_BASE} + מונה) — לצאת לתחנה ולבחור יעד`, run: () => cab() },
       { label: 'לשאול על השכרת רכב', run: () => toast('רכבים קונים בסוכנות הרכב, בשדרות הנהר. היא מסומנת במפה', 'car', 4500) },
     ] }));
     L1('arr-atm', 147, 3.4, 1.6, 'כספומט — יתרה', () => { toast(`היתרה שלך: ₪${money()}`, 'coin'); return null; });
@@ -698,7 +708,7 @@ export function withTerminal(lm, { L, ctx, world, env }) {
     const t = tod();
     applyLight(T, t);
     // הלוח (בכל דקת משחק) והלוגואים שנטענו בינתיים — מצוירים בצעדים, עד 4 מ"ש בפריים
-    const bj = T.jobs.length ? null : T.board.updateSteps(nowMin()); if (bj) T.jobs.push(bj);
+    if (!T.jobs.length) { const bj = T.board.updateSteps(nowMin()), gj = bj && T.labels.gateSteps(rendererOf); if (bj) T.jobs.push(bj); if (gj) T.jobs.push(gj); }   // (ושלטי השערים שהתחלפו)
     T.labelT -= dt; if (T.labelT <= 0) { T.labelT = 1.0; const lj = T.labels.refreshSteps(call('render', 'renderer')); if (lj) T.jobs.push(lj); }
     for (const t0 = performance.now(); T.jobs.length && (ctx.sync || performance.now() - t0 < 4);) if (T.jobs[0].next().done) T.jobs.shift();
     T.fleetT -= dt; if (T.fleetT <= 0) { T.fleetT = 2.0; showFleet(); }

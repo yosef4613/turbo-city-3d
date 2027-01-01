@@ -959,6 +959,10 @@ export default function create() {
       st.screen = S; return S;
     },
     screenOpen: () => !!st.screen,
+    /** ערכת הכלים של הממשק, למסך של מערכת אחרת (systems/taxi/hall.js) */
+    kit: () => U,
+    /** מעבר למקום רחוק מאחורי מסך קצר, כשהעיר סביבו נבנית (src/ui/warp.js · travel): travel(x, z, name, move, { title, sub, icon, row }) */
+    travel(x, z, name, move, look) { if (U && U.warp && U.warp.travel) return U.warp.travel(x, z, name, move, look); move(); return Promise.resolve(); },
     /** מקשים של מקום, רק כשאין שום חלון פתוח: onKeys((code, e) => true אם טופל) · onKeys(null) */
     onKeys(fn) { st.keys = fn || null; },
     /** אלמנט של מקום על שכבת המשחק (מתחת לתפריטים): layer(el) → פונקציה שמסירה */
@@ -1192,7 +1196,7 @@ export default function create() {
         if (v.type === 'tractor') nitro = 0; // (r7-farm) לטרקטור אין ניטרו
       }
       const hs = fr.hs;
-      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding');
+      hs.x = p.x; hs.z = p.z; hs.heading = p.heading || 0; hs.kmh = Math.abs(p.kmh || 0); hs.rpm = rpm; hs.gear = gear; hs.nitro = nitro; hs.nitroOn = U.nitroOn; hs.vmax = vmax; hs.inCar = !!vid; hs.cart = !vid && !!safe('farm', 'riding'); hs.cab = !vid && !!safe('taxi', 'keys');
       const MK = ctx.engine && ctx.engine.marks; // ?test&budget — מקטעי זמן (core/main.js)
       let tk = MK ? performance.now() : 0;
       const upd = hud.frame(real, hs);

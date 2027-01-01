@@ -44,17 +44,18 @@ try {
     ok('traffic ו-city במצב ok', st0.st.traffic === 'ok' && st0.st.city === 'ok', JSON.stringify({ traffic: st0.st.traffic, city: st0.st.city }));
     ok('יש שדה תעופה חי: 6 מטוסים לפחות חונים בהתחלה, ועוד בגישה ובהסעה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 16, st0.ap ? String(st0.ap.planes.length) : 'אין');
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
-    // העטיפה של כל מטוס שחונה בשער — החברה של השער (כמו השלט מעליו); בחניות המטען — חברת מטען
+    // העטיפה של כל מטוס שחונה בשער — החברה שהשלט מעליו מציג עכשיו ('airport:gate'); בחניות המטען — חברת מטען
+    await page.evaluate(() => window.__TC3D.step(150));
     const match = await page.evaluate(() => {
       const T = window.__TC3D, g = T.api('render').scene().getObjectByName('airport-city');
       const L = g && g.userData.airport && g.userData.airport.layout;
       const ap = T.state().traffic.transit.airport;
       if (!L) return { ok: false, why: 'אין פריסה' };
-      const bad = [];
+      const bad = [], now = new Map(T.api('city').terminal().plan().gates.map((q) => [q.stand, q.now]));
       for (const p of ap.planes) {
         const s = L.stands.find((q) => q.id === p.stand); if (!s) continue;
         const air = p.livery.split(':')[0];
-        if (s.airline && air !== s.airline) bad.push([p.stand, s.airline, air]);
+        if (s.gate && p.phase === 'parked' && (!now.get(p.stand) || now.get(p.stand).airline !== air)) bad.push([p.stand, now.get(p.stand), air]);
         if (s.cargo && !['crateway', 'boxline', 'swiftpak', 'pelicarga'].includes(air)) bad.push([p.stand, 'cargo', air]);
       }
       return { ok: bad.length === 0, bad, n: ap.planes.length };
@@ -71,7 +72,7 @@ try {
       for (let sec = 0; sec < N; sec += 2) {
         T.step(120);
         const s = T.state().traffic.transit.airport;
-        let onRw = 0, lineup = 0;   // r10: "עלה לקו והמתן" מותר — מי שעולה לקו לאט ועומד. שניים שרצים (המראה או נחיתה) יחד — לא
+        let onRw = 0;
         for (const p of s.planes) {
           if (!seq[p.id]) seq[p.id] = { type: p.type, list: [] };
           const L = seq[p.id].list;
@@ -88,7 +89,7 @@ try {
           maxV[p.id] = Math.max(maxV[p.id] || 0, p.v);
           if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) info.bad.push(p.id);
         }
-        if (onRw > 1 || lineup > 1) info.runwayBoth++;
+        if (onRw > 1) info.runwayBoth++;
         if (sec % 30 === 0) {
           const arr = T.api('traffic').transit().planes;
           info.arrays.push(Array.isArray(arr) && arr.every((q) => typeof q.id === 'string' && ['x', 'y', 'z', 'vx', 'vy', 'vz'].every((k) => Number.isFinite(q[k])) && typeof q.phase === 'string'));

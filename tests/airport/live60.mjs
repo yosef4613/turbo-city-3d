@@ -84,10 +84,11 @@ function run({ seed, min, hz, quiet = false }) {
         if (!quiet && has('trace')) console.log(r0(t), p.id, p.type, p.stand ? p.stand.id : '-', p.phase);
         if (p.phase === 'rollout') { moves.push({ t, k: 'arr', id: p.id }); f.tIn = t; f.airWait = Math.max(0, t - f.t0 - f.d0 / f.v); }
         if (p.phase === 'climb' && !p.around) { moves.push({ t, k: 'dep', id: p.id }); f.tOut = t; }
+        if (p.phase === 'tow_out') lot.to++; if (p.phase === 'tow_in' && f.ph !== 'ring_hold') lot.from++;   // moves.js
         if (p.around && f.ph !== null && p.phase === 'climb') f.rounds = (f.rounds || 0) + 1;
         if (p.phase === 'docking') f.tDock = t;
         if (p.stand && (p.phase === 'docking' || p.phase === 'parked')) {   // ביקור בעמדה; חניון — רק ספירת מעברים
-          const at = p.stand.park ? 'lot' : 'stand'; if (f.place && f.place !== at) lot[at === 'lot' ? 'to' : 'from']++; f.place = at;
+          const at = p.stand.park ? 'lot' : 'stand'; f.place = at;
           if (at === 'stand' && (!f.cur || f.cur.tUndock || f.cur.st !== p.stand)) { f.cur = { id: p.id, type: p.type, st: p.stand, stand: p.stand.id, visit: p.visit || 'full', tDock: p.phase === 'docking' || !f.init ? t : null, work: {}, seen: f.seen }; f.seen = {}; visits.push(f.cur); } }
         if (p.phase === 'undock') { f.tUndock = t; const c = f.cur && !f.cur.tUndock ? f.cur : null; if (c) { c.tUndock = t; c.pax = ground.pax ? ground.pax(p.id) : null; try { c.turn = ground.turn ? JSON.parse(JSON.stringify(ground.turn(p.id) || null)) : null; } catch { c.turn = null; } } }
         f.log[p.phase] = (f.log[p.phase] || 0) + 1; f.ph = p.phase;
@@ -203,7 +204,7 @@ if (want('bags')) {
   J.bags = { down: X.stats.bagsDown, up: X.stats.bagsUp, evIn: sum(inN), evOut: sum(outN) };
   ok('כל המזוודות של טיסה ירדו ועלו לפני הדחיפה', some.length > 0 && !wUp.length && !wIn.length, `${some.length} טיסות; ירדו ${J.bags.down}, עלו ${J.bags.up}${wUp.length ? '; לא עלו הכול: ' + wUp.slice(0, 5).map((f) => `${f.id} ${f.bags.up}/${f.bags.n}`).join(', ') : ''}`);
   const inBad = some.filter((f) => f.visit !== 'out' && f.bags.n > 0 && f.st && !f.st.cargo && inN[f.id] !== f.bags.n && X.T - f.tDock > 400); ok('כל מה שנפרק הגיע לדלת הכבודה (airport:bags in)', !inBad.length, `${J.bags.evIn} מזוודות, חסרות טיסות: ${inBad.slice(0, 5).map((f) => `${f.id} ${inN[f.id] || 0}/${f.bags.n}`).join(', ') || 'אין'}`);
-  const oBad = some.filter((f) => f.visit !== 'in' && f.st && !f.st.cargo && (outN[f.id] || 0) !== f.bags.n); ok('כל מה שעלה יצא מאולם המיון (airport:bags out)', some.some((f) => !f.st.cargo) && !oBad.length, `${J.bags.evOut} מזוודות; חסרות ${oBad.length} מתוך ${some.filter((f) => !f.st.cargo).length} טיסות נוסעים`);
+  const oBad = some.filter((f) => f.visit !== 'in' && f.st && !f.st.cargo && (outN[f.id] || 0) !== f.bags.n); ok('כל מה שעלה יצא מאולם המיון (airport:bags out)', some.some((f) => !f.st.cargo) && !oBad.length, `${J.bags.evOut} מזוודות; חסרות ${oBad.length} מתוך ${some.filter((f) => !f.st.cargo).length} טיסות נוסעים: ${oBad.slice(0, 5).map((f) => `${f.id} ${f.stand} ${outN[f.id] || 0}/${f.bags.n}`).join(', ')}`);
 }
 if (!ONLY || ONLY === 'pax') {
   const jet = X.visits.filter((f) => f.tUndock && f.st.bridge && PAX_N[f.type] && f.pax), short = jet.filter((f) => (f.visit !== 'in' && f.pax.up < PAX_N[f.type]) || (f.visit !== 'out' && f.pax.down < PAX_N[f.type])); J.pax = { down: X.paxEv.filter((e) => e.dir === 'in').reduce((a, e) => a + e.n, 0), busDown: X.stats.paxDown || 0, busUp: X.stats.paxUp || 0 };

@@ -8,8 +8,8 @@
 //   · המזנונים: פיצה, שווארמה, סלטים, מיצים, קפה השער, קפה הטרמינל (S15J_L.items k:'shop'); פינת ילדים, חדר תפילה, טרקלין עסקים,
 //     שירותים, דלפק "השכרת רכב · מוניות", 2 כספומטים, אבידות ומציאות (S15J_L.items)
 //   · זוגות החברות בדלפקי הצ'ק-אין (S15J_AIRC: A — מקור השמש + אורליה, B — קו הרקיע + חוף האלמוגים, C — רוח הגאות + זברנו)
-//   · לוח הטיסות: 12 הערים (S15GR_CITY), קודי החברות (S15GR_AL), מספר טיסה 100 + FNV1a % 800 והמראה = נחיתה + 1,
-//     הסטטוסים והצבעים שלהם (S15GR_ST + 'late' מ-G77_FIDS_ST), 5 העמודות מימין לשמאל (S15PAX_COLS) — 074k_S15c_ground, 074x3_S15pax
+//   · לוח הטיסות: קודי החברות (S15GR_AL), הסטטוסים והצבעים שלהם (S15GR_ST + 'late' מ-G77_FIDS_ST), 5 העמודות מימין לשמאל
+//     (S15PAX_COLS) — 074k_S15c_ground, 074x3_S15pax. הטיסות עצמן (ערים, מספרים, שעות) — מהשדה: traffic/airport/flights.js
 //   · מושבים לפי דגם המטוס (S15PAX_P.seats) — לתצוגת "כמה נוסעים"
 // במשחק הקודם לא היו בטרמינל מחירים ותפריטים (הנוסעים רק עברו). מה שנלקח: מחירי מלון השדה והשינה, "לשבת ולאכול" ומחיר הפתיחה
 // של המונית (ראו למטה); מחירי המוצרים בחנויות ובמזנונים — חדשים, בסדר הגודל של הכלכלה במשחק.
@@ -34,8 +34,6 @@ export const AIRLINES = {
 };
 export const CHECKIN_ORDER = ['sunbeak', 'aurelia', 'skyline', 'coral', 'tidewind', 'zebrano', 'mirage', 'confetti'];
 
-// 12 הערים של הלוח הישן (S15GR_CITY)
-export const CITIES = ['אתונה', 'לרנקה', 'רומא', 'פריז', 'ברלין', 'אילת', 'וינה', 'מדריד', 'לונדון', 'פראג', 'בודפשט', 'ניס'];
 // הסטטוסים והצבעים (S15GR_ST, ו-late מ-G77_FIDS_ST)
 export const STATUS = {
   ontime: { he: 'בזמן', c: '#57d27a' },
@@ -83,28 +81,6 @@ export const CAFE = { id: 'termcafe', name: 'קפה הטרמינל', color: '#7a
 export const LOUNGE = { price: 90 };
 
 // ---------- הטיסות ----------
-function fnv1a(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
-
-/** לוח הזמנים היומי (קבוע): לכל שער — המראה כל 100 דקות בהיסט אחר, מ-05:00 עד חצות; נחיתה 55 דקות לפני כל המראה.
- *  gates: [{gate, airline, type}] → [{id, kind:'dep'|'arr', gate, airline, code, num, city, t (דקות מחצות), seats, late}] */
-export function schedule(gates) {
-  const out = [];
-  for (const g of gates) {
-    const a = AIRLINES[g.airline] || { code: 'TC' };
-    for (let k = 0; k < 12; k++) {
-      const dep = 300 + ((g.gate * 37) % 100) + k * 100;
-      if (dep > 23 * 60 + 50) break;
-      const id = `${g.airline}-${g.gate}-${k}`;
-      const h = fnv1a(id);
-      const num = 100 + (h % 800);
-      const late = (h >>> 11) % 9 === 0 ? 15 + ((h >>> 5) % 4) * 10 : 0; // ~1 מכל 9 — עיכוב
-      out.push({ id: id + 'd', kind: 'dep', gate: g.gate, airline: g.airline, code: a.code, num: num + 1, city: CITIES[(h >>> 3) % CITIES.length], t: dep, late, seats: SEATS[g.type] || 66 });
-      out.push({ id: id + 'a', kind: 'arr', gate: g.gate, airline: g.airline, code: a.code, num, city: CITIES[(h >>> 7) % CITIES.length], t: dep - 55, late: 0, seats: SEATS[g.type] || 66 });
-    }
-  }
-  return out.sort((p, q) => p.t - q.t);
-}
-
 /** הסטטוס של טיסה בשעה now (דקות מחצות) — לפי החוקים של הלוח הישן, בדקות משחק */
 export function statusOf(f, now) {
   if (f.st) return STATUS[f.st] ? f.st : 'ontime';   // טיסה אמיתית (traffic: 'airport:flights') — הסטטוס לפי השלב של המטוס
@@ -183,8 +159,9 @@ export function makePlan(L) {
   };
 }
 
-/** הטיסות האמיתיות של השדה (האירוע 'airport:flights' מ-traffic/airport/flights.js) → אותו פורמט כמו schedule():
- *  { id, kind, gate (מספר — או 'מטען'), airline, code, num, city, t (דקות מחצות של היום, יכול לחרוג), late, seats, st, live }.
+/** הטיסות האמיתיות של השדה (האירוע 'airport:flights' מ-traffic/airport/flights.js) → השורות של הטרמינל:
+ *  { id, kind, gate (מספר), airline, name, code, num, city, t (דקות מחצות של היום, יכול לחרוג), late (עיכוב, בדקות — 0 אם אין),
+ *    est (ההערכה העדכנית), min (לפני זה המטוס בטוח לא יוצא), pos (בהמראות: -1 בא מהחניון · 0 המטוס באוויר · 1 נחת · 2 בעמדה · 3 יצא), seats, st, live, plane }.
  *  todH — השעה עכשיו (ctx.clock.tod). בלי טיסות מטען (הלוחות של הנוסעים). */
 export function liveFlights(e, todH) {
   if (!e || !Array.isArray(e.dep) || !Array.isArray(e.arr)) return null;
@@ -193,8 +170,28 @@ export function liveFlights(e, todH) {
   for (const r of [...e.dep, ...e.arr]) {
     if (r.cargo) continue;
     const g = Number(r.gate);
-    out.push({ id: r.id, kind: r.kind, gate: Number.isFinite(g) && g > 0 ? g : r.gate, airline: r.airline, code: r.code, num: r.num, city: r.city,
-      t: r.t - off, late: r.st === 'late' && Number.isFinite(r.estT) ? Math.max(0, Math.round(r.estT - r.t)) : 0, seats: SEATS[r.type] || 66, st: r.st, live: true, plane: r.plane });
+    out.push({ id: r.id, kind: r.kind, gate: Number.isFinite(g) && g > 0 ? g : r.gate, airline: r.airline, name: r.name, code: r.code, num: r.num, city: r.city,
+      t: r.t - off, late: r.late || 0, est: (Number.isFinite(r.estT) ? r.estT : r.t) - off, min: (Number.isFinite(r.minT) ? r.minT : r.t) - off, pos: r.pos, seats: SEATS[r.type] || 66, st: r.st, live: true, plane: r.plane });
   }
   return out.sort((a, b) => a.t - b.t);
+}
+
+/** מה מוצג עכשיו בשער gt (המסך שלו והדלפק): ההמראה של המטוס שהשלט מציג (gt.now — השורה של 'airport:gate'); כשהעמדה מחכה
+ *  למטוס שעוד לא בגישה — הנחיתה שלו. null — אין טיסה */
+export function gateFlight(list, gt) {
+  const q = gt && gt.now; if (!q || !q.plane) return null;
+  let a = null;
+  for (const f of list) if (f.plane === q.plane) { if (f.kind === 'dep') return f; a = f; }
+  return a || { ...q, t: null, late: 0 };   // הנחיתה כבר ירדה מהלוח, והמטוס עוד בעמדה
+}
+/** טיסה שנוסע יכול עוד לעלות אליה, משער עם שרוול: need(שער) — כמה דקות הוא צריך עד אליו. קודם מטוס שכבר נחת או עומד בשער
+ *  ובטוח לא יוצא בזמן הזה; אחריו מי שנוחת בדקות הקרובות, ויהיה בשער קצת אחרי הנוסע; ובלי airline, אם אין אף אחד — מי שגמור ומחכה לתור למסלול. הקרובה ביותר; airline — רק של החברה הזאת. null — אין */
+export function pickFlight(list, gates, now, need, airline = null) {
+  let best = null, rank = 9;
+  for (const f of list) {
+    if (f.kind !== 'dep' || f.pos > 2 || (airline && f.airline !== airline) || !gates.some((g) => g.gate === f.gate && g.rot)) continue;
+    const n = need(f.gate), k = f.pos > 0 && f.min - now >= n ? 0 : f.pos === 0 && f.est - now <= n + 660 ? 1 : !airline && f.pos === 2 && f.est - now >= n + 60 ? 2 : 9;
+    if (k < rank || (k === rank && k < 9 && f.est < best.est)) { best = f; rank = k; }
+  }
+  return best;
 }

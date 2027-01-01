@@ -13,10 +13,15 @@ import { buildParking } from './parking.js';
 import { buildHotel } from './hotel.js';
 import { buildWalkways } from './walkway.js';
 import { buildBarriers } from './barrier.js';
+import { LAND } from '../../../../shared/landstate.js';
+import { buildLotsSteps } from './lots.js'; // חניוני P2–P5 והעובדים (r10-landside)
+import { createFarCars } from './lots_far.js';
+import { CARS } from '../../street/parked_data.js';
+import { CAR_LOTS, LOT_BUSES, LOT_CARS } from '../../../../shared/landlots.js';
 import { MEN } from './prims.js';
 import { createStanders } from '../../../peds/standers.js';
 import { F, STYLE } from '../../../peds/mesh.js';
-import { makePlan, schedule } from '../terminal/plan.js';
+import { makePlan, liveFlights } from '../terminal/plan.js';
 import { createBoard, signGeometry } from '../terminal/labels.js';
 
 const NEAR = 700;   // מ' מהמלבן של הצד של העיר: מעבר לזה — רק ההילות (בלילה)
@@ -56,6 +61,8 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   yield; safe('parking', buildParking);
   yield; safe('hotel', buildHotel);
   yield; safe('walkways', buildWalkways);
+  yield; try { if (world.landLots) parts.lots = yield* buildLotsSteps(Z, env); } catch (e) { warn('חניוני השדה: ' + (e && e.message)); if (ctx.test) console.error(e); }
+  if (Z.gates && Z.barriers) { LAND.base = Z.barriers.length; LAND.gates = Z.gates; Z.barriers = Z.barriers.concat(Z.gates); }
   let tileTris = 0;
   for (const [g, c0] of touched) tileTris += (g.count - c0) / 3;
   for (const c of Z.colliders) { try { env.addCollider(c); } catch (e) { warn('collider ' + c.id); } }
@@ -71,15 +78,25 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   // הרכבים
   // (r9-realcars) הרכבים בחניונים, בהשכרה ובתור המוניות: הדגמים האמיתיים, ואפשר להיכנס אליהם (street/yard_cars.js)
   const floorAt = (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33));
-  const TYPE = { van: 'minivan', taxi: 'turbo_taxi' }, real = S.cars.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.taxi ? TYPE.taxi : TYPE[c.type] || c.type || 'sedan', color: c.color || '#cccccc', y: floorAt(c.x, c.z) + 0.03, flat: true, drive: true }));
-  env.realCars = (env.realCars || []).concat(real);
+  const TYPE = { van: 'minivan', taxi: 'turbo_taxi' }, real = S.cars.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.taxi ? TYPE.taxi : TYPE[c.type] || c.type || 'sedan', color: c.color || '#cccccc', y: floorAt(c.x, c.z) + 0.03, flat: true, drive: true, ...(c.lot === 'rent' ? { place: 'air_rent', i: c.i } : {}) }));
+  // P2–P5 והעובדים: אותם רכבים, עם פירוט מלא רק ממש מקרוב (near) וטווח קצר (cut); מרחוק — lots_far.js
+  const lotCars = world.landLots ? LOT_CARS.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.type, color: c.hex, drive: true, near: 2.2, cut: 2.6, place: c.lot, i: c.i })) : [];
+  const far = world.landLots ? real.filter((c) => c.type !== TYPE.taxi).concat(lotCars) : []; for (const c of far) c.got = (q) => { c.q = q; };
+  const buses = world.landLots ? LOT_BUSES.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.type, color: c.hex || CARS[c.type].col[0], drive: true, place: c.lot, i: c.i })) : [];
+  env.realCars = (env.realCars || []).concat(real, lotCars, buses);
+  const farCars = far.length ? createFarCars(far, env.H) : null; if (farCars) group.add(farCars.mesh);
+  // פנוי / מלא: מקומות פחות מי שעומד שם, לכל חניון. נספר מחדש פעם בשנייה
+  const lotKey = { air_staff: 'E1', air_staff_s: 'E1' }, totals = {}; for (const l of CAR_LOTS) { const k = lotKey[l.id] || l.code; totals[k] = (totals[k] || 0) + l.stalls.length; }
+  const freeNow = () => { const o = { ...totals }; for (const c of lotCars) { const s = c.q && c.q.slot; if (!s || s.on || s.vid) o[lotKey[c.place] || CAR_LOTS.find((l) => l.id === c.place).code]--; } return o; };
   // לוח הטיסות הגדול (אותו לוח של הטרמינל מבפנים — createBoard)
   yield;
   let board = null, boardMesh = null, boardMat = null, flights = null;
   if (Z.board) {
     try {
       const P = makePlan(L);
-      flights = schedule(P.gates);
+      flights = [];
+      // הטיסות האמיתיות של השדה — אותן שורות כמו בטרמינל מבפנים
+      try { ctx.on('airport:flights', (e) => { const list = liveFlights(e, ctx.clock ? ctx.clock.tod : 12); if (list) api.setFlights(list); }); } catch { /* מתעלמים */ }
       board = createBoard(P, flights, { getRenderer: () => ctx.api('render').renderer(), screens: false, sync: !!(ctx.sync ?? ctx.test) });
       board.update(((ctx.clock && ctx.clock.tod) || 12) * 60); // הציור המלא הראשון — מאחורי מסך הטעינה
       boardMat = new THREE.MeshStandardMaterial({ map: board.tex, emissiveMap: board.tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.05 });
@@ -101,20 +118,23 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   buildMs = Math.round(performance.now() - t0);
 
   // ---- חיווי תנועה: מרכז ומידות לבדיקת מרחק ----
-  const bx0 = S.hotel.x0 - 20, bx1 = S.eastLot.x1 + 20, bz0 = S.rentLot.z0 - 10, bz1 = S.zN + 6;
-  let render = null, lastLot = -1, lastT = 0;
+  const bx0 = world.landLots ? 1310 : S.hotel.x0 - 20, bx1 = world.landLots ? 2738 : S.eastLot.x1 + 20, bz0 = S.rentLot.z0 - 10, bz1 = S.zN + 6;
+  let render = null, lastLot = -1, lastT = 0, lotT = 1e9, lots = null;
   const api = {
     layout: S,
     group,
     halos,
     board: () => board,
     flights: () => flights,
-    setFlights(list) { flights = list; if (board && board.setFlights) board.setFlights(list); },
+    setFlights(list) { if (flights && list !== flights) { flights.length = 0; flights.push(...list); } },   // (הלוח קורא מאותו מערך)
     barriers: () => (barriers ? barriers.state() : []),
-    stats: () => ({ cars: S.cars.length, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
+    lots: () => lots, far: farCars,
+    stats: () => ({ far: farCars ? farCars.count : 0, lotCars: lotCars.length, gates: Z.gates ? Z.gates.length : 0, cars: S.cars.length, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
     lot: () => lotFree(S, (ctx.clock && ctx.clock.tod) || 12),
     force: null,
   };
+  // המחסומים של החניונים (מ-base): systems/landlots מחליט — כרטיס, תשלום, רכבים שנכנסים ויוצאים. בלעדיו — לפי השחקן, כמו P1
+  const want = (i, a) => (i < LAND.base ? null : LAND.want ? LAND.want(LAND.gates[i - LAND.base], a) : null);
   function frame(night, t, cam) {
     const px = cam ? cam.x : (bx0 + bx1) / 2, pz = cam ? cam.z : (bz0 + bz1) / 2;
     const dx = Math.max(0, bx0 - px, px - bx1), dz = Math.max(0, bz0 - pz, pz - bz1);
@@ -123,6 +143,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     group.visible = forced !== null ? forced : d < FAR;
     if (!group.visible) return;
     const near = forced === true || d < NEAR;
+    if (farCars) { farCars.sync(); }
     signMesh.visible = near; if (men) men.group.visible = near; if (boardMesh) boardMesh.visible = near;
     if (barriers && barriers.group) barriers.group.visible = near && (forced === true || !cam || Z.barriers.some((b) => (b.x - cam.x) ** 2 + (b.z - cam.z) ** 2 < 48400)); // זרוע בעובי 12 ס"מ: מעבר ל-220 מ' היא פחות מפיקסל וקריאת ציור שלמה
     // r3-perf3: זרועות המחסום הן מופעים, ורחוק הן רק עלות
@@ -135,6 +156,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     const lot = lotFree(S, tod);
     if (lot.free !== lastLot) { lastLot = lot.free; signs.setLot(lot.free, lot.total); }
     const MK = env.marks; // ?test&budget — מקטעי זמן
+    if (lotCars.length && Math.abs(t - lotT) > 1) { lotT = t; lots = freeNow(); lots.P1 = lot.free; signs.setLots(lots); }
     let tk = MK ? performance.now() : 0;
     signs.frame();
     if (MK) { const t2 = performance.now(); MK.add('city.landside.signs', t2 - tk); tk = t2; }
@@ -142,7 +164,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     if (MK) { const t2 = performance.now(); MK.add('city.landside.board', t2 - tk); tk = t2; }
     if (barriers) {
       let p = null; try { p = ctx.api('player').position(); } catch { p = null; }
-      barriers.update(Math.min(0.1, Math.max(0, t - lastT)), p ? p.x : NaN, p ? p.z : NaN);
+      barriers.update(Math.min(0.1, Math.max(0, t - lastT)), p ? p.x : NaN, p ? p.z : NaN, null, want);
     }
     lastT = t;
   }

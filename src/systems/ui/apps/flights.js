@@ -1,6 +1,6 @@
 // אפליקציה: לוח הטיסות (flights) — הטיסות שבאמת קורות בשדה התעופה, בזמן אמת.
 // הנתונים: האירוע 'airport:flights' מ-traffic (src/systems/traffic/airport/flights.js) — { now, arr: [...], dep: [...] },
-// כל שורה: { time, flight, name (החברה), city, gate, he (סטטוס), c (צבע), cargo }. נשלח כל 2 שניות סימולציה.
+// כל שורה: { time, late, lateTime (עיכוב), flight, name (החברה), city, gate, he (סטטוס), c (צבע), cargo, ga }. נשלח כל 2 שניות סימולציה.
 // לשוניות: המראות / נחיתות / על הרחבה (turnboard.js) / המזוודה שלי (mybag.js). שעה · טיסה · חברה · יעד/מוצא · שער · סטטוס (כמו הלוח בטרמינל).
 import './apps.css';
 import { createMyBag } from './mybag.js';
@@ -13,10 +13,11 @@ export default function create(K) {
 
   function row(r, kind) {
     return h('div', { class: 'fl-row', style: { display: 'grid', gridTemplateColumns: '3.1em 4.6em 1fr 2.4em 6.4em', gap: '6px', alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid rgba(255,255,255,0.07)', fontSize: 'max(13px, var(--tc-min))' } },
-      h('span', { dir: 'ltr', style: { fontVariantNumeric: 'tabular-nums', fontWeight: '700' }, text: r.time }),
+      h('span', { dir: 'ltr', style: { fontVariantNumeric: 'tabular-nums', fontWeight: '700', lineHeight: '1.15' } },
+        h('span', { style: r.late ? { opacity: '0.6' } : {}, text: r.time }), r.late ? h('span', { style: { display: 'block', color: '#ff7a5c' }, text: r.lateTime }) : null),
       h('span', { dir: 'ltr', style: { fontWeight: '600', color: tok['tc-gold'] || '#f5b700' }, text: r.flight }),
       h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-        h('b', { text: r.city }), h('span', { style: { opacity: '0.65', fontSize: '14px', marginInlineStart: '5px' }, text: r.name + (r.cargo ? ' · מטען' : '') })),
+        h('b', { text: r.city }), h('span', { style: { opacity: '0.65', fontSize: '14px', marginInlineStart: '5px' }, text: r.name + (r.cargo && !r.ga ? ' · מטען' : '') })),
       h('span', { style: { textAlign: 'center', fontWeight: '700' }, text: r.gate || '—' }),
       h('span', { style: { color: r.c, fontWeight: '700', textAlign: 'end' }, text: r.he }),
     );
@@ -39,7 +40,7 @@ export default function create(K) {
     if (!list.length) out.push(empty('plane', S.tab === 'dep' ? 'אין המראות כרגע' : 'אין נחיתות כרגע'));
     for (const r of list.slice(0, 14)) out.push(row(r, S.tab));
     out.push(h('button', { class: 'btn small tc-interactive', style: { width: '100%', marginTop: '10px' }, data: { nav: '1', id: 'fl_cargo' }, on: { click: () => { S.cargo = !S.cargo; K.refresh(); } } },
-      iconEl(S.cargo ? 'check' : 'plane', 18, tok[S.cargo ? 'tc-ok' : 'tc-mut']), h('span', { text: S.cargo ? 'טיסות מטען מוצגות' : 'להציג גם טיסות מטען' })));
+      iconEl(S.cargo ? 'check' : 'plane', 18, tok[S.cargo ? 'tc-ok' : 'tc-mut']), h('span', { text: S.cargo ? 'מטען וטיסות פרטיות מוצגות' : 'להציג גם מטען וטיסות פרטיות' })));
     return out;
   }
   let last = 0;

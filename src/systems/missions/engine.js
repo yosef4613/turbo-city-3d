@@ -2155,6 +2155,17 @@ export function createEngine(ctx, story, acts) {
       if (q.role || q.boat || q.vid) return 'בשלב הזה של המשימה נוסעים ב' + String((q.role && (ROLES[q.role] || {}).name) || q.name || 'רכב מסוים').replace(/^ה(?=.)/, '') + '. אחריו אפשר להזמין את שלך';
       return null;
     },
+    /** למה אי אפשר לנסוע עכשיו במונית (systems/taxi), או null: סצנה, שעון שרץ, ליווי ומרדף, ושלב שמביאים בו רכב או מטען */
+    taxiRule() {
+      if (!M) return null;
+      if (npcConv || director() || (M.st && (M.st.cine || M.st.seq || M.st.stgLock))) return 'עוד רגע: קודם מסיימים כאן, ואז מזמינים מונית';
+      if (!M.step || M.introWait) return null; const H = HANDLERS[M.step.type] || {}, t = M.step.type;
+      if (/^(deliver|tow_story|g_load|g_haul|g_tow|wheelchair|ch3_ride|rescue)$/.test(t)) return 'בשלב הזה של המשימה מביאים רכב או מטען. מסיימים אותו, ואז מזמינים מונית';
+      if (/^(race|chase|follow|tail|escort|g_chase|g_convoy|g_parade|boat_escape|mall_escape|port_sneak|dock_sneak)$/.test(t)) return 'באמצע ' + (/race/.test(t) ? 'מירוץ' : 'המשימה הזאת') + ' אי אפשר לעלות על מונית. מסיימים, ואז מזמינים';
+      if ((H.timeLeft && asked(H, 'timeLeft', M.step) != null) || M.step.timeLimit) return 'השעון של המשימה רץ. מסיימים את השלב, ואז מזמינים מונית';
+      const q = requirement(M.step, M.st); if (q && (q.role || q.boat || q.vid)) return 'בשלב הזה של המשימה נוסעים ב' + String((q.role && (ROLES[q.role] || {}).name) || q.name || 'רכב מסוים').replace(/^ה(?=.)/, '') + '. אחריו אפשר להזמין מונית';
+      return null;
+    },
     active() {
       if (!M) return null;
       if (!M.step) {
