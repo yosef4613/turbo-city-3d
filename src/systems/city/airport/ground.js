@@ -22,7 +22,7 @@ export function buildGround(L, world, env) {
   for (const ring of L.paved) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    const isApron = x0 >= L.apron.x0 - 1 && x1 <= L.apron.x1 + 1 && z0 <= L.apron.z0 + 1 || (L.ga && x0 === L.ga.x0 && x1 === L.ga.x1);   // (וגם הרחבה של התעופה הכללית — בטון)
+    const isApron = x0 >= L.apron.x0 - 1 && x1 <= L.apron.x1 + 1 && z0 <= L.apron.z0 + 1;
     const g = env.geo((x0 + x1) / 2, (z0 + z1) / 2, 'base');
     flatRect(g, x0, z0, x1, z1, yPave, isApron ? concrete : asphalt, [isApron ? K.CONCRETE : K.ASPHALT, 0, 3, 0]);
   }
@@ -134,7 +134,6 @@ export function buildGround(L, world, env) {
     }
     // מספר החנייה על הבטון, לקריאה מתא הטייס של מטוס שנכנס צפונה
     paintText(g, s.id, s.x + 5.2, L.taxi.z - 33, 3.2, 1, 0, 0, -1, yMark, yellow);
-    if (s.ga) { for (const x of [s.x - 14, s.x + 14]) stripe(g, x, L.ga.z0 + 2, x, s.zNose + 24, 0.16, yMark, white); continue; }   // תעופה כללית: קווים בין העמדות
     // אזור ציוד הקרקע (לבן מקווקו) מזרחית לאף, ליד החזית
     const ex0 = s.x + 6.5, ex1 = s.x + half - 2.4, ez0 = L.terminal.zFace + 2, ez1 = L.terminal.zFace + 9;
     if (ex1 - ex0 > 3) {

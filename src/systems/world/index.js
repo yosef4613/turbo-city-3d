@@ -12,6 +12,7 @@ import { applyImport, importPoi } from '../../shared/importlot.js'; // מגרש 
 import { heavyPois } from '../../shared/importheavy.js';
 import { applyShuls } from '../../shared/shuls.js'; // בתי הכנסת בשכונות והישיבה (r8-shuls)
 import { applyDepots } from '../../shared/depots.js';
+import { applyAirfield } from '../../shared/airfield_ext.js'; // אזור התובלה וחניון המטוסים (r10-cargo)
 import { applyAquarium } from '../../shared/aquarium.js';
 import * as THREE from 'three';
 import { heightAt, heightFast, fastTick, isWater, inSea, WORLD_SIZE, waterLevelAt } from '../../shared/terrain.js';
@@ -303,6 +304,7 @@ export default function create() {
       try { addMallTrees(world); addHospitalTrees(world); } catch (e) { ctx.warn('world: העצים סביב הקניון — ' + (e && e.message)); }
       // גשר המגדלים (r4-bridges): הכביש החדש סביב אגן הנמל — לפני המסכות, אינדקס הכבישים וכל המערכות שקוראות data()
       try { extendWorld(world); } catch (e) { ctx.warn('world: כביש גשר המגדלים לא נוסף — ' + (e && e.message)); }
+      try { applyAirfield(world); } catch (e) { ctx.warn('world: אזור התובלה לא נוסף — ' + (e && e.message)); }
       try { addNorth(world); applyDepots(world); addEdge(world, isWater); } catch (e) { ctx.warn('world: הצפון לא נוסף — ' + (e && e.message)); } // r8-north
       // הרכבל מההר לעיר (r3-cablecar): שני מקומות (F4, מפה, GPS), קו למפה, ושטחים בלי עצים — מתכנן אחד משותף (shared/cablecar.js)
       let cableKeep = [];

@@ -85,7 +85,6 @@ export function createSchedule(H) {
   /** עמדה פתוחה לטיסה q: שלה, או אחרת שמתאימה לסוג — עדיף כזו שאף ביקור קרוב לא מחכה לה; מי שתכנן אותה מקבל את העמדה של q */
   function place(q) {
     if (isBig(q.I) && (H.now() - bigAt < BIG_GAP - 60 || bigOut())) return null;   // (כשהסדר התחלף) לא שני רחבים קרוב זה לזה, ולא כשרחב אחר עוד מחכה להמריא
-    if (q.I.vapp < 45 && H.now() - bigAt < 100) return null;         // מטוס קל ממש אחרי רחב: היו נפגשים ביציאה האמצעית
     if (open(q.s)) return q.s;
     const c = stands.filter((s) => s !== q.s && open(s) && s.types.includes(q.type));
     return c.find((s) => !plans.some((o) => o.s === s)) || c.find((s) => plans.every((o) => o.s !== s || q.s.types.includes(o.type))) || (lateBy > 20 ? c[0] : null) || null;
