@@ -301,7 +301,7 @@ export function buildPlane(id, opt) {
     t.doors.forEach((u) => { for (const s of [1, -1]) door(u * L, s, sill, top, t.fw > 3.5 ? .45 : .38); });
     if (t.win) for (const [q0, q1] of t.win[3]) if (n < 4) for (const s of [1, -1]) for (const k of q1 - q0 > .05 ? [-.55, .55] : [0]) door((q0 + q1) / 2 * L + k, s, sill + .5, sill + 1.42, .25);
     // דלתות המטען: בבטן מימין; במטוס המטען — הדלת הראשית הגדולה משמאל
-    if (!t.high) for (const u of [.26, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
+    if (!t.high) for (const u of [.22, .72]) door(u * L, -1, t.zb + .16 * Rz, t.zb + .16 * Rz + Math.min(1.5, .55 * Rz), Math.min(1.25, .45 * Rz));
     if (t.bigDoor) door(t.bigDoor[0] * L, 1, t.zb + .32 * Rz, F.zc + .78 * Rz, t.bigDoor[1]); else if (t.cargo && !t.visor) door(t.boom ? .36 * L : .25 * L, 1, t.boom ? t.zb + .3 : sill, t.boom ? F.zc + .72 * Rz : F.zc + .9 * Rz, t.boom ? .95 : 1.7);
     if (t.hump) for (const s of [1, -1]) door(.275 * L, s, F.zc + Rz * .62, F.zc + Rz * 1.12, .42);
   }

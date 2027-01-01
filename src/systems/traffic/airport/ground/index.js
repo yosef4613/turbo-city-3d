@@ -1,34 +1,50 @@
-// שירותי הקרקע בשדה התעופה — החיבור: הסימולציה (sim.js) + הציור (mesh.js).
+// שירותי הקרקע בשדה התעופה — החיבור: הסימולציה (sim.js) + הציור (mesh.js) + הקול (sound.js).
 //   createGround({ ctx, root, layout }) → { sim, frame(cam, night, t), stats(), dispose() }
 // ops.js מקבל את sim (createOps({ …, ground: g.sim })) ומעדכן אותו בכל צעד; frame מצייר בכל פריים.
-// הציור: 5 קריאות לכל הרחבה (כלים, חלקים, עובדים, מזוודות, צללים רכים). רק מה שקרוב למצלמה (DETAIL מ')
-// ובתוך שדה הראייה מקבל מופע; כשהמצלמה רחוקה מהרחבה — הקבוצה מוסתרת כולה.
+// הציור: 3 קריאות לכל הרחבה (הכלים והחלקים · אנשים, מזוודות, צינורות ודלתות המטוס · צללים רכים), ובלילה עוד אחת להילות.
+// רק מה שקרוב למצלמה (DETAIL מ') ובתוך שדה הראייה מקבל מופע, בשלוש רמות פירוט; כשהמצלמה רחוקה מהרחבה — הכול מוסתר ושקט.
 import * as THREE from 'three';
 import { createGroundSim, BAG_COLORS } from './sim.js';
-import { buildKits, setNight, VEH_S } from './mesh.js';
+import { buildKits, setNight } from './mesh.js';
+import { KINDS } from './models.js';
+import { drawPerson } from './people.js';
+import { DOORS, slab } from './doors.js';
+import { rig } from './rig.js';
+import { createRampSound } from './sound.js';
 import { VEH } from './plan.js';
+import { DIM } from './models.js';
+import { field, AIR } from '../livery_field.js';
 
 const DETAIL = 430;          // מ' מהמצלמה: מעבר לזה — לא מצוירים
 const HIDE = 1300;           // מ' מהרחבה: מעבר לזה — הכול מוסתר
-const KITS = ['vehS', 'vehL', 'big', 'small', 'people', 'bags', 'shadows'];
-const PAX_SHIRTS = ['#f1f0eb', '#dfe8f1', '#2f3540', '#3f5a78', '#1d1f24', '#5b4636', '#ffffff', '#4b5866'];
+const LOD1 = 34, LOD2 = 105, PERSON = 36, DOOR = 240; // המעברים בין רמות הפירוט
+const KITS = ['big', 'bits', 'shadows', 'glow'];
+const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const BAGS = BAG_COLORS.map(lin);
+const REEL = { water: [-0.5, 1.32, DIM.water.L / 2 - 0.35], lav: [DIM.lav.W / 2 - 0.5, 1.02, DIM.lav.L / 2 - 0.72] };   // מאיפה הצינור יוצא
+const HOSE = { fuel: 'hose', cable: 'hose', water: 'hoseW', lav: 'hoseL' };
 
 export function createGround({ ctx, root, layout }) {
   const L = layout;
   const rng = ctx && ctx.rng ? ctx.rng('airport-ground') : null;
   const sim = createGroundSim({ layout, rng: rng || mulberry(31), emit: (t, p) => { try { ctx.emit(t, p); } catch { /* מתעלמים */ } } });
+  // הדלתות של המטוסים: הציור צריך את הרשימה שהסימולציה מקבלת
+  let planes = [];
+  const update0 = sim.update; sim.update = (dt, list) => { planes = list || planes; return update0.call(sim, dt, list); };
   const group = new THREE.Group();
   group.name = 'airport-ground';
   root.add(group);
-  const K = buildKits();
+  const K = buildKits(() => { try { const R = ctx.api('render'), c = R.canvas && R.canvas(); return (R.sceneHeight ? R.sceneHeight() : c.height) / 2; } catch { return 360; } });
   for (const k of KITS) group.add(K[k].mesh);
+  const snd = createRampSound(ctx);
   const gY = L.ground + 0.07;
   const ax = (L.apron.x0 + L.apron.x1) / 2, az = (L.apron.z0 + L.apron.z1) / 2;
-  const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
-  const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _mid = new THREE.Vector3(), _x = new THREE.Vector3(1, 0, 0);
+  const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _base = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(1, 0, 0);
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 9);
   const _box = new THREE.Box3(new THREE.Vector3(L.apron.x0 - 120, L.ground - 2, L.apron.z0 - 10), new THREE.Vector3(L.apron.x1 + 20, L.ground + 20, L.apron.z1 + 30));
-  let cam = null, useFr = false, testCam = null, last = {};
+  let cam = null, useFr = false, testCam = null, last = {}, night = 0, T = 0, dt = 0, scroll = 0;
+  let bagsAt = [], busy = new Map();
 
   // T(x,y,z) · Ry(-h) · Rx(pitch) · S
   function mat(x, y, z, h, pitch = 0, sx = 1, sy = 1, sz = 1, roll = 0) {
@@ -36,111 +52,188 @@ export function createGround({ ctx, root, layout }) {
     _p.set(x, y, z); _s.set(sx, sy, sz);
     return _m.compose(_p, _q, _s);
   }
-  // מקומי (lx, ly, lz) של דבר בכיוון h → עולם
+  // מקומי (lx, lz) של דבר בכיוון h → עולם
   function loc(x, z, h, lx, lz) { const c = Math.cos(h), s = Math.sin(h); return [x + lx * c - lz * s, z + lx * s + lz * c]; }
-  const near = (x, z) => {
+  const distTo = (x, z) => (cam ? Math.hypot(x - cam.x, z - cam.z, (cam.y || 0) - gY - 1.5) : 0);
+  const near = (x, z, r = 9) => {
     if (!cam) return true;
     if (Math.hypot(x - cam.x, z - cam.z) > DETAIL) return false;
-    if (useFr) { _sph.center.set(x, gY + 2, z); return _fr.intersectsSphere(_sph); }
+    if (useFr) { _sph.center.set(x, gY + 2, z); _sph.radius = r; return _fr.intersectsSphere(_sph); }
     return true;
   };
   function shadow(x, z, h, w, l) { K.shadows.add(mat(x, gY + 0.02, z, h, 0, w, 1, l)); }
 
-  function drawVeh(d) {
-    const { kind, x, z, h } = d;
-    if (!near(x, z)) return;
-    const sc = d.scale || 1, A = d.anim;
-    (VEH_S.includes(kind) ? K.vehS : K.vehL).add(kind, mat(x, gY, z, h, 0, 1, 1, sc));
-    const V = VEH[kind] || VEH.tug;
-    shadow(x, z, h, V.W + 0.9, V.L * sc + 1.2);
-    if (kind === 'belt') {
-      const v = d.v, ang = v ? sim.rampAngle(v) * (A ? A.ramp : 0) : 0;
-      const [fx, fz] = loc(x, z, h, 0, V.L / 2 - 0.2);
-      K.big.add('ramp', mat(fx, gY + 0.95, fz, h, ang + 0.04));
-    } else if (kind === 'cater') {
-      const lift = d.v ? sim.liftY(d.v) : 0;
-      const [bx, bz] = loc(x, z, h, 0, d.v ? sim.boxZ(d.v) : 0.95);
-      K.big.add('box', mat(bx, gY + 1.15 + lift, bz, h));
-      if (lift > 0.05) for (const sd of [-1, 1]) for (const dir of [-1, 1]) {
-        const dz = 2.6, dy = lift + 0.05, len = Math.hypot(dz, dy), th = Math.atan2(dir * dz, dy);
-        const [sx, sz] = loc(x, z, h, sd * 0.95, 0.6 - dir * dz / 2);
-        K.small.add('scissor', mat(sx, gY + 1.1, sz, h, th, 1, len, 1));
+  // ---------- תנועה: סיבוב הגלגלים, היגוי ובלם — מההפרש בין הפריימים (לכלי אין בסימולציה זווית גלגל) ----------
+  const DEPOT = { x0: L.terminal.x0 - 37, x1: L.terminal.x0 - 1, z0: L.terminal.zFace + 9, z1: L.terminal.zFace + 50 };
+  const inDepot = (x, z) => x > DEPOT.x0 && x < DEPOT.x1 && z > DEPOT.z0 && z < DEPOT.z1;
+  const tracks = new Map(), count = new Map();
+  function track(kind, x, z, h, id) {
+    let key = id; if (!key) { const n = count.get(kind) || 0; count.set(kind, n + 1); key = kind + n; }
+    let t = tracks.get(key);
+    if (!t) tracks.set(key, t = { x, z, h, v: 0, spin: 0, steer: 0, brake: 0, seen: T, n: 11 + (Math.abs(hash(key)) % 88) });
+    else {
+      const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz);
+      if (d > 4) { t.v = 0; t.steer = 0; } else if (dt > 0) {
+        const ds = dx * Math.sin(h) - dz * Math.cos(h), v = ds / dt, dh = Math.atan2(Math.sin(h - t.h), Math.cos(h - t.h));
+        t.spin += ds; if (t.spin > 500) t.spin -= 500; if (t.spin < -500) t.spin += 500;
+        if (d > 0.002) t.steer += (Math.max(-0.6, Math.min(0.6, Math.atan((DIM[kind] || VEH.tug).L * 0.55 * dh / (ds || 1e-3)))) - t.steer) * Math.min(1, dt * 7);
+        t.brake = Math.abs(v) < Math.abs(t.v) - 0.15 * dt && Math.abs(v) > 0.02 ? 0.35 : Math.max(0, t.brake - dt); t.v += (v - t.v) * Math.min(1, dt * 8);
       }
-    } else if (kind === 'stairs') {
-      const v = d.v, top = v && v.sv ? v.sv.top : 2.6, k = A ? A.lift : 0;
-      const yTop = 0.6 + (Math.max(1.2, top - 0.05) - 0.6) * (0.35 + 0.65 * k);
-      const sy = (yTop - 0.45) / 0.94, sz = (V.L - 0.1) / 5.85;
-      const [fx, fz] = loc(x, z, h, 0, V.L / 2 - 0.4);
-      K.big.add('flight', mat(fx, gY + 0.45, fz, h, 0, 1, sy, sz));
+      t.x = x; t.z = z; t.h = h; t.seen = T;
+    }
+    return t;
+  }
+  const WR = { fuel: 0.48, cater: 0.46, clean: 0.46, water: 0.46, lav: 0.44, bus: 0.48, push: 0.5, stairs: 0.42, belt: 0.34, loader: 0.31, crew: 0.36, tug: 0.3, gpu: 0.26, cart: 0.21 };
+
+  const A0 = { ramp: 0, lift: 0, box: 0, doors: 0, up: 0, sill: 0, bz: null, ang: 0, top: 0 };
+  let lod = '', stNow = 0, spNow = 0;
+  const putPart = (part, x, y, z, pitch, sx = 1, sy = 1, sz = 1) => {
+    _e.set(pitch, 0, 0); _q.setFromEuler(_e); _m2.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)).premultiply(_base);
+    if (K.big.info[part]) K.big.add(part + lod, _m2, undefined, spNow, 0, stNow); else if (lod !== '^') K.bits.add(part, _m2);
+  };
+  function drawVeh(d) {
+    const { kind, x, z, h } = d, v = d.v, known = KINDS.includes(kind) ? kind : 'tug';
+    const moving = track(known, x, z, h, v && v.id);
+    if (v && v.ta && (v.state === 'work' || v.state === 'player')) busy.set(v.ta.id + ':' + (v.name || kind), v);
+    const D = distTo(x, z), V = DIM[known], sc = d.scale || 1;
+    const live = !inDepot(x, z) || Math.abs(moving.v) > 0.3, work = !!(v && v.state === 'work');
+    if (live) {
+      const A = v && v.anim; const pump = work && A ? Math.max(v.lowering ? 0.9 : 0, kind === 'fuel' || kind === 'water' || kind === 'lav' ? A.hose * 0.7 : 0, (kind === 'cater' || kind === 'clean' || kind === 'loader') && A.lift > 0.01 && A.lift < 0.99 ? 1 : 0, kind === 'gpu' ? 0.8 : 0, 0.05) : Math.min(1, Math.abs(moving.v) / 6) * 0.8;
+      snd.engine(moving.n + known, x, gY + 1, z, D, pump, work || Math.abs(moving.v) > 0.2 ? 1 : 0.6);
+      if (D < 55) {
+        const leg = v && v.legs && v.legs[v.li]; if (leg && leg.rev && (v.state === 'drive' || v.state === 'leave') && Math.abs(moving.v) > 0.2) { const k = Math.floor(T / 1.1); if (moving.beep !== k) { moving.beep = k; snd.one('portBeep', x, gY + 1, z, 0.32); } }
+        if (Math.abs(moving.v) < 0.1 && moving.was > 0.8) snd.one('airHiss', x, gY + 0.6, z, 0.5); moving.was = Math.abs(moving.v) < 0.1 ? 0 : Math.max(moving.was || 0, Math.abs(moving.v));
+      }
+    }
+    if (!near(x, z)) return;
+    lod = D < LOD1 ? '' : D < LOD2 ? '~' : '^';
+    const lights = live && (night > 0.3 || Math.abs(moving.v) > 0.3), st = moving.n + (lights ? 100 : 0) + (live && (moving.brake > 0 || (Math.abs(moving.v) < 0.05 && !work)) ? 200 : 0) + (live ? 400 : 0);
+    const spin = moving.spin / (WR[known] || 0.4), xy = sc < 1 ? 1 - (1 - sc) * 0.5 : 1;
+    const M = mat(x, gY, z, h, 0, xy, xy, sc); _base.copy(M);
+    K.big.add(known + lod, M, undefined, spin, moving.steer, st);
+    shadow(x, z, h, V.W * 1.5 + 0.5, V.L * sc * 1.16 + 0.7);
+    // החלקים הנעים
+    const A = d.anim || A0, sv = (v && v.sv) || A0, a = A0;
+    a.ramp = A.ramp || 0; a.lift = A.lift || 0; a.box = A.box || 0; a.doors = A.doors || 0; a.sill = sv.sill || 0; a.top = (sv.top || 0); a.ang = 0; a.up = 0; a.bz = null;
+    if (v && v.sv) { if (kind === 'belt') a.ang = sim.rampAngle(v) * a.ramp; else if (kind === 'cater' || kind === 'clean') { a.up = sim.liftY(v); a.bz = sim.boxZ(v); } }
+    stNow = st; spNow = kind === 'belt' ? scroll * beltDir(v) : 0;
+    rig(known, a, putPart);
+    for (const k of Object.keys(a)) a[k] = k === 'bz' ? null : 0;
+    if (kind === 'belt' && beltDir(v)) snd.belt(moving.n, x, gY + 1.5, z, D);
+    if (known === 'tug' && live && D < 60) { const [sx, sz] = loc(x, z, h, 0, 0.44); person.x = sx; person.y = gY + 0.98; person.z = sz; person.h = h; person.pose = 'sit'; person.t = T + moving.n; person.look = moving.n; person.pax = false; person.role = 'driver'; drawPerson(person, putBit, D > PERSON); }
+    // צינור של הכלים החדשים (מכלית וחשמל — מגיע מהסימולציה)
+    if (REEL[kind] && A.hose > 0 && sv.panel && !d.ownHose) { const r = REEL[kind], [hx, hz] = loc(x, z, h, r[0], r[2]); drawHose({ a: { x: hx, y: r[1], z: hz }, b: sv.panel, k: A.hose, sag: 0.6, kind }); }
+    if (night > 0.3 && live) glows(known, x, z, h, M, st, D);
+  }
+  /** לאן הרצועה זזה: 1 למטה (פריקה), ‎-1 למעלה (העמסה), 0 עומדת */
+  function beltDir(v) { const q = v && v.ta && v.ta.veh; if (!q || v.state !== 'work' || v.lowering) return 0; return q.load && q.load.state === 'work' ? -1 : q.unload && q.unload.state === 'work' ? 1 : 0; }
+  const GC = [[1, 0.93, 0.78], [1, 0.06, 0.03], [1, 0.5, 0.06]];
+  function glows(kind, x, z, h, M, st, D) {
+    const info = K.big.info[kind]; if (!info || D > 330) return;
+    const fx = Math.sin(h), fz = -Math.cos(h), cx = cam ? (cam.x - x) / (D || 1) : 0, cz = cam ? (cam.z - z) / (D || 1) : 0, face = fx * cx + fz * cz;
+    const ph = (T % 1000) * 1.15 + (st % 100) * 0.37, f = ph - Math.floor(ph), fl = Math.exp(-(((f - 0.18) * 11) ** 2)) + 0.7 * Math.exp(-(((f - 0.42) * 11) ** 2));
+    for (const [lx, ly, lz, k] of info.lamps) {
+      let I = k === 2 ? fl * 1.1 : k === 0 ? Math.max(0, face) ** 2 * 1.5 : Math.max(0, -face) * 0.45; I *= night; if (I < 0.04) continue;
+      _a.set(lx, ly, lz).applyMatrix4(M); const c = GC[k]; K.glow.add(_a.x, _a.y, _a.z, c[0] * I, c[1] * I, c[2] * I, k === 2 ? 1.5 : k === 0 ? 1.1 : 0.5);
     }
   }
+  // הצינור: יורד מהגלגלת, שוכב על הבטון ועולה אל הפתח
+  const HP = Array.from({ length: 11 }, () => new THREE.Vector3());
   function drawHose(d) {
     if (!near(d.a.x, d.a.z)) return;
-    const k = d.k;
-    _a.set(d.a.x, gY + d.a.y, d.a.z);
-    _b.set(d.a.x + (d.b.x - d.a.x) * k, gY + d.a.y + (d.b.y - d.a.y) * k, d.a.z + (d.b.z - d.a.z) * k);
-    // שני חלקים: ירידה לקרקע ועלייה אל הפתח (צינור תלוי)
-    const mid = _mid.lerpVectors(_a, _b, 0.45); mid.y = Math.min(_a.y, _b.y) - d.sag;
-    mid.y = Math.max(gY + 0.08, mid.y);
-    seg(_a, mid); seg(mid, _b);
+    const k = d.k, far = distTo(d.a.x, d.a.z) > 70, n = far ? 4 : 10, part = HOSE[d.kind] || 'hose', lie = 0.06;
+    const ex = d.a.x + (d.b.x - d.a.x) * k, ez = d.a.z + (d.b.z - d.a.z) * k, ey = d.a.y + (d.b.y - d.a.y) * Math.max(0, k * 2 - 1), len = Math.hypot(ex - d.a.x, ez - d.a.z), px = -(ez - d.a.z) / (len || 1), pz = (ex - d.a.x) / (len || 1);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, s = Math.sin(u * Math.PI * 2) * Math.min(0.5, len * 0.08), dn = Math.min(0.42, 0.9 / (len + 0.5)), up = Math.min(0.42, 1.1 / (len + 0.5));
+      const y = u < dn ? d.a.y + (lie - d.a.y) * smooth(u / dn) : u > 1 - up ? ey + (lie - ey) * smooth((1 - u) / up) : lie;
+      HP[i].set(d.a.x + (ex - d.a.x) * u + px * s, gY + Math.max(lie, y), d.a.z + (ez - d.a.z) * u + pz * s);
+    }
+    for (let i = 0; i < n; i++) seg(HP[i], HP[i + 1], part);
   }
-  function seg(a, b) {
+  const smooth = (u) => u * u * (3 - 2 * u);
+  function seg(a, b, part) {
     const len = a.distanceTo(b); if (len < 0.02) return;
     _m2.lookAt(a, b, Math.abs(b.y - a.y) > len * 0.98 ? _x : _up);
-    _m2.scale(_s.set(1, 1, len)); _m2.setPosition(a);
-    K.small.add('hose', _m2);
+    _m2.scale(_s.set(1, 1, len * 1.04)); _m2.setPosition(a);
+    K.bits.add(part, _m2);
   }
   function drawCart(d) {
+    const t = track('cart', d.x, d.z, d.h);
     if (!near(d.x, d.z)) return;
-    K.big.add('cart', mat(d.x, gY, d.z, d.h));
-    shadow(d.x, d.z, d.h, VEH.cart.W + 0.6, VEH.cart.L + 0.8);
+    const D = distTo(d.x, d.z); lod = D < LOD1 ? '' : D < LOD2 ? '~' : '^';
+    K.big.add('cart' + lod, mat(d.x, gY, d.z, d.h), undefined, t.spin / WR.cart, t.steer, t.n);
+    shadow(d.x, d.z, d.h, VEH.cart.W * 1.5 + 0.3, VEH.cart.L * 1.2 + 0.4);
     const n = Math.min(12, d.load | 0);
-    for (let i = 0; i < n; i++) {
-      const col = i % 2, row = (i >> 1) % 3, lay = Math.floor(i / 6);
-      const [bx, bz] = loc(d.x, d.z, d.h, col ? 0.34 : -0.34, (row - 1) * 0.85);
-      K.bags.add('bag', mat(bx, gY + 0.56 + lay * 0.36, bz, d.h + (i % 3) * 0.1), BAG_COLORS[(i * 5 + 3) % BAG_COLORS.length]);
+    for (let i = D > 200 ? n - 6 : 0; i < n; i++) {
+      if (i < 0) continue;
+      const row = i % 3, col = (i / 3 | 0) % 2, lay = Math.floor(i / 6), c = (i * 5 + 3) % BAGS.length;
+      const [bx, bz] = loc(d.x, d.z, d.h, col ? 0.35 : -0.35, (row - 1) * 0.84);
+      K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(bx, gY + 0.56 + lay * 0.36, bz, d.h + (i % 3) * 0.1 + (col ? 0 : 1.57 * (i % 2))), BAGS[c]);
     }
   }
   function drawItem(it) {
-    if (!near(it.x, it.z)) return;
-    K.small.add(it.k, mat(it.x, gY, it.z, it.h || 0));
+    if (!near(it.x, it.z) || distTo(it.x, it.z) > 260) return;
+    K.bits.add(it.k, mat(it.x, gY, it.z, it.h || 0));
   }
+  let wasBag = 0;
   function drawBag(b) {
-    if (b.y < -10 || !near(b.x, b.z)) return;
-    K.bags.add('bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), BAG_COLORS[b.c % BAG_COLORS.length]);
+    if (b.y < -10) return;
+    bagsAt.push(b.x, b.z);
+    if (!near(b.x, b.z)) return;
+    const c = b.c % BAGS.length;
+    K.bits.add(c % 3 === 1 ? 'bag2' : 'bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), BAGS[c]);
   }
+  const person = { x: 0, y: 0, z: 0, h: 0, pose: 'stand', t: 0, look: 0, pax: false, role: '' };
+  const putBit = (part, m, c) => K.bits.add(part, m, c);
+  const byBag = (x, z, r) => { for (let i = 0; i < bagsAt.length; i += 2) if (Math.hypot(bagsAt[i] - x, bagsAt[i + 1] - z) < r) return true; return false; };
   function drawWorker(w) {
-    if (!near(w.x, w.z)) return;
-    const pax = w.role === 'pax';
-    const t = w.t;
-    let bob = 0, pitch = 0, aL = 0, aR = 0, fL = 0, fR = 0; // aL/aR — הרמה הצידה (סביב Z), fL/fR — קדימה (סביב X)
-    switch (w.pose) {
-      case 'walk': bob = Math.abs(Math.sin(t * 6)) * 0.04; fL = Math.sin(t * 6) * 0.5; fR = -fL; break;
-      case 'wave': aL = aR = 2.45 + Math.sin(t * 4.2) * 0.45; break;                      // "קדימה": שתי הידיים למעלה ומנופפות
-      case 'slow': aL = aR = 0.9 + Math.sin(t * 5) * 0.35; break;                         // "לאט": ידיים לצדדים, טפיחה למטה
-      case 'stop': aL = aR = 3.35; break;                                                  // "עצור": מוצלבות מעל הראש
-      case 'bend': pitch = 0.55; fL = fR = 0.6; break;
-      default: fL = Math.sin(t * 0.7) * 0.05; fR = -fL;
+    if (!near(w.x, w.z, 3)) return;
+    const D = distTo(w.x, w.z), P = person; if (D > 330) return;
+    P.x = w.x; P.y = gY + (w.y || 0); P.z = w.z; P.h = w.h; P.t = w.t; P.role = w.role; P.pax = w.role === 'pax'; P.look = w.look || Math.abs(hash(w.role)) % 97; P.pose = w.pose;
+    if (w.id) P.look = Math.abs(hash(w.id)) % 97; if (P.pax) P.look = w.look || 0;
+    // מי שעומד ליד הכלי שלו — עובד: לפי התפקיד ולפי מה שקורה לידו
+    if (w.pose === 'stand') {
+      const c = (w.t * 0.1) % 1;
+      if (w.role === 'loader') P.pose = byBag(w.x, w.z, 7.5) ? 'lift' : c < 0.3 ? 'radio' : 'stand';
+      else if (w.role === 'fuel' || w.role === 'water' || w.role === 'lav') P.pose = c < 0.45 ? 'hose' : c < 0.8 ? 'clip' : 'stand';
+      else if (w.role === 'cater' || w.role === 'clean') P.pose = c < 0.55 ? 'push' : 'clip';
+      else if (w.role === 'ground') P.pose = c < 0.35 ? 'radio' : 'stand';
+      if (P.pose === 'push') P.pose = c < 0.28 ? 'carry' : 'guide';
     }
-    const y = gY + (w.y || 0) + bob;
-    const shirt = pax ? PAX_SHIRTS[w.look % PAX_SHIRTS.length] : null;
-    K.people.add(pax ? 'pax' : 'body', mat(w.x, y, w.z, w.h, pitch), shirt);
-    shadow(w.x, w.z, 0, 0.8, 0.8);
-    // הזרועות (ציר בכתף)
-    const sh = 1.38 * Math.cos(pitch);
-    for (const sd of [-1, 1]) {
-      const side = sd < 0 ? aL : aR, fw = sd < 0 ? fL : fR;
-      const [px, pz] = loc(w.x, w.z, w.h, sd * 0.28, -Math.sin(pitch) * 1.38);
-      _e.set(-fw + pitch, -w.h, sd * side, 'YXZ'); _q.setFromEuler(_e);
-      _p.set(px, y + sh, pz); _s.set(1, 1, 1);
-      _m.compose(_p, _q, _s);
-      K.people.add(pax ? 'paxarm' : 'arm', _m, shirt);
-      if (w.role === 'marshal') { _m2.makeTranslation(0, -0.72, 0); _m.multiply(_m2); K.small.add('wand', _m); }
+    drawPerson(P, putBit, D > PERSON);
+    shadow(w.x, w.z, 0, 0.95, 0.95);
+  }
+
+  // ---------- דלתות המטוס ----------
+  const open = new Map(), _sl = {}, tint = new Map();
+  const ease = (o, k, to, rate) => { o[k] = (o[k] || 0) + Math.max(-rate * dt, Math.min(rate * dt, to - (o[k] || 0))); return o[k]; };
+  function doorColor(livery, u, v) { const key = livery + u.toFixed(3) + v.toFixed(3); let c = tint.get(key); if (!c) { try { const [a, e] = String(livery).split(':'); c = lin(field(AIR[a].variants[+e || 0], u, v)); } catch { c = [0.85, 0.86, 0.87]; } tint.set(key, c); } return c; }
+  function drawDoors(p) {
+    const D = DOORS[p.type]; if (!D || p.phase === 'gone') return;
+    let o = open.get(p.id); const parked = p.phase === 'parked' || p.phase === 'docking';
+    if (!parked && !o) return;
+    if (!o) { open.set(p.id, o = {}); if (p.phase === 'parked' && p.t > 30) o.fresh = true; }
+    const ready = parked && sim.ready(p), bridge = p.stand && p.stand.bridge, W = (n) => { const v = busy.get(p.id + ':' + n); return v && v.state !== 'gone' ? v : null; };
+    const up = (v, k) => !!v && !v.lowering && (!v.anim || (v.anim[k] || 0) > 0.85), cargo = W('belt') || W('unload') || W('load') || W('loader') || W('loader2');
+    const to = { L1: parked && !ready && (bridge ? p.phase === 'parked' && p.t > 12 : up(W('stairs'), 'lift')), L2: parked && (up(W('cater'), 'lift') || up(W('clean'), 'lift')), C1: parked && !!cargo && !(W('belt') && W('belt').lowering), C2: parked && !!W('loader2'), M: parked && !!(W('loader') || W('belt') || W('unload') || W('load')) };
+    let any = false;
+    for (const d of D) { const k = o.fresh ? (o[d.key] = to[d.key] ? 1 : 0) : ease(o, d.key, to[d.key] ? 1 : 0, d.top ? 0.22 : 0.3); if (k > 0) any = true; }
+    o.fresh = false; o.seen = T;
+    if (!any) { if (!parked) open.delete(p.id); return; }
+    if (!near(p.nx, p.nz, 45) || distTo(p.nx, p.nz) > DOOR + 40) return;
+    _base.copy(mat(p.nx, p.y != null && Math.abs(p.y - L.ground) < 1 ? p.y : gY, p.nz, p.heading));
+    for (const d of D) {
+      const k = o[d.key]; if (!(k > 0)) continue;
+      slab(p.type, d, k, _sl); const c = doorColor(p.livery, d.u, d.v);
+      if (k > 0.02) K.bits.add(`h:${p.type}:${d.key}`, _m2.makeTranslation(_sl.hx, _sl.hy, _sl.hz).premultiply(_base), undefined, 0, 0, 100);
+      _e.set(0, 0, _sl.roll); _q.setFromEuler(_e);
+      K.bits.add(`s:${p.type}:${d.key}`, _m2.compose(_p.set(_sl.x, _sl.y, _sl.z), _q, _s.set(1, 1, 1)).premultiply(_base), c);
     }
   }
 
-  function frame(camPos, night, t) {
-    void t; setNight(night > 0 ? Math.min(1, +night) : 0);
+  function frame(camPos, n, t) {
+    night = n > 0 ? Math.min(1, +n) : 0; setNight(night, t || 0);
+    dt = Math.max(0, Math.min(0.25, (t || 0) - T)); T = t || 0; scroll = (scroll + dt * 9) % 1000;
     cam = testCam || camPos;
     // רחוק מהרחבה — מוסתר
     const d = cam ? Math.hypot(Math.max(0, Math.abs(cam.x - ax) - (L.apron.x1 - L.apron.x0) / 2 - 120), Math.max(0, Math.abs(cam.z - az) - 60), Math.max(0, (cam.y || 0) - 300)) : 0;
@@ -154,37 +247,53 @@ export function createGround({ ctx, root, layout }) {
       }
     } catch { useFr = false; }
     group.visible = vis;
-    if (!vis) return;
+    if (!vis) { if (d > FAR_SOUND) snd.silence(); return; }
     for (const k of KITS) K[k].begin();
-    sim.visit((type, o) => {
-      if (type === 'veh') drawVeh(o);
-      else if (type === 'cart') drawCart(o);
-      else if (type === 'item') drawItem(o);
-      else if (type === 'worker') drawWorker(o);
-      else if (type === 'bag') drawBag(o);
-      else if (type === 'hose') drawHose(o);
-    });
+    count.clear(); busy.clear(); bagsAt.length = 0; snd.begin();
+    sim.visit(onVisit);
+    for (const p of planes) drawDoors(p);
+    // מזוודה שהגיעה לעגלה או לבטן
+    if (bagsAt.length < wasBag && cam) { const q = snd; const b = lastBag; if (b && Math.hypot(b[0] - cam.x, b[1] - cam.z) < 30) q.one('bagThud', b[0], gY + 1, b[1], 0.5, 4); }
+    wasBag = bagsAt.length; lastBag = bagsAt.length ? [bagsAt[0], bagsAt[1]] : null;
+    if (d > FAR_SOUND) snd.silence(); else snd.end(dt);
     for (const k of KITS) last[k] = K[k].end();
+    if ((sweep += dt) > 20) { sweep = 0; for (const [k, q] of tracks) if (T - q.seen > 15) tracks.delete(k); for (const [k, q] of open) if (T - (q.seen || T) > 15) open.delete(k); }
   }
+  let sweep = 0, lastBag = null;
+  const FAR_SOUND = 90;
+  function onVisit(type, o) {
+    if (type === 'veh') drawVeh(o);
+    else if (type === 'cart') drawCart(o);
+    else if (type === 'item') drawItem(o);
+    else if (type === 'worker') drawWorker(o);
+    else if (type === 'bag') drawBag(o);
+    else if (type === 'hose') drawHose(o);
+  }
+  // הקשר של הכרטיס אבד וחזר: נתוני הדגמים לא נשמרים בזיכרון, והם נבנים שוב
+  const canvas = (() => { try { const R = ctx.api('render'); return R && R.canvas ? R.canvas() : null; } catch { return null; } })();
+  const back = () => { K.big.restore(); K.bits.restore(); };
+  if (canvas && canvas.addEventListener) canvas.addEventListener('webglcontextrestored', back);
 
   const api = {
     sim, frame, group,
     /** לבדיקות ולצילומים: מצלמה קבועה (setCameraOverride של render חל רק בציור — המצלמה שהמערכות רואות היא של השחקן) */
     setTestCamera(p) { testCam = p ? { x: p.x, y: p.y, z: p.z } : null; },
     stats() {
-      let tris = 0; for (const k of ['vehS', 'vehL', 'big', 'small', 'people', 'bags']) tris += K[k].tris();
-      return { instances: { ...last }, tris: Math.round(tris + last.shadows * 2), visible: group.visible };
+      return { instances: { ...last }, tris: Math.round(K.big.tris() + K.bits.tris() + K.shadows.tris()), dropped: K.big.dropped() + K.bits.dropped(), sounds: snd.playing(), visible: group.visible };
     },
-    /** משולשים בדגם של כל כלי, וכמה הכרטיס מעבד לכל מופע (tests/airport/ground.mjs) */
-    detail: () => ({ kinds: { ...K.vehS.kindTris(), ...K.vehL.kindTris() }, per: { vehS: K.vehS.perInstance, vehL: K.vehL.perInstance, big: K.big.perInstance } }),
+    /** משולשים בדגם של כל כלי (מלא, בינוני, רחוק), וגודל המנה (tests/airport/ground.mjs) */
+    detail: () => { const q = K.big.kindTris(); return { kinds: Object.fromEntries(KINDS.map((k) => [k, q[k]])), mid: Object.fromEntries(KINDS.map((k) => [k, q[k + '~']])), far: Object.fromEntries(KINDS.map((k) => [k, q[k + '^']])), bytes: K.big.bytes + K.bits.bytes }; },
+    /** דלתות פתוחות עכשיו: plane.id → { L1, L2, C1, M } (0–1) */
+    doors: () => Object.fromEntries([...open].map(([k, o]) => [k, Object.fromEntries(Object.entries(o).filter(([q]) => /^[LCM]\d?$/.test(q)))])),
     dispose() {
-      root.remove(group);
-      const mats = new Set(); for (const k of KITS) { const m = K[k].mesh; m.geometry.dispose(); mats.add(m.material); } for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
-      for (const k of KITS) { const u = K[k].mesh.geometry.userData; if (u.tex) u.tex.dispose(); }
+      root.remove(group); snd.silence();
+      if (canvas && canvas.removeEventListener) canvas.removeEventListener('webglcontextrestored', back);
+      for (const k of KITS) K[k].dispose(); K.disposeAtlas();
     },
   };
   group.userData.ground = api; // לבדיקות (מוצאים בסצנה לפי השם)
   return api;
 }
+function hash(s) { let h = 7; s = String(s); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

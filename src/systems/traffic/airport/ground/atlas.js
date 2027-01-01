@@ -12,7 +12,7 @@ const PX = {
   lamps: [576, 240, 64, 32], tailL: [640, 240, 96, 32], tailR: [736, 240, 96, 32], noStep: [832, 240, 128, 32], drop: [960, 240, 32, 32], flame: [992, 240, 32, 32],
   // משטחים
   grille: [0, 272, 192, 96], louver: [192, 272, 128, 96], shutter: [320, 272, 192, 192], tread: [512, 272, 192, 96], panel: [704, 272, 192, 96], rim: [896, 272, 128, 128],
-  belt: [0, 368, 64, 96], ribs: [64, 368, 256, 96], warn: [512, 368, 64, 64], arrows: [576, 368, 192, 48], ulda: [768, 368, 128, 128], grid: [576, 416, 192, 80], curtain: [0, 464, 320, 48], seats: [320, 464, 256, 48],
+  belt: [0, 368, 64, 96], ribs: [64, 368, 256, 96], warn: [512, 368, 64, 64], arrows: [576, 368, 192, 48], ulda: [768, 368, 128, 128], grid: [576, 416, 192, 80], curtain: [0, 464, 320, 48], seats: [320, 464, 256, 48], galley: [900, 404, 60, 106], hold: [962, 404, 60, 106],
 };
 const IN = 0.7;
 export const REG = Object.fromEntries(Object.entries(PX).map(([k, [x, y, w, h]]) => [k, [(x + IN) / ATLAS_W, (y + IN) / ATLAS_H, (x + w - IN) / ATLAS_W, (y + h - IN) / ATLAS_H]]));
@@ -30,7 +30,7 @@ export function drawAtlas(g) {
   at('brand', (w, h) => { g.fillStyle = '#e8701a'; g.beginPath(); g.arc(w - 26, h / 2, 21, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w - 22, 6); g.lineTo(w - 38, 27); g.lineTo(w - 27, 27); g.lineTo(w - 31, 42); g.lineTo(w - 14, 20); g.lineTo(w - 25, 20); g.closePath(); g.fill(); T('טורבו', w - 52, h / 2 + 1, 42, '#173a63', 'right'); T('שירותי קרקע', w - 158, h / 2 + 2, 27, '#173a63', 'right', 140); });
   const title = (k, s, c, px = 32) => at(k, (w, h) => T(s, w / 2, h / 2 + 2, px, c, 'center', w - 10));
   title('water', 'מי שתייה למטוסים', '#0e5fa8', 30); title('lav', 'פינוי שפכים', '#ffffff', 34); title('clean', 'ניקיון מטוסים', '#ffffff', 34);
-  title('cater', 'קייטרינג', '#ffffff', 40); title('jet', 'דלק סילוני A-1', '#ffffff', 32); title('flam', 'סכנה! דליק', '#c02a24', 33); title('crew', 'צוות קרקע', '#173a63', 33); title('loader', 'מעמיס מטען', '#173a63', 33);
+  title('cater', 'קייטרינג', '#ffffff', 40); title('jet', 'דלק סילוני A-1', '#173a63', 32); title('flam', 'סכנה! דליק', '#c02a24', 33); title('crew', 'צוות קרקע', '#173a63', 33); title('loader', 'מעמיס מטען', '#173a63', 33);
   title('tug', 'כבודה', '#272c32', 38); title('bag', 'דחיפה', '#272c32', 38);
   for (let d = 0; d < 10; d++) { g.save(); g.direction = 'ltr'; g.font = 'bold 46px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1b2026'; g.fillText(String(d), d * 32 + 16, 96 + 26); g.restore(); }
   const haz = (k, a, b) => at(k, (w, h) => { R(a, 0, 0, w, h); g.fillStyle = b; for (let x = -h; x < w + h; x += 32) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 16, h); g.lineTo(x + 16 + h * 0.8, 0); g.lineTo(x + h * 0.8, 0); g.fill(); } });
@@ -62,5 +62,7 @@ export function drawAtlas(g) {
   at('ulda', (w, h) => { R('#b7bfc5', 0, 0, w, h); R('#8b959d', 0, 0, w, 5); R('#8b959d', 0, h - 7, w, 7); for (const x of [0, 40, 84, 123]) R('#8b959d', x, 0, 5, h); g.strokeStyle = '#98a2a9'; g.lineWidth = 1.5; for (let i = -h; i < w; i += 12) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } T('מטען', 64, 36, 28, '#173a63'); R('#e8701a', 50, 84, 34, 22); });
   at('grid', (w, h) => { R('#20262c', 0, 0, w, h); g.strokeStyle = '#98a2a9'; g.lineWidth = 3; for (let x = 0; x <= w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 20) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } });
   at('curtain', (w, h) => { for (let x = 0; x < w; x += 16) { R('#1f5a98', x, 0, 9, h); R('#2e74bd', x + 9, 0, 4, h); R('#184a80', x + 13, 0, 3, h); } });
+  at('galley', (w, h) => { R('#d9d4c6', 0, 0, w, h); R('#8d8a80', 0, h - 10, w, 10); R('#f6e9c4', 0, 0, w, 9); R('#a9a595', 6, 14, 22, h - 30); for (let y = 18; y < h - 24; y += 20) R('#c9ced2', 9, y, 16, 15); R('#1f5a98', 36, 12, 20, h - 24); R('#2e74bd', 40, 12, 3, h - 24); R('#2e74bd', 49, 12, 3, h - 24); R('rgba(0,0,0,.35)', 0, 0, 4, h); R('rgba(0,0,0,.35)', w - 4, 0, 4, h); });
+  at('hold', (w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#54595c'); q.addColorStop(1, '#24282b'); g.fillStyle = q; g.fillRect(0, 0, w, h); R('#e6e2cf', 18, 6, 24, 5); for (const x of [8, 29, 50]) R('#1d2022', x, 12, 2, h); R('#8b959d', 0, h - 12, w, 12); R('#b3322b', 8, h - 42, 20, 30); R('#2f7fbf', 31, h - 34, 22, 22); R('#3b3f46', 14, h - 58, 24, 16); });
   at('seats', (w, h) => { R('#12181d', 0, 0, w, h); for (let i = 0; i < 5; i++) RR('#1d4677', 10 + i * 50, 10, 32, 50, 7); });
 }

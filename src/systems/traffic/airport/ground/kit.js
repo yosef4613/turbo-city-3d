@@ -29,9 +29,9 @@ const rgb = (h) => { let c = COL.get(h); if (!c) { const n = parseInt(h.slice(1)
 const u16 = (v) => Math.max(0, Math.min(65535, Math.round((v + R16) / (2 * R16) * 65535)));
 
 export class Builder {
-  constructor() { this.models = []; this.cur = null; this.hi = true; }
-  /** מתחיל דגם חדש. hi — הדגם המלא; בלי — הרחוק (אותו קוד בונה, בלי הפרטים הקטנים) */
-  model(name, hi = true) { this.cur = { name, p: [], c: [], m: [], w: [], g: [], f: [], gid: 0, fid: 0 }; this.models.push(this.cur); this.hi = hi; this.mt = null; return this; }
+  constructor() { this.models = []; this.cur = null; this.hi = true; this.lv = 0; }
+  /** מתחיל דגם חדש. lv — רמת הפירוט: 0 מלא, 1 בינוני, 2 רחוק (אותו קוד בונה; חלקים קטנים מהסף פשוט לא נבנים) */
+  model(name, lv = 0) { this.cur = { name, p: [], c: [], m: [], w: [], g: [], f: [], gid: 0, fid: 0, lamps: [] }; this.models.push(this.cur); this.lv = lv; this.hi = !lv; this.mt = null; return this; }
   _tri(a, b, c, col, mat, wa, wb, wc) { const q = this.cur; q.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); q.c.push(col); q.m.push(mat); q.w.push(wa, wb, wc); q.g.push(q.gid); q.f.push(q.fid); }
   _cm(color, mat) { return [rgb(color), mat != null ? mat : this.mt != null ? this.mt : MAT[color] != null ? MAT[color] : M.paint]; }
   /** כל מה שנבנה בתוך fn — חומר אחד */
@@ -50,6 +50,7 @@ export class Builder {
   grp() { this.cur.gid++; return this; }
   /** גוף קמור מטבעות (לכל טבעת אותו מספר נקודות), עם מכסים: 1 ראשון, 2 אחרון */
   loft(rings, color, caps = 3, mat) {
+    if (this.lv) { let a = 9, b = -9, c = 9, d = -9, e = 9, f = -9; for (const r of rings) for (const p of r) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); e = Math.min(e, p[2]); f = Math.max(f, p[2]); } const q = [b - a, d - c, f - e].sort((x, y) => y - x); if (q[0] * q[1] < LOFT_MIN[this.lv]) return this; }
     this.grp();
     const o = [0, 0, 0]; let n = 0; for (const r of rings) for (const p of r) { o[0] += p[0]; o[1] += p[1]; o[2] += p[2]; n++; } o[0] /= n; o[1] /= n; o[2] /= n;
     for (let q = 0; q < rings.length - 1; q++) {
@@ -63,7 +64,7 @@ export class Builder {
   box(x, y, z, sx, sy, sz, color, mat) { const a = sx / 2, c = sz / 2, R = (yy) => [[x - a, yy, z - c], [x + a, yy, z - c], [x + a, yy, z + c], [x - a, yy, z + c]]; return this.loft([R(y), R(y + sy)], color, 3, mat); }
   /** קופסה עם פינות אנכיות ושפה עליונה מעוגלות; bot — גם התחתונה */
   cbox(x, y, z, sx, sy, sz, color, ch = 0.06, bot = false, mat) {
-    if (!this.hi && ch < 0.05) return this.box(x, y, z, sx, sy, sz, color, mat);
+    if (this.lv === 2 || (this.lv && ch < 0.055)) return this.box(x, y, z, sx, sy, sz, color, mat);
     const R = (yy, k) => { const a = sx / 2 - k, c = sz / 2 - k; return [[a, yy, c - ch], [a, yy, -c + ch], [a - ch, yy, -c], [-a + ch, yy, -c], [-a, yy, -c + ch], [-a, yy, c - ch], [-a + ch, yy, c], [a - ch, yy, c]].map((p) => [p[0] + x, p[1], p[2] + z]); };
     return this.loft([...(bot ? [R(y, ch * 0.7), R(y + ch * 0.7, 0)] : [R(y, 0)]), R(y + sy - ch, 0), R(y + sy, ch)], color, bot ? 3 : 3, mat);
   }
@@ -71,13 +72,15 @@ export class Builder {
   prof(pts, w, color, ch = 0.06, x = 0, tw = null, mat) {
     const cz = pts.reduce((q, p) => q + p[0], 0) / pts.length, cy = pts.reduce((q, p) => q + p[1], 0) / pts.length, T = tw || (() => 1);
     const R = (sd, back, k) => pts.map((p) => { const dz = cz - p[0], dy = cy - p[1], l = Math.hypot(dz, dy) || 1; return [x + sd * (w / 2 * T(p[1]) - back), p[1] + dy / l * k, p[0] + dz / l * k]; });
-    if (!this.hi && ch < 0.05) ch = 0; if (!ch) return this.loft([R(-1, 0, 0), R(1, 0, 0)], color, 3, mat);
+    if (this.lv === 2 || (this.lv && ch < 0.055)) ch = 0; if (!ch) return this.loft([R(-1, 0, 0), R(1, 0, 0)], color, 3, mat);
     const S = this.hi && ch >= 0.08 ? [[0, ch], [ch * 0.3, ch * 0.3], [ch, 0]] : [[0, ch], [ch, 0]];
     return this.loft([...S.map(([b, k]) => R(-1, b, k)), ...S.slice().reverse().map(([b, k]) => R(1, b, k))], color, 3, mat);
   }
   /** מלבן על דופן: side — 'R' ימין, 'L' שמאל, 'F' חזית, 'B' אחור, 'T' למעלה. at — מקום הדופן; (a0,a1) — לאורך (z או x), (b0,b1) — y (או z ל-T).
    *  reg — אזור באטלס: התוכן נקרא נכון למי שעומד מול הדופן */
   quad(side, at, a0, a1, b0, b1, color, reg, mat, sk = 0) {
+    if (reg === 'lamps' || reg === 'tailL' || reg === 'tailR') { const m = (a0 + a1) / 2; this.cur.lamps.push([m, (b0 + b1) / 2, at, reg === 'lamps' ? 0 : 1]); }
+    if (this.lv && (a1 - a0) * (b1 - b0) < QUAD_MIN[this.lv]) return this;
     this.grp();
     const P = side === 'R' || side === 'L' ? (a, b) => [at, b, a] : side === 'T' ? (a, b) => [a, at, b] : (a, b) => [a, b, at];
     const d = { R: [1, 0, 0], L: [-1, 0, 0], F: [0, 0, -1], B: [0, 0, 1], T: [0, 1, 0] }[side];
@@ -98,7 +101,7 @@ export class Builder {
   }
   /** מוט בין שתי נקודות, עובי t; מעוגל (seg צלעות) */
   rod(a, b, t, color, seg = 4, mat) {
-    if (!this.hi) { if (t < 0.06) return this; seg = 4; }
+    if (!this.hi) { if (t < (this.lv === 2 ? 0.11 : 0.05)) return this; seg = this.lv === 1 && t < 0.07 ? 3 : 4; }
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, n = d.map((v) => v / l), u0 = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
     const u = cross(n, u0), ul = Math.hypot(...u); for (let i = 0; i < 3; i++) u[i] /= ul; const v = cross(n, u);
     const R = (p) => Array.from({ length: seg }, (_, s) => { const q = (s + 0.5) / seg * 6.28319, c = Math.cos(q) * t / 2 * (seg === 4 ? 1.3 : 1), e = Math.sin(q) * t / 2 * (seg === 4 ? 1.3 : 1); return [p[0] + u[0] * c + v[0] * e, p[1] + u[1] * c + v[1] * e, p[2] + u[2] * c + v[2] * e]; });
@@ -109,33 +112,35 @@ export class Builder {
   /** מכל עגול לאורך Z: [[z, קנה מידה]…], חצי רוחב rx, חצי גובה ry; pow — כמה הוא מרובע (2 אליפסה, 4 מלבן מעוגל) */
   barrel(st, cy, rx, ry, color, seg = 20, pow = 2, x = 0, mat, caps = 3) {
     if (pow < 1) {   // מלבן מעוגל: pow — רדיוס הפינה במטרים
-      const n = this.hi ? 5 : 2, Q = [];
-      for (let q = 0; q < 4; q++) for (let i = 0; i < n; i++) { const a = (q + i / (n - 1)) * Math.PI / 2, sx = q === 0 || q === 3 ? 1 : -1, sy = q < 2 ? 1 : -1; Q.push([sx * (rx - pow) + Math.cos(a) * pow, sy * (ry - pow) + Math.sin(a) * pow]); }
+      const n = this.lv === 2 ? 1 : this.hi ? 5 : 2, Q = [];
+      for (let q = 0; q < 4; q++) for (let i = 0; i < n; i++) { const a = (q + (n > 1 ? i / (n - 1) : 0.5)) * Math.PI / 2, sx = q === 0 || q === 3 ? 1 : -1, sy = q < 2 ? 1 : -1; Q.push([sx * (rx - pow) + Math.cos(a) * pow, sy * (ry - pow) + Math.sin(a) * pow]); }
       return this.loft(st.map(([z, k]) => Q.map(([a, d]) => [x + a * (1 - (1 - k) * 0.5 / rx * ry), cy + d * k, z])), color, caps, mat);
     }
-    if (!this.hi) seg = Math.round(seg * 0.5);
+    if (!this.hi) seg = Math.round(seg * (this.lv === 2 ? 0.25 : 0.45));
     const R = ([z, k]) => Array.from({ length: seg }, (_, s) => { const a = (s + 0.5) / seg * 6.28319, c = Math.cos(a), d = Math.sin(a), q = pow === 2 ? 1 : (Math.abs(c) ** pow + Math.abs(d) ** pow) ** (-1 / pow); return [x + c * q * rx * k, cy + d * q * ry * k, z]; });
     return this.loft(st.map(R), color, caps, mat);
   }
   /** גלגל מסתובב: צמיג עם כתפיים, וחישוק (מהאטלס). steer — גלגל שפונה */
   wheel(x, z, r, w, sd, steer = false) {
+    if (this.lv === 2) { const o = this.lv; this.lv = 0; this.box(x, 0, z, w, r * 1.9, r * 1.8, C.tyre, M.matte); this.lv = o; return this; }
     this.grp();
     const sg = this.hi ? 14 : 8, X = x + sd * w / 2, Xi = x - sd * w / 2, tx = rgb(C.tyre), rx = rgb(C.chrome), ww = packWheel(x, z, r, steer);
     const P = (rr, s, xx) => { const a = s / sg * 6.28319; return [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr]; };
     const q4 = (r0, x0, r1, x1, col, mt) => { for (let s = 0; s < sg; s++) { const a = P(r0, s, x0), b = P(r0, s + 1, x0), c = P(r1, s + 1, x1), d = P(r1, s, x1); this.cur.fid++; if (sd < 0) { this._tri(a, c, b, col, mt, ww, ww, ww); this._tri(a, d, c, col, mt, ww, ww, ww); } else { this._tri(a, b, c, col, mt, ww, ww, ww); this._tri(a, c, d, col, mt, ww, ww, ww); } } };
     const sh = r * 0.07;
     q4(r, Xi, r, X - sd * sh, tx, M.tyre);
-    if (this.hi) { this.grp(); q4(r, X - sd * sh, r * 0.93, X, tx, M.tyre); q4(r * 0.93, X, r * 0.64, X + sd * 0.012, tx, M.tyre); this.grp(); q4(r * 0.64, X + sd * 0.012, r * 0.56, X - sd * w * 0.2, rx, M.rim); } else q4(r, X - sd * sh, r * 0.6, X, tx, M.tyre);
+    if (this.hi) { this.grp(); q4(r, X - sd * sh, r * 0.93, X, tx, M.tyre); q4(r * 0.93, X, r * 0.64, X + sd * 0.012, tx, M.tyre); this.grp(); q4(r * 0.64, X + sd * 0.012, r * 0.56, X - sd * 0.05, rx, M.rim); } else q4(r, X - sd * sh, r * 0.6, X, tx, M.tyre);
     this.grp();
-    const ri = this.hi ? r * 0.56 : r * 0.6, xr = this.hi ? X - sd * w * 0.2 : X, c0 = [xr + sd * w * 0.05, r, z];
+    const ri = this.hi ? r * 0.56 : r * 0.6, xr = this.hi ? X - sd * 0.05 : X, c0 = [xr + sd * 0.02, r, z];
     for (let s = 0; s < sg; s++) { const a = P(ri, s, xr), b = P(ri, s + 1, xr); this.cur.fid++; if (sd < 0) this._tri(c0, b, a, rx, M.rim, ww, ww, ww); else this._tri(c0, a, b, rx, M.rim, ww, ww, ww); }
     return this;
   }
   /** סרנים במקומות zs; steer — אילו פונים; arch — כנף מעל הגלגל (צבע או null); dual — כפולים */
-  axles(zs, wid, r, w = 0.28, { steer = [], arch = C.trim, dual = [] } = {}) {
+  axles(zs, wid, r, w = 0.28, { steer = [], arch = C.trim, dual = [], well = 0 } = {}) {
     zs.forEach((z, i) => { for (const sd of [-1, 1]) {
       const ww = dual.includes(i) ? w * 2.1 : w;
       this.wheel(sd * (wid / 2 - ww / 2), z, r, ww, sd, steer.includes(i));
+      if (well && this.lv < 2) { const k = this.hi ? 14 : 8, q = Array.from({ length: k }, (_, s) => { const a = s / k * 6.28319; return [sd * (well / 2 + 0.005), Math.max(0.33, r + Math.cos(a) * r * 1.15), z + Math.sin(a) * r * 1.15]; }); this.grp(); this.face(q, C.black, null, [sd, 0, 0], null, M.matte); }   // בית הגלגל בדופן
       if (arch) { const n = this.hi ? 6 : 0, rr = r * 1.16, xo = sd * (wid / 2 + 0.035), xi = sd * (wid / 2 - ww - 0.04), P = (k, q, x) => { const a = 0.12 + k / n * 2.9; return [x, r + Math.sin(a) * q, z + Math.cos(a) * q]; }; this.grp();
         for (let k = 0; k < n; k++) { this.face([P(k, rr, xo), P(k + 1, rr, xo), P(k + 1, rr + 0.055, xo), P(k, rr + 0.055, xo)], arch, null, [sd, 0, 0]); this.face([P(k, rr + 0.055, xo), P(k + 1, rr + 0.055, xo), P(k + 1, rr + 0.055, xi), P(k, rr + 0.055, xi)], arch, [xo, r, z]); } }
       if (this.hi) this.box(sd * (wid / 2 - ww / 2), 0.16, z + r * 1.32, ww, r * 0.62, 0.025, C.black);   // מגן בוץ
@@ -144,14 +149,14 @@ export class Builder {
     return this;
   }
   /** משואה כתומה: בסיס וכיפה */
-  beacon(x, y, z, s = 1) { if (!this.hi) return this.box(x, y, z, 0.15 * s, 0.19 * s, 0.15 * s, C.amber, M.beacon); this.cyl(x, y + 0.02, z, 0.1 * s, 0.05, 'y', C.dark, 8); return this.cyl(x, y + 0.045 + 0.07 * s, z, 0.075 * s, 0.14 * s, 'y', C.amber, 8, 3, M.beacon, 0.055 * s); }
+  beacon(x, y, z, s = 1) { this.cur.lamps.push([x, y + 0.13, z, 2]); if (this.lv === 2) return this; if (!this.hi) return this.box(x, y, z, 0.15 * s, 0.19 * s, 0.15 * s, C.amber, M.beacon); this.cyl(x, y + 0.02, z, 0.1 * s, 0.05, 'y', C.dark, 8); return this.cyl(x, y + 0.045 + 0.07 * s, z, 0.075 * s, 0.14 * s, 'y', C.amber, 8, 3, M.beacon, 0.055 * s); }
   /** הצללה אפויה: תחתית כהה, ולכלוך שמתחזק ליד הקרקע */
   soil(k = 0.62, y1 = 1.1, under = 0.4) { this.cur.soil = [k, y1, under]; return this; }
 
   /** אריזה: כל דגם מתחיל בתחילת מנה; הריפוד — משולשים ריקים */
   pack(CH) {
     let n = 0; const info = {};
-    for (const q of this.models) { const t = q.g.length, k = Math.max(1, Math.ceil(t / CH)); info[q.name] = { at: n * CH * 3, chunks: k, tris: t }; n += k; }
+    for (const q of this.models) { const t = q.g.length, k = Math.max(1, Math.ceil(t / CH)); info[q.name] = { at: n * CH * 3, chunks: k, tris: t, lamps: q.lamps }; n += k; }
     const H = Math.ceil(n * CH * 3 / TEXW), D = new Uint32Array(TEXW * H * 4);
     for (const q of this.models) {
       const N = weighted(q), at = info[q.name].at, [sk, sy, su] = q.soil || [1, 1, 1];
@@ -166,6 +171,7 @@ export class Builder {
     return { data: D, w: TEXW, h: H, info };
   }
 }
+const LOFT_MIN = [0, 0.035, 0.45], QUAD_MIN = [0, 0.045, 0.5];   // מ"ר: חלק קטן מזה לא נבנה ברמה הזאת
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const degen = (a, b, c) => { const n = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]); return n[0] * n[0] + n[1] * n[1] + n[2] * n[2] < 1e-14; };
 const oct = (x, y, z) => { const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let u = x / s, v = z / s; if (y < 0) { const a = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1), b = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1); u = a; v = b; } return [Math.round((u * 0.5 + 0.5) * 255), Math.round((v * 0.5 + 0.5) * 255)]; };
@@ -266,6 +272,7 @@ export function makeKit(name, build, CH, cap) {
   tex.onUpdate = () => { tex.image.data = null; };                       // אחרי ההעלאה אין צורך בעותק בזיכרון
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CH * 9), 3)); // רק מספר הקודקודים; המקום נשלף
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(CH * 9), 3, true));   // בלי נורמלים three מצייר פאות שטוחות; הערך עצמו נשלף
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
   const iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); iA.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iA', iA);
   const mat = kitMaterial(tex), mesh = new THREE.InstancedMesh(geo, mat, cap);
