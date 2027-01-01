@@ -70,12 +70,12 @@ export const nextFrame = () => new Promise((r) => {
 const CLOSE = Symbol('close');
 export const GAP = Symbol('gap');
 
-// השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר). מחושב פעם אחת לפריים, לכל המקומות
+// השחקן נוסע עכשיו (מעל קמ"ש ספורים, ועד STILL_MS אחרי שעצר), או באוויר: כדור פורח, ספינת אוויר, מצנח (r10: עצירה של 450 מ"ש מעל העיר). מחושב פעם אחת לפריים, לכל המקומות
 let drvAt = -1e9, drv = false, moveAt = -1e9;
 export function driving(ctx) {
   const t = now(); if (t - drvAt < 15) return drv;
   drvAt = t; drv = false;
-  try { const P = ctx.api('player'); if (P && P.mode() === 'drive') { if (Math.abs(P.position().speed || 0) > 1) moveAt = t; drv = t - moveAt < STILL_MS; } } catch { /* */ }
+  try { const P = ctx.api('player'); const m = P ? P.mode() : ''; if (m === 'drive') { if (Math.abs(P.position().speed || 0) > 1) moveAt = t; drv = t - moveAt < STILL_MS; } else if (m === 'sky') drv = true; } catch { /* */ }
   return drv;
 }
 const frames = async (n) => { for (let i = 0; i < n; i++) await nextFrame(); };
