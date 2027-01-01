@@ -176,7 +176,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       m4.compose(v, q, sc); m4.toArray(phaseTab, (k * loopN + b.l0 + i) * 16);
     }
   }
-  let off = 0, lastNow = 0;
+  let off = 0, lastNow = 0, own = null; // own — המזוודה של יוסף שעוד בדרך לסרט { b, t }
   let seen = true;
   const api = {
     /** מציירים את המזוודות? */
@@ -214,6 +214,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
       if (fl) flaps.instanceMatrix.needsUpdate = true;
       if (!active) return;
       off = (off + dt * LOOP_V) % 1e6;
+      if (own && (own.t -= dt) <= 0) { const b = own.b; if (!b.list.some((q) => q.feed && q.f < 0.3)) { if (b.list.length >= b.cap) b.list.pop(); b.list.push({ s: 0, feed: true, f: 0, ci: -1, sc: 1.12, yaw: 0, k: 0, up: false, fid: 'own', own: true }); if (own.cb) own.cb(); own = null; } } // יורדת מהפתח, כמו כולן
       if (!phaseTab) buildPhases();
       const ph = Math.floor(((off % SLAT) / SLAT) * PH) % PH;
       if (ph !== lastPh) { lastPh = ph; slats.instanceMatrix.array.set(phaseTab.subarray(ph * loopN * 16, (ph + 1) * loopN * 16), 0); }
@@ -233,7 +234,7 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
           const o = b.list[k];
           if (o.feed) {
             o.f += dt * FEED_V / b.Lf;
-            if (o.f >= 1) { o.feed = false; o.s = JOIN(b); }
+            if (o.f >= 1) { o.feed = false; o.s = JOIN(b); if (o.own && api.onOwn) api.onOwn(); }
           } else {
             // לא דוחפים מזוודה שלפנינו (תור על הסרט)
             o.s += dt * LOOP_V;
@@ -260,8 +261,8 @@ export function createArrivalsDynamic(group, A, getFlights, { layer = 0, propsMa
     near(x, z) { for (const g of gates) g.want = Math.abs(z - (g.zl + 0.5)) < 0.55 && Math.abs(x - XBC) < 1.8 ? 1 : 0; },
     flapBlocks(x, z) { for (const g of gates) if (g.open < 0.7 && Math.abs(z - (g.zl + 0.5)) < 0.5 && Math.abs(x - XBC) < 0.12) return true; return false; },
     // המזוודה של יוסף (הטיול — trip.js): עולה על הסרט, נוסעים אחרים לא לוקחים אותה
-    addOwn(n) { const b = belts.find((x) => x.c.n === n); if (!b) return; if (b.list.length >= b.cap) b.list.pop(); b.list.push({ s: b.Ls * 0.4, feed: false, f: 0, ci: -1, sc: 1.12, yaw: 0, k: 0, up: false, fid: 'own', own: true }); },
-    ownAt() { for (const b of belts) for (const o of b.list) if (o.own) { loopAt(b, o.s, P); return { x: P.x, z: P.z, belt: b.c.n }; } return null; },
+    addOwn(n, sec = 0) { const b = belts.find((x) => x.c.n === n); if (b) own = { b, t: sec }; },
+    ownAt() { for (const b of belts) for (const o of b.list) if (o.own && !o.feed) { loopAt(b, o.s, P); return { x: P.x, z: P.z, belt: b.c.n }; } return null; },
     takeOwn() { for (const b of belts) { const i = b.list.findIndex((o) => o.own); if (i >= 0) { b.list.splice(i, 1); return true; } } return false; },
     stats: () => ({ bags: belts.map((b) => b.list.length), onFeed: belts.map((b) => b.list.filter((o) => o.feed).length), gates: gates.map((g) => Math.round(g.open * 100) / 100), pend: belts.map((b) => b.pend) }),
     rows: (n, now) => beltRows(getFlights(), n, now, 3).map((r) => ({ code: r.f.code, num: r.f.num, city: r.f.city, status: BELT_ST[r.st].he, st: r.st })),

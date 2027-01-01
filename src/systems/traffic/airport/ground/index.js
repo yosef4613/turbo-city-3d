@@ -27,7 +27,8 @@ export function createGround({ ctx, root, layout }) {
   const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _mid = new THREE.Vector3(), _x = new THREE.Vector3(1, 0, 0);
   const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 9);
-  const _box = new THREE.Box3(new THREE.Vector3(L.apron.x0 - 120, L.ground - 2, L.apron.z0 - 10), new THREE.Vector3(L.apron.x1 + 20, L.ground + 20, L.apron.z1 + 30));
+  // z — גם אולם המיון שבטרמינל (52 מ' צפונה מהחזית): הרכבות נוסעות לתוכו (bags.js)
+  const _box = new THREE.Box3(new THREE.Vector3(L.apron.x0 - 120, L.ground - 2, L.apron.z0 - 54), new THREE.Vector3(L.apron.x1 + 20, L.ground + 20, L.apron.z1 + 30));
   let cam = null, useFr = false, testCam = null, last = {};
 
   // T(x,y,z) · Ry(-h) · Rx(pitch) · S
@@ -107,7 +108,7 @@ export function createGround({ ctx, root, layout }) {
   }
   function drawBag(b) {
     if (b.y < -10 || !near(b.x, b.z)) return;
-    K.bags.add('bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), BAG_COLORS[b.c % BAG_COLORS.length]);
+    K.bags.add('bag', mat(b.x, gY + b.y - 0.17, b.z, b.h || 0), b.c === 8 ? '#ff5a24' : BAG_COLORS[b.c % BAG_COLORS.length]);   // 8 — המזוודה של השחקן
   }
   function drawWorker(w) {
     if (!near(w.x, w.z)) return;

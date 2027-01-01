@@ -117,6 +117,7 @@ export function createBags(G) {
   const take = (v) => { mine = v; };
   /** רכבת הפריקה מחכה: בחוץ — עד שמקום הפריקה פנוי ; במסדרון — עד שהצומת פנוי */
   function red(v) {
+    if (api.me && v.v > -1) { const dx = api.me.x - locX(v), dz = api.me.z - locZ(v), f = dx * Math.sin(v.h) - dz * Math.cos(v.h), sd = Math.abs(dx * Math.cos(v.h) + dz * Math.sin(v.h)); if (f > 0 && f < 5.5 && sd < 1.5) return true; }
     if (v.name !== 'unload' || !v.ta || !v.ta.bay || Math.abs(locX(v) - LANE.in) > 1) return false;
     const z = locZ(v);
     if (z > 54 && z < 58 && annex !== v) { if (annex && annex.state !== 'gone' && !(annex.name === 'inb' && annex.state === 'leave' && past(annex))) return true; annex = v; }
@@ -174,7 +175,7 @@ export function createBags(G) {
     if (g.stage === 'hold' && (!ta || ta.plane.phase === 'gone')) g.end = true;
   }
   const api = {
-    flow, tags, view: false, OX, OZ,
+    flow, tags, view: false, me: null, OX, OZ,   // view — מישהו באולם ; me — השחקן (מקומי), והרכבות עוצרות לפניו
     flightOf: () => null,            // traffic/airport/index.js מחבר ללוח הטיסות
     now: () => G.simT,
     /** אפשר עוד למסור מזוודה לטיסה הזאת? x — הדלפק (מקומי). מחזיר שניות עד העגלה, או null */
