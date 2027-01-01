@@ -1265,7 +1265,7 @@ export default function create() {
       if (!a.route && a.lane.kind === 'road') { project(a.lane, to.x, to.z, null, wayP); if (wayP.dist < 14) out.left = wayP.s - a.s; } // כבר ברחוב של היעד: שלילי — עברנו אותו
       const r = a.route, k = r ? r.groups.indexOf(a.lane.group, Math.max(0, a.routeK - 1)) : -1, here = Math.max(0, a.lane.L - a.s);
       if (r && k >= 0) out.left = here + lenOf(r.groups, k + 1, r.groups.length - 1); else if (r && a.lane.kind !== 'road' && a.lane.to != null && net.lanes[a.lane.to]) { const j = r.groups.indexOf(net.lanes[a.lane.to].group); if (j >= 0) out.left = here + lenOf(r.groups, j, r.groups.length - 1); }
-      if (out.left != null) { const g = r.groups[r.groups.length - 1], ids = net.groups.get(g), ln = ids && net.lanes[ids[0]]; if (ln && g !== a.lane.group) { project(ln, to.x, to.z, null, wayP); out.left += Math.max(0, Math.min(ln.L, wayP.s)); } }
+      if (r && out.left != null) { const g = r.groups[r.groups.length - 1], ids = net.groups.get(g), ln = ids && net.lanes[ids[0]]; if (ln && g !== a.lane.group) { project(ln, to.x, to.z, null, wayP); out.left += Math.max(0, Math.min(ln.L, wayP.s)); } }
       return out;
     },
     /** פקק שלא נפתר: הנקודה שעל הדרך, dist מ' קדימה (לקפיצה קצרה מאחורי מסך) */

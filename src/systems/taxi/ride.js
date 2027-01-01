@@ -104,8 +104,8 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
     // אספה אותנו מרחבה רחוקה מהכביש: מעבר רגעי, והיא כבר על הכביש
     if (S.yard) { S.yard = false; const v = car(), r = roadOf({ x: v.x, z: v.z }, 300), pl = r && kerbAt(r); if (pl) { const vid = S.vid, go = () => { if (!S || S.vid !== vid) return; V().teleport(vid, { x: pl.s.x, z: pl.s.z, heading: pl.s.h }); place(); look.init = false; if (!ctx.sync) setTimeout(() => call('ui', 'fade', false, 260), 120); depart(); }; phase('yard'); if (ctx.sync) go(); else { call('ui', 'fade', true, 180); setTimeout(go, 200); } return; } }
     const pl = kerbAt(S.road); S.plan = pl; const q = pl && pl.pts[pl.pts.length - 1], to = pl ? { x: q.x, z: q.z, h: q.h } : { x: S.road.x, z: S.road.z };
-    if (!ctx.api('traffic').driveTo(S.vid, to)) { if (S.mode === 'watch') toast('הכביש סגור לשם עכשיו, אז מגיעים ישר', { ms: 3000 }); if (S.mode === 'watch') S.q = { ...S.q, now: S.q.watch }; S.mode = 'now'; S.to = to; phase('go'); S.cut = 0.2; inside(true); return; }
-    S.to = to; const i = ctx.api('traffic').driveInfo(S.vid, to, di); S.len = Math.max(60, (i && i.left) || S.q.way || 100); S.left = S.len; phase('go'); inside(true); S.best = S.left; S.bestT = 0; S.talk = 2.2; S.lines = 0; S.cut = S.mode === 'now' ? 2.6 : 0;
+    if (!call('traffic', 'driveTo', S.vid, to)) { if (S.mode === 'watch') toast('הכביש סגור לשם עכשיו, אז מגיעים ישר', { ms: 3000 }); if (S.mode === 'watch') S.q = { ...S.q, now: S.q.watch }; S.mode = 'now'; S.to = to; phase('go'); S.cut = 0.2; inside(true); return; }
+    S.to = to; const i = call('traffic', 'driveInfo', S.vid, to, di); S.len = Math.max(60, (i && i.left) || S.q.way || 100); S.left = S.len; phase('go'); inside(true); S.best = S.left; S.bestT = 0; S.talk = 2.2; S.lines = 0; S.cut = S.mode === 'now' ? 2.6 : 0;
     if (S.mode === 'watch') { meter.show({ name: S.name, free: S.q.free }); hideGps(); } ctx.emit('taxi:ride', { on: true, mode: S.mode });
   }
   const inside = (on) => V().passenger(on && view === 'cab' ? S.vid : null); // התא החי של הרכב, והחיתוך הקרוב של המצלמה (vehicles)
@@ -117,10 +117,10 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   }
   const k01 = () => clamp(1 - (S.left || 0) / S.len, 0, 1);
   function drive(dt) {
-    const T = ctx.api('traffic'), v = car(); if (!v) { lost(); return; }
+    const v = car(); if (!v) { lost(); return; }
     if (S.cut > 0 && (S.cut -= dt) <= 0) { hop(); return; } if (S.mode === 'now') return;
-    if ((S.tick = (S.tick || 0) + 1) % 6) return; const i = T.driveInfo(S.vid, S.to, di), dd = dt * 6;
-    if (!i) { if (!T.driveTo(S.vid, S.to)) hop(); return; }
+    if ((S.tick = (S.tick || 0) + 1) % 6) return; const i = call('traffic', 'driveInfo', S.vid, S.to, di), dd = dt * 6;
+    if (!i) { if (!call('traffic', 'driveTo', S.vid, S.to)) hop(true); return; } // התנועה לא זמינה: מגיעים ישר, באותו מחיר
     const past = i.last && i.kind === 'road' && (i.left == null || i.left < -4 - (S.plan ? S.plan.pts[S.plan.pts.length - 1].d || 0 : 0)); // to — תחילת הבלימה, והמקום עצמו מעט אחריו
     if (i.left != null) S.left = Math.max(0, Math.min(i.left, S.left + 400)); else if (i.last) S.left = Math.hypot(S.to.x - v.x, S.to.z - v.z);
     // לעצור כאן: המקום הפנוי הראשון בהמשך הרחוב
@@ -131,31 +131,32 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
       let b = null, bd = 5; /* גם מהנתיב השני */ for (const q of S.plan.pts) { const e = Math.hypot(q.x - v.x, q.z - v.z); if (e < bd) { bd = e; b = q; } }
       if (b && Math.abs(wrapAngle(b.h - v.heading)) < 0.45 && b.d > 3 && ((v.speed * v.speed) / (2 * b.d) > 1.5 || b.d < 9 || v.speed < 5)) { pullIn(S.plan, v); return; }
     }
-    if (past && !S.stop) { S.miss = (S.miss || 0) + dd; if (S.miss > 7) { S.miss = 0; S.round = (S.round || 0) + 1; if (S.round > 2 || !T.driveTo(S.vid, S.to)) S.stop = 2; } } // עבר את המקום: סיבוב אחד, ואז עוצר במקום הראשון שיש
+    if (past && !S.stop) { S.miss = (S.miss || 0) + dd; if (S.miss > 7) { S.miss = 0; S.round = (S.round || 0) + 1; if (S.round > 2 || !call('traffic', 'driveTo', S.vid, S.to)) S.stop = 2; } } // עבר את המקום: סיבוב אחד, ואז עוצר במקום הראשון שיש
     // פקק שלא נפתר
     if (S.left < S.best - 4) { S.best = S.left; S.bestT = 0; } else if (i.reason !== 'signal') S.bestT += dd; if (S.left > S.best + 60) S.best = S.left;
-    if (S.bestT > 9 && !S.cleared) { S.cleared = true; const [fx, fz] = fwd(v.heading); T.clearArea(v.x + fx * 14, v.z + fz * 14, 9); }
-    if (S.bestT > 16) { S.bestT = 0; S.cleared = false; const q = T.wayAhead(S.vid, 140); if (q && S.left > 220) skip(q); else if (S.left < 220) hop(); }
+    if (S.bestT > 9 && !S.cleared) { S.cleared = true; const [fx, fz] = fwd(v.heading); call('traffic', 'clearArea', v.x + fx * 14, v.z + fz * 14, 9); }
+    if (S.bestT > 16) { S.bestT = 0; S.cleared = false; const q = call('traffic', 'wayAhead', S.vid, 140); if (q && S.left > 220) skip(q); else { hop(true); return; } }
+    if (S.bestT > 6 && S.left < 70 && !S.stop) S.stop = 2; // תור ממש לפני היעד: יורדים כאן
     // מה הנהג אומר
     if ((S.talk -= dd) < 0) { if (!S.lines) say('hi'); else if (S.lines < 4) say('way'); S.lines++; S.talk = S.lines < 4 ? 32 + (said % 3) * 9 : 1e9; }
     else if (i.reason === 'signal' && i.stop > 3 && !S.red && S.lines && S.talk > 8 && S.talk < 26) { S.red = true; say('red'); }
     meter.set({ k: k01(), left: km(S.left), pay: fare(S.q, k01(), false), now: fare(S.q, k01(), true), stop: !!S.stop });
   }
   function say(g) { speak(call, g, said++); }
-  function pullIn(pl, v) { ctx.api('traffic').release(S.vid); V().setControls(S.vid, {}); park(pl, Math.max(1, Math.abs(v.speed)), { x: v.x, z: v.z, heading: v.heading }); phase('park'); }
+  function pullIn(pl, v) { call('traffic', 'release', S.vid); V().setControls(S.vid, {}); park(pl, Math.max(1, Math.abs(v.speed)), { x: v.x, z: v.z, heading: v.heading }); phase('park'); }
   /** עוקפים פקק: מסך רגעי, והמונית כבר אחריו */
-  function skip(q) { const vid = S.vid, go = () => { if (!S || S.vid !== vid) return; ctx.api('traffic').clearArea(q.x, q.z, 16); V().teleport(vid, q); ctx.api('traffic').driveTo(vid, S.to); place(); look.init = false; }; if (ctx.sync) { go(); return; } call('ui', 'fade', true, 180); setTimeout(() => { go(); setTimeout(() => call('ui', 'fade', false, 260), 120); }, 200); }
+  function skip(q) { const vid = S.vid, go = () => { if (!S || S.vid !== vid) return; call('traffic', 'clearArea', q.x, q.z, 16); V().teleport(vid, q); call('traffic', 'driveTo', vid, S.to); place(); look.init = false; }; if (ctx.sync) { go(); return; } call('ui', 'fade', true, 180); setTimeout(() => { go(); setTimeout(() => call('ui', 'fade', false, 260), 120); }, 200); }
   /** המונית נעלמה (הושמדה, פונתה): השחקן על המדרכה הקרובה */
   function lost() { const x = at.x, z = at.z, was = riding(); clean(); if (was) { const r = P().roadSpot(x, z); P().teleport(r.x, r.z, r.heading || 0); } }
 
   // ---------- להגיע מיד ----------
   /** מסך קצר, והמונית כבר עומדת ביעד. העיר סביב היעד נבנית מאחורי המסך (src/ui/warp.js · travel) */
-  function hop() {
-    const D = S.dest, was = S, paid = S.ph === 'jump' ? S.q.now : fare(S.q, S.mode === 'now' ? 0 : k01(), true), mins = (Math.max(0.4, S.mode === 'now' ? S.q.km : (S.left || 0) / 1000) / 38) * 60; S.ph = 'jump'; S.t = 0; meter.hide();
+  function hop(same = false) { // same — לא השחקן ביקש לקצר: המחיר של הנסיעה הרגילה
+    const D = S.dest, was = S, paid = same ? S.q.watch : S.ph === 'jump' ? S.q.now : fare(S.q, S.mode === 'now' ? 0 : k01(), true), mins = (Math.max(0.4, S.mode === 'now' ? S.q.km : (S.left || 0) / 1000) / 38) * 60; S.ph = 'jump'; S.t = 0; meter.hide();
     call('ui', 'travel', D.x, D.z, S.name2 || D.name || 'הנקודה שסימנת', () => {
       if (S !== was) return; free(); if (S.vid) V().despawn(S.vid); S.vid = null; S.seat = null;
       const road = roadOf(D), pl = road && kerbAt(road); let spot = null;
-      if (pl && road.d < 90) { ctx.api('traffic').clearArea(pl.s.x, pl.s.z, 9); S.vid = V().spawn(TYPE, { x: pl.s.x, z: pl.s.z, heading: pl.s.h }, { driver: 'ai' }) || null; if (S.vid) { V().setLocked(S.vid, true, 'המונית ממשיכה לדרכה'); const v = car(); if (Math.hypot(v.x - D.x, v.z - D.z) < 34) { spot = footBy(v); spot.heading = headingOf(D.x - spot.x, D.z - spot.z); } } }
+      if (pl && road.d < 90) { call('traffic', 'clearArea', pl.s.x, pl.s.z, 9); S.vid = V().spawn(TYPE, { x: pl.s.x, z: pl.s.z, heading: pl.s.h }, { driver: 'ai' }) || null; if (S.vid) { V().setLocked(S.vid, true, 'המונית ממשיכה לדרכה'); const v = car(); if (Math.hypot(v.x - D.x, v.z - D.z) < 34) { spot = footBy(v); spot.heading = headingOf(D.x - spot.x, D.z - spot.z); } } }
       if (!spot) spot = footDoor(D); P().teleport(spot.x, spot.z, spot.heading); clock(mins); S.land = { ...spot };
       end(paid, D.name);
     }, { title: D.name || 'הנקודה שסימנת', sub: 'נוסעים במונית טורבו…', icon: '🚕', row: ['מוניות טורבו', `${S.q.km.toFixed(1)} ק"מ`, 'תכף מגיעים'] });
@@ -163,7 +164,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   function clock(min) { const t = call('core', 'time') || {}; if (!Number.isFinite(t.tod)) return; let h = t.tod + min / 60, d = Number.isFinite(t.day) ? t.day : null; if (h >= 24) { h -= 24; if (d != null) d++; } if (d != null) call('core', 'setTime', h, d); else call('core', 'setTime', h); }
 
   // ---------- יורדים ----------
-  function getOut() { phase('out'); S.pay = fare(S.q, S.stop === 1 ? k01() : 1, false); meter.hide(); camOff(); pup.visible = true; say(S.ferry ? 'pier' : 'bye'); }
+  function getOut() { phase('out'); S.pay = fare(S.q, S.stop === 1 ? k01() : 1, false); meter.hide(); camOff(); pup.visible = true; say(S.stop === 1 ? 'off' : S.ferry ? 'pier' : 'bye'); }
   /** סוף הנסיעה: תשלום, הודעה, ומה עם הרכב שלי */
   function end(pay, name) {
     const q = S.q, got = pay > 0 && call('economy', 'spend', Math.min(pay, call('economy', 'money') || 0), 'taxi'); void got; const mine = call('economy', 'favoriteCar');
@@ -185,7 +186,7 @@ export function createRide({ ctx, call, toast, kerb, roadOf, wet, fare, store, d
   function leaving(dt) {
     const g = gone; if ((g.t += dt) < 3.2) return; const v = V().get(g.vid); if (!v) { gone = null; return; }
     const p = P().position(); if (Math.hypot(p.x - v.x, p.z - v.z) < 2 && g.t < 12) return; // השחקן עומד צמוד
-    gone = null; V().setLocked(g.vid, false); if (!ctx.api('traffic').driveTo(g.vid)) V().despawn(g.vid);
+    gone = null; V().setLocked(g.vid, false); if (!call('traffic', 'driveTo', g.vid)) V().despawn(g.vid);
   }
 
   // ---------- הצעד ----------
