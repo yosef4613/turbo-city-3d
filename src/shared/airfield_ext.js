@@ -13,6 +13,8 @@
 // אף מטוס לא חוצה את המסלול. הדרך ההיקפית חד־סטרית, נגד כיוון השעון, ולכן אין שניים זה מול זה:
 //   ציר ההסעה מערבה → סביב הקצה המערבי (x=905) דרומה → ציר החניון (z=3790) מזרחה → סביב הקצה המזרחי (x=2745) צפונה → ציר ההסעה מערבה.
 
+import { flattenCrossing } from './crossing_ground.js';
+
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const PI = Math.PI;
 
@@ -231,6 +233,7 @@ export function applyAirfield(world) {
     { id: PARK.id, kind: 'place', name: PARK.name, x: 2690, z: 3921, heading: 0, building: null },
     { id: 'air_park_view', kind: 'place', name: 'מצפה המטוסים', x: 2256, z: 3932, heading: 0, building: null },
   ]) if (!world.poi.some((p) => p.id === q.id)) world.poi.push(q);
+  flattenCrossing(world.rail && world.rail.freight, ROADS.cross);
   world.airfieldExt = { edges };
   return world;
 }
