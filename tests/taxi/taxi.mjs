@@ -85,5 +85,6 @@ try {
     ok('הטרמינל: בדלפק אפשר להזמין מונית', !!tm && /מונית/.test(tm.options[0]), tm); await g.page.keyboard.press('Digit1'); await g.step(2); await g.page.keyboard.press('KeyF'); for (let i = 0; i < 20 && !(await H()); i++) { await g.step(10); await g.page.waitForTimeout(200); } await draw(8); ok('יוצאים לתחנה, והמסך נפתח', !!(await H()), await H() && (await H()).why); await shot('hall_terminal');
   }
   ok('אין שגיאות', !g.errors.length, g.errors.slice(0, 3));
+  { const st = await g.ev(() => Object.entries(window.__TC3D.state().systems).filter(([, v]) => v !== 'ok' && v !== 'stub')); ok('שום מערכת לא נפלה', !st.length, st); }
 } catch (e) { bad++; console.log('✗ נפל', e.stack); }
 await g.end(); console.log(`\n${n - bad}/${n} עברו`); process.exit(bad ? 1 : 0);
