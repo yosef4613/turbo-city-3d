@@ -154,7 +154,7 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
     const tries = hall ? pool : [pool[0], pool.find((s) => s.yard !== pool[0].yard)].filter(Boolean);
     for (const slot of tries) {
       const v = makeVehicle(sv.kind, ta, sv, { name, slot });
-      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? sv.from : null), () => startWork(ta, name, v), { at, foot, max: 60 })) { v.fail = 1; continue; }
+      if (!G.road.go(v, G.depot.toStand(sv.kind, slot, sv, hall ? G.bags.fromOf(ta) : null), () => startWork(ta, name, v), { at, foot, max: 60 })) { v.fail = 1; continue; }
       vehicles.push(v); if (slot) slot.busy = 1; v.state = 'drive'; G.road.step(v, 0); place0(v);
       ta.veh[name] = v; q.v = v; q.state = 'way'; q.t0 = ta.t; q.left = false;
       if (name === 'load') G.bags.loaded(ta, v);

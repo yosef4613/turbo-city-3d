@@ -3,7 +3,7 @@
 // לכל מטוס שיצא: נמסרו = מוינו = עלו לעגלות = עלו לבטן. מזוודה עם תג נעקבת מהדלפק ועד הבטן. הרכבות באולם לא נכנסות זו בזו, ולא נתקעות.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), I = (p) => import(path.join(ROOT, 'src/systems/traffic/airport', p)), av = process.argv, opt = (k, d) => { const i = av.indexOf('--' + k); return i > 0 ? +av[i + 1] : d; };
-const { airportLayout } = await I('layout.js'), { createOps } = await I('ops.js'), { createGroundSim } = await I('ground/sim.js'), { createNoseSim } = await I('bigload_sim.js'), { bayOf } = await import(path.join(ROOT, 'src/shared/bag_hall.js'));
+const { airportLayout } = await I('layout.js'), { createOps } = await I('ops.js'), { createGroundSim } = await I('ground/sim.js'), { createNoseSim } = await I('bigload_sim.js');
 const D = path.join(ROOT, 'data/world/'), w = JSON.parse(fs.readFileSync(D + 'world.json', 'utf8')); for (const f of w.parts) { const d = JSON.parse(fs.readFileSync(D + f, 'utf8')).data; for (const k in d) if (Array.isArray(d[k])) w[k] = (w[k] || []).concat(d[k]); }
 const L = airportLayout(w), mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
@@ -23,7 +23,7 @@ for (let seed = 1; seed <= opt('seeds', 2); seed++) {
     for (const a of H) { for (const b of H) if (a.id < b.id && Math.hypot(a.x - b.x, a.z - b.z) < 1.9) crash.set(a.id + b.id, `${a.name}/${b.name} ${(a.x - X0 - 210).toFixed(0)},${(a.z - ZF + 52).toFixed(0)}`); const q = still.get(a.id); if (!q || Math.hypot(q.x - a.x, q.z - a.z) > 0.5) still.set(a.id, { x: a.x, z: a.z, t: T }); else if (T - q.t > 90) { stuck++; q.t = T; if (av.includes('--list')) console.log('תקוע', a.name, a.state, T | 0); } }
     for (const p of ops.atc.live()) {
       if (ph[p.id] === p.phase) continue; const was = ph[p.id]; ph[p.id] = p.phase;
-      if (p.phase === 'pushback' && p.visit !== 'in' && p.stand && bayOf(p.stand.id)) { flights++; const o = out.get(p.id), s = g.snapshot().stands.find((q) => q.plane === p.id); rows.push({ id: p.id, stand: p.stand.id, n: o ? o.n : null, up: s ? s.bags[1] : null, out: o ? Math.round(o.t) : null, t: Math.round(T) }); } void was;
+      if (p.phase === 'pushback' && p.stand && !p.stand.cargo && /^[GRW]/.test(p.stand.id) && p.visit !== 'in') { flights++; const o = out.get(p.id), s = g.snapshot().stands.find((q) => q.plane === p.id); rows.push({ id: p.id, stand: p.stand.id, n: o ? o.n : null, up: s ? s.bags[1] : null, out: o ? Math.round(o.t) : null, t: Math.round(T) }); } void was;
     }
   }
   const X = B.flow.total; held.push(X); sig.push(JSON.stringify([X, g.snapshot().stats.bagsUp]));
