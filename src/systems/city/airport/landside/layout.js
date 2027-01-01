@@ -103,20 +103,22 @@ export function landsideLayout(world, L) {
   eastLot.entry = { x: eastLot.x0 - 8, z: rz + 2.6, exitZ: rz - 2.6, boothX: eastLot.x0 - 8 };   // נסיעה בימין: נכנסים (מזרחה) בנתיב הדרומי
 
   // ---- השכרת רכב (מערב) ----
-  const rentLot = { x0: 1568, x1: 1636, z0: 3294, z1: 3337, yTop: G + 0.42, name: 'השכרת רכב', stalls: [], kiosk: null, pylon: null };
+  // r10-landside: המגרש גדל מערבה עד x=1504 (shared/landlots.js · RENT), עם מעבר צפון–דרום ב-CROSS
+  const CROSS = [1562, 1569], rentLot = { x0: 1504, x1: 1636, z0: 3294, z1: 3337, yTop: G + 0.42, name: 'השכרת רכב', stalls: [], kiosk: null, pylon: null };
   {
     // ארבע שורות: שתיים לכל האורך (פונות אל השביל שביניהן), ועוד שתיים בחלק המערבי; הקיוסק במזרח
     const sw = 2.8, sd = 5.0, z = rentLot.z0 + 2;
     stallRow(rentLot.x0 + 3, z + sd / 2, rentLot.x1 - 3, z + sd / 2, sw, Math.PI, 100, rentLot.stalls);
     stallRow(rentLot.x0 + 3, z + sd + 5.5 + sd / 2, rentLot.x1 - 3, z + sd + 5.5 + sd / 2, sw, 0, 101, rentLot.stalls);
     const z2 = z + 2 * sd + 5.5 + 5;
-    stallRow(rentLot.x0 + 3, z2 + sd / 2, rentLot.x0 + 44, z2 + sd / 2, sw, Math.PI, 102, rentLot.stalls);
-    stallRow(rentLot.x0 + 3, z2 + sd + 5.5 + sd / 2, rentLot.x0 + 44, z2 + sd + 5.5 + sd / 2, sw, 0, 103, rentLot.stalls);
+    stallRow(rentLot.x0 + 3, z2 + sd / 2, 1612, z2 + sd / 2, sw, Math.PI, 102, rentLot.stalls);
+    stallRow(rentLot.x0 + 3, z2 + sd + 5.5 + sd / 2, 1612, z2 + sd + 5.5 + sd / 2, sw, 0, 103, rentLot.stalls);
+    rentLot.stalls = rentLot.stalls.filter((s) => s.x < CROSS[0] - 1 || s.x > CROSS[1] + 1);
     rentLot.kiosk = { x: 1621, z: 3324, w: 14, d: 7, h: 3.6 };
     rentLot.pylon = { x: 1639, z: 3338.6 };
   }
   // הדרך אל ההשכרה והמלון (המשך דרך הטרמינל מערבה, 8 מ')
-  const drive = { x0: rentLot.x0 - 4, x1: rx0, z: rz, w: 9 };
+  const drive = { x0: 1564, x1: rx0, z: rz, w: 9, road: !!(world && world.airfieldExt) }; // road — דרך המטענים (189) כבר עוברת כאן
 
   // ---- מלון השדה (מערב, מול ההשכרה) ----
   const hotel = { x0: 1574, x1: 1664, z0: 3357, z1: 3376, floors: 5, h: 19.5, entrance: { x: 1640, z: 3357 }, canopy: { x0: 1624, x1: 1658, z0: 3350.5, z1: 3357.4, y: G + 5.0 } };
