@@ -13,7 +13,9 @@ const cache = new Map(), c3 = (c) => { if (typeof c !== 'string') return c; let 
 
 /** Z — של הצד של העיר; env0 — ה-env של העיר עצמו (רשימות האורות נשמרות עליו) */
 export function createKit(Z, env0) {
-  const env = Z.env, H = env0.H, board = env0.signBoard, Y = (x, z) => H(x, z) + 0.08;
+  // הגובה נשאל אלפי פעמים על אותן שורות: נשמר לכל 6 מ' לאורך x ו-25 ס"מ לאורך z (הקרקע כאן משתנה רק לאורך z)
+  const mem = new Map(), H = (x, z) => { const k = Math.round(x / 6) * 65536 + Math.round(z * 4); let y = mem.get(k); if (y === undefined) mem.set(k, y = env0.H(Math.round(x / 6) * 6, Math.round(z * 4) / 4)); return y; };
+  const env = Z.env, board = env0.signBoard, Y = (x, z) => H(x, z) + 0.08;
   const geo = (x, z, l = 'walls') => env.geo(x, z, l);
   const box = (x, z, y, w, d, h, c, par = M.PL, o) => geo(x, z).box(x, y, z, w, d, h, 0, c3(c), par, o && o.topCol ? { ...o, topCol: c3(o.topCol) } : o);
   // נמוך ודק (גדרות חיות, איים, שיחים, גדר רשת): שכבה שלא מטילה צל — חצי מהמשולשים

@@ -80,7 +80,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   const floorAt = (x, z) => (x > S.eastLot.x0 - 2 && x < S.eastLot.x1 && z > S.eastLot.z0 - 1 && z < S.eastLot.z1 + 1 ? S.eastLot.yTop : (x > S.rentLot.x0 - 2 && x < S.rentLot.x1 && z > S.rentLot.z0 - 1 && z < S.rentLot.z1 + 1 ? S.rentLot.yTop : S.G + 0.33));
   const TYPE = { van: 'minivan', taxi: 'turbo_taxi' }, real = S.cars.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.taxi ? TYPE.taxi : TYPE[c.type] || c.type || 'sedan', color: c.color || '#cccccc', y: floorAt(c.x, c.z) + 0.03, flat: true, drive: true, ...(c.lot === 'rent' ? { place: 'air_rent', i: c.i } : {}) }));
   // P2–P5 והעובדים: אותם רכבים, עם פירוט מלא רק ממש מקרוב (near) וטווח קצר (cut); מרחוק — lots_far.js
-  const lotCars = world.landLots ? LOT_CARS.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.type, color: c.hex, drive: true, near: 2.4, cut: 7, place: c.lot, i: c.i })) : [];
+  const lotCars = world.landLots ? LOT_CARS.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.type, color: c.hex, drive: true, near: 2.4, cut: 12, place: c.lot, i: c.i })) : [];
   const far = world.landLots ? real.filter((c) => c.type !== TYPE.taxi).concat(lotCars) : []; for (const c of far) c.got = (q) => { c.q = q; };
   const buses = world.landLots ? LOT_BUSES.map((c) => ({ x: c.x, z: c.z, heading: c.h, type: c.type, color: c.hex || CARS[c.type].col[0], drive: true, place: c.lot, i: c.i })) : [];
   env.realCars = (env.realCars || []).concat(real, lotCars, buses);
