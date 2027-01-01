@@ -86,6 +86,8 @@ export function createGround({ ctx, root, layout }) {
     }
     return t;
   }
+  // חונה במגרש: לא זז, ולכן בלי מעקב — רק המספר שעל הכלי
+  const still = (d, kind) => d.tr || (d.tr = { v: 0, spin: 0, steer: 0, brake: 0, idle: 99, n: 11 + (Math.abs(hash(kind + Math.round(d.x) + ',' + Math.round(d.z))) % 88) });
   const WR = { fuel: 0.48, cater: 0.46, clean: 0.46, water: 0.46, lav: 0.44, bus: 0.48, push: 0.5, stairs: 0.42, belt: 0.34, loader: 0.31, crew: 0.36, tug: 0.3, gpu: 0.26, cart: 0.21 };
 
   const A0 = { ramp: 0, lift: 0, box: 0, doors: 0, up: 0, sill: 0, bz: null, ang: 0, top: 0 };
@@ -96,7 +98,8 @@ export function createGround({ ctx, root, layout }) {
   };
   function drawVeh(d) {
     const { kind, x, z, h } = d, v = d.v, known = KINDS.includes(kind) ? kind : 'tug';
-    const moving = track(known, x, z, h, v && v.id);
+    if (d.parked && !near(x, z)) return;
+    const moving = d.parked ? still(d, known) : track(known, x, z, h, v && v.id);
     if (v && v.ta && (v.state === 'work' || v.state === 'player')) { let q = busy.get(v.ta.id); if (!q) busy.set(v.ta.id, q = {}); q[v.name || kind] = v; }
     const D = distTo(x, z), V = DIM[known], sc = d.scale || 1;
     // חונה במגרש — כבוי ובלי נהג: לכלי פעיל יש v; לטרקטור אין, ולכן לפי כמה זמן הוא עומד
@@ -162,7 +165,8 @@ export function createGround({ ctx, root, layout }) {
     K.bits.add(part, _m2);
   }
   function drawCart(d) {
-    const t = track('cart', d.x, d.z, d.h);
+    if (d.parked && !near(d.x, d.z)) return;
+    const t = d.parked ? still(d, 'cart') : track('cart', d.x, d.z, d.h);
     if (!near(d.x, d.z)) return;
     const D = distTo(d.x, d.z); lod = D < LOD1 * crowd ? '' : D < LOD2 * crowd ? '~' : '^';
     K.big.add('cart' + lod, mat(d.x, gY, d.z, d.h), undefined, t.spin / WR.cart, t.steer, t.n);

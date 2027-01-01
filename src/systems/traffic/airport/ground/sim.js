@@ -317,8 +317,11 @@ for (const a of q.sv.pre) { const A = ta.by[a]; if (!A.left && !(ta.player && ta
   function visit(cb) {
     // חונים בחניון
     for (const s of G.depot.slots) if (!s.busy) {
-      if (s.kind === 'train') { cb('veh', { kind: 'tug', x: s.x, z: s.z, h: s.h }); const bx = -Math.sin(s.h), bz = Math.cos(s.h); for (let k = 0; k < 2; k++) { const d = VEH.tug.L / 2 + 0.6 + VEH.cart.L / 2 + k * (VEH.cart.L + VEH.cart.gap); cb('cart', { x: s.x + bx * d, z: s.z + bz * d, h: s.h, load: 0 }); } }
-      else cb('veh', { kind: s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: s.scale || 1 });
+      if (!s.still) {   // לא זזים, ולכן נבנים פעם אחת; parked — הציור מדלג על מעקב התנועה
+        s.still = [{ type: 'veh', kind: s.kind === 'train' ? 'tug' : s.kind, x: s.x, z: s.z, h: s.h, anim: null, scale: s.scale || 1, parked: true }];
+        if (s.kind === 'train') { const bx = -Math.sin(s.h), bz = Math.cos(s.h); for (let k = 0; k < 2; k++) { const d = VEH.tug.L / 2 + 0.6 + VEH.cart.L / 2 + k * (VEH.cart.L + VEH.cart.gap); s.still.push({ type: 'cart', x: s.x + bx * d, z: s.z + bz * d, h: s.h, load: 0, parked: true }); } }
+      }
+      for (const q of s.still) cb(q.type, q);
     }
     const pv = G.job.veh(), list = pv ? [...vehicles, pv] : vehicles;
     for (const v of list) {
