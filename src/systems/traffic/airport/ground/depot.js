@@ -3,12 +3,14 @@
 // כאן רק הקווים; מתי יוצאים ומי קודם — road.js.
 import { filletPath } from '../layout.js';
 import { VEH, localsOf } from './plan.js';
+import { parkPosts } from './services/parktow.js';
 import { lotsOf } from '../../../../shared/gse_lots.js';
 
 export function depotLayout(L) {
   const D = lotsOf(L), slots = D.slots, zF = L.terminal.zFace;
   // ציוד שעומד תמיד ליד העמדה שלו
   for (const s of D.ga ? [...L.stands, ...L.ga.stands] : L.stands) for (const q of localsOf(s, zF)) slots.push({ id: 'L' + s.id + q.kind, yard: 'L', stand: s.id, ...q, busy: 0 });
+  slots.push(...parkPosts(L));
   return D;
 }
 
@@ -25,7 +27,7 @@ export function createDepot(G) {
 
   const RC = (kind) => (kind === 'bus' ? 9 : kind === 'train' ? 3.5 : 5);
   /** הכלי של המקום s מתאים לעמדה stand: ציוד קבוע — רק שלו ; הפרטיים — מהמגרש שלהם ; אוטובוסים — המרוחקות שבמערב ממגרש התובלה */
-  const fits = (s, stand) => (s.yard === 'L' ? s.stand === stand.id : (s.yard === 'P') === !!stand.ga && (s.kind !== 'bus' || (s.yard === 'C') === !!stand.remote));
+  const fits = (s, stand) => (s.yard === 'R' ? false : s.yard === 'L' ? s.stand === stand.id : (s.yard === 'P') === !!stand.ga && (s.kind !== 'bus' || (s.yard === 'C') === !!stand.remote));
   const d = (s, x) => Math.abs(s.x - x) + (s.yard === 'E' || s.yard === 'C' ? 60 : 0);
   function near(kind, x, stand) { const out = []; for (const s of slots) if (s.kind === kind && !s.busy && fits(s, stand)) out.push(s); return out.sort((a, b) => d(a, x) - d(b, x)); }
   const etaOf = (slot, x) => slot.yard === 'L' ? 9 : slot.yard === 'P' ? Math.abs(slot.x - x) / 5.6 + 14 : (Math.abs(slot.x - x) + (slot.yard === 'E' ? 130 : slot.yard === 'C' ? 90 : 70)) / 5.6 + 8;
