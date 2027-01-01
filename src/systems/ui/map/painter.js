@@ -3,7 +3,7 @@
 // צללים ← עצים ובניינים מצפון לדרום ← בנייני ציון ← כבלים ← לילה.
 // הכול במטרים של העולם; הגובה מצויר כהיסט צפונה (lift), כך שרואים את הגג וקצת מהקיר הדרומי — כמו מאווירון.
 // מה שנוסף ל-world.json (כבישים, בניינים, שטחים, עצים, מקומות) מופיע לבד: אין כאן רשימה של מקומות, חוץ מהדמויות ב-minis.js.
-import { CARGO as AIR_CARGO, PARK, PARK_STANDS, GA_APRON } from '../../../shared/airfield_ext.js';
+import { CARGO as AIR_CARGO, MAINT, FENCE, extendAirport, smoothRoad } from '../../../shared/airfield_ext.js';
 import { createGround } from './ground.js';
 import { mapTrees } from './outskirts.js';
 import { extras } from './extras.js';
@@ -160,24 +160,24 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
     if (S.s < 1) return;
     for (let k = 0; k < rows; k++) for (let m = 5.4, i = 0; m < r.L - 6; m += 2.8, i++) for (const side of [0, 1]) { const h = hash(k * 97 + i * 13 + side * 7); if (h > 0.45) continue; const v0 = (k + (side ? 0.54 : 0.2)) / rows, w = quad(r, (m - 0.9) / r.L, (m + 0.9) / r.L, v0, v0 + 0.26 / rows); g.fillStyle = CAR[Math.floor(h * 17) % 8]; g.beginPath(); path(g, w); g.fill(); }
   }
-  // אזור התובלה וחניון המטוסים (189): הריצוף מצויר ישר מ-shared/airfield_ext.js — לא מ-world.areas (שם הוא היה נצבע גם בקרקע של העולם)
-  const AIR = (world.poi || []).some((p) => p.id === AIR_CARGO.id);
+  // אזור התובלה וחניון המטוסים (189): הריצוף והקווים ישר מ-shared/airfield_ext.js — לא מ-world.areas (שם הם היו נצבעים גם בקרקע של העולם).
+  // extendAirport על שלד ריק: רק מה שהוא מוסיף. הריצוף מתחת לשטחים של העולם (המסלול נשאר עם הסימונים שלו), הקווים והפרטים מעליהם
+  const AIR = (world.poi || []).some((p) => p.id === AIR_CARGO.id) ? extendAirport({ terminal: { x0: 1690, x1: 2110 }, runway: { z: 3600, w: 45 }, taxi: { z: 3522, zH: 3536, w: 23 }, stands: [], lines: [], taxiEdges: [], paved: [], field: { x1: 2790 } },
+    { filletPath: (p) => smoothRoad(p, 25).map(([x, z]) => ({ x, z })), standOriginZ: (s) => s.zNose + 8 }) : null;
+  const airHit = (q) => AIR && hit([FENCE.x0, AIR_CARGO.yard.z0 - 20, 2800, FENCE.z1], q);
+  function airfieldPaved(g, S, q) {
+    if (!airHit(q)) return;
+    g.fillStyle = '#c5c9cc'; for (const p of AIR.paved) { g.beginPath(); path(g, p); g.fill(); }
+  }
   function airfieldBits(g, S, q) {
-    if (!AIR || !hit([AIR_CARGO.yard.x0 - 100, AIR_CARGO.yard.z0 - 20, 2660, PARK.box.z1 + 20], q)) return;
-    const box = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); }, apron = '#c5c9cc', taxi = '#7b8089', Y = AIR_CARGO.yard, H = AIR_CARGO.hall, B = PARK.box, hw = PARK.w / 2, rs = 3600;
-    box(1140, 3428, 1400, 3511, apron); box(1400, H.z1, 1481, 3511, apron); box(GA_APRON.x0, GA_APRON.z0, 1140, GA_APRON.z1, apron);
-    for (const x of [PARK.westX, PARK.eastX]) box(x - hw, rs, x + hw, PARK.lane + hw, taxi);
-    box(PARK.westX - hw, PARK.lane - hw, PARK.eastX + hw, PARK.lane + hw, taxi); box(B.x0, B.z0, B.x1, B.z1, apron); box(B.x0, PARK.lane - hw, B.x1, PARK.lane + hw, '#a9adb3');
-    box(Y.x0, Y.z0, Y.x1, AIR_CARGO.drive[0][1] + 63, '#b9b3a6'); box(AIR_CARGO.lane.x0, AIR_CARGO.lane.z - AIR_CARGO.lane.hw, AIR_CARGO.lane.x1, AIR_CARGO.lane.z + AIR_CARGO.lane.hw, '#8a8f97');
-    box(H.x0, H.z0 - 9, H.x1, H.z0, '#9ba0a6'); // רחבת הרציפים של מסוף המטען
+    if (!airHit(q)) return;
+    const box = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(x0, z0, x1 - x0, z1 - z0); }, Y = AIR_CARGO.yard, H = AIR_CARGO.hall, L = AIR_CARGO.lane;
+    box(Y.x0, Y.z0, Y.x1, Y.z1, '#b9b3a6'); box(L.x0, L.z - L.hw, L.x1, L.z + L.hw, '#8a8f97'); box(H.x0, H.z0 - 9, H.x1, H.z0, '#9ba0a6'); // החצר, הדרך הפנימית ורציפי המסוף
+    for (const m of MAINT.hangars) box(m.x0, m.z0, m.x1, m.z1, '#e4e2dc');
     if (S.s < 0.5) return;
     const C = ['#c0392b', '#2471a3', '#1e8449', '#d68910', '#7d3c98', '#566573'];
     Y.rows.forEach((z, k) => Y.slots.forEach((x, i) => box(x - 5.5, z - 1.2, x + 5.5, z + 1.2, C[(i * 5 + k * 7) % 6])));
-    g.strokeStyle = '#f3c84a'; g.lineWidth = Math.max(0.8, 0.8 / S.s); g.beginPath();
-    for (const x of [PARK.westX, PARK.eastX]) path(g, [[x, rs], [x, PARK.lane]], false);
-    path(g, [[PARK.westX, PARK.lane], [PARK.eastX, PARK.lane]], false);
-    for (const s of PARK_STANDS) { const c = Math.cos(s.h); path(g, [[s.x, PARK.lane - c * (hw + 1)], [s.x, s.zNose + c * 8]], false); }
-    g.stroke();
+    g.strokeStyle = '#e0b43c'; g.lineWidth = Math.max(0.7, 0.8 / S.s); g.beginPath(); for (const l of AIR.lines) path(g, l, false); g.stroke();
   }
   function parkBits(g, S, q) {
     for (const p of [...parks.parks, ...parks.prom]) {
@@ -523,7 +523,7 @@ export function* createPainter(world, looks, makeCanvas, region = [-1024, -1024,
     if (half > 1) g.drawImage(gcv, -half, -half, n * half, n * half); else g.drawImage(gcv, 0, 0);
     g.setTransform(s, 0, 0, s, -x0 * s, -z0 * s);
     S.night2 = false; // עד ההחשכה — צבעי יום
-    areas(g, S, q); airfieldBits(g, S, q); parkBits(g, S, q); farmBits(g, S, q); for (const x of EXTRA) if (x.flat && hit(x.box, q)) x.flat(g, S);
+    airfieldPaved(g, S, q); areas(g, S, q); airfieldBits(g, S, q); parkBits(g, S, q); farmBits(g, S, q); for (const x of EXTRA) if (x.flat && hit(x.box, q)) x.flat(g, S);
     railPass(g, S, q, false); roadsPass(g, S, q, false); roadsPass(g, S, q, true); planes(g, { ...S, night: false }, q);
     const bl = B.filter((b) => hit(b.box, q)), m = 12, tl = T.filter((t) => t[0] > q[0] - m && t[0] < q[2] + m && t[1] > q[1] - m && t[1] < q[3] + m);
     shadows(g, S, bl, tl);
