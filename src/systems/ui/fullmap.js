@@ -52,7 +52,7 @@ export function createFullMap(U) {
     isDest,
     onData: (items) => { doors = items.filter((r) => !r.outdoor); /* מקום פתוח (r8-north) — יש לו סמל משלו */ pick = items.find(isDest) || null; V.dirty = true; },
     onFilter: (only) => { root.classList.toggle('only', only); V.dirty = true; },
-    close: () => U.closeMap && U.closeMap(),
+    close: () => U.closeMap && U.closeMap(), cab: () => callCab(),
   });
   root.append(cv, h('div', { class: 'vign' }), h('div', { class: 'cross' }), ui, list.el);
 
@@ -227,6 +227,7 @@ export function createFullMap(U) {
   function key(code, e) {
     if (!V.open) return false;
     const step = 90 / V.s;
+    if (e && e.shiftKey && (code === 'Enter' || code === 'NumpadEnter')) { if (!e.repeat) callCab(); return true; }
     if (!(e && e.shiftKey) && list.key(code)) { root.classList.remove('kb'); return true; }
     V.anim = null;
     const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[code];
@@ -541,6 +542,11 @@ export function createFullMap(U) {
     if (on && !U.test) keysT = setTimeout(() => showKeys(false), 6000);
   }
 
+  function callCab() {
+    const g = U.gpsTarget(); if (!g) return false; const r = pick && Math.hypot(pick.x - g.x, pick.z - g.z) < 1 ? pick : null;
+    const dest = { x: g.x, z: g.z, name: r ? r.name : g.user ? g.label : null, via: g.via || undefined, nx: r ? r.nx : undefined, nz: r ? r.nz : undefined }; if (U.closeMap) U.closeMap(); U.api('taxi', 'open', { dest }); return true;
+  }
+
   function updateInfo() {
     const P = U.playerPose();
     const d = P && U.district(P.x, P.z);
@@ -554,7 +560,9 @@ export function createFullMap(U) {
       rows.push(['זמן משוער', Math.max(1, Math.round(route.len / 1000 / 55 * 60)) + ' דק\'']);
     } else rows.push(['GPS', 'לחץ על המפה כדי לסמן יעד']);
     V.pan = null;
-    infoEl.replaceChildren(...rows.map(([a, b]) => h('div', { class: 'r' }, h('span', { text: a }), h('span', { text: b }))));
+    // "מונית לכאן" (r10-taxi): על היעד שסימנת, או על המטרה של המשימה. במקלדת — Shift+Enter
+    const cab = route && U.ctx.api('taxi') ? h('button', { type: 'button', class: 'cab tc-interactive', on: { click: (e) => { e.currentTarget.blur(); callCab(); } } }, iconEl('taxi', 24, '#171204', 'ico', 2.2), 'מונית לכאן', h('span', { class: 'keycap', text: 'Shift+Enter' })) : null;
+    infoEl.replaceChildren(...rows.map(([a, b]) => h('div', { class: 'r' }, h('span', { text: a }), h('span', { text: b }))), ...(cab ? [cab] : []));
   }
 
   return {

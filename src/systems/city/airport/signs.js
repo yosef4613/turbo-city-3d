@@ -1,7 +1,7 @@
 // שדה התעופה החי — השלטים והלוגואים (סבב 3, בקשת הבעלים): כל המותגים שעוצבו לשדה, באטלס קנבס אחד 2048×2048 ורשת אחת
 // (קריאת ציור אחת; זוהר בלילה דרך emissiveMap).
 //   · שם השדה והלוגו של טורבו סיטי — גדול: מתחת לגג בחזית הרחבה (דרום) ועל הגג בחזית הנוסעים (צפון)
-//   · שלט לכל שער מעל הרוטונדה: מספר השער + הלוגו של חברת התעופה של השער (layout: stand.airline — אותה חברה כמו העטיפה)
+//   · שלט לכל שער מעל הרוטונדה: מספר השער, הלוגו, מספר הטיסה והיעד של המטוס שבעמדה — מתחלף איתו ('airport:gate')
 //   · לוח היציאות בחזית הנוסעים: שעה, טיסה, יעד, חברה (לוגו), שער, סטטוס
 //   · מסוף המטען (ההאנגר ליד חניות המטען): 4 חברות המטען · שלטי חנויות הטרמינל (7) · מלון השדה (עמוד) · תחנת המוניות (סככה)
 // הלוגואים: מ-quarry/brands — המותגים המקוריים של המעצב (hq_*: אריחי מלבנים, מפוענחים ב-rects.js) נטענים בייבוא מפורש
@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { BRANDS } from '../../../../quarry/brands/meta.js';
 import { decodeLogo, queue } from './logo_decode.js';
 import { drawBrand, hasPart, brandBitmap, drawBrandBitmap, FONT } from '../brands.js';
-import { CARGO_AIRLINES } from './layout.js';
+import { CARGO_AIRLINES, PASSENGER_AIRLINES } from './layout.js';
 import { isOurs, airLogoBox } from '../../../shared/turbo_air.js';
 import { createPatcher } from './tex_patch.js';
 import { setFast, setBusy, drivingFast } from './logo_decode.js';
@@ -51,8 +51,6 @@ const SHOPS = ['apt-dutyfree', 'apt-bakery', 'apt-books', 'apt-electronics', 'ap
 const LOGO = new Map(); // id → canvas של הלוגו
 /** הטרמינל מבפנים (terminal/): הלוגו המפוענח של מותג (או null עד שנטען) */
 export const logoOf = (id) => LOGO.get(id) || null;
-const DEST = ['רומא', 'אתונה', 'לרנקה', 'פריז', 'מדריד', 'ברצלונה', 'וינה', 'אמסטרדם', 'פראג', 'בודפשט', 'ליסבון', 'מילאנו'];
-const CODE = { aurelia: 'AU', sunbeak: 'SB', zebrano: 'ZB', coral: 'CC', tidewind: 'TW', mirage: 'MJ', confetti: 'CF', skyline: 'SR' };
 const W = 2048, H = 2048;
 // התאים באטלס (פיקסלים)
 const CELL = {
@@ -131,7 +129,8 @@ function paintMain(g) {
   text(g, 'נמל התעופה טורבו סיטי', tr, y + h * 0.4, tr - x - 60, 132, '#f3f7fa');
   text(g, 'TURBO CITY AIRPORT', tr, y + h * 0.78, tr - x - 60, 46, '#d4b376', 'right', 600);
 }
-function paintGate(g, i, airline) {
+// q — השורה של 'airport:gate' (kind: 'dep' — המטוס שבעמדה, 'arr' — הנחיתה הבאה לעמדה הריקה); בפתיחה — רק החברה מהפריסה
+function paintGate(g, i, q) {
   const [x, y, w, h] = CELL.gate(i);
   g.fillStyle = '#16191c'; g.fillRect(x, y, w, h);
   rr(g, x + 4, y + 4, w - 8, h - 8, 10); g.fillStyle = '#0f2233'; g.fill();
@@ -139,7 +138,12 @@ function paintGate(g, i, airline) {
   rr(g, x + w - 4 - 168, y + 4, 168, h - 8, 10); g.fillStyle = '#F2C230'; g.fill();
   text(g, 'שער', x + w - 88, y + 42, 150, 34, '#111', 'center');
   text(g, String(i + 1), x + w - 88, y + 118, 150, 110, '#111', 'center', 800);
-  logoBox(g, airline, x + 14, y + 14, w - 196, h - 28, 10);
+  const lw = w - 196;
+  if (!q.airline) { text(g, 'אין טיסה כרגע', x + 14 + lw / 2, y + h / 2, lw - 20, 40, '#9fb7cc', 'center', 600); return; }
+  if (!q.flight) { logoBox(g, q.airline, x + 14, y + 14, lw, h - 28, 10); return; }
+  logoBox(g, q.airline, x + 14, y + 12, lw, 116, 8);
+  text(g, (q.kind === 'arr' ? 'מ' : 'ל') + q.city, x + 14 + lw - 4, y + 157, 168, 42, '#ffffff', 'right', 700);
+  text(g, q.flight, x + 18, y + 157, 132, 38, '#ffc34d', 'left', 700);
 }
 function paintCargo(g) {
   const [x, y, w, h] = CELL.cargo;
@@ -150,7 +154,7 @@ function paintCargo(g) {
   const n = CARGO_AIRLINES.length, cw = (w - 640 - 30 * (n + 1)) / n;
   CARGO_AIRLINES.forEach((id, k) => logoBox(g, id, x + 30 + k * (cw + 30), y + 28, cw, h - 56, 12));
 }
-function paintBoard(g, gates, tod, live, arr = false) {
+function paintBoard(g, live, arr = false) {
   const [x, y, w, h] = arr ? CELL.board2 : CELL.board;
   g.fillStyle = '#0b0d10'; g.fillRect(x, y, w, h);
   g.fillStyle = '#1c2a3a'; g.fillRect(x, y, w, 78);
@@ -163,34 +167,19 @@ function paintBoard(g, gates, tod, live, arr = false) {
   const head = [['שעה', cols.time, 'right'], ['טיסה', cols.flight, 'right'], [arr ? 'מוצא' : 'יעד', cols.dest, 'right'], ['חברה', cols.logo + 70, 'center'], ['שער', cols.gate, 'center'], ['מצב', cols.st, 'left']];
   for (const [s, cx, al] of head) text(g, s, cx, y + 102, 140, 24, '#7d8a96', al, 600);
   // הטיסות האמיתיות (traffic: 'airport:flights' — מהמטוסים שבאמת בשדה): שעה, טיסה, יעד, חברה, שער, מצב
-  if (arr || (live && live.length)) {
-    if (!live || !live.length) { text(g, 'אין נחיתות כרגע', x + w / 2, y + 300, 600, 40, '#7d8a96', 'center', 600); return; }
-    live.slice(0, 7).forEach((r, k) => {
-      const ry = y + 122 + k * hh;
-      if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x, ry, w, hh); }
-      const amber = '#ffc34d';
-      text(g, r.time, cols.time, ry + hh / 2, 110, 34, amber, 'right', 700);
-      text(g, r.flight, cols.flight, ry + hh / 2, 140, 32, amber, 'right', 600);
-      text(g, r.city, cols.dest, ry + hh / 2, 230, 34, '#f3f7fa', 'right', 600);
-      logoBox(g, r.airline, cols.logo, ry + 6, 140, hh - 12, 4);
-      text(g, String(r.gate), cols.gate, ry + hh / 2, 70, 38, '#F2C230', 'center', 800);
-      text(g, r.he, cols.st + 145, ry + hh / 2, 145, 25, r.c || '#cfd8e0', 'right', 600);
-    });
-    return;
-  }
-  const base = Math.ceil((tod * 60 + 15) / 5) * 5;
-  gates.forEach((gt, k) => {
+  if (!live || !live.length) { text(g, !live ? 'הלוח מתעדכן…' : arr ? 'אין נחיתות כרגע' : 'אין המראות כרגע', x + w / 2, y + 300, 600, 40, '#7d8a96', 'center', 600); return; }
+  live.forEach((r, k) => {
     const ry = y + 122 + k * hh;
     if (k % 2) { g.fillStyle = '#12161b'; g.fillRect(x, ry, w, hh); }
-    const m = base + k * 15, hhmm = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const amber = '#ffc34d';
-    text(g, hhmm, cols.time, ry + hh / 2, 110, 34, amber, 'right', 700);
-    text(g, `${CODE[gt.airline] || 'TC'} ${210 + gt.gate * 37}`, cols.flight, ry + hh / 2, 140, 32, amber, 'right', 600);
-    text(g, DEST[(gt.gate * 5 + Math.floor(base / 60)) % DEST.length], cols.dest, ry + hh / 2, 230, 34, '#f3f7fa', 'right', 600);
-    logoBox(g, gt.airline, cols.logo, ry + 6, 140, hh - 12, 4);
-    text(g, String(gt.gate), cols.gate, ry + hh / 2, 70, 38, '#F2C230', 'center', 800);
-    const st = k === 0 ? 'עלייה למטוס' : k === 1 ? 'ממתינים' : 'בזמן';
-    text(g, st, cols.st + 130, ry + hh / 2, 130, 26, k === 0 ? '#5fe08a' : '#cfd8e0', 'right', 600);
+    // עיכוב: השעה המקורית באפור, והחדשה מתחתיה
+    text(g, r.time, cols.time, ry + (r.late ? 21 : hh / 2), 110, r.late ? 28 : 34, r.late ? '#8a96a3' : amber, 'right', 700);
+    if (r.late) text(g, r.lateTime, cols.time, ry + 45, 110, 24, '#ff7a5c', 'right', 700);
+    text(g, r.flight, cols.flight, ry + hh / 2, 140, 32, amber, 'right', 600);
+    text(g, r.city, cols.dest, ry + hh / 2, 230, 34, '#f3f7fa', 'right', 600);
+    logoBox(g, r.airline, cols.logo, ry + 6, 140, hh - 12, 4);
+    text(g, String(r.gate), cols.gate, ry + hh / 2, 70, 38, '#F2C230', 'center', 800);
+    text(g, r.he, cols.st + 145, ry + hh / 2, 145, 25, r.c || '#cfd8e0', 'right', 600);
   });
 }
 function paintShop(g, i, id) {
@@ -235,16 +224,15 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   LATE.on = !!ctx && !(ctx.sync ?? ctx.test);
   const patcher = createPatcher(tex, () => { const R = ctx && ctx.api && ctx.api('render'); return R && R.renderer ? R.renderer() : null; });
-  const gates = L.stands.filter((s) => s.gate && s.airline).map((s) => ({ gate: s.gate, airline: s.airline, s }));
-  let tod = (ctx && ctx.clock && ctx.clock.tod) || 12;
+  const gates = L.stands.filter((s) => s.gate && s.airline).map((s) => ({ gate: s.gate, s, q: { airline: s.airline } }));   // q — מה שהשלט מציג עכשיו
   // התאים: [מלבן, ציור, המותגים שמופיעים בו] — כל תא מצייר את כל המלבן שלו (רקע קודם), ולכן אפשר לצייר ולהעלות אותו לבד
   const cells = new Map();
   cells.set('main', { rect: CELL.main, draw: () => paintMain(g), ids: [] });
-  gates.forEach((gt, i) => cells.set('gate' + i, { rect: CELL.gate(i), draw: () => paintGate(g, i, gt.airline), ids: [gt.airline] }));
+  gates.forEach((gt, i) => cells.set('gate' + i, { rect: CELL.gate(i), draw: () => paintGate(g, i, gt.q), ids: [gt.q.airline] }));
   cells.set('cargo', { rect: CELL.cargo, draw: () => paintCargo(g), ids: CARGO_AIRLINES.slice() });
-  let live = null, liveKey = '', liveArr = null, liveArrKey = '';
-  cells.set('board', { rect: CELL.board, draw: () => paintBoard(g, gates, tod, live), ids: gates.map((gt) => gt.airline) });
-  cells.set('board2', { rect: CELL.board2, draw: () => paintBoard(g, gates, tod, liveArr, true), ids: gates.map((gt) => gt.airline) });
+  let live = null, liveKey = null, liveArr = null, liveArrKey = null;
+  cells.set('board', { rect: CELL.board, draw: () => paintBoard(g, live), ids: PASSENGER_AIRLINES.slice() });
+  cells.set('board2', { rect: CELL.board2, draw: () => paintBoard(g, liveArr, true), ids: PASSENGER_AIRLINES.slice() });
   SHOPS.forEach((id, i) => cells.set('shop' + i, { rect: CELL.shop(i), draw: () => paintShop(g, i, id), ids: [id] }));
   cells.set('hotel', { rect: CELL.hotel, draw: () => paintHotel(g), ids: ['apt-hotel'] });
   cells.set('taxi', { rect: CELL.taxi, draw: () => paintTaxi(g), ids: ['airport-taxi'] });
@@ -348,7 +336,7 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   const born = performance.now(); let since = 0; if (ctx && ctx.api) setBusy(drivingFast(ctx));
   // 5 שנ׳ אחרי שהמשחק התחיל (לא אחרי הבנייה: במחשב חלש הן עוברות עוד במסך הטעינה)
   const playing = () => { const E = ctx && ctx.engine, t = performance.now(); if (!E || E.ready === undefined) return t - born > 5000; if (!E.ready) return false; if (!since) since = t; return t - since > 5000; };
-  let loading = false, loaded = false, pending = false, lastTod = tod, airportLogo = false, fn = 0, loadP = null;
+  let loading = false, loaded = false, pending = false, airportLogo = false, fn = 0, loadP = null;
   const fresh = [];   // לוגואים שנטענו ועוד לא צוירו
   function load() {
     if (loading) return loadP; loading = true;
@@ -376,7 +364,7 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
       if (paintDirty(started ? 1.5 : Infinity)) pending = true;
     }
     const t1 = MK ? performance.now() : 0;
-    // המיפמפים: פעם אחת כשאין לוגואים בדרך (בסוף הטעינה; ואחר כך — אחרי עדכון של הלוח, פעם ב-¼ שעת משחק)
+    // המיפמפים: פעם אחת כשאין לוגואים בדרך (בסוף הטעינה; ואחר כך — אחרי עדכון של לוח או של שלט)
     if (patcher.stale() && !patcher.pending() && (!loading || loaded) && !dirty.size) patcher.mips(); // r3-perf3: אחרי שכל התאים צוירו
     if (MK) { const t2 = performance.now(); MK.add('city.airport.signs.paint', t1 - t0); MK.add('city.airport.signs.mips', t2 - t1); }
   }
@@ -395,12 +383,19 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
   try {
     // טורבו אוויר נקנתה (או נמכרה): הלוגו בשלט של השער ובלוח
     ctx.on('airport:brand', (e) => { for (const [k, c] of cells) if (c.ids.includes(e.airline)) dirty.add(k); pending = true; });
+    // השלט של השער: רק התא שלו, ורק כשהחברה, הטיסה או היעד התחלפו
+    ctx.on('airport:gate', (e) => {
+      const i = gates.findIndex((gt) => gt.gate === e.gate); if (i < 0) return;
+      const q = gates[i].q; gates[i].q = e;
+      if (q.airline === e.airline && q.flight === e.flight && q.city === e.city && q.kind === e.kind) return;
+      cells.get('gate' + i).ids = e.airline ? [e.airline] : []; dirty.add('gate' + i); pending = true;
+    });
+    // בלי מטען וטיסות פרטיות, כמו הלוחות של הנוסעים בטרמינל
+    const rowsOf = (list) => (list || []).filter((r) => !r.cargo).slice(0, 7), keyOf = (rows) => rows.map((r) => r.time + r.late + r.flight + r.st + r.gate).join('|');
     ctx.on('airport:flights', (e) => {
-      const rows = ((e && e.dep) || []).filter((r) => !r.cargo).slice(0, 8);
-      const key = rows.map((r) => r.time + r.flight + r.st + r.gate).join('|');
+      const rows = rowsOf(e && e.dep), key = keyOf(rows);
       if (key !== liveKey) { liveKey = key; live = rows; dirty.add('board'); pending = true; }
-      const ra = ((e && e.arr) || []).slice(0, 7);
-      const ka = ra.map((r) => r.time + r.flight + r.st + r.gate).join('|');
+      const ra = rowsOf(e && e.arr), ka = keyOf(ra);
       if (ka !== liveArrKey) { liveArrKey = ka; liveArr = ra; dirty.add('board2'); pending = true; }
     });
   } catch { /* מתעלמים */ }
@@ -415,7 +410,6 @@ export function* buildSignsSteps(L, env, ctx, world) { // מחולל: yield אח
       mat.emissiveIntensity = 0.12 + 0.95 * Math.max(0, Math.min(1, night));
       if (!started) { started = true; setFast(false); if (boot && !loading) load(); }   // מתחילים ליד הטרמינל — מיד (בלי לחכות 5 שנ׳)
       if (!loading && ((ctx.sync ?? ctx.test) ? camD < 2500 : near && playing())) load();   // 5 שנ׳ אחרי העלייה, ורק ליד השדה
-      if (ctx && ctx.clock && Math.abs(ctx.clock.tod - lastTod) > 0.25) { lastTod = tod = ctx.clock.tod; dirty.add('board'); pending = true; }
       if (!airportLogo && (fn++ % 60) === 0) wantMain();
       // r3-perf3: השלטים מוסתרים (רחוק מהשדה — index.js) — לא מציירים: אירועי airport:flights מגיעים כל הזמן, וכל
       // ציור של הלוח הוא 6–10 מ"ש. התאים נשארים מסומנים ומצוירים כשחוזרים לטווח (תא לפריים)

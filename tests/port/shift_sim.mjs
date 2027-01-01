@@ -19,7 +19,7 @@ for (const seed0 of (process.argv.includes('--many') ? (process.argv[process.arg
   sim.setTrain({ at: true, y: 4.6, want: 0, ready: () => true });
   const truckV = { x: 1300, z: 2700, heading: 0, speed: 0 };
   const ctx = { api: (id) => (id === 'vehicles' ? { getInto: (v, o) => Object.assign(o, truckV), carry() {}, object3d: () => null } : { play() {}, collidersNear: () => [] }) };
-  const road = { ready: () => true, trucks: [], dests: [{ D: { id: 'w', name: 'w', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 }, leg: {}, go: { s0: 0, s1: 900 }, back: { s0: 0, s1: 900 } }] };
+  const road = { ready: () => true, setRoom() {}, trucks: [], dests: [{ D: { id: 'w', name: 'w', kind: 'door', d1: 1738, d2: 1708, face: 3332, road: 3345 }, leg: {}, go: { s0: 0, s1: 900 }, back: { s0: 0, s1: 900 } }] };
   const shift = createShift({ ctx, sim, road, groundAt });
   let t = 0, req = null, rt = 5;
   const step = () => {

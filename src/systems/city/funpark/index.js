@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { F, PARK, PHOTO_SPOTS } from './plan.js';
 import { buildPark } from './build.js';
-import { createMovers } from './movers.js';
+import { createMovers, moverMaterial } from './movers.js';
 import { createCrowd } from './crowd.js';
 import { coasterRide, wheelRide } from './rides.js';
 import { carouselRide, shipRide, bumperRide, flumeRide, trainRide, chairsRide, towerRide } from './rides2.js';
@@ -48,6 +48,10 @@ export function withFunpark(lm, { world, env, ctx }) {
 
   const mk = (g, mat, name, shadow) => { const m = new THREE.Mesh(g.build(false, true), mat); m.name = name; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.tcShadowSet = true; far.add(m); return m; };
   const ground = mk(B.d, env.mats.ground, 'funpark-deck', false), walls = mk(B.g, env.mats.facade, 'funpark-walls', true);
+  { // החלקים הנעים והאנשים נבנים כשמתקרבים; השיידרים שלהם — במסך הטעינה, דרך קבוצה מוסתרת (בלי עצירה בנסיעה לטיילת)
+    const g = new THREE.PlaneGeometry(0.1, 0.1), w = new THREE.Group(); w.name = 'funpark-warm'; w.visible = false;
+    w.add(new THREE.Mesh(g, moverMaterial(M.tex)), new THREE.InstancedMesh(g, crowd.mesh.material, 1)); for (const o of w.children) { o.castShadow = o.receiveShadow = false; o.userData.tcShadowSet = true; o.userData.shadow = false; } far.add(w);
+  }
   leanWalls(walls); env.extra.push(far);
   { const R = api('render'); for (const m of [ground, walls]) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); if (ctx.sync && R && R.keepGeometry) R.keepGeometry(g); } B.g = B.d = B.tools = null; } // אחרי ההעלאה לכרטיס — לא נחוץ בזיכרון
   const region = createRegion(ctx, {

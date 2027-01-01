@@ -199,6 +199,7 @@ export function airportLayout(world) {
     rect(xW - 30, taxi.z - hw, xE + 30, taxi.zH + hw),
     rect(T.x0 - 290, zFace - 25, T.x0 - 84, zFace + 1),   // דרך המשאיות אל האף הנפתח (bigload.js)
     rect(apron.x0, apron.z0, apron.x1, apron.z1 + 0.5),
+    rect(T.x1 + 0.5, zFace - 27, apron.x1, zFace + 0.5),   // חניון כלי השירות המזרחי (ground/depot.js)
   ];
   const tb = (world.buildings || []).find((b) => b.style === 'control_tower');
   const tower = tb ? (() => { const B = bbox(tb.poly); return { x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, h: tb.h || 44 }; })() : null;

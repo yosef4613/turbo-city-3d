@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import * as M from './mesh.js';
 import { TR } from './trailer.js';
+import { PORT } from '../../shared/portstate.js';
 import { ROWS, BAYS, BAY_Z, BAY_D, TIERS, RTG, RTG_ZONE, LANE_OUT, BOX_H, bayZ, at } from './plan.js';
 import { TRAILER_Y } from './sim.js';
 

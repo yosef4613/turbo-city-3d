@@ -182,7 +182,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
     if (m.userData.inst) { if (color && m.userData.tint) m.userData.color.set(color); } else if (color && (kind === 'suitcase' || kind === 'trolley' || kind === 'bagstand')) m.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.set(color); });
     m.visible = true;
   }
-  let tAssign = 0, tG = 0, fx = 0, fz = 1;
+  let tAssign = 0, tG = 0, fx = 0, fz = 1, also = null;
   const shown = (p) => p.holder.visible || p.culled;
   // תנועות קטנות: מביט בשעון, חושב, מהנהן; שומר הבידוק מנופף "הבא בתור"; עובד מגיש ורושם
   const IDLE = { pax: ['watch', 'think', 'nod', 'shrug', 'count'], staff: ['give', 'nod', 'work', 'open'], guard: ['nod', 'think'], kid: ['nod', 'open', 'shrug'] };
@@ -252,7 +252,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
   }
 
   return {
-    people, attach,
+    people, attach, also(f) { also = f; },
     geometries: () => people.flatMap((p) => p.b.lods),
     // px, pz — מיקום השחקן (מקומי); fwd — כיוון המבט
     update(dt, px, pz, fwdX, fwdZ, lv = 0) {
@@ -321,7 +321,7 @@ export function* peopleSteps(S, group, spots, { quality = 'high', layer = 0, poo
         if (batch && near) for (const k in p.props) { const m = p.props[k]; if (m.visible && m.userData.inst) { h.updateMatrix(); batch.add(m, h.matrix); } }
         if (p.d < 60 && (p.fresh || p.lodShown === 0)) p.anim.apply();
       }
-      if (batch) batch.end();
+      if (also) also(); if (batch) batch.end();   // also — הקהל של השערים (crowd.js): המזוודות שלו באותה קריאת ציור
     },
     place: (px, pz, lv = 0) => { plv = lv; assign(px, pz, 0, 1, true); },
     // מי שמחכה ליד הסרט ומוכן לקחת מזוודה (מחכה לפחות 6 שנ'): { p, x, z (נקודת ההושטה — 1.2 מ' לכיוון הסרט), belt }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeKit, makeAtlas, U } from './kit.js';
 import { buildBig, buildBits } from './models.js';
-import { buildPeople } from './people.js';
+import { buildPeople, buildCockpit } from './people.js';
 import { buildDoors } from './doors.js';
 
 export const setNight = (k, t) => { U.uNight.value = k; U.uTime.value = t % 1000; };
@@ -69,7 +69,7 @@ export function buildKits(height = () => 360) {
   const atlas = makeAtlas();
   const K = {
     big: makeKit('big', buildBig, 128, 1800),
-    bits: makeKit('bits', (b) => { buildBits(b); buildPeople(b); buildDoors(b); }, 32, 3200),
+    bits: makeKit('bits', (b) => { buildBits(b); buildPeople(b); buildCockpit(b); buildDoors(b); }, 32, 4200),
     shadows: makeShadows(420),
     glow: makeGlow(420, height),
   };

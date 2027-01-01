@@ -44,17 +44,18 @@ try {
     ok('traffic ו-city במצב ok', st0.st.traffic === 'ok' && st0.st.city === 'ok', JSON.stringify({ traffic: st0.st.traffic, city: st0.st.city }));
     ok('יש שדה תעופה חי: 6 מטוסים לפחות חונים בהתחלה, ועוד בגישה ובהסעה', st0.ap && st0.ap.planes.filter((p) => p.phase === 'parked').length >= 6 && st0.ap.planes.length <= 16, st0.ap ? String(st0.ap.planes.length) : 'אין');
     ok('city בנתה את מבני השדה', /airport/.test(st0.lm || ''), st0.lm);
-    // העטיפה של כל מטוס שחונה בשער — החברה של השער (כמו השלט מעליו); בחניות המטען — חברת מטען
+    // העטיפה של כל מטוס שחונה בשער — החברה שהשלט מעליו מציג עכשיו ('airport:gate'); בחניות המטען — חברת מטען
+    await page.evaluate(() => window.__TC3D.step(150));
     const match = await page.evaluate(() => {
       const T = window.__TC3D, g = T.api('render').scene().getObjectByName('airport-city');
       const L = g && g.userData.airport && g.userData.airport.layout;
       const ap = T.state().traffic.transit.airport;
       if (!L) return { ok: false, why: 'אין פריסה' };
-      const bad = [];
+      const bad = [], now = new Map(T.api('city').terminal().plan().gates.map((q) => [q.stand, q.now]));
       for (const p of ap.planes) {
         const s = L.stands.find((q) => q.id === p.stand); if (!s) continue;
         const air = p.livery.split(':')[0];
-        if (s.airline && air !== s.airline) bad.push([p.stand, s.airline, air]);
+        if (s.gate && p.phase === 'parked' && (!now.get(p.stand) || now.get(p.stand).airline !== air)) bad.push([p.stand, now.get(p.stand), air]);
         if (s.cargo && !['crateway', 'boxline', 'swiftpak', 'pelicarga'].includes(air)) bad.push([p.stand, 'cargo', air]);
       }
       return { ok: bad.length === 0, bad, n: ap.planes.length };
