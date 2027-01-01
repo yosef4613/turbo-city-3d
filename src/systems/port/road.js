@@ -8,6 +8,7 @@ import { TR, HITCH, tow, createRigs, isSemi } from './trailer.js';
 import { createDrops, CAR_SLOTS } from './drop.js';
 import { DEALER_STOP } from '../../shared/importlot.js';
 import { PORT } from '../../shared/portstate.js';
+import { GATE_GUESTS } from '../../shared/depots.js';
 import { CARGO } from '../../shared/airfield_ext.js'; // אזור התובלה של שדה התעופה (r10-cargo)
 
 const NEAR = 330, FAR = 390, V_ROAD = 12.5;
@@ -116,7 +117,8 @@ export function createRoad(E, sim, opts) {
   }
   function airLeg(D, dm) { // בשער התובלה פנימה, מערבה מתחת למנוף, ובשער היציאה בחזרה אל דרך החניון
     const Y = CARGO.yard, G = CARGO.gate, a = laneAt(1180.9, 3308, Math.PI), b = laneAt(1078, 3345, Math.PI / 2); if (!a || !b) return null;
-    const pa = poseOn(a), pb = poseOn(b), r = dm.semi ? 10.5 : 9, R = makeRoute([[pa.x, pa.z], [pa.x, 3318, 8], [G.x - 4, G.z - 6, 12], [G.x + 5, D.z, r], [Y.out.x, D.z, r], [Y.out.x, pb.z, 9], [pb.x, pb.z]], 8);
+    const gate = (u) => [G.x + Math.sin(G.h) * u + Math.cos(G.h) * 3.2, G.z - Math.cos(G.h) * u + Math.sin(G.h) * 3.2]; // הנתיב הימני, ליד ביתן השומר
+    const pa = poseOn(a), pb = poseOn(b), r = dm.semi ? 10.5 : 9, R = makeRoute([[pa.x, pa.z], [pa.x, 3318, 8], [...gate(-14), 12], [gate((D.z - G.z - 1.6) / 0.8669)[0], D.z, r], [Y.out.x, D.z, r], [Y.out.x, pb.z, 9], [pb.x, pb.z]], 8);
     return { kind: 'dest', key: D.id, D, R, inn: a, out: b, opp: laneAt(1184.5, 3322, 0), air: true, sStop: nearS(R, D.x, D.z), hide0: 1e9, hide1: -1, wait: 0, sMerge: nearS(R, Y.out.x, pb.z + 9, R.L * 0.6, R.L) };
   }
   function* build() {
@@ -471,12 +473,13 @@ export function createRoad(E, sim, opts) {
     if (S.t < 0 && S.pile.length > 1) { const d = Math.hypot(D.x - focus.x, D.z - focus.z); if (d > 260 || !E.visible(D.x, D.z)) { while (S.pile.length > 1) sim.kill(S.pile.shift()); S.pile[0].y = S.gy; } }
   }
 
+  const gs = [], guests = () => { gs.length = 0; for (const t of trucks) if (t.mode === 'dest' && t.leg && t.leg.air) gs.push({ x: t.x, z: t.z, speed: t.v, heading: t.h }); return gs; }; GATE_GUESTS.add(guests); // המחסומים של אזור התובלה נפתחים גם למשאית שעוד לא רכב אמיתי
   return {
     step, setRoom: (m) => { room = m; }, acc, trucks, dests, rigs, drops, legs: all, bays, homes, opp: () => (port ? port.opp.lane : null), pushed: () => pushed,
     yardCars() { yc.length = 0; for (const t of trucks) if (t.vid && !t.agent) yc.push(t); return yc; }, port: () => port,
     ready: () => ready, laneAt,
     onDrop(a) { const t = a.haul; if (t && t.agent === a) { let g = null; try { g = V().get(t.vid); } catch { /* */ } if (g && g.driver === 'player') { a.haul = null; lost(t); return; } t.agent = null; t.vid = null; t.cool = 3; } a.haul = null; },
     snapshot: () => trucks.map((t) => ({ id: t.id, cls: t.cls, type: t.type, mode: t.mode, dest: t.d.D.id, s: Math.round(t.s), L: Math.round(t.leg.R.L), x: Math.round(t.x), z: Math.round(t.z), v: Math.round(t.v * 10) / 10, real: !!t.vid, agent: !!t.agent, cargo: t.cargo ? t.cargo.boxes[0].num : t.full ? CLS[t.cls].drop : null, trips: t.trips })),
-    dispose() { for (const t of trucks) if (t.vid && !t.agent) { try { V().despawn(t.vid); } catch { /* */ } } },
+    dispose() { GATE_GUESTS.delete(guests); for (const t of trucks) if (t.vid && !t.agent) { try { V().despawn(t.vid); } catch { /* */ } } },
   };
 }

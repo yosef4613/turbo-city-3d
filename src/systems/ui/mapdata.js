@@ -20,6 +20,7 @@ export const POI_STYLE = {
   garage_turbo: { icon: 'wrench', tone: 'gold', big: true },
   player_home: { icon: 'home', tone: 'green', big: true }, // בית השחקן — "הבית שלי" (r3-home8; נוסף מ-home אחרי שהמפה נבנית)
   neighbor_home: { icon: 'key', tone: 'sand' }, // בית השכן — הבית של יוסף (r3-home8: כבר לא "הבית שלי")
+  air_cargo: { icon: 'crane', tone: 'teal', big: true, short: 'מטען' }, air_park: { icon: 'plane', tone: 'steel', big: true }, air_park_view: { icon: 'eye', tone: 'green' }, // אזור התובלה וחניון המטוסים (189)
   truck_depot: { icon: 'crane', tone: 'orange' }, bus_depot: { icon: 'car', tone: 'gold' }, bus_platforms: { icon: 'car', tone: 'blue' }, // r9-depots
   mega_motors: { icon: 'garage', tone: 'steel' },
   car_dealer: { icon: 'car', tone: 'orange', big: true }, // סוכנות הרכב (r7-dealer): כאן קונים רכבים

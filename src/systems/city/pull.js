@@ -100,7 +100,7 @@ export function packKinds(kinds, PC) {
 // החומר: חומר הבניינים (onBeforeCompile שלו קודם) + השליפה; customProgramCacheKey קבוע
 // סוגי המשטח של שתי הרשתות (הראשית / deep) — קבועים, כדי ש-core/slow_shaders.js יגיש את אותן תוכניות כבר בתחילת הטעינה, לפני שהחפצים
 // קיימים. חפץ עם סוג שלא כאן — עדיין מצויר נכון (finish מוסיף אותו), אבל עם אזהרה: להוסיף אותו לרשימה. הבדיקה: tests/city/lean_pull.mjs
-export const SURF = { main: [0, 8, 9, 19, 33, 34, 41], deep: [0, 2, 9, 11, 13] };
+export const SURF = { main: [0, 5, 8, 9, 19, 33, 34, 41], deep: [0, 2, 9, 11, 13] };
 export function pullMaterial(base, texU, map, key, kinds = null) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness ?? 1, metalness: base.metalness ?? 0, map: map || null });
   m.name = 'city-pull-' + key;
