@@ -12,7 +12,7 @@ const mk = () => createWalker({ segs: G.colliders.segs.concat(G.arr.colliders.se
 const W = mk(), C = 0.25, X0 = HALL.x0, Z0 = 0, NX = Math.ceil((HALL.x1 - HALL.x0) / C), NZ = Math.ceil(52 / C), id = (i, j) => j * NX + i, cx = (i) => X0 + (i + 0.5) * C, cz = (j) => Z0 + (j + 0.5) * C;
 const res = [], ok = (n, c, i = '') => { res.push(!!c); console.log(`${c ? '✓' : '✗'} ${n}${i ? ' — ' + i : ''}`); };
 // ---------- הגאומטריה על הרשת ----------
-const mesh = [G.main, ...G.parts.map((p) => p.geo)], low = [G.arr.lower], both = [G.arr.esc], grid = () => new Uint8Array(NX * NZ), maps = [0, 1].map(() => ({ solid: grid(), floor: grid(), ceil: grid(), free: grid(), reach: grid() }));
+const { bagHallGeo } = await T('terminal/baghall/build.js'), mesh = [bagHallGeo().main, G.main, ...G.parts.map((p) => p.geo)], low = [G.arr.lower], both = [G.arr.esc], grid = () => new Uint8Array(NX * NZ), maps = [0, 1].map(() => ({ solid: grid(), floor: grid(), ceil: grid(), free: grid(), reach: grid() }));
 function raster(geo, lv) {
   const p = geo.attributes.position.array, ix = geo.index ? geo.index.array : null, n = ix ? ix.length : p.length / 3, kind = geo.attributes.aPar && geo.attributes.aPar.array, M = maps[lv], y0 = lv ? LOWER_Y : 0;
   for (let t = 0; t < n; t += 3) {

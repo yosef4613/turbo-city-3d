@@ -94,8 +94,8 @@ export function buildBagHall() {
   }
   // ---- מהקיר, דרך השיקוף, ולמעלה ----
   run(T.x + W2, T.zIn, H.x1, T.zIn, BELT.low, { legs: 1.4 }); run(T.x, T.zUp, T.x, T.zIn + W2 + 0.07, BELT.low, { skipLeg: (p) => p > XRAY.z0 - 0.3 && p < XRAY.z1 + 0.3 });
-  slope(T.x, T.zUp, BELT.low, T.zTop, BELT.high); for (const [z, y] of [[13.2, 1.2], [10.6, 1.9], [8, 2.6]]) for (const e of [-1, 1]) box(T.x + e * 0.56 - 0.05, 0, z - 0.05, T.x + e * 0.56 + 0.05, y, z + 0.05, '#6b7278', S.metal, { ao: 0.5 });
-  run(T.x, T.zSort - W2, T.x, T.zTop, BELT.high, { legs: 99 });
+  slope(T.x, T.zUp, BELT.low, T.zTop, BELT.high); for (const [z, y] of [[13.2, 1.2], [10.6, 1.9], [8, 2.6]]) for (const e of [-1, 1]) box(T.x + e * 0.56 - 0.05, 0, z - 0.05, T.x + e * 0.56 + 0.05, y, z + 0.05, '#6b7278', S.metal, { ao: 0.5 }); block(T.x - 0.62, 7.94, T.x + 0.62, 8.06);
+  run(T.x, T.zSort - W2, T.x, T.zTop, BELT.high, { skipLeg: () => true });
   box(H.x1 - 0.12, 0.66, T.zIn - 0.62, H.x1, 2.0, T.zIn + 0.62, C.dark, S.metal); for (let i = 0; i < 6; i++) box(H.x1 - 0.16, BELT.low + 0.04, T.zIn - 0.47 + i * 0.158, H.x1 - 0.13, 1.86, T.zIn - 0.33 + i * 0.158, i % 2 ? '#2b2e32' : C.rubber, S.rubber, { ao: 0 });
   sign('bh-from', H.x1 - 0.02, 2.5, T.zIn, 2.6, 0.55, 'w'); block(T.x - 0.62, 22.0, H.x1, 24.3); block(T.x - 0.58, 10.4, T.x + 0.58, 22.1); tall(T.x - 0.6, 4, T.x + 0.6, 23, 4);
   // ---- מכונת השיקוף, ועמדת המפענח ----
@@ -107,11 +107,11 @@ export function buildBagHall() {
     for (const z of [a + 0.35, b - 0.35]) { B.cyl(x - 0.6, 2.35, z, 0.07, 0.16, '#ffb03a', S.glow, 8); } sign('bh-xray', x - w - 0.015, 1.52, (a + b) / 2, 1.9, 0.56, 'w');
     block(x - w, a, x + w, b); tall(x - w, a, x + w, b, 2.4); lamp(x - 1.3, (a + b) / 2, 0.5, 3.4, { h: 3 });
     F.desk(-151.75, 19.0, 1.7, 0.62, -Math.PI / 2, { h: 0.9, body: '#4a5158', panel: '#59646d', pk: S.metal, glow: null }); for (const z of [18.55, 19.35]) F.monitor(-151.7, 0.9, z, Math.PI / 2, 0.62, 0.4, '#d99a52'); bx(-151.45, 0.9, 19, 0.2, 0.02, 0.5, '#22252a', S.rubber);
-    block(-152.1, 18.1, -151.4, 19.9); F.chair(-150.85, 19, -Math.PI / 2, '#33404a', S.fabric); spots.push({ kind: 'bagwork', role: 'staff', x: -150.85, z: 19, yaw: -Math.PI / 2, tag: 'bh-xray' }); block(-152.5, 20.3, H.x1, 22);
+    block(-152.1, 18.1, -151.4, 19.9); F.chair(-150.85, 19, -Math.PI / 2, '#33404a', S.fabric); block(-151.4, 18.3, H.x1, 20.3); spots.push({ kind: 'bagwork', role: 'staff', x: -150.85, z: 19, yaw: -Math.PI / 2, tag: 'bh-xray' }); block(-152.5, 20.3, H.x1, 22);
     box(-152.3, 0, 20.5, -150.5, 1.95, 21.1, '#55626c', S.metal); for (let i = 0; i < 3; i++) { box(-152.25 + i * 0.6, 0.08, 20.48, -151.7 + i * 0.6, 1.88, 20.5, '#6c7a85', S.carpaint, { ao: 0 }); }
   }
   // ---- מסוע המיון, גבוה, עם מסילת תחזוקה לאורך הקיר ----
-  run(T.end, T.zSort, T.x - W2 - 0.1, T.zSort, BELT.high, { legs: 99, guard: 0.26 });
+  run(T.end, T.zSort, T.x - W2 - 0.1, T.zSort, BELT.high, { skipLeg: () => true, guard: 0.26 });
   for (let x = T.end + 1; x < T.x; x += 3.8) { box(x - 0.06, BELT.high - 0.34, T.zSort + 0.5, x + 0.06, BELT.high + 1.0, T.zSort + 0.56, C.yellow, S.paint, { ao: 0 }); B.beam([x, BELT.high - 0.34, H.z0 + 0.05], [x, BELT.high - 0.34, T.zSort + 0.5], 0.09, C.truss, S.metal); B.beam([x, H.h - 0.9, T.zSort], [x, BELT.high + 0.3, T.zSort - 0.53], 0.03, C.truss, S.metal); }
   box(T.end, BELT.high - 0.3, H.z0 + 0.06, T.x - 1, BELT.high - 0.24, T.zSort - 0.62, '#6d767c', S.rib, { bot: true, ao: 0 }); for (const y of [0.5, 1.0]) B.beam([T.end, BELT.high + y, T.zSort - 0.7], [T.x - 1, BELT.high + y, T.zSort - 0.7], 0.045, C.yellow, S.paint);
   box(T.end - 0.3, BELT.high - 0.4, T.zSort - 0.62, T.end, BELT.high + 0.55, T.zSort + 0.62, C.yellow, S.carpaint, { bot: true }); sign('bh-sort', -190.2, BELT.high + 1.45, T.zSort + 0.6, 5.2, 0.8, 's'); box(-192.9, BELT.high + 1.0, T.zSort + 0.5, -187.5, BELT.high + 1.9, T.zSort + 0.58, C.black, S.paint, { bot: true, ao: 0 });
@@ -166,6 +166,7 @@ export function buildBagHall() {
     INB.dips.forEach((x, i) => {
       slope(x, INB.z + 0.55, BELT.low - 0.1, INB.zEnd, -0.9, BELT.w, 0.2); box(x - 0.62, 0, INB.zEnd - 0.05, x + 0.62, 1.5, INB.zEnd + 0.12, C.dark, S.metal); for (const e of [-1, 1]) box(x + e * 0.6 - 0.04, 0, INB.z + 0.6, x + e * 0.6 + 0.04, 0.95, INB.zEnd, C.dark, S.metal, { ao: 0.5 });
       sign('bh-dip-' + (i + 1), x, 1.12, INB.zEnd - 0.06, 1.0, 0.6, 'n'); block(x - 0.64, INB.z + 0.5, x + 0.64, INB.zEnd + 0.12);
+      if (i) { const c = (x + INB.dips[i - 1]) / 2; for (const z of [30.0, 31.6]) B.cyl(c, 0, z, 0.05, 1.0, C.yellow, S.paint, 8); B.beam([c, 0.95, 30.0], [c, 0.95, 31.6], 0.05, C.yellow, S.paint); block(INB.dips[i - 1], INB.z + 0.5, x, INB.zEnd + 0.12); }   // בין הפתחים: מעקה
     });
     block(INB.x0, INB.z - 0.56, INB.x1 + 0.08, INB.z + 0.56); block(INB.dips[2] + 0.5, INB.z - 0.56, N.x1, N.z1);
     box(-187.5, 3.0, N.z1 - 0.1, -177.9, 3.9, N.z1 - 0.02, C.black, S.paint, { bot: true, ao: 0 }); sign('bh-inb', -182.7, 3.45, N.z1 - 0.11, 9.4, 0.8, 'n');
@@ -182,7 +183,6 @@ export function buildBagHall() {
   for (const z of [38, 46]) box(R.x0 + 0.02, 0.3, z - 3, R.x0 + 0.14, 0.5, z + 3, C.yellow, S.rubber, { ao: 0 });
   // העובדים שליד העגלות מצוירים עם הרכבות (ground); כאן — מי שעומד קבוע
   spots.push({ kind: 'bagwork', role: 'staff', x: -193.5, z: 30.0, yaw: 0.6, tag: 'bh-inb' });
-  for (const k of [2, 6, 9]) spots.push({ kind: 'bagwork', role: 'staff', x: BAYS[k].x + 1.27, z: 12.2, yaw: Math.PI / 2, tag: 'bh-load-' + k });
   void BAY_TUG; void Gb;
   return { B, signs, colliders: { segs, boxes, cams }, lamps, spots };
 }

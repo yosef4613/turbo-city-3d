@@ -37,8 +37,14 @@ export const BELT_T = { soonBefore: 30, way: 8, belt: 38, done: 55 };
 /** הסרט של טיסה נוחתת: שערים 1–3 → סרט 1, 4–5 → סרט 2, 6–8 → סרט 3 */
 export const beltOfGate = (gate) => (gate <= 3 ? 1 : gate <= 5 ? 2 : 3);
 
+/** הטיסות החיות: מתי רכבת המזוודות באמת הגיעה לאולם המיון (index.js ← 'airport:bags'): plane → { t (דקה), n } */
+export const DELIVERED = new Map();
 /** הסטטוס של טיסה נוחתת על הסרט בדקה now (או null — לא על הלוח) */
 export function beltStatus(f, now) {
+  if (f.live && f.plane) {   // מטוס אמיתי: "על הסרט" רק כשהמזוודות שלו הגיעו
+    const r = DELIVERED.get(f.plane), q = now - (f.t + (f.late || 0)); if (!r) return q < -BELT_T.soonBefore ? null : f.st === 'landed' || f.st === 'atgate' ? 'way' : 'soon';
+    let d = now - r.t; if (d < -720) d += 1440; return d < BELT_T.belt + 20 ? 'belt' : d < BELT_T.done + 30 ? 'done' : null;
+  }
   const d = now - (f.t + (f.late || 0));
   if (d < -BELT_T.soonBefore) return null;
   if (d < 0) return 'soon';
@@ -62,7 +68,8 @@ export function beltRows(flights, belt, now, n = 3) {
   return out.slice(0, n);
 }
 /** כמה מזוודות לטיסה: כ-70% מהמושבים (נוסע אחד — מזוודה אחת, חלק בלי) */
-export const bagsOf = (f) => Math.max(8, Math.round((f.seats || 66) * 0.7));
+export const bagsOf = (f) => (f.live && f.plane ? (DELIVERED.get(f.plane) || { n: 0 }).n : plannedBags(f));
+const plannedBags = (f) => Math.max(8, Math.round((f.seats || 66) * 0.7));
 
 // מכס: 1 מכל 7 נוסעים נעצר בנתיב האדום (מהקוד הישן)
 export const stoppedAtCustoms = (i, base = 0) => (base + i) % 7 === 3;
