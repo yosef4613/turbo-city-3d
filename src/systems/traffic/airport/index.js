@@ -9,6 +9,7 @@ import { createFleet } from './fleet.js';
 import { createOps } from './ops.js';
 import { loadRows } from './fleet_rows.js';
 import { createGround } from './ground/index.js';
+import { withPax } from './pax.js';
 import { createNoseLoad } from './bigload.js';
 import { createParking } from './parking.js';
 import { PORT } from '../../../shared/portstate.js';
@@ -33,10 +34,10 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     fleet = createFleet({ ctx, root, layout, pre, finals, rowsP });
     // שירותי הקרקע (סבב קרקע חי לכל מטוס בעמדה) — אם נכשלים, השדה ממשיך בלעדיהם
     try { ground = createGround({ ctx, root, layout }); } catch (e) { ctx.warn('שירותי הקרקע לא נבנו: ' + (e && e.message)); ground = null; }
-    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? ground.sim : null, nose: (nose = createNoseLoad()), park: { movers: () => (parking ? parking.movers() : []), take: (p) => !!parking && parking.take(p), settle: () => parking && parking.settle() } });
+    // חניון המטוסים שמדרום למסלול (189) — אם נכשל, moves.js מנהל רשימה משלו בלי ציור
+    try { if (layout.park) parking = createParking({ ctx, root, layout, fleet }); } catch (e) { ctx.warn('חניון המטוסים לא נבנה: ' + (e && e.message)); parking = null; }
+    ops = createOps({ ctx, layout, fleet, emit: (type, p) => ctx.emit(type, p), ground: ground ? withPax(ground.sim, { emit: (type, p) => ctx.emit(type, p) }) : null, nose: (nose = createNoseLoad()), park: parking });
     PORT.airport = { layout, planes: ops.atc.live }; // אזור התובלה (airport/cargo) רץ עם הנמל
-    // חניון המטוסים שמדרום למסלול (189) — אם נכשל, השדה ממשיך בלעדיו
-    try { if (layout.park) parking = createParking({ ctx, root, layout, fleet, hooks: ops.parkHooks }); } catch (e) { ctx.warn('חניון המטוסים לא נבנה: ' + (e && e.message)); parking = null; }
   } catch (e) {
     ctx.warn('שדה התעופה לא נבנה: ' + (e && e.message));
     try { if (fleet) fleet.dispose(); } catch { /* מתעלמים */ }
@@ -90,7 +91,6 @@ export function withAirport(transit, { ctx, world, root, pre = null, finals = nu
     // מעל 900 מ' משפת השדה: שירותי הקרקע (רכבים ועובדים על הרחבה) — צעד אחד מכל 4, עם הזמן שהצטבר. המטוסים — כל צעד
     const far = !!focus && (Math.max(F.x0 - focus.x, focus.x - F.x1, 0) ** 2 + Math.max(F.z0 - focus.z, focus.z - F.z1, 0) ** 2 > 810000);
     try { ops.update(dt, far); } catch (e) { ctx.warn('שדה התעופה (update): ' + e.message); }
-    if (parking) try { parking.update(dt); } catch (e) { ctx.warn('חניון המטוסים: ' + e.message); parking = null; }
   };
   out.frame = function (alpha, real, focus) {
     transit.frame(alpha, real, focus);

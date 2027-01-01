@@ -32,6 +32,7 @@ export function createPlaceList(U, o) {
   input.addEventListener('input', () => { sel = null; render(); list.scrollTop = 0; });
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
+    if (e.shiftKey && e.key === 'Enter' && o.cab) { e.preventDefault(); o.cab(); return; }
     if (e.key === 'Escape') { e.preventDefault(); const typed = !!input.value; esc(); if (!typed) o.close(); return; } // שדה ריק — אין מה לנקות, סוגרים את המפה
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); key(e.code); }
   });

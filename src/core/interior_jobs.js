@@ -22,6 +22,8 @@ export const JOBS = {
   },
   // האנגרי התחזוקה בשדה התעופה (city/airport/maint/inside.js): 'M2' | 'M3' — אולם שלם עם המטוס; 'far' — המטוסים בדגם הפשוט
   'maint.geo': async ({ id }) => (await import('../systems/city/airport/maint/inside.js')).buildNear(id),
+  // אולם מיון המזוודות שבטרמינל — רק הרשת (ההתנגשויות והאור כבר ב-'terminal.geo')
+  'terminal.baghall': async () => (await import('../systems/city/airport/terminal/baghall/build.js')).bagHallGeo(),
   // מגדל הרקיע: הלובי, התצפית ותא המעלית — גאומטריה, אפייה ונתונים (skytower/interior_props.js)
   'skytower.geo': async (o) => {
     const { buildFloorData, buildCabData } = await import('../systems/city/skytower/interior_props.js');

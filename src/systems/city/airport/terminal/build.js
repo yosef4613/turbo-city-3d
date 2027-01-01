@@ -10,6 +10,8 @@ import { AIR, isOurs } from '../../../../shared/turbo_air.js';
 import { HALL, ZSEC, LAND_X, ZSHOP, ZWIN, AIRLINES } from './plan.js';
 import { LOWER_Y } from './walker.js';
 import { rectMinus, buildArrivals } from './arrivals/build.js';
+import { buildBagHall } from './baghall/build.js';
+import { HALLBOX, ANNEX, RAMP, DOORS as BDOOR } from '../../../../shared/bag_hall.js';
 
 // הרשתות הקרובות: לאורך x
 export { CHUNK }; // material.js — index.js צריך אותו בלי לטעון את הבנייה
@@ -53,7 +55,7 @@ function buildTerminal(P, L, holes = []) {
   };
 
   // ================= הרצפה — מלבנים שלא חופפים (הראשון קודם), פחות הבארות של המדרגות =================
-  const laid = holes.map((h) => ({ x0: h.x0, z0: h.z0, x1: h.x1, z1: h.z1 }));
+  const laid = holes.concat([ANNEX, { ...RAMP, x1: RAMP.x1 - 0.2, z1: ZWIN }]).map((h) => ({ x0: h.x0, z0: h.z0, x1: h.x1, z1: h.z1 }));   // באולם המיון — רצפה משלו (baghall/build.js)
   function floor(x0, z0, x1, z1, color, k) {
     let parts = [[x0, z0, x1, z1]];
     for (const h of laid) parts = parts.flatMap((r) => rectMinus(r, h));
@@ -85,7 +87,7 @@ function buildTerminal(P, L, holes = []) {
   band(-104, 8.4, 104, 10.8);
   inlay(-22, 18.9, 22, 25.0, '#8d9092', S.polish, '#4b5257', 0.14, S.polish);
   for (const z of [12.4, 15.2]) for (const e of [-1.6, 1.6]) chevron(e, z, 's'); for (const x of [-24, 24, -58, 58, -88, 88]) chevron(x, 9.6, x < 0 ? 'w' : 'e');
-  for (const s of [-1, 1]) band(s < 0 ? -200 : 22.6, 35.0, s < 0 ? -22.6 : 200, 38.2);
+  for (const s of [-1, 1]) band(s < 0 ? -195.4 : 22.6, 35.0, s < 0 ? -22.6 : 200, 38.2);
   for (const x of [-36, 48, -78, 84, -128, 132, -168, 172]) chevron(x, 36.6, x < 0 ? 'w' : 'e');
   // לכל שער: פס צהוב מהמסוע עד דלת השרוול
   for (const g of P.gates) if (g.rot) { floor(g.rot.x - 0.95, 42.6, g.rot.x - 0.83, 48.8, C.yellow, S.paint); floor(g.rot.x + 0.83, 42.6, g.rot.x + 0.95, 48.8, C.yellow, S.paint); for (const z of [43.8, 45.8, 47.8]) chevron(g.rot.x, z, 's'); }
@@ -121,6 +123,7 @@ function buildTerminal(P, L, holes = []) {
   const LAND = [-LAND_X, 0, LAND_X, ZSEC], AIRSIDE = [HALL.x0, ZSHOP, HALL.x1, ZWIN];
   for (let x = -198; x <= 198; x += 12) for (const z of [5, 13, 20, 29, 37, 46]) {
     if (z < ZSEC && Math.abs(x) > LAND_X - 4) continue;
+    if (x < RAMP.x1 + 4) continue;   // המסדרון של אולם המיון
     if (z === 29 && !(x > 104 && x < 172)) continue;
     box(x - 6, 11.5, z - 0.14, x + 6, 11.66, z + 0.14, C.dark, S.metal, { skip: 'bew' });
     box(x - 6, 11.46, z - 0.1, x + 6, 11.5, z + 0.1, '#fff0d4', S.glow, { bot: true, skip: 't' });
@@ -151,11 +154,12 @@ function buildTerminal(P, L, holes = []) {
   // הקירות הצדדיים של צד הנוסעים: אבן למטה, חיפוי עץ למעלה, לוח גדול במסגרת מוארת
   for (const s of [-1, 1]) {
     const x = s * LAND_X, n = [-s, 0, 0];
-    B.wall(x, 0, x, ZSEC, 0, 9.6, C.stone, S.stone, n); B.wall(x, 0, x, ZSEC, 9.6, H, C.wood, S.rib, n, { g: 1 });
-    box(Math.min(x, x - s * 0.12), 9.5, 0, Math.max(x, x - s * 0.12), 9.72, ZSEC, C.dark, S.metal, { bot: true }); box(Math.min(x, x - s * 0.1), 0, 0, Math.max(x, x - s * 0.1), 0.16, ZSEC, C.slab, S.marble);
-    wallSeg(x, 0, x, ZSEC, 0.4);
-    B.wall(s * HALL.x1, ZSEC, x, ZSEC, 0, H, C.wall, S.plaster, [0, 0, 1]); B.wall(s * HALL.x1, ZSEC + 0.02, x, ZSEC + 0.02, 0, 1.2, C.wood, S.wood, [0, 0, 1], { g: 1 });
-    wallSeg(s * HALL.x1, ZSEC, x, ZSEC, 0.4); // בלי זה הלכו דרך הקיר אל שטח בלי רצפה
+    const D = BDOOR.land, za = D.z - D.w / 2, zb = D.z + D.w / 2, west = s < 0, far = west ? ANNEX.x1 : s * HALL.x1;   // במערב — הדלת אל אולם מיון המזוודות
+    for (const [p, q] of west ? [[0, za], [zb, ZSEC]] : [[0, ZSEC]]) { B.wall(x, p, x, q, 0, 9.6, C.stone, S.stone, n); box(Math.min(x, x - s * 0.1), 0, p, Math.max(x, x - s * 0.1), 0.16, q, C.slab, S.marble); wallSeg(x, p, x, q, 0.4); }
+    if (west) { B.wall(x, za, x, zb, D.h, 9.6, C.stone, S.stone, n); for (const e of [za, zb]) box(x - 0.1, 0, e - 0.1, x + 0.16, D.h + 0.1, e + 0.1, C.dark, S.metal, { ao: 0.6 }); box(x - 0.1, D.h, za, x + 0.16, D.h + 0.1, zb, C.dark, S.metal, { bot: true }); box(x, D.h + 0.14, D.z - 1.62, x + 0.14, D.h + 0.94, D.z + 1.62, C.black, S.paint, { bot: true }); sign('baghall', x + 0.15, D.h + 0.54, D.z, 3.2, 0.76, 'e', 1.2); lamp(x + 0.8, D.z, 0.5, 3.4, { w: 0.3, d: 1.6, room: LAND }); }
+    B.wall(x, 0, x, ZSEC, 9.6, H, C.wood, S.rib, n, { g: 1 }); box(Math.min(x, x - s * 0.12), 9.5, 0, Math.max(x, x - s * 0.12), 9.72, ZSEC, C.dark, S.metal, { bot: true });
+    B.wall(far, ZSEC, x, ZSEC, 0, H, C.wall, S.plaster, [0, 0, 1]); B.wall(far, ZSEC + 0.02, x, ZSEC + 0.02, 0, 1.2, C.wood, S.wood, [0, 0, 1], { g: 1 });
+    wallSeg(far, ZSEC, x, ZSEC, 0.4); // בלי זה הלכו דרך הקיר אל שטח בלי רצפה
     const a = x - s * 0.02, b = x - s * 0.2; box(Math.min(a, b), 3.7, ZSEC / 2 - 7.2, Math.max(a, b), 9.3, ZSEC / 2 + 7.2, C.black, S.paint, { bot: true });
     box(Math.min(a, b), 3.5, ZSEC / 2 - 7.2, Math.max(a, b), 3.62, ZSEC / 2 + 7.2, '#ffe2ae', S.glow, { bot: true });
     sign(s < 0 ? 'ad-w' : 'ad-e', x - s * 0.22, 6.5, ZSEC / 2, 14, 5.2, s < 0 ? 'e' : 'w');
@@ -173,13 +177,14 @@ function buildTerminal(P, L, holes = []) {
   // ================= הקיר הדרומי: זכוכית ענק מול הרחבה =================
   const doorsS = P.gates.filter((g) => g.rot).map((g) => g.rot.x);
   for (let x = HALL.x0; x < HALL.x1 + 0.01; x += 3) {
-    box(x - 0.08, 0, ZWIN - 0.22, x + 0.08, H - 0.4, ZWIN + 0.15, C.mullion, S.metal, { skip: 'tb', ao: 0.4 });
-    if (x < HALL.x1 - 1 && !doorsS.some((d) => Math.abs(x + 1.5 - d) < 2.4)) days.push([x + 0.14, ZWIN - 0.1, x + 2.86, ZWIN - 0.1, 0, -1, { depth: 3.6, I: 0, sun: 0.42, len: 5.0, sill: 0.35, skew: 0.5 }]);
+    box(x - 0.08, Math.abs(x - BDOOR.apron.x) < BDOOR.apron.w / 2 ? BDOOR.apron.h : doorsS.some((d) => Math.abs(x - d) < 1.5) ? 3.05 : 0, ZWIN - 0.22, x + 0.08, H - 0.4, ZWIN + 0.15, C.mullion, S.metal, { skip: 'tb', ao: 0.4 });
+    if (x > RAMP.x1 && x < HALL.x1 - 1 && !doorsS.some((d) => Math.abs(x + 1.5 - d) < 2.4)) days.push([x + 0.14, ZWIN - 0.1, x + 2.86, ZWIN - 0.1, 0, -1, { depth: 3.6, I: 0, sun: 0.42, len: 5.0, sill: 0.35, skew: 0.5 }]);
   }
-  days.push([HALL.x0, ZWIN - 0.1, HALL.x1, ZWIN - 0.1, 0, -1, { depth: 5.5, I: 0.46, sun: 0 }]);
-  gx(HALL.x0, HALL.x1, 0.42, H - 0.4, ZWIN);
-  box(HALL.x0, 0, ZWIN - 0.5, HALL.x1, 0.42, ZWIN + 0.1, C.stoneDark, S.stone, { ao: 0.6 });   // אדן אבן נמוך
-  box(HALL.x0, 0.42, ZWIN - 0.55, HALL.x1, 0.47, ZWIN - 0.05, C.wood, S.wood, { ao: 0 });
+  days.push([RAMP.x1, ZWIN - 0.1, HALL.x1, ZWIN - 0.1, 0, -1, { depth: 5.5, I: 0.46, sun: 0 }], [BDOOR.apron.x - 3.2, ZWIN - 0.1, BDOOR.apron.x + 3.2, ZWIN - 0.1, 0, -1, { depth: 6, I: 0.5, sun: 0 }]);
+  gx(RAMP.x1, HALL.x1, 3.05, H - 0.4, ZWIN); gx(HALL.x0, RAMP.x1, RAMP.h, H - 0.4, ZWIN);
+  { const cut = [RAMP.x1, ...[...doorsS].sort((a, b) => a - b).flatMap((d) => [d - 1.3, d + 1.3]), HALL.x1];   // פתוח בדלתות השרוולים
+    for (let i = 0; i < cut.length; i += 2) { const a = cut[i], b = cut[i + 1]; gx(a, b, 0.42, 3.05, ZWIN); box(a, 0, ZWIN - 0.5, b, 0.42, ZWIN + 0.1, C.stoneDark, S.stone, { ao: 0.6 });   // אדן אבן נמוך
+      box(a, 0.42, ZWIN - 0.55, b, 0.47, ZWIN - 0.05, C.wood, S.wood, { ao: 0 }); } }
   for (const y of [5.2, 10.4]) box(HALL.x0, y - 0.08, ZWIN - 0.2, HALL.x1, y + 0.08, ZWIN + 0.15, C.mullion, S.metal, { bot: true });
   box(HALL.x0, H - 0.4, ZWIN - 0.3, HALL.x1, H, ZWIN + 0.2, C.dark, S.metal, { bot: true });
   wallSeg(HALL.x0, ZWIN - 0.2, HALL.x1, ZWIN - 0.2, 0.3);
@@ -187,9 +192,16 @@ function buildTerminal(P, L, holes = []) {
   for (const x of doorsS) {
     for (const e of [-1, 1]) { box(x + e * 1.3 - 0.2, 0, ZWIN - 0.95, x + e * 1.3 + 0.2, 3.0, ZWIN - 0.1, C.wood, S.wood, { ao: 0.7 }); box(x + e * 1.08 - 0.02, 0.05, ZWIN - 0.96, x + e * 1.08 + 0.02, 2.62, ZWIN - 0.92, '#ffe2ae', S.glow, { ao: 0 }); }
     box(x - 1.5, 2.62, ZWIN - 0.95, x + 1.5, 3.1, ZWIN - 0.1, C.wood, S.wood, { bot: true, g: 0 });
-    for (const e of [-1, 1]) { box(x + e * 0.54 - 0.5, 0.47, ZWIN - 0.62, x + e * 0.54 + 0.5, 2.55, ZWIN - 0.58, '#50626c', S.glass); box(x + e * 0.1 - 0.02, 1.0, ZWIN - 0.66, x + e * 0.1 + 0.02, 1.5, ZWIN - 0.62, C.steel, S.chrome); }
+    // הדלתות עצמן — כנפיים שנפתחות לנוסעים (index.js · gateDoors); מאחוריהן מבואה עם מדרגות אל השרוול
+    { const z0 = ZWIN - 0.1, z1 = ZWIN + 3.4; for (const e of [-1, 1]) box(x + e * 1.34 - 0.1, 0, z0, x + e * 1.34 + 0.1, 3.0, z1, '#d8d2c6', S.plaster, { ao: 0.5 }); box(x - 1.44, 2.9, z0, x + 1.44, 3.05, z1, '#e9e5dc', S.plaster, { bot: true }); box(x - 1.3, 2.86, z0 + 0.7, x + 1.3, 2.9, z0 + 0.84, '#ffe9c6', S.glow, { bot: true }); box(x - 1.44, 0, z1 - 0.1, x + 1.44, 3.0, z1, '#b9b0a0', S.plaster);
+      box(x - 1.24, 0.004, z0, x + 1.24, 0.014, z1 - 0.1, '#6b2230', S.carpet, { ao: 0 }); for (let k = 0; k < 5; k++) box(x - 1.24, k * 0.17, z0 + 1.9 + k * 0.28, x + 1.24, (k + 1) * 0.17, z1 - 0.1, '#8d8578', S.stone, { ao: 0.3 }); }
     block(x - 1.5, ZWIN - 0.95, x + 1.5, ZWIN); lamp(x, ZWIN - 1.4, 0.6, 3.6, { w: 2.2, h: 2.6 });
     box(x - 1.1, 0.004, ZWIN - 3.2, x + 1.1, 0.014, ZWIN - 0.6, '#6b2230', S.carpet, { ao: 0 });
+    // החבלים של התור (crowd.js · gateWays): שלושה טורים, פתוחים לסירוגין בקצה, והכניסה מהטיילת
+    for (const [dx, za, zb] of [[0.8, 43.7, 48.0], [-0.8, 44.5, 49.1], [-2.4, 43.7, 47.5], [-4.0, 43.7, 48.2]]) {
+      const n = 3, X = x + dx; for (let k = 0; k <= n; k++) { const z = za + (zb - za) * k / n; B.cyl(X, 0, z, 0.15, 0.03, '#2b2f33', S.metal, 10); B.cyl(X, 0.03, z, 0.026, 0.94, C.steel, S.chrome, 6); B.cyl(X, 0.95, z, 0.045, 0.06, '#2b2f33', S.metal, 6); }
+      box(X - 0.012, 0.86, za, X + 0.012, 0.92, zb, '#a5262c', S.paint, { ao: 0, bot: true }); block(X - 0.05, za, X + 0.05, zb);
+    }
   }
 
   // ================= עמודים: בסיס אבן, טבעת פלדה ואור, גוף בהיר שנפתח למעלה =================
@@ -745,8 +757,17 @@ function buildTerminal(P, L, holes = []) {
   };
   // בין החנויות (2 מ'): דלת מחסן. בין החדרים ובקצות האולם: קיר עם תמונה (arrivals/build.js · picUp), ספסל או מכונות
   for (const x of [-77, -55, 55, 77]) closeBay(x - 1.02, x + 1.02, 33.6, ZSEC, 's', 4.9, x);
-  for (const [a, b, d] of [[-207.4, -174, -190.7], [-152, -146, null], [-132, -126, null], [-104, -98, null], [98, 105.8, null], [170.2, 180, 171.4]]) closeBay(a, b, 33.6, ZSEC, 's', 4.9, d);
-  for (const x of [-200, -181]) { F.sofa(x, 34.3, 0, 3.2, '#3f6472'); block(x - 1.6, 33.6, x + 1.6, 34.8); }
+  { // אולם מיון המזוודות (baghall): הקיר עם דלת הצוות שנפתחת, המחיצה של מסדרון הרכבות, והגג שמעליהם
+    const D = BDOOR.air, xa = D.x - D.w / 2, xb = D.x + D.w / 2, X = RAMP.x1, z = 33.6, top = HALLBOX.h + 0.12, rt = RAMP.h + 0.1;
+    closeBay(X, xa - 0.1, z, 33.45, 's', 4.9); closeBay(xb + 0.1, -174, z, 33.45, 's', 4.9); box(xa - 0.1, D.h, z - 0.2, xb + 0.1, 5.2, z, C.wood, S.rib, { g: 1, bot: true });
+    for (const e of [xa - 0.05, xb + 0.05]) box(e - 0.07, 0, z - 0.22, e + 0.07, D.h + 0.1, z + 0.06, C.dark, S.metal); box(xa, D.h, z - 0.22, xb, D.h + 0.1, z + 0.06, C.dark, S.metal, { bot: true });
+    box(D.x - 1.62, D.h + 0.16, z, D.x + 1.62, D.h + 0.96, z + 0.08, C.black, S.paint, { bot: true }); sign('baghall', D.x, D.h + 0.56, z + 0.09, 3.2, 0.76, 's', 1.2);
+    B.wall(X, z - 0.1, -174, z - 0.1, 5.1, top, C.wood, S.rib, [0, 0, 1], { g: 1 }); flat(HALL.x0, ZSEC - 0.2, -174, z - 0.1, top, '#4a4743', S.concrete); flat(HALL.x0, z - 0.1, X, ZWIN - 0.2, rt, '#4a4743', S.concrete); B.wall(-174, ZSEC, -174, z, 4.9, top, C.wood, S.rib, [1, 0, 0], { g: 1 });
+    B.wall(X, z - 0.1, X, ZWIN - 0.2, 0, 1.05, C.stone, S.stone, [1, 0, 0]); B.wall(X, z - 0.1, X, ZWIN - 0.2, 1.05, rt, C.wood, S.rib, [1, 0, 0], { g: 1 }); box(X - 0.1, rt, z - 0.1, X + 0.1, rt + 0.3, ZWIN - 0.2, C.dark, S.metal, { bot: true }); box(X, 1.05, z, X + 0.04, 1.11, ZWIN - 0.5, C.brass, S.gold, { ao: 0 }); box(X, rt - 0.06, z, X + 0.1, rt, ZWIN - 0.5, '#ffe2ae', S.glow, { bot: true, ao: 0 });
+    wallSeg(X, 33.4, X, ZWIN, 0.2); lamp(X + 0.9, 42, 0.4, 3.4, { w: 0.5, d: 14 });
+  }
+  for (const [a, b, d] of [[-152, -146, null], [-132, -126, null], [-104, -98, null], [98, 105.8, null], [170.2, 180, 171.4]]) closeBay(a, b, 33.6, ZSEC, 's', 4.9, d);
+  for (const x of [-181]) { F.sofa(x, 34.3, 0, 3.2, '#3f6472'); block(x - 1.6, 33.6, x + 1.6, 34.8); }
   for (const x of [-128.9, 102]) { F.vending(x - 0.6, 34.06, 0, { body: '#a5303a' }); F.vending(x + 0.6, 34.06, 0, { pal: ['#e0a23a', '#7a4f9e', '#c2672a', '#3f8a4a'], pw: 0.13 }); block(x - 1.2, 33.6, x + 1.2, 34.6); tall(x - 1.2, 33.6, x + 1.2, 34.5, 2); }
   // מאחורי דלפקי הצ'ק-אין, המלון והאבידות: קיר אחד רצוף לאורך צד הנוסעים, עם דלתות צוות ותמונות
   { const edge = [-LAND_X]; for (const [x, hw] of [[P.counters.hotel.x, P.counters.hotel.w / 2], ...P.checkin.map((c) => [c.x, c.w / 2 + 0.18]).sort((p, q) => p[0] - q[0]), [P.counters.lost.x, P.counters.lost.w / 2]].sort((p, q) => p[0] - q[0])) edge.push(x - hw, x + hw); edge.push(LAND_X);
@@ -789,7 +810,7 @@ function buildTerminal(P, L, holes = []) {
   // עציצים בצד המטוסים
   for (const x of [-99, 104.7, -175.2, 178.8]) planter(x, 34.24, 0.82); // צמוד לקיר, לא באמצע הטיילת
   // נוסעים שהולכים לאורך המעבר (מסלולים)
-  for (let k = 0; k < 6; k++) spots.push({ kind: 'walk', x: -180 + k * 70, z: 35.6 + (k % 3) * 0.9, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walk' });
+  for (let k = 0; k < 6; k++) spots.push({ kind: 'walk', x: (k ? -180 : -164) + k * 70, z: 35.6 + (k % 3) * 0.9, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walk' });
   for (let k = 0; k < 3; k++) spots.push({ kind: 'walk', x: -60 + k * 60, z: 9 + k * 2.5, yaw: k % 2 ? Math.PI / 2 : -Math.PI / 2, tag: 'walkLand' });
 
   // נוסעים שעוברים בבידוק: מהדלת, דרך הגלאי (arch), ואל השערים. צוות טיסה בדרך לשער, משפחות, ומנקה
@@ -909,9 +930,10 @@ function bakeTerminal(lowerY, lists) {
  */
 export function buildTerminalAll(P, L, A) {
   const G = buildTerminal(P, L, [A.wells.A, A.wells.B]), R = buildArrivals(P, A, G.B);
+  const BH = buildBagHall(); for (const k of ['segs', 'boxes', 'cams']) G.colliders[k].push(...BH.colliders[k]); G.spots.push(...BH.spots);   // הרשת של האולם — בנפרד, כשמתקרבים (baghall/index.js)
   const up = G.B.build(), glass = (b) => b.build().main;
   const arr = { lower: R.B.build().main, lowerGlass: glass(R.Gb), esc: R.E.build().main, escGlass: glass(R.Eg), signs: R.signs, dyn: R.dyn, colliders: R.colliders, spots: R.spots, tris: R.B.tris + R.Gb.tris + R.E.tris + R.Eg.tris };
-  const bake = bakeTerminal(LOWER_Y, [{ lamps: G.lamps, days: G.days, contacts: G.B.contacts }, { lamps: R.lamps, days: R.days, contacts: R.B.contacts.concat(R.E.contacts) }]);
+  const bake = bakeTerminal(LOWER_Y, [{ lamps: G.lamps, days: G.days, contacts: G.B.contacts }, { lamps: BH.lamps, days: [], contacts: BH.B.contacts }, { lamps: R.lamps, days: R.days, contacts: R.B.contacts.concat(R.E.contacts) }]);
   return { main: up.main, parts: up.parts, glass: glass(G.Gb), signs: G.signs, colliders: G.colliders, spots: G.spots, bake, arr, tris: G.B.tris + G.Gb.tris };
 }
 

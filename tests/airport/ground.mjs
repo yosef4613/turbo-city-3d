@@ -14,12 +14,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const argv = process.argv.slice(2), FAST = argv.includes('--fast'), NODE_ONLY = argv.includes('--node-only');
+const argv = process.argv.slice(2), FAST = argv.includes('--fast'), NODE_ONLY = argv.includes('--node-only'), WEB_ONLY = argv.includes('--web-only');
 const results = [];
 const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); console.log(`${cond ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 // ---------- חלק א׳: node ----------
-{
+if (!WEB_ONLY) {
   const { airportLayout, standOriginZ, PLANE_INFO, filletPath, sampleAt } = await import(path.join(ROOT, 'src/systems/traffic/airport/layout.js'));
   const { createGroundSim } = await import(path.join(ROOT, 'src/systems/traffic/airport/ground/sim.js'));
   const { shapeOf } = await import(path.join(ROOT, 'src/systems/traffic/airport/ground/plan.js'));
@@ -29,9 +29,10 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
   for (const p of w.parts || []) merge(w, JSON.parse(fs.readFileSync(D + p, 'utf8')).data);
   const L = airportLayout(w);
   const mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['K1', 'AC-CG-01'], ['G3', 'AC-LG-01'], ['G2', 'AC-QJ-01'], ['R3', 'AC-TB-01'], ['G6', 'AC-XW-01'], ['G3', 'AC-XG-01'], ['K1', 'AC-HC-01']];
+  const STANDS = [...new Set([...L.stands, ...((L.ga && L.ga.stands) || [])])];
+  const CASES = [['G1', 'AC-NB-01'], ['G3', 'AC-MW-01'], ['G2', 'AC-RJ-01'], ['R2', 'AC-TP-01'], ['K1', 'AC-CG-01'], ['G3', 'AC-LG-01'], ['G2', 'AC-QJ-01'], ['R3', 'AC-TB-01'], ['G6', 'AC-XW-01'], ['G3', 'AC-XG-01'], ['K1', 'AC-HC-01'], ['GA', 'AC-BJ-01'], ['GA', 'AC-PR-01']].filter(([sid, ty]) => sid !== 'GA' || STANDS.some((q) => q.ga && q.types.includes(ty)));
   for (const [sid, type] of CASES) {
-    const s = L.stands.find((q) => q.id === sid);
+    const s = sid === 'GA' ? STANDS.find((q) => q.ga && q.types.includes(type)) : L.stands.find((q) => q.id === sid);
     const evs = [];
     const sim = createGroundSim({ layout: L, rng: mul(5), emit: (t, p) => evs.push([t, p]) });
     const I = PLANE_INFO[type], zo = standOriginZ(s, type);
@@ -73,30 +74,35 @@ const ok = (name, cond, info = '') => { results.push({ name, pass: !!cond }); co
     // הדחיפה כמו ב-ops.js (pushPath): הראשיים לאחור עד ציר ההסעה ופנייה מזרחה; האף בכיוון ההפוך לתנועה
     p.phase = 'pushback'; let tugGap = 0;
     const PP = filletPath([[p.x, p.z], [p.x, I.span > 50 ? L.taxi.zH : L.taxi.z], [s.x + 44, I.span > 50 ? L.taxi.zH : L.taxi.z]], 34, 1.5), _q = {};
+    p.path = PP; p.v = 1.5;
     for (let ss = 0; ss <= PP[PP.length - 1].s; ss += 1.5 * dt) {
+      p.s = ss;
       sampleAt(PP, ss, _q); p.x = _q.x; p.z = _q.z; p.heading = (_q.h + Math.PI) % (2 * Math.PI);
       p.nx = p.x + Math.sin(p.heading) * I.mainZ; p.nz = p.z - Math.cos(p.heading) * I.mainZ; tick();
       const tug = sim.debug().vehicles.find((v) => v.kind === 'push');
       if (tug) tugGap = Math.max(tugGap, Math.abs(Math.hypot(tug.x - p.nx, tug.z - p.nz) - (-S.nz + 0.45 + 2.75)));
     }
-    p.phase = 'start'; for (let k = 0; k < 30 * 30; k++) tick();
+    const turn = sim.turn('T1');
+    p.phase = 'start'; p.v = 0; for (let k = 0; k < 30 * 30; k++) tick();
     p.phase = 'taxi_out'; p.y = L.ground + 50; // התרחק (כבר לא על הרחבה)
     let back = null;
     for (let k = 0; k < 260 * 30 && back === null; k++) { tick(); if (sim.debug().vehicles.length === 0) back = Math.round(t); }
     const remote = !s.bridge, belt = !!S.E.belt, cargo = !!S.E.cargo, nose = !!S.E.nose;
-    const need = [...(nose ? [] : ['train']), 'fuel', ...(belt ? ['belt'] : []), ...(!cargo ? ['cater'] : []), ...(remote ? ['gpu'] : []), ...(remote && !cargo ? ['stairs', 'bus'] : [])];
+    // כל השירותים של הסוג (החוזה: ground.turn) — מה שהתכנון של הסוג דורש, ועוד מה שחייב להיות לפי סוג המטוס
+    const need = s.ga ? ['fuel', ...(type === 'AC-BJ-01' ? ['gpu', 'lav', 'crew'] : [])] : [...(nose ? [] : ['train']), 'fuel', 'water', 'lav', ...(belt ? ['belt'] : []), ...(!cargo ? ['cater', 'clean'] : []), ...(cargo && !nose && type !== 'AC-CG-01' ? ['loader'] : []), ...(remote ? ['gpu'] : []), ...(remote && !cargo ? ['stairs', 'bus'] : [])];
     const missing = need.filter((k) => !seen.work.has(k));
     const tag = `${sid} ${I.he}`;
     ok(`${tag}: כל השירותים הגיעו ועבדו`, missing.length === 0, `עבדו: ${[...seen.work].join(', ')}${missing.length ? ' · חסרים: ' + missing.join(', ') : ''}`);
-    if (!nose) ok(`${tag}: המזוודות ירדו ועלו (n+n)`, st.bags && st.bags[0] === st.bags[2] && st.bags[1] === st.bags[2] && st.bags[2] >= 14, JSON.stringify(st.bags));
+    if (!nose && !s.ga) ok(`${tag}: המזוודות ירדו ועלו (n+n)`, st.bags && st.bags[0] === st.bags[2] && st.bags[1] === st.bags[2] && st.bags[2] >= 14, JSON.stringify(st.bags));
     ok(`${tag}: מכוון (מנפנף ועוצר), ${st.items || 0} סדים וקונוסים`, seen.marshalWave > 0 && seen.marshalStop > 0 && seen.items >= 9, `wave ${seen.marshalWave}, stop ${seen.marshalStop}, items ${seen.items}`);
     if (belt) ok(`${tag}: המסוע הורם לבטן`, seen.ramp >= 0.99, String(seen.ramp));
-    if (!cargo) ok(`${tag}: תא הקייטרינג עלה לסף הדלת`, seen.lift >= 0.99, String(seen.lift));
+    if (!cargo && !s.ga) ok(`${tag}: תא הקייטרינג עלה לסף הדלת`, seen.lift >= 0.99, String(seen.lift));
     ok(`${tag}: צינור הדלק חובר לכנף`, seen.hose >= 0.99, String(seen.hose));
-    if (remote && !cargo) ok(`${tag}: מדרגות ואוטובוס, נוסעים ירדו ועלו`, seen.stairs >= 0.99 && seen.pax > 0 && snap.stats.paxDown > 0 && snap.stats.paxUp > 0, `down ${snap.stats.paxDown}, up ${snap.stats.paxUp}`);
+    if (remote && !cargo && !s.ga) ok(`${tag}: מדרגות ואוטובוס, נוסעים ירדו ועלו`, seen.stairs >= 0.99 && seen.pax > 0 && snap.stats.paxDown > 0 && snap.stats.paxUp > 0, `down ${snap.stats.paxDown}, up ${snap.stats.paxUp}`);
     ok(`${tag}: מוכן לדחיפה בזמן (עמידה ${S.dwell} שנ׳ ± 120)`, readyAt !== null && readyAt - 42 <= S.dwell + 120, `מוכן אחרי ${readyAt} שנ׳`);
     ok(`${tag}: הגורר הגיע והתחבר, הסדים נאספו (≤ 150 שנ׳)`, hooked !== null && hooked <= 150, `${hooked} שנ׳`);
     ok(`${tag}: בדחיפה הגורר צמוד לגלגל האף`, tugGap < 0.05, tugGap.toFixed(3));
+    ok(`${tag}: ground.turn — כל השירותים גמורים בדחיפה`, !!turn && turn.services.every((q) => q.state === 'done' && q.t1 >= q.t0), turn ? turn.services.map((q) => `${q.key} ${q.t0}-${q.t1}`).join(' ') : 'אין');
     ok(`${tag}: כל הכלים חזרו לחניון`, back !== null, back !== null ? `${back} שנ׳` : JSON.stringify(sim.debug().vehicles.map((v) => [v.kind, v.state])));
     ok(`${tag}: אף כלי לא נכנס למטוס (גוף / מתחת לכנף)`, viol.length === 0, JSON.stringify(viol.slice(0, 2)));
     if (!remote) ok(`${tag}: רכבת הפריקה נכנסה לדלת הכבודה (airport:bags)`, evs.some((e) => e[0] === 'airport:bags' && e[1].dir === 'in' && e[1].n === st.bags[2]), JSON.stringify(evs.slice(0, 1)));
@@ -200,9 +206,11 @@ if (!NODE_ONLY) {
       return r;
     });
     ok('תקציב ליד הרחבה: ≤ 7 קריאות, ≤ 75 אלף משולשים', budget.apron.calls <= 7 && budget.apron.tris <= 75000 && budget.depot.calls <= 7 && budget.depot.tris <= 75000, JSON.stringify({ apron: [budget.apron.calls, budget.apron.tris], depot: [budget.depot.calls, budget.depot.tris] }));
-    // r8-story-c: דגמים מפורטים באותה עלות — כל כלי 500+ משולשים, והכרטיס מעבד למופע לא יותר מקודם (792+964+708)
+    // r10-ramp: ערכה אחת במנות — 14 כלים מפורטים מקרוב, ובמרחק מעט משולשים; והנתונים לא גדולים
     const det = await page.evaluate(() => window.__TC3D.api('render').scene().getObjectByName('airport-ground').userData.ground.detail());
-    ok('כל כלי: 500+ משולשים בדגם, ועיבוד למופע (3 ערכות) ≤ 2464', Object.keys(det.kinds).length === 8 && Object.values(det.kinds).every((n) => n >= 500) && det.per.vehS + det.per.vehL + det.per.big <= 2464, JSON.stringify(det));
+    const all = (o, f) => Object.values(o).every(f);
+    ok('13 כלים ועגלה: 1,100–4,000 משולשים מקרוב, עד 850 בינוני, עד 384 רחוק; הנתונים עד 2.8 מ"ב', Object.keys(det.kinds).length === 13 && all(det.kinds, (n) => n >= 1100 && n <= 4000) && all(det.mid, (n) => n <= 850) && all(det.far, (n) => n <= 384) && det.bytes < 2.8e6, JSON.stringify(det));
+    ok('שום דגם לא נשמט (המקום בערכות מספיק)', budget.apron.st.dropped === 0, JSON.stringify(budget.apron.st));
     ok('רחוק מהרחבה: שירותי הקרקע מוסתרים', budget.far.visible === false, JSON.stringify(budget.far));
     ok('אין שגיאות בקונסול', errors.length === 0, errors.slice(0, 3).join(' | '));
     await page.close();

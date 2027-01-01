@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Geo, C, mesh, cloth } from '../kit.js';
 import { TURBO, turboLong, turboPlate, turboText } from '../../../shared/turbo_mark.js';
 import { BALLOON as B, CAB, MAST, DOCK, NAME } from './plan.js';
+import { farMat, logoMat } from './mats.js';
 
 const W = [0.93, 0.93, 0.9], NV = C('#12293A'), GD = C('#F5B700'), LG = C('#c3ccd0'), GL = C('#2a4a60'), RD = C('#D9362B'), BE = C('#2f6a9c');
 /** הרדיוס לאורך הגוף: t — 0 האף … 1 הזנב */
@@ -29,13 +30,8 @@ function farGeo() {
   const a = shipGeo(false), b = logoGeo(), na = a.attributes.position.count, nb = b.attributes.position.count, g = new THREE.BufferGeometry(), J = (k, n) => { const o = new Float32Array((na + nb) * n), B2 = b.attributes[k], A2 = a.attributes[k]; if (A2) o.set(A2.array); else o.fill(-1, 0, na * n); if (B2) o.set(B2.array, na * n); else o.fill(1, na * n); g.setAttribute(k, new THREE.BufferAttribute(o, n)); };
   J('position', 3); J('normal', 3); J('color', 3); J('uv', 2); g.setIndex([...a.index.array, ...Array.from(b.index.array, (i) => i + na)]); g.computeBoundingSphere(); a.dispose(); b.dispose(); return g;
 }
-function farMat(tex) {
-  const m = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000, vertexColors: true, side: THREE.DoubleSide }); m.name = 'sky-ship-far';
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'float tcLogo = step( -0.01, vMapUv.x );\n\tdiffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( map, vMapUv ).rgb, tcLogo );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= tcLogo;'); };
-  m.customProgramCacheKey = () => 'sky-ship-far-1'; return m;
-}
 export function createShip() {
-  const root = new THREE.Group(); root.name = 'sky-airship'; const hi = mesh(shipGeo(true), 'sky-airship-hull'), tex = logoTex(), fm = farMat(tex), lo = mesh(farGeo(), 'sky-airship-far', fm), lm = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000 }), logo = mesh(logoGeo(), 'sky-airship-logo', lm); lm.name = 'sky-logo';
+  const root = new THREE.Group(); root.name = 'sky-airship'; const hi = mesh(shipGeo(true), 'sky-airship-hull'), tex = logoTex(), fm = farMat(tex), lo = mesh(farGeo(), 'sky-airship-far', fm), lm = logoMat(tex), logo = mesh(logoGeo(), 'sky-airship-logo', lm);
   const G = new Geo(); for (let i = 0; i < 4; i++) G.add(new THREE.BoxGeometry(0.26, 1.9, 0.05), { p: [0, 0, 0] }, C('#30363b')); G.p.length = 0; G.n.length = 0; G.c.length = 0; G.i.length = 0; for (const s of [-1, 1]) for (const z of [-5, 9]) { for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; G.add(new THREE.BoxGeometry(0.3, 3.7, 0.06), { p: [s * 8, 2.6, z + 1.9], r: [0, 0, a] }, C('#39434a')); } } const props = mesh(G.build(), 'sky-airship-props'); void props; root.add(hi, lo, logo, props); lo.visible = false;
   return { root, hi, lo, logo, props, tex, frame(d, night) { const near = d < 300; hi.visible = logo.visible = near; lo.visible = !near; props.visible = d < 200; lm.emissive.setScalar(night * 0.55); fm.emissive.setScalar(night * 0.55); }, dispose() { root.removeFromParent(); for (const o of [hi, lo, logo, props]) o.geometry.dispose(); tex.dispose(); lm.dispose(); fm.dispose(); } };
 }

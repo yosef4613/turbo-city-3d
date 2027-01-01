@@ -3,12 +3,12 @@
 // שלוש רמות: full — הדגם המלא של הצי והגלגלים שלו ; lod — הדגם הפשוט שלו ; far — כ-500 משולשים, עם הגלגלים (planes_q.js: far).
 // מי שזז עובר לצי עצמו (fleet.js) באותו מקום ובאותו דגם, וחוזר לכאן כשהוא חונה. הרשימה נבנית מחדש רק כשרמה או מטוס השתנו.
 import * as THREE from 'three';
-import { plainKit, kitBuilder, KIT_COLORS as KC } from './ground/mesh.js';
-import { shapeOf } from './ground/plan.js';
-import { hitch } from './park_moves.js';
+import { plainKit, kitBuilder, KIT_COLORS as KC } from './park_kit.js';
+import { shapeOf, VEH } from './ground/plan.js';
 import { doorLocal } from './layout.js';
 import { createStanders } from '../../peds/standers.js';
 import { F, STYLE } from '../../peds/mesh.js';
+const hitch = (I) => -I.noseZ + 0.45 + VEH.push.L / 2; // מגלגל האף עד מרכז הגורר
 
 const MAX = 320, DYN = 8, LIV_W = MAX;           // DYN — המקומות הראשונים: גוררים, מוטות גרירה ומי שזז רחוק
 const RANGES = { low: [120, 380, 1700], high: [175, 600, 3200] }, HYST = 12, SMALL = 300, COVER = 620, FOLK = 130;

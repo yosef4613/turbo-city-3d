@@ -27,8 +27,10 @@ export function createYard({ set, env, kindFor, basis, park }) {
     tint[2] += pn * 2; // מספר הלוחית, ארוז בצבע המופע (pull.js)
     const k = kindFor(c.type), M = pose(c.x, y, c.z, c.heading, flat), cls = c.move ? CLS_MOVE : CLS_YARD, i = pool.pop();
     const item = i != null ? (set.reuse(i, k, M, tint, cls, !flat), i) : set.add(k, M, tint, cls, !flat);
+    if (c.near) { set.near[item] = c.near; set.anyNear = true; if (c.cut) set.cut[item] = c.cut; } // (r10-landside) חניון צפוף: פירוט מלא רק ממש מקרוב, וטווח ציור קצר יותר
     const q = { item, slot: null, lx: c.x, lz: c.z };
     if (c.drive) park.add(q.slot = { id: 'yard' + item, x: c.x, z: c.z, h: c.heading, type: c.type, hex: c.color, L: D.L / 2, W: D.W / 2, d: 'yard', r: -1, plate: parkPlate(pn), item, on: true, vid: null, gone: false, held: false, bay: null, villa: null, k: 0, yard: owner });
+    if (c.place && q.slot) { q.slot.place = c.place; q.slot.i = c.i; } if (c.got) c.got(q);
     /** מזיז רכב תצוגה (מתקן, במה, כלי שיוצא מהשער) */
     q.move = (x, yy, z, h) => {
       set.setMatrix(item, pose(x, yy, z, h, flat).elements);

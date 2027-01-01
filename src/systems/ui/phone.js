@@ -12,6 +12,7 @@ import { APP_MODULES } from './apps/index.js';
 export const APPS = [
   { id: 'team', name: 'צוות טורבו', icon: 'team', c: '#8e5bd6' },
   { id: 'mycar', name: 'הרכב שלי', icon: 'car', c: '#d9772e' }, // r9-mygarage: הרכבים שלי מגיעים אליי, ודלק, מצב וגרירה (apps/mycar.js)
+  { id: 'taxi', name: 'מוניות טורבו', icon: 'taxi', c: '#e0a512', when: (U) => !!U.ctx.api('taxi'), go: (U) => U.api('taxi', 'open') }, // r10-taxi: מסך מלא (systems/taxi/hall.js)
   { id: 'contacts', name: 'אנשי קשר', icon: 'card', c: '#19a7c7' },
   { id: 'msg', name: 'הודעות', icon: 'msg', c: '#2fb36b' },
   { id: 'map', name: 'מפה', icon: 'map', c: '#2f8fd6' },

@@ -3,6 +3,7 @@
 //   createFleet({ ctx, root, layout }) → fleet
 //   fleet.add(type, livery) → handle (מספר)          type: 'AC-NB-01' | 'AC-MW-01' | 'AC-RJ-01' | 'AC-TP-01' | 'AC-CG-01'
 //                                                     livery: מספר (אינדקס בטבלה — fleet.liveries()) או מזהה 'aurelia:0'
+//                                                     תעופה כללית ('AC-BJ-01' | 'AC-PR-01'): 'private:0'..'private:3' (או מספר) — צבועות בשיידר, בלי שורה באטלס
 //   fleet.remove(handle)
 //   fleet.set(handle, pose)   pose: { x, y, z  — מרכז הגלגלים הראשיים על הקרקע (נקודת הסיבוב בהמראה),
 //                                     heading (0 צפון, עם כיוון השעון), pitch (אף למעלה +), roll (ימין למטה +),
@@ -31,6 +32,19 @@ import { setFast, setBusy, drivingFast } from './logo_decode.js';
 import { paintTurboRow } from './turbo_livery.js';
 
 const CARGO_TYPES = { 'AC-CG-01': 1, 'AC-HC-01': 1, 'AC-TB-01': 1 };
+// r10-ga: העטיפות הפרטיות — השיידר צובע לפי גובה הנקודה על הגוף (fleet_mesh.js: mapGA), בלי אטלס ובלי טקסטורה.
+// c: [בסיס, פס, קו דק, סנפיר] ; p: [גובה הפס (שבר מגובה הגוף), כמה הוא עולה עד הזנב, היכן מתחיל לעלות, חצי רוחב — שלילי: הצבע ממלא את כל מה שמתחת]
+const PRIV = [
+  { he: 'לבן, כחול כהה וזהב', c: [0xf3f4f2, 0x14284f, 0xc39a4a, 0x14284f], p: [0.3, 0.62, 0.42, 0.06] },
+  { he: 'כסף ובורדו', c: [0xb3babf, 0x6a1526, 0xf1f2f2, 0x6a1526], p: [0.27, 0.8, 0.36, -1] },
+  { he: 'לבן וירוק', c: [0xf3f4f2, 0x17603f, 0x8fbf6a, 0xf3f4f2], p: [0.22, 0.62, 0.42, 0.08] },
+  { he: 'כחול כהה וקו לבן', c: [0x16294c, 0xf1f3f4, 0x86b4dc, 0x16294c], p: [0.33, 0.55, 0.45, 0.024] },
+];
+const GA_TYPES = { 'AC-BJ-01': 1, 'AC-PR-01': 1 };
+// אותיות הרישום: 5×7 נקודות, שתי שורות סיביות לכל אות (4 השורות העליונות, 3 התחתונות)
+const GLYPHS = ['11111 00100 00100 00100 00100 00100 00100', '01111 10000 10000 10000 10000 10000 01111', '00000 00000 00000 11111 00000 00000 00000', '00111 00001 00001 00001 00001 10001 01110', '11110 10001 10001 11110 10000 10000 10000',
+  '01110 10001 10001 10001 10001 10001 01110', '00100 01100 00100 00100 00100 00100 01110', '01110 10001 00001 00110 01000 10000 11111', '11110 00001 00001 01110 00001 00001 11110', '10010 10010 10010 11111 00010 00010 00010', '11111 10000 11110 00001 00001 10001 01110', '01110 10000 11110 10001 10001 10001 01110', '11111 00001 00010 00100 00100 00100 00100', '01110 10001 10001 01110 10001 10001 01110', '01110 10001 10001 01111 00001 00001 01110']
+  .map((g) => { const b = g.replace(/ /g, ''); let lo = 0, hi = 0; for (let i = 0; i < 35; i++) if (b[i] === '1') { if (i < 20) lo |= 1 << i; else hi |= 1 << (i - 20); } return new THREE.Vector2(lo, hi); });
 const ROWS = TABLE.length, ATLAS_H = ROWS * RH;
 // D_LOAD — הלוגואים נטענים רק כשמתקרבים לרחבה (היה 3000 — כמעט כל העיר, ולכן הטעינה התחילה אצל כל שחקן אחרי 5 שנ׳)
 const D_FULL = 175, D_LOD = 3000, D_LOD_LOW = 900, D_GEAR = 900, D_GEAR_FULL = 140, HYST = 15, D_LOAD = 900, D_BOOT = 450; // D_BOOT — מתחילים ממש ליד הרחבה (city/airport/index.js)
@@ -41,14 +55,47 @@ const DET_FNS = `
 float tcLine( float d, float w, float px ) { return ( 1.0 - smoothstep( w, w + px, abs( d ) ) ) * min( 1.0, 2.0 * w / px + 0.12 ); }
 float tcBox( vec2 p, vec2 h, float r ) { vec2 q = abs( p ) - h + r; return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r; }
 `;
+// העטיפה הפרטית: m = vMapUv (x — האזור, y — ‏8 × מספר העטיפה ועוד 2 ועוד הגובה) ; fw — גודל פיקסל
+const PRIV_FNS = `
+uniform vec3 uPriv[16]; uniform vec4 uPrivP[4]; uniform vec2 uGlyph[15];
+float tcBit( int g, ivec2 c ) {
+  if ( c.x < 0 || c.x > 4 || c.y < 0 || c.y > 6 ) return 0.0;
+  int k = c.y * 5 + c.x; return float( ( int( k < 20 ? uGlyph[ g ].x : uGlyph[ g ].y ) >> ( k < 20 ? k : k - 20 ) ) & 1 );
+}
+vec3 tcPriv( vec2 m, vec2 fw ) {
+  int i = int( m.y / 8.0 ), L = i % 4; float h = m.y - 8.0 * float( i ) - 2.0;
+  vec3 A = uPriv[ L * 4 ], B = uPriv[ L * 4 + 1 ], C = uPriv[ L * 4 + 2 ], D = uPriv[ L * 4 + 3 ]; vec4 P = uPrivP[ L ];
+  if ( m.x > -3.5 ) {          // הגוף: פס לאורך, שעולה אל הזנב, ומעליו קו דק
+    float u = -2.0 - m.x, s = max( 0.0, ( u - P.z ) / ( 1.0 - P.z ) ), w = abs( P.w ) * ( 1.0 + 2.2 * s * s ), px = fw.y + fw.x * 2.0 * P.y * s / ( 1.0 - P.z );
+    float d = h - P.x - P.y * s * s, lo = P.w < 0.0 ? 1.0 : smoothstep( -w - 0.5 * px, -w + 0.5 * px, d ), g = ( P.w < 0.0 ? 0.0 : w ) + 0.035, t = 0.011 * ( 1.0 + s );
+    vec3 c = mix( A, B, lo * ( 1.0 - smoothstep( g - 0.035 - 0.5 * px, g - 0.035 + 0.5 * px, d ) ) );
+    return mix( c, C, ( 1.0 - smoothstep( t, t + px, abs( d - g ) ) ) * min( 1.0, 2.0 * t / px + 0.15 ) );
+  }
+  if ( m.x > -5.5 ) {          // הסנפיר: שני פסים אלכסוניים
+    float d = ( -4.0 - m.x ) * 0.9 + h * 0.75 - 0.86, px = fw.x * 0.9 + fw.y * 0.75;
+    vec3 c = mix( D, D == A ? B : A, 1.0 - smoothstep( 0.075, 0.075 + px, abs( d ) ) );
+    return mix( c, C, 1.0 - smoothstep( 0.018, 0.018 + px, abs( d - 0.125 ) ) );
+  }
+  return m.x > -6.5 || ( m.x < -7.5 && m.x > -8.5 ) ? A : B;
+}
+// הרישום TC-J12: הכול נקודות, עם החלקה בין הנקודות כדי שהאותיות ייצאו עגולות
+float tcReg( vec2 p, float s, int i ) {
+  vec2 q = vec2( p.x, -p.y ) / abs( s ) + vec2( 17.5, 3.5 ); float px = max( fwidth( q.x ), fwidth( q.y ) ); int k = int( floor( q.x / 6.0 ) );
+  if ( k < 0 || k > 5 ) return 0.0;
+  int g = k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 2 : k == 3 ? ( s < 0.0 ? 4 : 3 ) : k == 4 ? 6 + i % 4 : 5 + ( i / 4 ) % 10;
+  q.x -= 6.0 * float( k ); q -= 0.5; ivec2 c = ivec2( floor( q ) ); vec2 f = q - vec2( c );
+  float v = mix( mix( tcBit( g, c ), tcBit( g, c + ivec2( 1, 0 ) ), f.x ), mix( tcBit( g, c + ivec2( 0, 1 ) ), tcBit( g, c + ivec2( 1, 1 ) ), f.x ), f.y );
+  return smoothstep( 0.44 - 0.35 * min( 1.0, px ), 0.52 + 0.45 * min( 1.0, px ), v );
+}
+`;
 const DET_COLOR = `
   float tcWin = 0.0, tcLit = 0.0, tcGl = 0.0, tcMet = 0.0, tcLogo = 0.0, tcIn = 0.0;
   {
     vec2 tcF = fwidth( vDet.xy ) + 1e-5;
     float tcK = vDet.z;
     if ( tcK > 0.5 && tcK < 1.5 ) {          // חלונות נוסעים
-      vec2 hs = vec2( 0.135, 0.2 ), p = vec2( ( fract( vDet.x ) - 0.5 ) * vDet.w, vDet.y );
-      float px = max( tcF.x * vDet.w, tcF.y ), d = tcBox( p, hs, 0.1 );
+      vec2 hs = vDet.w > 0.9 ? vec2( 0.2, 0.2 ) : vec2( 0.135, 0.2 ), p = vec2( ( fract( vDet.x ) - 0.5 ) * vDet.w, vDet.y );
+      float px = max( tcF.x * vDet.w, tcF.y ), d = tcBox( p, hs, vDet.w > 0.9 ? 0.15 : 0.1 );
       float far = smoothstep( 0.22, 0.5, tcF.x );
       float cell = floor( vDet.x ), h = fract( sin( cell * 12.9898 ) * 43758.5453 );
       float one = 1.0 - smoothstep( -0.5 * px, 0.5 * px, d );
@@ -70,9 +117,9 @@ const DET_COLOR = `
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.25 + 0.02, ln * 0.8 );
     } else if ( tcK > 2.5 && tcK < 3.5 ) {   // זכוכית תא הטייס
       // שמשה: מסגרת מתכת, אטם שחור, ובפנים — לוח מחוונים ומשענות ראש כהות מאחורי הזכוכית
-      vec2 q = min( vDet.xy, 1.0 - vDet.xy ) * vec2( vDet.w, 1.0 );
-      float e = min( q.x, q.y ), px = max( tcF.x * vDet.w, tcF.y ), rim = 1.0 - smoothstep( 0.045 - 0.5 * px, 0.045 + 0.5 * px, e ), sl = 1.0 - smoothstep( 0.08 - 0.5 * px, 0.08 + 0.5 * px, e );
-      float dash = 1.0 - smoothstep( 0.2, 0.26, vDet.y + 0.03 * sin( vDet.x * 9.0 ) ), hd = 1.0 - smoothstep( 0.0, 0.05, length( ( vDet.xy - vec2( 0.55, 0.42 ) ) * vec2( vDet.w, 1.25 ) ) - 0.2 );
+      float gw = abs( vDet.w ); vec2 q = min( vDet.xy, 1.0 - vDet.xy ) * vec2( gw, 1.0 ); if ( vDet.w < 0.0 ) q.x = ( 1.0 - vDet.x ) * gw;
+      float e = min( q.x, q.y ), px = max( tcF.x * gw, tcF.y ), rim = 1.0 - smoothstep( 0.045 - 0.5 * px, 0.045 + 0.5 * px, e ), sl = 1.0 - smoothstep( 0.08 - 0.5 * px, 0.08 + 0.5 * px, e );
+      float dash = 1.0 - smoothstep( 0.2, 0.26, vDet.y + 0.03 * sin( vDet.x * 9.0 ) ), hd = 1.0 - smoothstep( 0.0, 0.05, length( ( vDet.xy - vec2( 0.55, 0.42 ) ) * vec2( gw, 1.25 ) ) - 0.2 );
       diffuseColor.rgb *= 1.0 - 0.75 * max( dash, hd );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.006 ), sl );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.19, 0.205, 0.22 ), rim );
@@ -103,6 +150,9 @@ const DET_COLOR = `
       ln = max( ln, step( 0.235, vDet.x ) * max( tcLine( a * n * 0.6, 0.012, pa ), 0.8 * tcLine( ( a - 0.86 ) * n * 0.6, 0.01, pa ) ) );
       ln = max( ln, step( 0.235, vDet.x ) * step( vDet.x, 0.8 ) * step( a * n, 0.18 ) * tcLine( ( abs( fract( vDet.x * 9.0 ) - 0.5 ) - 0.1 ) * n / 9.0, 0.01, px ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.3 + 0.015, 0.75 * ln );
+    } else if ( tcK > 9.5 ) {                // רישום של מטוס פרטי
+      int i = int( vMapUv.y / 8.0 );
+      diffuseColor.rgb = mix( diffuseColor.rgb, uPriv[ ( i % 4 ) * 4 + 1 ], tcReg( vDet.xy, vDet.w, i ) );
     } else if ( tcK > 8.5 ) {   // חרוט המאוורר: ספירלה לבנה
       float d = abs( fract( vDet.y + vDet.x * 0.85 ) - 0.5 ), w = 0.07 + 0.05 * vDet.x, px = fwidth( vDet.y );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), ( 1.0 - smoothstep( w, w + max( 0.02, min( px, 0.2 ) ), d ) ) * step( 0.12, vDet.x ) );
@@ -258,15 +308,18 @@ export function createFleet({ ctx, root, layout, pre = null, finals = null, rows
 
   // ---------- החומרים ----------
   const uNight = { value: 0 }, uVis = { value: new THREE.Vector4() }, uFold = { value: new THREE.Vector2() }; // uVis — ציר האף הנפתח (y, z) וציר הכבש (y, z) של המטען הכבד
+  const uPriv = { uPriv: { value: PRIV.flatMap((l) => l.c.map((c) => new THREE.Color(c))) }, uPrivP: { value: PRIV.map((l) => new THREE.Vector4(...l.p)) }, uGlyph: { value: GLYPHS } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
   const detail = (sh) => { // הפרטים, החלונות והאורות — אותו דבר למופעים ולאצווה של חניון המטוסים
-    sh.uniforms.uNight = uNight;
+    sh.uniforms.uNight = uNight; Object.assign(sh.uniforms, uPriv);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS)
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec4 vDet;\n' + DET_FNS + PRIV_FNS)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, clamp( vMapUv, vec2( 0.0 ), vec2( 1.0 ) ) );
   if ( vMapUv.x < 0.0 ) sampledDiffuseColor = vec4( 1.0 );
   diffuseColor *= sampledDiffuseColor;
+  vec2 tcPw = fwidth( vMapUv );
+  if ( vMapUv.x < -1.5 ) diffuseColor.rgb *= tcPriv( vMapUv, tcPw );
 #endif
 ${DET_COLOR}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix( roughnessFactor, 0.1, max( tcGl, tcWin ) ); roughnessFactor = mix( roughnessFactor, 0.2, tcMet );')
@@ -278,9 +331,9 @@ ${DET_COLOR}`)
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aLiv;\nattribute vec4 aDet;\nuniform vec4 uVis;\nuniform vec2 uFold;\nvarying vec4 vDet;')
       .replace('#include <beginnormal_vertex>', OPEN_NORMAL).replace('#include <begin_vertex>', OPEN_POS)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n  vMapUv = uv.x < -1.5 ? vec2(uv.x, uv.y + 8.0 * (floor(aLiv) - ${ROWS.toFixed(1)})) : uv.x < 0.0 ? vec2(-1.0) : vec2(uv.x, (floor(aLiv) + uv.y) / ${ROWS.toFixed(1)});\n  vDet = aDet;`);
   };
-  mat.customProgramCacheKey = () => 'tc-airport-fleet-4';
+  mat.customProgramCacheKey = () => 'tc-airport-fleet-6';
   // חניון המטוסים (park_draw.js): אותו אטלס ואותם פרטים ב-BatchedMesh. השורה של כל מופע — בטקסטורה קטנה (uLiv). הנורמלים באורך 1, האף סגור והקצות זקופים
   const batchMaterial = (livTex) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.36, metalness: 0.12 });
@@ -329,6 +382,7 @@ ${DET_COLOR}`)
     k = {
       type, lv: [pool(full.geo, full.tris, 16), pool(lod.geo, lod.tris, 16)],
       far, eng: full.eng, gear: gp, props: full.props, anchors: full.anchors, mainZ: (PLANE_INFO[type] || PLANE_INFO['AC-NB-01']).mainZ,
+      fixed: !!(PLANE_INFO[type] && PLANE_INFO[type].fixed),
       tyreR: full.gear.tyres.length ? full.gear.tyres[0].r : 0.5,
     };
     kinds.set(type, k);
@@ -445,7 +499,7 @@ ${DET_COLOR}`)
     group.add(mesh);
     return { mesh, cap, n: 0, geo, m, src: new Float32Array(cap * 16) }; // src — כל המופעים (לפני הגיזום)
   }
-  const tyres = inst(U.tyre, gearMat, 128), struts = inst(U.strut, strutMat, 96), propsI = inst(U.prop, propMat, 16);
+  const tyres = inst(U.tyre, gearMat, 128), struts = inst(U.strut, strutMat, 96), propsI = inst(U.prop, propMat, 48);
   const tyreTris = U.tyre.index ? U.tyre.index.count / 3 : U.tyre.attributes.position.count / 3;
   const strutTris = U.strut.index ? U.strut.index.count / 3 : U.strut.attributes.position.count / 3;
   const propTris = U.prop.attributes.position.count / 3;
@@ -511,7 +565,13 @@ void main() {
   // ---------- המטוסים ----------
   const items = new Map();
   let next = 1;
+  let serial = 0;
   function rowFor(type, livery) {
+    if (GA_TYPES[type]) {   // 'private:n' / מספר; מעל השורות של האטלס: ROWS + העטיפה + ‏4 × הספרה האחרונה של הרישום
+      let n = typeof livery === 'number' ? Math.abs(Math.floor(livery)) || 0 : 0;
+      if (typeof livery === 'string') { const m = /^private:(\d+)$/.exec(livery); if (m) n = +m[1]; else for (const ch of livery) n = (n * 31 + ch.charCodeAt(0)) >>> 0; }
+      return ROWS + n % PRIV.length + 4 * (serial++ * 7 % 10);
+    }
     const cargo = !!CARGO_TYPES[type];
     const ok = (r) => TABLE[r].cargo === cargo;
     if (typeof livery === 'string') {
@@ -608,7 +668,7 @@ void main() {
       }
       pl.n++;
       // הגלגלים
-      const gr = Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
+      const gr = k.fixed ? 1 : Math.max(0, Math.min(1, p.gear == null ? 1 : p.gear));
       if (gr > 0.02 && d < D_GEAR) {
         const fold = (1 - gr) * Math.PI * 0.5, gl = d < D_GEAR_FULL ? 0 : 1;   // מעבר ל-140 מ׳ — כן נסע פשוט (gearParts)
         // r9-planes: מטוס שלא זז — מטריצות הגלגלים מהפריים הקודם (רוב הצי חונה, ולכל מטוס עד 40 חלקי גלגל)
@@ -635,8 +695,8 @@ void main() {
       // המדחפים: מסתובבים כשהמנועים פועלים (ה-beacon דולק)
       if (k.props.length && d < dLod) {
         if (L.beacon) it.prop += dt * Math.PI * 2 * 4.3;
-        for (const pr of k.props) {
-          tmpQ.setFromAxisAngle(ax.set(0, 0, 1), pr.x < 0 ? it.prop : -it.prop);
+        for (const pr of k.props) for (let b = 0; b < (pr.n || 3); b++) {   // זוגות להבים: 3 בטורבו־פרופ, אחד במטוס קל
+          tmpQ.setFromAxisAngle(ax.set(0, 0, 1), (pr.x < 0 ? it.prop : -it.prop) + b * Math.PI / 3);
           tmpM3.compose(tmpV.set(pr.x, pr.y, pr.z - 0.02), tmpQ, ax.set(pr.r, pr.r, pr.r));
           pushInst(propsI, tmpM.multiplyMatrices(it.M, tmpM3));
         }
