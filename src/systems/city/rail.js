@@ -16,6 +16,7 @@ import { SignBoard } from './signs.js';
 import { LAMP_LED } from './lamps.js';
 import { isWater } from '../../shared/terrain.js';
 import { RAIL, railKind, railPath } from '../../shared/rail.js';
+import { CARGO } from '../../shared/airfield_ext.js';
 import { stationPlan, mouth, STAIR, CROSS, BOARD, IN } from '../../shared/railstation.js'; // r7-trains: מדרגות, גשרון ורציף שהולכים עליהם
 import { planCableBridge } from '../../shared/cablebridge.js'; // (r4-bridges) בין s0 ל-s1 — גשר המיתרים (bigbridges/cable) במקום הסיפון, העמודים והמסבך שכאן
 
@@ -620,7 +621,7 @@ export function buildRailV2(world, env) {
 
 // ---------- רכבת המשא (בקשת הבעלים): נמל ↔ אזור המטען של שדה התעופה ----------
 // מסילה אחת על הקרקע (חצץ, אדנים, פסים — בלי גדר), עוצרי סוף, ובכל מסוף: עגורן שער מעל המסילה, ערימות מכולות (בנמל)
-// או מחסן מטען עם רמפת טעינה (בשדה התעופה), ושלט. העגלה של העגורן והמכולה שזזה — ב-traffic/train.js.
+// או הדרך הפנימית של אזור התובלה (בשדה התעופה), ושלט. העגלה של העגורן והמכולה שזזה — ב-traffic/train.js.
 export const FR_CRANE = { h: 15, legIn: -5.5, legOut: 21, span: 9 }; // גובה הקורה מעל ראש המסילה, הרגליים (לרוחב, בצד הערימה +), מרווח המסגרות לאורך
 function drawFreight(F, env, board, drawText, sign, colBox, C) {
   const P = railPath(F);
@@ -671,7 +672,7 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
   const out = [];
   for (const t of F.terminals || []) {
     P.at(t.s, q);
-    const sg = t.stack || 1, ang = Math.atan2(q.tz, q.tx), y0 = t.y;
+    const sg = t.stack || 1, ang = Math.atan2(q.tz, q.tx), y0 = t.y, air = t.id !== 'fr_port', legOut = air ? CARGO.crane.legOut : FR_CRANE.legOut; // בשדה: הרגל הדרומית קרובה יותר, והדרך הפנימית עוברת מתחת
     const nx = -q.tz * sg, nz = q.tx * sg; // לצד הערימה
     const at = (along, lat) => [q.x + q.tx * along + nx * lat, q.z + q.tz * along + nz * lat];
     const g = env.geo(q.x, q.z, 'walls');
@@ -679,7 +680,7 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
     const gr = env.geo(q.x, q.z, 'ground');
     {
       const L2 = t.len / 2 + 4;
-      const c0 = at(-L2, hw + 0.6), c1 = at(L2, hw + 0.6), c2 = at(L2, FR_CRANE.legOut + 3), c3 = at(-L2, FR_CRANE.legOut + 3);
+      const c0 = at(-L2, hw + 0.6), c1 = at(L2, hw + 0.6), c2 = at(L2, legOut + 3), c3 = at(-L2, legOut + 3);
       const yg = (p) => H(p[0], p[1]) + 0.05;
       fq(gr, [c0[0], yg(c0), c0[1]], [c1[0], yg(c1), c1[1]], [c2[0], yg(c2), c2[1]], [c3[0], yg(c3), c3[1]], UP, col('#A9A59D'), [K.CONCRETE, 0, 3, 0]);
     }
@@ -687,20 +688,20 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
     const ytop = y0 + FR_CRANE.h;
     const yellow = col('#E3B11F');
     for (const d of [-FR_CRANE.span / 2, FR_CRANE.span / 2]) {
-      for (const lat of [FR_CRANE.legIn, FR_CRANE.legOut]) {
+      for (const lat of [FR_CRANE.legIn, legOut]) {
         const [x, z] = at(d, lat), gy = H(x, z) - 0.2;
         g.box(x, gy, z, 0.9, 0.9, ytop - gy, ang, yellow, parM);
         colBox(x, z, 0.6, gy, ytop, 'fr-crane-' + t.id + d + lat);
       }
-      const [ax, az] = at(d, FR_CRANE.legIn - 1.5), [bx, bz] = at(d, FR_CRANE.legOut + 1.5);
+      const [ax, az] = at(d, FR_CRANE.legIn - 1.5), [bx, bz] = at(d, legOut + 1.5);
       g.beam(ax, ytop + 0.6, az, bx, ytop + 0.6, bz, 1.2, yellow, parM);
       // רגליים: קורת קשר תחתונה (מעל גובה הקרונות)
-      const [cx, cz] = at(d, FR_CRANE.legIn), [ex, ez] = at(d, FR_CRANE.legOut);
+      const [cx, cz] = at(d, FR_CRANE.legIn), [ex, ez] = at(d, legOut);
       g.beam(cx, ytop - 3.2, cz, ex, ytop - 3.2, ez, 0.4, yellow, parM);
     }
-    for (const lat of [FR_CRANE.legIn - 1.5, FR_CRANE.legOut + 1.5]) { const [ax, az] = at(-FR_CRANE.span / 2, lat), [bx, bz] = at(FR_CRANE.span / 2, lat); g.beam(ax, ytop + 0.6, az, bx, ytop + 0.6, bz, 0.8, yellow, parM); }
-    { const [x, z] = at(-FR_CRANE.span / 2 - 1.2, FR_CRANE.legOut - 2); g.box(x, ytop - 2.6, z, 2.0, 2.4, 2.4, ang, col('#F4F1EA'), par); }
-    // ערימות מכולות (נמל) או מחסן מטען עם רמפה (שדה התעופה)
+    for (const lat of [FR_CRANE.legIn - 1.5, legOut + 1.5]) { const [ax, az] = at(-FR_CRANE.span / 2, lat), [bx, bz] = at(FR_CRANE.span / 2, lat); g.beam(ax, ytop + 0.6, az, bx, ytop + 0.6, bz, 0.8, yellow, parM); }
+    { const [x, z] = at(-FR_CRANE.span / 2 - 1.2, legOut - 2); g.box(x, ytop - 2.6, z, 2.0, 2.4, 2.4, ang, col('#F4F1EA'), par); }
+    // ערימות מכולות (נמל)
     if (t.id === 'fr_port') {
       let k = 0;
       for (const row of [9.5, 12.4, 15.3]) for (let al = -t.len / 2 + 8; al <= t.len / 2 - 8; al += 13.2) {
@@ -712,24 +713,10 @@ function drawFreight(F, env, board, drawText, sign, colBox, C) {
         colBox(x, z, 1.3, gy, gy + tiers * 2.6, 'fr-stack-' + t.id + '-' + k);
         k++;
       }
-    } else {
-      // (r5-port) המחסן מצד אחד של העגורן; מתחת לעגורן — רחבה פתוחה שאליה הוא מוריד מכולות מהרכבת
-      const L2 = t.len * 0.19, shift = L2 + 13, at2 = (al, lat) => at(al + shift, lat), d0 = 7.5, d1 = 19.5, hh = 8.5;
-      const c = at2(0, (d0 + d1) / 2), gy = H(c[0], c[1]) - 0.1;
-      g.box(c[0], gy, c[1], L2 * 2, d1 - d0, hh, ang, col('#B9C2CA'), [K.METAL, 0, 4, 0], { topCol: col('#8E99A3') });
-      // רמפת טעינה לאורך המסילה וגגון
-      const r = at2(0, d0 - 1.3);
-      g.box(r[0], gy, r[1], L2 * 2, 2.6, y0 + 1.1 - gy, ang, col('#9C978E'), par);
-      const rf = at2(0, d0 - 2.2);
-      g.box(rf[0], gy + hh - 1.2, rf[1], L2 * 2, 4.4, 0.25, ang, col('#DDE3E8'), parM);
-      for (const al of [-L2 * 0.55, 0, L2 * 0.55]) { const dr = at2(al, d0 - 0.02); g.box(dr[0], gy + 1.2, dr[1], 4.2, 0.1, 4.2, ang, col('#5B6670'), parM); }
-      colBox(c[0], c[1], Math.min(L2, (d1 - d0) / 2), gy, gy + hh, 'fr-shed');
-      // משטחי מטען (ULD) על הרמפה
-      for (let i = 0; i < 4; i++) { const u = at2(-L2 + 6 + i * (L2 * 2 - 12) / 3, d0 - 1.6); g.box(u[0], y0 + 1.1, u[1], 1.6, 1.5, 1.6, ang, col(i % 2 ? '#C7CDD3' : '#9AA4AD'), parM); }
-    }
+    } // בשדה התעופה המקום שמתחת לעגורן פנוי: הדרך הפנימית (city/airport/cargo)
     // שלט המסוף
     const cell = board.cell(1024, 180, drawText([t.name, 'רכבת המשא · נמל ↔ שדה התעופה'], '#5A3E12', '#FFE7A8', '#F2E4C8'));
-    const [sx, sz] = at(-t.len / 2 + 4, hw + 3.2), gy = H(sx, sz);
+    const [sx, sz] = at(-t.len / 2 + 4, hw + (air ? 1.3 : 3.2)), gy = H(sx, sz);
     const sgx = env.geo(sx, sz, 'walls');
     for (const e of [-1.6, 1.6]) sgx.box(sx + q.tx * e, gy, sz + q.tz * e, 0.12, 0.12, 3.2, ang, col('#8C9398'), parM);
     sign(cell, 3.6, 0.64, sx, gy + 2.8, sz, Math.atan2(-nx, -nz));
