@@ -10,13 +10,13 @@ import { PLANE_INFO, PASSENGER_AIRLINES, CARGO_AIRLINES } from './layout.js';
 import { PARK, PARK_STANDS, parkPose } from '../../../shared/airfield_ext.js';
 import { createParkDraw } from './park_draw.js';
 
-const FREE0 = ['P04', 'P19', 'P28', 'P42'];
+const FREE0 = ['P04', 'P13', 'P22', 'P31', 'P42']; // פנויות בפתיחה: עמדות צרי־גוף, כי רק הם עוברים (moves.js)
 const CARGO_T = new Set(['AC-CG-01', 'AC-HC-01', 'AC-TB-01']), OFF = { nav: false, beacon: false, strobe: false, landing: false, taxi: false };
 const FILL = { 'AC-NB-01': 1.5, 'AC-RJ-01': 1, 'AC-QJ-01': 1.1, 'AC-TP-01': 0.8, 'AC-TB-01': 0.6, 'AC-MW-01': 1.2, 'AC-XW-01': 1.2, 'AC-LG-01': 1, 'AC-XG-01': 1, 'AC-CG-01': 0.8, 'AC-HC-01': 1 };
 
 export function createParking({ ctx = null, root = null, layout, fleet }) {
   const L = layout, gY = L.ground + 0.07, rng = ctx && ctx.rng ? ctx.rng('airport-park') : mulberry(11), rand = () => (typeof rng === 'function' ? rng() : rng.next());
-  const S = PARK_STANDS, at = new Map(), all = [], none = [], stats = { in: 0, out: 0 };
+  const S = PARK_STANDS, at = new Map(), all = [], stats = { in: 0, out: 0 };
   let serial = 0, dirty = true;
 
   // ---------- המצב ההתחלתי: 42 מטוסים, כל הסוגים וכל החברות, ואין שניים דומים זה ליד זה ----------
@@ -46,13 +46,12 @@ export function createParking({ ctx = null, root = null, layout, fleet }) {
       place(p); at.set(stand.id, p); all.push(p); stats.in++; dirty = true;
     },
     free(type, taken = new Set(), livery = null) { const c = S.filter((s) => !at.has(s.id) && !taken.has(s.id) && s.types.includes(type)).map((s) => ({ s, k: s.w + rand() * 4 + (livery != null && twin(s, type, livery) ? 30 : 0) })).sort((a, b) => a.k - b.k); return c.length ? c[0].s : null; },
-    count: () => all.length, planes: () => all, movers: () => none, tugs: () => TUGS,
+    count: () => all.length, planes: () => all,
     stands: () => S.map((s) => ({ id: s.id, n: s.n, x: s.x, z: s.zNose, h: s.h, cls: s.cls, plane: at.get(s.id) || null })),
     dirty: () => { const d = dirty; dirty = false; return d; },
     snapshot: () => ({ parked: all.length, free: S.filter((s) => !at.has(s.id)).map((s) => s.id), ...stats }),
     frame() {}, dispose() {},
   };
-  const N0 = PARK.tugN, TUGS = [{ x: PARK.tugs[0][0], z: PARK.tugs[0][1], h: 0, p: null, mode: 'idle' }, { x: N0.x, z: N0.z, h: Math.PI, p: null, mode: 'idle' }]; // שני הגוררים עומדים במקומם
   if (root) { const D = createParkDraw({ ctx, root, layout: L, fleet, parking: api }); api.frame = D.frame; api.dispose = D.dispose; api.draw = D; }
   return api;
 }

@@ -26,8 +26,7 @@ export function buildParkGround(L, env) {
   const zN = L.taxi.zH + L.taxi.w / 2 - 0.5; for (const x of [RING.w, RING.e]) fill(x - hw, zN, x + hw, lane - hw, yC, asph, ASP); // סביב קצות המסלול
   // הפינות הפנימיות של הדרך ההיקפית: משולש אספלט, כדי שהגלגלים של הארוכים לא ירדו לדשא
   for (const [x, s] of [[RING.w + hw, 1], [RING.e - hw, -1]]) for (const [z, t] of [[lane - hw, -1], [zN, 1]]) { const g = at(x, z, 'ground'), A = [x, yC, z], P = [x + s * 15, yC, z], Q = [x, yC, z + t * 15]; if (s * t > 0) g.tri(A, Q, P, [0, 1, 0], asph, [0, 0], [0, 0], [0, 0], ASP); else g.tri(A, P, Q, [0, 1, 0], asph, [0, 0], [0, 0], [0, 0], ASP); }
-  const sh = PARK.shoulder, N = PARK.tugN, V = PARK.service, H = PARK.head, gate = PARK.gate, lot = L.gse && L.gse.find((q) => q.id === 'park');
-  fill(RING.w + hw + 14, sh.z - sh.hw - 3.2, N.x1 + 2, sh.z + sh.hw, y0, asphD, ASP); fill(N.x0, N.z0, N.x1, L.taxi.z - L.taxi.w / 2 + 0.3, y0, asph, ASP);   // השול, והמשטח של הגורר
+  const V = PARK.service, H = PARK.head, gate = PARK.gate, lot = L.gse && L.gse.find((q) => q.id === 'park');
   fill(B.x0, H.z - H.hw, B.x1, B.z0 + 0.02, y0, asphD, ASP); fill(lot ? lot.x0 : B.x0, V.z - V.hw, gate.x + gate.half, V.z + V.hw, y0, asphD, ASP); // דרכי הגוררים
   if (lot) fill(lot.x0, lane + hw, B.x0, V.z - V.hw + 0.02, y0, asph, ASP);
 

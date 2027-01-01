@@ -80,8 +80,6 @@ export const PARK = {
   head: { z: 3669.5, hw: 2.5 },                                // הדרך שלפני האפים של השורה הצפונית (גוררים); בדרום זו service
   side: [1007.5, 2586],                                        // המעבר בין שתי השורות, בקצוות
   tugs: [[1024, 3690], [2602, 3690]],                          // מקומות הגורר הדוחף, בפינות הצפוניות
-  tugN: { x: 2253, z: 3503, x0: 2243, x1: 2262, z0: 3495 },    // הגורר שמביא מטוסים מהשערים: משטח קטן ליד ציר ההסעה
-  shoulder: { z: 3553, hw: 2.5 },                              // השול הדרומי של הציר: שם הגורר נוסע אל המטוס, מחוץ לגוף של מי שמסיע
   svc: ['P40', 'P45', 'P11'],                                  // שלושה מטוסים בטיפול על הרחבה (מדרגות, פיגום וטכנאים): מול המצפה, ליד השער ובצפון
 };
 function rowOf(seq, z, h, x) { // x — הקצה המערבי
@@ -156,7 +154,7 @@ export const LOOKOUT = {
 export const keepOut = () => [
   rect(PARK.box.x0 - 56, PARK.head.z - 4, PARK.box.x1 + 1, FENCE.z1 + 0.5), rect(PARK.box.x1, PARK.service.z - 4, PARK.gate.x + 14, FENCE.z1 + 5), rect(RING.w - 14, PARK.lane - 14, RING.e + 14, PARK.lane + 14),
   rect(RING.w - 14, 3509, RING.w + 14, PARK.lane), rect(RING.e - 14, 3509, RING.e + 14, PARK.lane), rect(RING.w, 3509, RING.e, 3556), rect(1044, 3427, 1482, 3512),
-  rect(GA.box.x0 - 1, GA.laneZ - 33, GA.box.x1 + 1, 3512), rect(PARK.tugN.x0 - 1, 3444, GSE[0].x1 + 1, 3512),
+  rect(GA.box.x0 - 1, GA.laneZ - 33, GA.box.x1 + 1, 3512),
   rect(LOOKOUT.deck.x0 - 1.5, 3934, LOOKOUT.pad.x1 + 1.5, LOOKOUT.deck.z1 + 1),
 ];
 
@@ -190,7 +188,7 @@ export function extendAirport(L, F) {
     rect(P.box.x0, P.box.z0, P.box.x1, P.box.z1), rect(GSE[0].x0, P.lane + pw - 0.5, P.box.x0 + 0.5, P.box.z1),
   );
   void rz; void R;
-  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = [...gseLots(L), ...GSE];
+  L.ga = GA; L.cargo = CARGO; L.park = { ...P, stands: PARK_STANDS }; L.maint = { ...MAINT, stands: MAINT_STANDS }; L.ring = RING; L.gse = [...(L.apron ? gseLots(L) : []), ...GSE];
   L.remote = L.stands.filter((s) => s.id[0] === 'R' || s.remote);
   // הגדר: מצפון למסילה, ודרומה עד אחרי החניון. ‏gap — פתוחה עד הנקודה הבאה: המסילה, שער הכניסה ושער היציאה של התובלה
   const gap = (x, z) => { const p = [x, z]; p.gap = true; return p; };

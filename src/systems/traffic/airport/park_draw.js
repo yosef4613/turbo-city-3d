@@ -4,14 +4,13 @@
 // מי שזז עובר לצי עצמו (fleet.js) באותו מקום ובאותו דגם, וחוזר לכאן כשהוא חונה. הרשימה נבנית מחדש רק כשרמה או מטוס השתנו.
 import * as THREE from 'three';
 import { plainKit, kitBuilder, KIT_COLORS as KC } from './park_kit.js';
-import { shapeOf, VEH } from './ground/plan.js';
+import { shapeOf } from './ground/plan.js';
 import { doorLocal } from './layout.js';
 import { createStanders } from '../../peds/standers.js';
 import { F, STYLE } from '../../peds/mesh.js';
-const hitch = (I) => -I.noseZ + 0.45 + VEH.push.L / 2; // מגלגל האף עד מרכז הגורר
 
-const MAX = 320, DYN = 8, LIV_W = MAX;           // DYN — המקומות הראשונים: גוררים, מוטות גרירה ומי שזז רחוק
-const RANGES = { low: [120, 380, 1700], high: [175, 600, 3200] }, HYST = 12, SMALL = 300, COVER = 620, FOLK = 130;
+const MAX = 320, LIV_W = MAX;
+const RANGES = { low: [110, 260, 1700], high: [150, 400, 3200] }, HYST = 12, SMALL = 300, COVER = 620, FOLK = 130;
 const SHADE = new THREE.Color('#77736b');        // הכתם הכהה על הבטון מתחת למטוס (ברמות הרחוקות, שאין בהן צל שמש)
 
 // ---------- איחוד חלקים לגאומטריה דחוסה אחת: מקום 12 בתים, נורמל 6, צבע 6, ‏uv 4, פרטים 16 ----------
@@ -105,8 +104,7 @@ export function createParkDraw({ ctx, root, layout, fleet, parking, props = [] }
     add('g0:' + t, gearOf(k, 0, U)); add('cv:' + t, coverOf(k)); add('ck:' + t, chocksOf(k, t, k.far.gear));
     if (svcTypes.has(t)) add('svc:' + t, serviceOf(k, t));
   }
-  add('push', [{ g: plainKit('push') }]); add('fuel', [{ g: plainKit('fuel') }]); add('stairs', [{ g: plainKit('stairs') }, { g: plainKit('flight'), m: M(0, 0.45, -3.6, 0, 1, 2.4, 1.35) }]);
-  { const b = kitBuilder(); b.rod([0, 0, 0], [0, 0, 1], 0.13, KC.yellow2); add('bar', [{ g: b.plain() }]); }
+  add('fuel', [{ g: plainKit('fuel') }]); add('stairs', [{ g: plainKit('stairs') }, { g: plainKit('flight'), m: M(0, 0.45, -3.6, 0, 1, 2.4, 1.35) }]);
 
   const livD = new Float32Array(LIV_W), livT = new THREE.DataTexture(livD, LIV_W, 1, THREE.RedFormat, THREE.FloatType); livT.minFilter = livT.magFilter = THREE.NearestFilter; livT.generateMipmaps = false; livT.needsUpdate = true;
   const mat = fleet.batchMaterial(livT), nV = geos.reduce((n, g) => n + g.attributes.position.count, 0), nI = geos.reduce((n, g) => n + g.index.count, 0);
@@ -119,7 +117,7 @@ export function createParkDraw({ ctx, root, layout, fleet, parking, props = [] }
   root.add(bm);
 
   // ---------- מקומות ----------
-  const cur = new Int32Array(MAX).fill(0), on = new Uint8Array(MAX), m0 = new THREE.Matrix4(); let used = DYN, livDirty = false;
+  const cur = new Int32Array(MAX).fill(0), on = new Uint8Array(MAX), m0 = new THREE.Matrix4(); let used = 0, livDirty = false;
   function put(i, name, m, row = 0) {
     const g = ids[name]; if (g === undefined) return; if (cur[i] !== g) { bm.setGeometryIdAt(i, gid[g]); cur[i] = g; } bm.setMatrixAt(i, m);
     if (livD[i] !== row) { livD[i] = row; livDirty = true; } if (!on[i]) { on[i] = 1; bm.setVisibleAt(i, true); }
@@ -129,7 +127,7 @@ export function createParkDraw({ ctx, root, layout, fleet, parking, props = [] }
   // המקום: גלגל האף. y — הקרקע
   const box = new THREE.Box3(), lvl = new Map();
   function rebuild(low, cam) {
-    let i = DYN; box.makeEmpty();
+    let i = 0; box.makeEmpty();
     for (const p of planes) {
       if (p.phase !== 'parked') continue; box.expandByPoint(_v.set(p.x, gY, p.z));
       const L = lvl.get(p); if (!L || L.l < 0 || i + 5 > MAX) continue; const row = fleet.rowFor(p.type, p.livery), m = at(p.nx, gY, p.nz, p.heading), t = p.type;
@@ -179,12 +177,12 @@ export function createParkDraw({ ctx, root, layout, fleet, parking, props = [] }
   }
 
   // ---------- פריים ----------
-  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), far0 = new Set(); let q0 = null, last = { calls: 0, tris: 0, n: 0 };
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(); let q0 = null, last = { calls: 0, tris: 0, n: 0 };
   let testCam = null;
   function frame(cam, night, c3, t = 0) {
     if (testCam) { cam = testCam; c3 = null; }
     if (!cam) return; let low = false; try { low = ctx.api('render').quality() === 'low'; } catch { /* בבדיקות */ }
-    const R = RANGES[low ? 'low' : 'high']; let ch = parking.dirty() || low !== q0; q0 = low;
+    const R = RANGES[low ? 'low' : 'high']; const fresh = parking.dirty(); let ch = fresh || low !== q0; if (fresh) for (const p of lvl.keys()) if (!planes.includes(p)) lvl.delete(p); q0 = low;
     for (const p of planes) {
       if (p.phase !== 'parked') { if (lvl.delete(p)) ch = true; continue; }
       const d = Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z); let L = lvl.get(p); if (!L) { lvl.set(p, (L = { l: -2, s: false, c: false })); ch = true; }
@@ -192,16 +190,6 @@ export function createParkDraw({ ctx, root, layout, fleet, parking, props = [] }
       if (l !== L.l || s !== L.s || c !== L.c) { L.l = l; L.s = s; L.c = c; ch = true; }
     }
     if (ch) { rebuild(low, cam); solidsStep(cam); } else if ((solidT = (solidT + 1) % 60) === 0) solidsStep(cam);
-    // הגוררים, מוט הגרירה, ומי שזז רחוק מהמצלמה (ב-low הצי לא מצייר מטוסים על הקרקע מעבר ל-900 מ')
-    let i = 0;
-    for (const g of parking.tugs()) if (Math.hypot(g.x - cam.x, g.z - cam.z) < COVER) {
-      put(i++, 'push', at(g.x, gY, g.z, g.h));
-      if (g.p && (g.mode === 'push' || g.mode === 'pull')) { const p = g.p, fx = Math.sin(p.heading), fz = -Math.cos(p.heading), o = hitch(p.info) - 2.7; _o.lookAt(_n.set(p.nx + fx * o, gY + 0.5, p.nz + fz * o), _v.set(p.nx, gY + 0.42, p.nz), _s.set(0, 1, 0)); _o.scale(_s.set(1, 1, -o)); _o.setPosition(p.nx + fx * o, gY + 0.5, p.nz + fz * o); put(i++, 'bar', _o); }
-    }
-    far0.clear();
-    if (low) for (const p of parking.movers()) if (p.h != null && i < DYN && Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z) > 840) { put(i++, 'far:' + p.type, at(p.nx, p.y, p.nz, p.heading), fleet.rowFor(p.type, p.livery)); far0.add(p); }
-    for (; i < DYN; i++) hide(i);
-    for (const p of parking.movers()) fleet.set(p.h, { x: p.x, y: p.y, z: p.z, heading: p.heading, pitch: 0, roll: 0, gear: 1, open: 0, lights: p.lights, visible: !far0.has(p), v: p.v });
     if (livDirty) { livT.needsUpdate = true; livDirty = false; }
     let vis = !!testCam;
     if (c3 && c3.isCamera && !box.isEmpty()) { c3.updateMatrixWorld(); pm.multiplyMatrices(c3.projectionMatrix, c3.matrixWorldInverse); fr.setFromProjectionMatrix(pm, c3.coordinateSystem, c3.reversedDepth); vis = box.distanceToPoint(_v.set(cam.x, cam.y, cam.z)) < R[2] && fr.intersectsBox(box); }
