@@ -22,7 +22,7 @@ export function createRampSound(ctx) {
       for (const k of [...on.keys()]) if (!want.has(k)) drop(A, k);
       for (const [k, [id, q]] of want) {
         const o = on.get(k);
-        if (!o || !A.tune(o.h, q.x, q.y, q.z, q.mo)) { const h = A.play(id, { loop: true, x: q.x, y: q.y, z: q.z, volume: (id === 'gse' ? 0.5 : 0.45) * q.v, ref: 5, max: FAR + 10, prio: 4, mo: q.mo }); if (h) on.set(k, { h }); else on.delete(k); }
+        if (!o || !A.tune(o.h, q.x, q.y, q.z, q.mo)) { const h = A.play(id, { loop: true, x: q.x, y: q.y, z: q.z, volume: (id === 'gse' ? 0.22 : 0.4) * q.v, ref: 5, max: FAR + 10, prio: 4, mo: q.mo }); if (h) on.set(k, { h }); else on.delete(k); }
       }
     },
     silence() { if (!on.size) return; const A = api(); if (A) for (const k of [...on.keys()]) drop(A, k); },
