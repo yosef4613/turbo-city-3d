@@ -21,7 +21,7 @@ import { CAR_LOTS, LOT_BUSES, LOT_CARS } from '../../../../shared/landlots.js';
 import { MEN } from './prims.js';
 import { createStanders } from '../../../peds/standers.js';
 import { F, STYLE } from '../../../peds/mesh.js';
-import { makePlan, schedule } from '../terminal/plan.js';
+import { makePlan, liveFlights } from '../terminal/plan.js';
 import { createBoard, signGeometry } from '../terminal/labels.js';
 
 const NEAR = 700;   // מ' מהמלבן של הצד של העיר: מעבר לזה — רק ההילות (בלילה)
@@ -94,7 +94,9 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
   if (Z.board) {
     try {
       const P = makePlan(L);
-      flights = schedule(P.gates);
+      flights = [];
+      // הטיסות האמיתיות של השדה — אותן שורות כמו בטרמינל מבפנים
+      try { ctx.on('airport:flights', (e) => { const list = liveFlights(e, ctx.clock ? ctx.clock.tod : 12); if (list) api.setFlights(list); }); } catch { /* מתעלמים */ }
       board = createBoard(P, flights, { getRenderer: () => ctx.api('render').renderer(), screens: false, sync: !!(ctx.sync ?? ctx.test) });
       board.update(((ctx.clock && ctx.clock.tod) || 12) * 60); // הציור המלא הראשון — מאחורי מסך הטעינה
       boardMat = new THREE.MeshStandardMaterial({ map: board.tex, emissiveMap: board.tex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.05 });
@@ -124,7 +126,7 @@ export function* buildLandsideSteps(L, world, env, ctx) { // מחולל: yield �
     halos,
     board: () => board,
     flights: () => flights,
-    setFlights(list) { flights = list; if (board && board.setFlights) board.setFlights(list); },
+    setFlights(list) { if (flights && list !== flights) { flights.length = 0; flights.push(...list); } },   // (הלוח קורא מאותו מערך)
     barriers: () => (barriers ? barriers.state() : []),
     lots: () => lots, far: farCars,
     stats: () => ({ far: farCars ? farCars.count : 0, lotCars: lotCars.length, gates: Z.gates ? Z.gates.length : 0, cars: S.cars.length, halos: halos.length, signs: B.count() / 3, colliders: Z.colliders.length, buildMs, tileTris: Math.round(tileTris), freshLayers: fresh.slice(), stalls: S.eastLot.stalls.length, rentStalls: S.rentLot.stalls.length }),
