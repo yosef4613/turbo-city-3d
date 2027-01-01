@@ -25,7 +25,7 @@ function along(P, s, o) {
 /** הפריסה ליד שער (קוד טהור, נבדק ב-Node): התור, הדרך פנימה והדרך החוצה. g — שער מ-plan.js עם rot; down — המדרגות הנעות אל הנחיתות */
 export function gateWays(g, down) {
   const x = g.rot.x, top = 48.3, bot = 43.7, rows = [], dz = (down.z0 + down.z1) / 2;
-  // התור: שלושה טורים ממערב לדלת (מקום פנוי — המושבים ממזרח), הראש ליד הסורק
+  // התור: מקופל לשלושה טורים בין חבלים (build.js), ממערב לדלת (מקום פנוי — המושבים ממזרח). הראש ליד הסורק, והכניסה מהטיילת
   for (let k = 0; k < 3; k++) { const X = x - k * LANE; rows.push(k % 2 ? [X, bot] : [X, top], k % 2 ? [X, top] : [X, bot]); }
   const queue = line([[x, 48.9], ...rows]), slots = Math.floor((queue.len - 0.4) / SPACE);
   const board = line([[x, 48.9], [x, 50.2], [x, 54.6]]);
@@ -40,6 +40,9 @@ export function gateWays(g, down) {
   return { x, queue, slots, board, exit, mid, from };
 }
 
+/** הדרך בתוך החבלים: מהכניסה לתור (הסוף שלו) ועד המקום במרחק s מהראש */
+function inward(Q, s) { const L = []; for (let i = Q.pts.length - 1; i > 0 && Q.S[i] > s + 0.05; i--) L.push(Q.pts[i]); const e = along(Q, s, {}); L.push([e.x, e.z]); return L; }
+
 /** איפה נוסע i של טיסה e בזמן t (שניות). ממלא o: { x, z, yaw, y, v (מהירות), s (דרך, לקצב הרגליים), pose } — או false: לא נראה */
 export function paxAt(e, i, t, W, seat, o) {
   const T = e.t0 + i * e.gap, h = hash(e.h, i), h2 = hash(e.h ^ 0x5bd1, i); o.y = 0; o.pose = 0; o.v = 0; o.s = 0;
@@ -48,17 +51,17 @@ export function paxAt(e, i, t, W, seat, o) {
     const R = W.exit.ramp; if (s > R) { const u = (s - R) / (W.exit.len - R) * (0.55 / v); if (u >= 1) return false; s = R + u * (W.exit.len - R); along(W.exit, s, o); o.y = u < 0.08 || u > 0.94 ? (u > 0.5 ? LOWER_Y : 0) : LOWER_Y * (u - 0.08) / 0.86; o.v = 0; o.s = 0; return true; }
     along(W.exit, s, o); const side = (h2 - 0.5) * (s < 9 ? 0.5 : 0.62); o.x += Math.cos(o.yaw) * side; o.z -= Math.sin(o.yaw) * side; o.y = climb(o.z); o.v = v; o.s = s; return true;
   }
-  const q = W.slots, tJoin = Math.max(e.t0 - 16 + i * 0.5, T - q * e.gap);   // מתי הוא מגיע לסוף התור
+  const q = W.slots, tJoin = Math.max(e.t0 - 26 + i * Math.min(1.05, e.gap), T - q * e.gap);   // מתי הוא מגיע לסוף התור
   if (t >= T) { const s = (t - T) * WALK; if (s > W.board.len) return false; along(W.board, s, o); o.y = climb(o.z); o.v = WALK; o.s = s; return true; }
   if (t >= tJoin) {   // בתור: צעד קדימה בכל פעם שמישהו עובר
     const a = (T - t) / e.gap, n = Math.min(i, Math.floor(a)), f = a - n, mv = n < i && f > 0.45 ? 0 : 1, k = n < i ? n + (f > 0.45 ? 1 : f / 0.45) : i;
     const s = Math.min(W.queue.len - 0.2, 0.2 + Math.min(q, k) * SPACE); along(W.queue, s, o); o.yaw += Math.PI; o.v = mv && n < i ? 0.5 : 0; o.s = -s; o.x += (h - 0.5) * 0.16; o.yaw += o.v ? 0 : (h2 - 0.5) * 0.7; return true;
   }
   // לפני התור: יושב ליד השער, ומי שאין לו מושב — בא מהטיילת בדיוק בזמן
-  const k = Math.min(q, i), tail = along(W.queue, Math.min(W.queue.len - 0.2, 0.2 + k * SPACE), o), tx = tail.x, tz = tail.z, lane = tx - 0.8, M = W.mid;
+  const a = (T - tJoin) / e.gap, n = Math.min(i, Math.floor(a)), k = Math.min(q, n < i ? n + Math.min(1, (a - n) / 0.45) : i), ropes = inward(W.queue, Math.min(W.queue.len - 0.2, 0.2 + k * SPACE)), M = W.mid;
   const from = seat ? [[seat.x, seat.z], [seat.x, seat.z + 0.78], [seat.x0 - 0.95, seat.z + 0.78], [seat.x0 - 0.95, M]] : W.from;
-  const P = line([...from, [lane, M], [lane, tz], [tx, tz]]), v = 1.15 + h * 0.3, left = (tJoin - t) * v;
-  if (left < P.len) { along(P, P.len - left, o); o.v = v; o.s = P.len - left; return true; }
+  const P = line([...from, [ropes[0][0], M], ...ropes]), v = 1.15 + h * 0.3, left = (tJoin - t) * v;
+  if (left < P.len) { const s = P.len - left, w = Math.min(1, s / 2, Math.max(0, (left - W.queue.len - 2) / 2)) * (seat ? 0 : 0.45); along(P, s, o); o.z += (h2 - 0.5) * 2 * w; o.v = v; o.s = s; return true; }   // בטיילת לא הולכים בשורה אחת
   if (!seat || t < e.t0 - 60 - h2 * 260) return false;          // מגיעים למושבים לאט לאט, בארבע הדקות שלפני הקריאה
   o.x = seat.x; o.z = seat.z; o.yaw = 0; o.pose = h2 < 0.45 ? 13 : 1; return true;   // 13 — יושב ומדבר / שותה (peds/mesh.js · POSE)
 }
@@ -97,9 +100,9 @@ export function createCrowd({ group, P, down, seats, held = null, layer = 0, qua
     /** מישהו עובר עכשיו בדלת השרוול של השער */
     passing(gate, t) { for (const e of flights.values()) if (e.gate === gate && t > e.t0 - 1.2 && t < e.t0 + e.n * e.gap + 1.5) return true; return false; },
     /** הטיסות שהעלייה אליהן נפתחה בדיוק עכשיו (פעם אחת לכל טיסה) */
-    calls(t) { const L = []; for (const e of flights.values()) if (e.dir === 'out' && !e.called && t >= e.t0 - 18) { e.called = true; if (t < e.t0) L.push(e); } return L; },
+    calls(t) { const L = []; for (const e of flights.values()) if (e.dir === 'out' && !e.called && t >= e.t0 - 32) { e.called = true; if (t < e.t0) L.push(e); } return L; },
     /** הטיסה שעולים אליה עכשיו בשער, או null */
-    boarding(gate, t) { for (const e of flights.values()) if (e.gate === gate && e.dir === 'out' && t > e.t0 - 16 && t < e.t0 + e.n * e.gap) return { ...e, left: Math.max(0, e.n - Math.max(0, Math.floor((t - e.t0) / e.gap) + 1)) }; return null; },
+    boarding(gate, t) { for (const e of flights.values()) if (e.gate === gate && e.dir === 'out' && t > e.t0 - 26 && t < e.t0 + e.n * e.gap) return { ...e, left: Math.max(0, e.n - Math.max(0, Math.floor((t - e.t0) / e.gap) + 1)) }; return null; },
     /** cam — המצלמה (מקומי), me — השחקן, fx/fz — כיוון המבט, lv — המפלס. נקרא בין held.begin ל-held.end */
     frame(t, cam, me, fx, fz, lv, night) {
       let i = 0, j = 0; n.seated = n.queue = n.walking = n.out = 0; M.material.userData.time.value = t; M.material.userData.glow.value = 0.1 + 0.08 * night;

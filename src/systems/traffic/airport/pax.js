@@ -41,7 +41,7 @@ export function withPax(sim, { emit = null } = {}) {
   };
   api.ready = (p) => sim.ready(p) && (!on.has(p.id) || on.get(p.id).t >= on.get(p.id).P.done);
   api.readyIn = (p) => { const r = on.get(p.id); return Math.max(sim.readyIn(p), r ? r.P.done - r.t : 0); };
-  api.pax = (id) => { const r = on.get(id); return r ? { n: r.P.n, down: count(r.P.in, r.P.n, r.t), up: count(r.P.out, r.P.n, r.t), boarding: !!r.P.out && r.t >= r.P.out.at - 15 && r.t < r.P.done, t: r.t } : null; };
+  api.pax = (id) => { const r = on.get(id); return r ? { n: r.P.n, down: count(r.P.in, r.P.n, r.t), up: count(r.P.out, r.P.n, r.t), boarding: !!r.P.out && r.t >= r.P.out.at - 26 && r.t < r.P.done, t: r.t } : null; };
   api.paxStats = () => ({ ...stats });
   // הלוח של הסדרן (החוזה, סעיף 4): שתי שורות נוספות — ירידה ועלייה
   api.turn = (id) => {
