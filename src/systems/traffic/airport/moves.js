@@ -81,7 +81,7 @@ export function createMoves(H) {
       if (west) {
         if ((q.phase === 'approach' || q.phase === 'flare') && (q.tdz || RW.tdz) - L.ring.w < 700) { const t = (L.ring.w - q.x) / Math.max(30, q.v); if (t > -3 && t < need + 4) return false; }
         // מי שנדחף בחניון סוגר את הציר שם
-        if (q.phase === 'park_push' || q.phase === 'park_start') return false;
+        if ((q.phase === 'park_push' && q.s > 0) || q.phase === 'park_start') return false;
       } else {
         const low = q.y - H.rY < 60;
         if ((q.phase === 'roll' && q.v > 18) || ((q.phase === 'rotate' || q.phase === 'climb') && low && q.x < L.ring.e + 70)) return false;
@@ -100,6 +100,7 @@ export function createMoves(H) {
     const end = p.path[p.path.length - 1].s;
     if (p.phase === 'park_push') {
       if (p.s === 0 && H.ground && H.ground.parkHook && !H.ground.parkHook(p)) { p.t = 0; return; }   // הגורר של החניון עוד בדרך (ground/services/parktow.js)
+      if (p.s === 0 && planes.some((q) => q.phase === 'tow_out' && q.nz > L.ring.holdW.z + 1)) return;   // מי שכבר בדרך לחניון עובר קודם
       p.v = towards(p.v, Math.min(3, Math.sqrt(Math.max(0, 0.8 * (end - p.s)))), dt, 0.5, 0.6); p.s += p.v * dt;
       const q = sampleAt(p.path, p.s, {}); p.x = q.x; p.z = q.z; p.heading = wrapA(q.h + Math.PI); noseFromMains(p);
       if (p.s >= end - 0.05 && p.v < 0.05) { p.phase = 'park_start'; p.t = 0; p.v = 0; }
