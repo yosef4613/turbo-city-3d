@@ -616,7 +616,7 @@ export default function create() {
           if (c.kind !== 'conn' || c.busOnly || c.blocked) continue;
           const T = net.lanes[c.to];
           if (!T || !T.main) continue;
-          const put = (q, w) => { const o = nx.get(q); if (!o || w < o[0]) nx.set(q, [w, ln.L / Math.max(4, ln.vmax) + (w - ln.L) / 6 + (ln.sig ? 6 : 2)]); }; // [מ', שניות בערך]
+          const put = (q, w) => { const o = nx.get(q); if (!o || w < o[0]) nx.set(q, [w, ln.L / Math.max(4, ln.vmax) + (w - ln.L) / 6 + (ln.sig ? 6 : 2) + w / 12]); }; // [מ', שניות בערך, ומעט לפי המרחק: לא עושים סיבוב של 2 ק"מ כדי לחסוך רמזור]
           if (c.entryRing >= 0) { for (const g2 of ringExits(c.entryRing)) if (g2 !== (g ^ 1)) put(g2, ln.L + 60); }
           else if (T.group >= 0) put(T.group, ln.L + c.L);
         }
@@ -1262,6 +1262,7 @@ export default function create() {
     driveInfo(vid, to, out = {}) {
       const a = byVid.get(vid); if (!a) return null;
       out.reason = a.reason; out.stop = a.stopT; out.jam = a.jamT; out.v = a.v; out.kind = a.lane.kind; out.last = !a.route; out.left = null;
+      if (!a.route && a.lane.kind === 'road') { project(a.lane, to.x, to.z, null, wayP); if (wayP.dist < 14) out.left = wayP.s - a.s; } // כבר ברחוב של היעד: שלילי — עברנו אותו
       const r = a.route, k = r ? r.groups.indexOf(a.lane.group, Math.max(0, a.routeK - 1)) : -1, here = Math.max(0, a.lane.L - a.s);
       if (r && k >= 0) out.left = here + lenOf(r.groups, k + 1, r.groups.length - 1); else if (r && a.lane.kind !== 'road' && a.lane.to != null && net.lanes[a.lane.to]) { const j = r.groups.indexOf(net.lanes[a.lane.to].group); if (j >= 0) out.left = here + lenOf(r.groups, j, r.groups.length - 1); }
       if (out.left != null) { const g = r.groups[r.groups.length - 1], ids = net.groups.get(g), ln = ids && net.lanes[ids[0]]; if (ln && g !== a.lane.group) { project(ln, to.x, to.z, null, wayP); out.left += Math.max(0, Math.min(ln.L, wayP.s)); } }
